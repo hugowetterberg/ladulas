@@ -163,6 +163,15 @@ type Options struct {
 	// TunnelStale is how long a peer's tunnel offer stays raisable without a
 	// beat re-confirming it. Defaults to DefaultTunnelStale.
 	TunnelStale time.Duration
+	// TailnetLast ranks a direct address inside a tailnet below the tunnel,
+	// relayed or not, wherever the tunnel can be raised (decision AY's
+	// precedence, amended for phones). A phone sets it: on iOS a direct dial
+	// to a tailnet address goes through the Tailscale network extension,
+	// which hangs under load, while the tunnel is tailcat in userspace with
+	// none of the extension's limits. Off, a tailnet address is direct TCP
+	// like any other, which is right for a desktop whose tailnet is the
+	// kernel's.
+	TailnetLast bool
 	// ObserveTunnel is told about every tunnel event, for the metrics port
 	// (internal/observe). Optional.
 	ObserveTunnel func(event string)
@@ -405,6 +414,7 @@ func New(opts Options) (*Node, error) {
 			tunnelContradicted: map[string]time.Time{},
 			observeTunnel:      opts.ObserveTunnel,
 			dial:               opts.Dial,
+			tailnetLast:        opts.TailnetLast,
 		},
 	}
 

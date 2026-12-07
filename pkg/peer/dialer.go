@@ -151,7 +151,7 @@ func (d *dialer) targets(
 
 	switch {
 	case onTunnel && tunnel.snapshot().up && recent:
-		return onPath(pathTunnel, tunnel, direct)
+		return n.onPathFor(pathTunnel, tunnel, direct)
 	case onTunnel && tunnel.snapshot().up:
 		// The dialer has no stream for the far end to say how it sees this
 		// client, so the raise's Ping was the only report it had — and that
@@ -166,10 +166,10 @@ func (d *dialer) targets(
 		d.mu.Unlock()
 
 		if tunnel.refresh(ctx) == nil && !tunnel.snapshot().relayed {
-			return onPath(pathTunnel, tunnel, direct)
+			return n.onPathFor(pathTunnel, tunnel, direct)
 		}
 	case preferred != "" && slices.Contains(addresses, preferred):
-		return onPath(pathDirect, tunnel, promote(direct, preferred))
+		return n.onPathFor(pathDirect, tunnel, promote(direct, preferred))
 	}
 
 	d.mu.Lock()

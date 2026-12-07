@@ -176,6 +176,9 @@ type tunnelState struct {
 	// phone's, which raises clients and serves nothing (decision BA). Its
 	// offer carries the client key and no address.
 	tunnelClientOnly bool
+	// tailnetLast puts direct addresses inside a tailnet behind the tunnel
+	// (Options.TailnetLast, rankTailnet).
+	tailnetLast bool
 	// tunnelClosed is set once the node has closed its tunnel for good, at
 	// seal or shutdown. From then on SetTunnel refuses, nothing starts, and
 	// the offer says nothing rather than "withdrawn" (closeTunnel).

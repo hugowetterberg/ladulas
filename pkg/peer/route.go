@@ -2,6 +2,7 @@ package peer
 
 import (
 	"context"
+	"net"
 	"time"
 )
 
@@ -22,6 +23,17 @@ import (
 // what keeps a laptop and a desktop on one Wi-Fi with the uplink down able to
 // approve, and every upgraded pair working on the day the public DERP fleet is
 // throttled or withdrawn.
+//
+// **On a phone, a tailnet address ranks last** (Options.TailnetLast): a punched
+// tunnel, then a direct address outside the tailnet, then a relayed tunnel,
+// then a direct address inside it. On iOS a dial to a tailnet address goes
+// through the Tailscale network extension, which hangs under load, so for a
+// phone "direct TCP" to one is the least healthy path it has, not the second
+// best. A tailnet address takes no part in the race there, since answering a
+// connect is exactly what a hung extension can still do; it stays in the list
+// behind the tunnel, as the path of last resort. The ranking applies only where
+// the tunnel can be raised: with nothing behind it to fall back to, a tailnet
+// address is ordered as any other.
 
 // raceWindow bounds how long a call with no established path waits for the
 // first of a direct address answering and the raise coming up. It is the
@@ -69,6 +81,11 @@ func (n *Node) probeOf() probeFunc {
 // only when nothing direct does, because a tunnel on probation is better than
 // no path at all.
 func (n *Node) arrange(ctx context.Context, tunnel *tunnelPath, direct []target) []target {
+	return n.rankTailnet(tunnel, n.race(ctx, tunnel, direct))
+}
+
+// race is arrange before rankTailnet has had its say.
+func (n *Node) race(ctx context.Context, tunnel *tunnelPath, direct []target) []target {
 	snap := tunnel.snapshot()
 	if !snap.usable {
 		return n.raceDirect(ctx, direct)
@@ -83,6 +100,10 @@ func (n *Node) arrange(ctx context.Context, tunnel *tunnelPath, direct []target)
 
 	addresses := make([]string, 0, len(direct))
 	for _, t := range direct {
+		if n.tailnetLast && isTailnetAddress(t.via.address) {
+			continue
+		}
+
 		addresses = append(addresses, t.via.address)
 	}
 
@@ -92,6 +113,12 @@ func (n *Node) arrange(ctx context.Context, tunnel *tunnelPath, direct []target)
 	probed := make(chan string, 1)
 
 	go func() {
+		if len(addresses) == 0 {
+			probed <- ""
+
+			return
+		}
+
 		probed <- n.probeOf()(probeCtx, addresses)
 	}()
 
@@ -186,6 +213,49 @@ func promote(targets []target, address string) []target {
 	}
 
 	return out
+}
+
+// rankTailnet moves the direct targets inside a tailnet behind everything else,
+// the tunnel included, on a node that ranks them last and with a tunnel that
+// can be raised. Otherwise it returns the targets as they are.
+func (n *Node) rankTailnet(tunnel *tunnelPath, targets []target) []target {
+	// The tunnel first: with none to raise, the node is not consulted at all,
+	// which keeps arrange's no-tunnel path free of the node as it always was.
+	if !tunnel.snapshot().usable || !n.tailnetLast {
+		return targets
+	}
+
+	out := make([]target, 0, len(targets))
+
+	var last []target
+
+	for _, t := range targets {
+		if t.via.kind == pathDirect && isTailnetAddress(t.via.address) {
+			last = append(last, t)
+
+			continue
+		}
+
+		out = append(out, t)
+	}
+
+	return append(out, last...)
+}
+
+// isTailnetAddress reports whether a host:port, or a bare host, is inside a
+// tailnet.
+func isTailnetAddress(address string) bool {
+	host, _, err := net.SplitHostPort(address)
+	if err != nil {
+		host = address
+	}
+
+	return isTailnet(host)
+}
+
+// onPathFor is onPath on this node, with rankTailnet applied.
+func (n *Node) onPathFor(current pathKind, tunnel *tunnelPath, direct []target) []target {
+	return n.rankTailnet(tunnel, onPath(current, tunnel, direct))
 }
 
 // onPath orders the ways to try a peer while a path to it is established, by

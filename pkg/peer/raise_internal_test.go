@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -921,6 +922,125 @@ func TestThePrecedenceOnAnEstablishedPath(t *testing.T) {
 			t.Errorf("%s: %d targets, want the other path kept behind", tc.name, len(got))
 		}
 	}
+}
+
+// On a phone a tailnet address ranks below the tunnel, relayed or not: on iOS
+// it is a dial through the network extension that hangs (Options.TailnetLast).
+// An address outside the tailnet keeps its place above a relayed tunnel.
+func TestAPhoneRanksTheTailnetBelowARelayedTunnel(t *testing.T) {
+	t.Parallel()
+
+	const (
+		lan     = "192.168.1.10:7373"
+		tailnet = "100.101.102.103:7373"
+		magic   = "desk.tail1234.ts.net:7373"
+	)
+
+	addresses := func(targets []target) []string {
+		out := make([]string, 0, len(targets))
+
+		for _, t := range targets {
+			out = append(out, t.String())
+		}
+
+		return out
+	}
+
+	phone := func(t *testing.T, probe probeFunc) (*Node, *tunnelPath) {
+		t.Helper()
+
+		n, tunnel := arrangeNode(t, probe)
+		n.tailnetLast = true
+
+		return n, tunnel
+	}
+
+	t.Run("a tailnet answer does not win the race against a relayed raise", func(t *testing.T) {
+		t.Parallel()
+
+		var probed []string
+
+		n, tunnel := phone(t, func(_ context.Context, list []string) string {
+			probed = list
+
+			return ""
+		})
+		finish(tunnel, raising(tunnel), true, true)
+
+		got := n.arrange(context.Background(), tunnel,
+			directTargets(&transport.Client{}, []string{tailnet, magic}))
+
+		want := []string{"the tunnel", tailnet, magic}
+		if !slices.Equal(addresses(got), want) {
+			t.Errorf("arranged %v, want %v", addresses(got), want)
+		}
+
+		if len(probed) != 0 {
+			t.Errorf("probed %v, want no tailnet address in the race", probed)
+		}
+	})
+
+	t.Run("an address outside the tailnet still outranks a relayed tunnel", func(t *testing.T) {
+		t.Parallel()
+
+		n, tunnel := phone(t, func(context.Context, []string) string { return lan })
+		finish(tunnel, raising(tunnel), true, true)
+
+		got := n.arrange(context.Background(), tunnel,
+			directTargets(&transport.Client{}, []string{tailnet, lan}))
+
+		want := []string{lan, "the tunnel", tailnet}
+		if !slices.Equal(addresses(got), want) {
+			t.Errorf("arranged %v, want %v", addresses(got), want)
+		}
+	})
+
+	t.Run("on an established tailnet path a relayed tunnel goes first", func(t *testing.T) {
+		t.Parallel()
+
+		n, tunnel := phone(t, nil)
+		finish(tunnel, raising(tunnel), true, true)
+
+		got := n.onPathFor(pathDirect, tunnel,
+			directTargets(&transport.Client{}, []string{tailnet}))
+
+		want := []string{"the tunnel", tailnet}
+		if !slices.Equal(addresses(got), want) {
+			t.Errorf("ordered %v, want %v", addresses(got), want)
+		}
+	})
+
+	t.Run("a desktop keeps direct TCP above a relayed tunnel", func(t *testing.T) {
+		t.Parallel()
+
+		n, tunnel := arrangeNode(t, nil)
+		finish(tunnel, raising(tunnel), true, true)
+
+		got := n.onPathFor(pathDirect, tunnel,
+			directTargets(&transport.Client{}, []string{tailnet}))
+
+		want := []string{tailnet, "the tunnel"}
+		if !slices.Equal(addresses(got), want) {
+			t.Errorf("ordered %v, want %v", addresses(got), want)
+		}
+	})
+
+	t.Run("with no tunnel to raise, the tailnet is ordered like anything else", func(t *testing.T) {
+		t.Parallel()
+
+		n, tunnel := phone(t, nil)
+
+		tunnel.mu.Lock()
+		tunnel.address = ""
+		tunnel.mu.Unlock()
+
+		direct := directTargets(&transport.Client{}, []string{tailnet, lan})
+
+		got := n.rankTailnet(tunnel, direct)
+		if !slices.Equal(addresses(got), []string{tailnet, lan}) {
+			t.Errorf("ordered %v, want the order unchanged", addresses(got))
+		}
+	})
 }
 
 // A tunnel that was never reached outranks an address that refused, so the

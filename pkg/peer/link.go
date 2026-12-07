@@ -225,7 +225,7 @@ func (l *link) targets(ctx context.Context) []target {
 	direct := directTargets(l.client, l.addresses())
 
 	if path := l.currentPath(); path != pathNone {
-		return onPath(path, l.tunnel, direct)
+		return l.node.onPathFor(path, l.tunnel, direct)
 	}
 
 	return l.node.arrange(ctx, l.tunnel, direct)
