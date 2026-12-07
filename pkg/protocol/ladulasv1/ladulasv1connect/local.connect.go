@@ -158,18 +158,6 @@ const (
 	// ControlServiceRevokePeerProcedure is the fully-qualified name of the ControlService's RevokePeer
 	// RPC.
 	ControlServiceRevokePeerProcedure = "/ladulas.v1.ControlService/RevokePeer"
-	// ControlServicePublishProjectProcedure is the fully-qualified name of the ControlService's
-	// PublishProject RPC.
-	ControlServicePublishProjectProcedure = "/ladulas.v1.ControlService/PublishProject"
-	// ControlServiceListPublicationsProcedure is the fully-qualified name of the ControlService's
-	// ListPublications RPC.
-	ControlServiceListPublicationsProcedure = "/ladulas.v1.ControlService/ListPublications"
-	// ControlServiceUnpublishProjectProcedure is the fully-qualified name of the ControlService's
-	// UnpublishProject RPC.
-	ControlServiceUnpublishProjectProcedure = "/ladulas.v1.ControlService/UnpublishProject"
-	// ControlServiceSetAutoPublishProcedure is the fully-qualified name of the ControlService's
-	// SetAutoPublish RPC.
-	ControlServiceSetAutoPublishProcedure = "/ladulas.v1.ControlService/SetAutoPublish"
 	// ControlServiceWatchApprovalsProcedure is the fully-qualified name of the ControlService's
 	// WatchApprovals RPC.
 	ControlServiceWatchApprovalsProcedure = "/ladulas.v1.ControlService/WatchApprovals"
@@ -179,24 +167,6 @@ const (
 	// ControlServiceFetchRequestDiffProcedure is the fully-qualified name of the ControlService's
 	// FetchRequestDiff RPC.
 	ControlServiceFetchRequestDiffProcedure = "/ladulas.v1.ControlService/FetchRequestDiff"
-	// ControlServiceListPeerProjectsProcedure is the fully-qualified name of the ControlService's
-	// ListPeerProjects RPC.
-	ControlServiceListPeerProjectsProcedure = "/ladulas.v1.ControlService/ListPeerProjects"
-	// ControlServiceOpenPeerProjectProcedure is the fully-qualified name of the ControlService's
-	// OpenPeerProject RPC.
-	ControlServiceOpenPeerProjectProcedure = "/ladulas.v1.ControlService/OpenPeerProject"
-	// ControlServiceListPeerDirectoryProcedure is the fully-qualified name of the ControlService's
-	// ListPeerDirectory RPC.
-	ControlServiceListPeerDirectoryProcedure = "/ladulas.v1.ControlService/ListPeerDirectory"
-	// ControlServiceSearchPeerProjectProcedure is the fully-qualified name of the ControlService's
-	// SearchPeerProject RPC.
-	ControlServiceSearchPeerProjectProcedure = "/ladulas.v1.ControlService/SearchPeerProject"
-	// ControlServiceReadPeerPageProcedure is the fully-qualified name of the ControlService's
-	// ReadPeerPage RPC.
-	ControlServiceReadPeerPageProcedure = "/ladulas.v1.ControlService/ReadPeerPage"
-	// ControlServicePeerDocumentVersionsProcedure is the fully-qualified name of the ControlService's
-	// PeerDocumentVersions RPC.
-	ControlServicePeerDocumentVersionsProcedure = "/ladulas.v1.ControlService/PeerDocumentVersions"
 	// ControlServiceReloadProcedure is the fully-qualified name of the ControlService's Reload RPC.
 	ControlServiceReloadProcedure = "/ladulas.v1.ControlService/Reload"
 	// ControlServiceSettingsProcedure is the fully-qualified name of the ControlService's Settings RPC.
@@ -504,20 +474,6 @@ type ControlServiceClient interface {
 	RenamePeer(context.Context, *connect.Request[ladulasv1.RenamePeerRequest]) (*connect.Response[ladulasv1.RenamePeerResponse], error)
 	// RevokePeer forgets a peer and drops any connection it is holding.
 	RevokePeer(context.Context, *connect.Request[ladulasv1.RevokePeerRequest]) (*connect.Response[ladulasv1.RevokePeerResponse], error)
-	// PublishProject marks a project as published to the peers that approve for
-	// this instance (§6). It sends nothing (decision Q).
-	PublishProject(context.Context, *connect.Request[ladulasv1.PublishProjectRequest]) (*connect.Response[ladulasv1.PublishProjectResponse], error)
-	// ListPublications reports both halves of publishing: what this instance
-	// publishes, and what it has read of what others publish.
-	ListPublications(context.Context, *connect.Request[ladulasv1.ListPublicationsRequest]) (*connect.Response[ladulasv1.ListPublicationsResponse], error)
-	// UnpublishProject stops publishing one of ours, or forgets what has been
-	// read of somebody else's.
-	UnpublishProject(context.Context, *connect.Request[ladulasv1.UnpublishProjectRequest]) (*connect.Response[ladulasv1.UnpublishProjectResponse], error)
-	// SetAutoPublish turns the default of decision Q on or off: publish,
-	// automatically, any project this instance sends an approval request for. It
-	// is a setting rather than the only behaviour, because a machine that signs
-	// in repositories it would rather not name should be able to say so.
-	SetAutoPublish(context.Context, *connect.Request[ladulasv1.SetAutoPublishRequest]) (*connect.Response[ladulasv1.SetAutoPublishResponse], error)
 	// WatchApprovals attaches a front end that answers prompts, and streams it
 	// everything a human at this machine is supposed to see (decision Z).
 	//
@@ -557,29 +513,6 @@ type ControlServiceClient interface {
 	// daemon's and the request is the daemon's; the front end knows only the
 	// identifier it was handed.
 	FetchRequestDiff(context.Context, *connect.Request[ladulasv1.FetchRequestDiffRequest]) (*connect.Response[ladulasv1.FetchRequestDiffResponse], error)
-	// The doc browser, for a front end that is not in the daemon's process
-	// (§6, decision Q). What a peer publishes is read through the peer channel
-	// and kept in a cache sealed with the store key, so both halves of an answer
-	// are the daemon's to give.
-	//
-	// The five calls are the five a browser makes: what is published, one
-	// project's identity, a directory, a search, and a page. Every one of them
-	// reports whether the answer came from the publishing machine or from what
-	// has been read of it before, because under decision Q those are different
-	// answers and a browser that blurred them would claim to know things it does
-	// not.
-	ListPeerProjects(context.Context, *connect.Request[ladulasv1.ListPeerProjectsRequest]) (*connect.Response[ladulasv1.ListPeerProjectsResponse], error)
-	OpenPeerProject(context.Context, *connect.Request[ladulasv1.OpenPeerProjectRequest]) (*connect.Response[ladulasv1.OpenPeerProjectResponse], error)
-	ListPeerDirectory(context.Context, *connect.Request[ladulasv1.ListPeerDirectoryRequest]) (*connect.Response[ladulasv1.ListPeerDirectoryResponse], error)
-	SearchPeerProject(context.Context, *connect.Request[ladulasv1.SearchPeerProjectRequest]) (*connect.Response[ladulasv1.SearchPeerProjectResponse], error)
-	ReadPeerPage(context.Context, *connect.Request[ladulasv1.ReadPeerPageRequest]) (*connect.Response[ladulasv1.ReadPeerPageResponse], error)
-	// PeerDocumentVersions is what one document has been: the publisher's
-	// working-tree states since its last commit, then the commits that touched
-	// it (decision AP).
-	//
-	// It goes through the daemon like every other browsing call, because the
-	// answer is the publisher's and reaching a publisher needs the identity key.
-	PeerDocumentVersions(context.Context, *connect.Request[ladulasv1.PeerDocumentVersionsRequest]) (*connect.Response[ladulasv1.PeerDocumentVersionsResponse], error)
 	// Reload re-reads the store and the policy from disk, which is the same thing
 	// SIGHUP does to the daemon. It is here because the front end offers it in a
 	// menu and a menu item may not depend on being able to signal a process.
@@ -857,30 +790,6 @@ func NewControlServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(controlServiceMethods.ByName("RevokePeer")),
 			connect.WithClientOptions(opts...),
 		),
-		publishProject: connect.NewClient[ladulasv1.PublishProjectRequest, ladulasv1.PublishProjectResponse](
-			httpClient,
-			baseURL+ControlServicePublishProjectProcedure,
-			connect.WithSchema(controlServiceMethods.ByName("PublishProject")),
-			connect.WithClientOptions(opts...),
-		),
-		listPublications: connect.NewClient[ladulasv1.ListPublicationsRequest, ladulasv1.ListPublicationsResponse](
-			httpClient,
-			baseURL+ControlServiceListPublicationsProcedure,
-			connect.WithSchema(controlServiceMethods.ByName("ListPublications")),
-			connect.WithClientOptions(opts...),
-		),
-		unpublishProject: connect.NewClient[ladulasv1.UnpublishProjectRequest, ladulasv1.UnpublishProjectResponse](
-			httpClient,
-			baseURL+ControlServiceUnpublishProjectProcedure,
-			connect.WithSchema(controlServiceMethods.ByName("UnpublishProject")),
-			connect.WithClientOptions(opts...),
-		),
-		setAutoPublish: connect.NewClient[ladulasv1.SetAutoPublishRequest, ladulasv1.SetAutoPublishResponse](
-			httpClient,
-			baseURL+ControlServiceSetAutoPublishProcedure,
-			connect.WithSchema(controlServiceMethods.ByName("SetAutoPublish")),
-			connect.WithClientOptions(opts...),
-		),
 		watchApprovals: connect.NewClient[ladulasv1.WatchApprovalsRequest, ladulasv1.ApprovalPrompt](
 			httpClient,
 			baseURL+ControlServiceWatchApprovalsProcedure,
@@ -897,42 +806,6 @@ func NewControlServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			httpClient,
 			baseURL+ControlServiceFetchRequestDiffProcedure,
 			connect.WithSchema(controlServiceMethods.ByName("FetchRequestDiff")),
-			connect.WithClientOptions(opts...),
-		),
-		listPeerProjects: connect.NewClient[ladulasv1.ListPeerProjectsRequest, ladulasv1.ListPeerProjectsResponse](
-			httpClient,
-			baseURL+ControlServiceListPeerProjectsProcedure,
-			connect.WithSchema(controlServiceMethods.ByName("ListPeerProjects")),
-			connect.WithClientOptions(opts...),
-		),
-		openPeerProject: connect.NewClient[ladulasv1.OpenPeerProjectRequest, ladulasv1.OpenPeerProjectResponse](
-			httpClient,
-			baseURL+ControlServiceOpenPeerProjectProcedure,
-			connect.WithSchema(controlServiceMethods.ByName("OpenPeerProject")),
-			connect.WithClientOptions(opts...),
-		),
-		listPeerDirectory: connect.NewClient[ladulasv1.ListPeerDirectoryRequest, ladulasv1.ListPeerDirectoryResponse](
-			httpClient,
-			baseURL+ControlServiceListPeerDirectoryProcedure,
-			connect.WithSchema(controlServiceMethods.ByName("ListPeerDirectory")),
-			connect.WithClientOptions(opts...),
-		),
-		searchPeerProject: connect.NewClient[ladulasv1.SearchPeerProjectRequest, ladulasv1.SearchPeerProjectResponse](
-			httpClient,
-			baseURL+ControlServiceSearchPeerProjectProcedure,
-			connect.WithSchema(controlServiceMethods.ByName("SearchPeerProject")),
-			connect.WithClientOptions(opts...),
-		),
-		readPeerPage: connect.NewClient[ladulasv1.ReadPeerPageRequest, ladulasv1.ReadPeerPageResponse](
-			httpClient,
-			baseURL+ControlServiceReadPeerPageProcedure,
-			connect.WithSchema(controlServiceMethods.ByName("ReadPeerPage")),
-			connect.WithClientOptions(opts...),
-		),
-		peerDocumentVersions: connect.NewClient[ladulasv1.PeerDocumentVersionsRequest, ladulasv1.PeerDocumentVersionsResponse](
-			httpClient,
-			baseURL+ControlServicePeerDocumentVersionsProcedure,
-			connect.WithSchema(controlServiceMethods.ByName("PeerDocumentVersions")),
 			connect.WithClientOptions(opts...),
 		),
 		reload: connect.NewClient[ladulasv1.ReloadRequest, ladulasv1.ReloadResponse](
@@ -998,19 +871,9 @@ type controlServiceClient struct {
 	setPeerDirections    *connect.Client[ladulasv1.SetPeerDirectionsRequest, ladulasv1.SetPeerDirectionsResponse]
 	renamePeer           *connect.Client[ladulasv1.RenamePeerRequest, ladulasv1.RenamePeerResponse]
 	revokePeer           *connect.Client[ladulasv1.RevokePeerRequest, ladulasv1.RevokePeerResponse]
-	publishProject       *connect.Client[ladulasv1.PublishProjectRequest, ladulasv1.PublishProjectResponse]
-	listPublications     *connect.Client[ladulasv1.ListPublicationsRequest, ladulasv1.ListPublicationsResponse]
-	unpublishProject     *connect.Client[ladulasv1.UnpublishProjectRequest, ladulasv1.UnpublishProjectResponse]
-	setAutoPublish       *connect.Client[ladulasv1.SetAutoPublishRequest, ladulasv1.SetAutoPublishResponse]
 	watchApprovals       *connect.Client[ladulasv1.WatchApprovalsRequest, ladulasv1.ApprovalPrompt]
 	answerApproval       *connect.Client[ladulasv1.AnswerApprovalRequest, ladulasv1.AnswerApprovalResponse]
 	fetchRequestDiff     *connect.Client[ladulasv1.FetchRequestDiffRequest, ladulasv1.FetchRequestDiffResponse]
-	listPeerProjects     *connect.Client[ladulasv1.ListPeerProjectsRequest, ladulasv1.ListPeerProjectsResponse]
-	openPeerProject      *connect.Client[ladulasv1.OpenPeerProjectRequest, ladulasv1.OpenPeerProjectResponse]
-	listPeerDirectory    *connect.Client[ladulasv1.ListPeerDirectoryRequest, ladulasv1.ListPeerDirectoryResponse]
-	searchPeerProject    *connect.Client[ladulasv1.SearchPeerProjectRequest, ladulasv1.SearchPeerProjectResponse]
-	readPeerPage         *connect.Client[ladulasv1.ReadPeerPageRequest, ladulasv1.ReadPeerPageResponse]
-	peerDocumentVersions *connect.Client[ladulasv1.PeerDocumentVersionsRequest, ladulasv1.PeerDocumentVersionsResponse]
 	reload               *connect.Client[ladulasv1.ReloadRequest, ladulasv1.ReloadResponse]
 	settings             *connect.Client[ladulasv1.SettingsRequest, ladulasv1.SettingsResponse]
 	setSignTimeout       *connect.Client[ladulasv1.SetSignTimeoutRequest, ladulasv1.SettingsResponse]
@@ -1216,26 +1079,6 @@ func (c *controlServiceClient) RevokePeer(ctx context.Context, req *connect.Requ
 	return c.revokePeer.CallUnary(ctx, req)
 }
 
-// PublishProject calls ladulas.v1.ControlService.PublishProject.
-func (c *controlServiceClient) PublishProject(ctx context.Context, req *connect.Request[ladulasv1.PublishProjectRequest]) (*connect.Response[ladulasv1.PublishProjectResponse], error) {
-	return c.publishProject.CallUnary(ctx, req)
-}
-
-// ListPublications calls ladulas.v1.ControlService.ListPublications.
-func (c *controlServiceClient) ListPublications(ctx context.Context, req *connect.Request[ladulasv1.ListPublicationsRequest]) (*connect.Response[ladulasv1.ListPublicationsResponse], error) {
-	return c.listPublications.CallUnary(ctx, req)
-}
-
-// UnpublishProject calls ladulas.v1.ControlService.UnpublishProject.
-func (c *controlServiceClient) UnpublishProject(ctx context.Context, req *connect.Request[ladulasv1.UnpublishProjectRequest]) (*connect.Response[ladulasv1.UnpublishProjectResponse], error) {
-	return c.unpublishProject.CallUnary(ctx, req)
-}
-
-// SetAutoPublish calls ladulas.v1.ControlService.SetAutoPublish.
-func (c *controlServiceClient) SetAutoPublish(ctx context.Context, req *connect.Request[ladulasv1.SetAutoPublishRequest]) (*connect.Response[ladulasv1.SetAutoPublishResponse], error) {
-	return c.setAutoPublish.CallUnary(ctx, req)
-}
-
 // WatchApprovals calls ladulas.v1.ControlService.WatchApprovals.
 func (c *controlServiceClient) WatchApprovals(ctx context.Context, req *connect.Request[ladulasv1.WatchApprovalsRequest]) (*connect.ServerStreamForClient[ladulasv1.ApprovalPrompt], error) {
 	return c.watchApprovals.CallServerStream(ctx, req)
@@ -1249,36 +1092,6 @@ func (c *controlServiceClient) AnswerApproval(ctx context.Context, req *connect.
 // FetchRequestDiff calls ladulas.v1.ControlService.FetchRequestDiff.
 func (c *controlServiceClient) FetchRequestDiff(ctx context.Context, req *connect.Request[ladulasv1.FetchRequestDiffRequest]) (*connect.Response[ladulasv1.FetchRequestDiffResponse], error) {
 	return c.fetchRequestDiff.CallUnary(ctx, req)
-}
-
-// ListPeerProjects calls ladulas.v1.ControlService.ListPeerProjects.
-func (c *controlServiceClient) ListPeerProjects(ctx context.Context, req *connect.Request[ladulasv1.ListPeerProjectsRequest]) (*connect.Response[ladulasv1.ListPeerProjectsResponse], error) {
-	return c.listPeerProjects.CallUnary(ctx, req)
-}
-
-// OpenPeerProject calls ladulas.v1.ControlService.OpenPeerProject.
-func (c *controlServiceClient) OpenPeerProject(ctx context.Context, req *connect.Request[ladulasv1.OpenPeerProjectRequest]) (*connect.Response[ladulasv1.OpenPeerProjectResponse], error) {
-	return c.openPeerProject.CallUnary(ctx, req)
-}
-
-// ListPeerDirectory calls ladulas.v1.ControlService.ListPeerDirectory.
-func (c *controlServiceClient) ListPeerDirectory(ctx context.Context, req *connect.Request[ladulasv1.ListPeerDirectoryRequest]) (*connect.Response[ladulasv1.ListPeerDirectoryResponse], error) {
-	return c.listPeerDirectory.CallUnary(ctx, req)
-}
-
-// SearchPeerProject calls ladulas.v1.ControlService.SearchPeerProject.
-func (c *controlServiceClient) SearchPeerProject(ctx context.Context, req *connect.Request[ladulasv1.SearchPeerProjectRequest]) (*connect.Response[ladulasv1.SearchPeerProjectResponse], error) {
-	return c.searchPeerProject.CallUnary(ctx, req)
-}
-
-// ReadPeerPage calls ladulas.v1.ControlService.ReadPeerPage.
-func (c *controlServiceClient) ReadPeerPage(ctx context.Context, req *connect.Request[ladulasv1.ReadPeerPageRequest]) (*connect.Response[ladulasv1.ReadPeerPageResponse], error) {
-	return c.readPeerPage.CallUnary(ctx, req)
-}
-
-// PeerDocumentVersions calls ladulas.v1.ControlService.PeerDocumentVersions.
-func (c *controlServiceClient) PeerDocumentVersions(ctx context.Context, req *connect.Request[ladulasv1.PeerDocumentVersionsRequest]) (*connect.Response[ladulasv1.PeerDocumentVersionsResponse], error) {
-	return c.peerDocumentVersions.CallUnary(ctx, req)
 }
 
 // Reload calls ladulas.v1.ControlService.Reload.
@@ -1508,20 +1321,6 @@ type ControlServiceHandler interface {
 	RenamePeer(context.Context, *connect.Request[ladulasv1.RenamePeerRequest]) (*connect.Response[ladulasv1.RenamePeerResponse], error)
 	// RevokePeer forgets a peer and drops any connection it is holding.
 	RevokePeer(context.Context, *connect.Request[ladulasv1.RevokePeerRequest]) (*connect.Response[ladulasv1.RevokePeerResponse], error)
-	// PublishProject marks a project as published to the peers that approve for
-	// this instance (§6). It sends nothing (decision Q).
-	PublishProject(context.Context, *connect.Request[ladulasv1.PublishProjectRequest]) (*connect.Response[ladulasv1.PublishProjectResponse], error)
-	// ListPublications reports both halves of publishing: what this instance
-	// publishes, and what it has read of what others publish.
-	ListPublications(context.Context, *connect.Request[ladulasv1.ListPublicationsRequest]) (*connect.Response[ladulasv1.ListPublicationsResponse], error)
-	// UnpublishProject stops publishing one of ours, or forgets what has been
-	// read of somebody else's.
-	UnpublishProject(context.Context, *connect.Request[ladulasv1.UnpublishProjectRequest]) (*connect.Response[ladulasv1.UnpublishProjectResponse], error)
-	// SetAutoPublish turns the default of decision Q on or off: publish,
-	// automatically, any project this instance sends an approval request for. It
-	// is a setting rather than the only behaviour, because a machine that signs
-	// in repositories it would rather not name should be able to say so.
-	SetAutoPublish(context.Context, *connect.Request[ladulasv1.SetAutoPublishRequest]) (*connect.Response[ladulasv1.SetAutoPublishResponse], error)
 	// WatchApprovals attaches a front end that answers prompts, and streams it
 	// everything a human at this machine is supposed to see (decision Z).
 	//
@@ -1561,29 +1360,6 @@ type ControlServiceHandler interface {
 	// daemon's and the request is the daemon's; the front end knows only the
 	// identifier it was handed.
 	FetchRequestDiff(context.Context, *connect.Request[ladulasv1.FetchRequestDiffRequest]) (*connect.Response[ladulasv1.FetchRequestDiffResponse], error)
-	// The doc browser, for a front end that is not in the daemon's process
-	// (§6, decision Q). What a peer publishes is read through the peer channel
-	// and kept in a cache sealed with the store key, so both halves of an answer
-	// are the daemon's to give.
-	//
-	// The five calls are the five a browser makes: what is published, one
-	// project's identity, a directory, a search, and a page. Every one of them
-	// reports whether the answer came from the publishing machine or from what
-	// has been read of it before, because under decision Q those are different
-	// answers and a browser that blurred them would claim to know things it does
-	// not.
-	ListPeerProjects(context.Context, *connect.Request[ladulasv1.ListPeerProjectsRequest]) (*connect.Response[ladulasv1.ListPeerProjectsResponse], error)
-	OpenPeerProject(context.Context, *connect.Request[ladulasv1.OpenPeerProjectRequest]) (*connect.Response[ladulasv1.OpenPeerProjectResponse], error)
-	ListPeerDirectory(context.Context, *connect.Request[ladulasv1.ListPeerDirectoryRequest]) (*connect.Response[ladulasv1.ListPeerDirectoryResponse], error)
-	SearchPeerProject(context.Context, *connect.Request[ladulasv1.SearchPeerProjectRequest]) (*connect.Response[ladulasv1.SearchPeerProjectResponse], error)
-	ReadPeerPage(context.Context, *connect.Request[ladulasv1.ReadPeerPageRequest]) (*connect.Response[ladulasv1.ReadPeerPageResponse], error)
-	// PeerDocumentVersions is what one document has been: the publisher's
-	// working-tree states since its last commit, then the commits that touched
-	// it (decision AP).
-	//
-	// It goes through the daemon like every other browsing call, because the
-	// answer is the publisher's and reaching a publisher needs the identity key.
-	PeerDocumentVersions(context.Context, *connect.Request[ladulasv1.PeerDocumentVersionsRequest]) (*connect.Response[ladulasv1.PeerDocumentVersionsResponse], error)
 	// Reload re-reads the store and the policy from disk, which is the same thing
 	// SIGHUP does to the daemon. It is here because the front end offers it in a
 	// menu and a menu item may not depend on being able to signal a process.
@@ -1857,30 +1633,6 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 		connect.WithSchema(controlServiceMethods.ByName("RevokePeer")),
 		connect.WithHandlerOptions(opts...),
 	)
-	controlServicePublishProjectHandler := connect.NewUnaryHandler(
-		ControlServicePublishProjectProcedure,
-		svc.PublishProject,
-		connect.WithSchema(controlServiceMethods.ByName("PublishProject")),
-		connect.WithHandlerOptions(opts...),
-	)
-	controlServiceListPublicationsHandler := connect.NewUnaryHandler(
-		ControlServiceListPublicationsProcedure,
-		svc.ListPublications,
-		connect.WithSchema(controlServiceMethods.ByName("ListPublications")),
-		connect.WithHandlerOptions(opts...),
-	)
-	controlServiceUnpublishProjectHandler := connect.NewUnaryHandler(
-		ControlServiceUnpublishProjectProcedure,
-		svc.UnpublishProject,
-		connect.WithSchema(controlServiceMethods.ByName("UnpublishProject")),
-		connect.WithHandlerOptions(opts...),
-	)
-	controlServiceSetAutoPublishHandler := connect.NewUnaryHandler(
-		ControlServiceSetAutoPublishProcedure,
-		svc.SetAutoPublish,
-		connect.WithSchema(controlServiceMethods.ByName("SetAutoPublish")),
-		connect.WithHandlerOptions(opts...),
-	)
 	controlServiceWatchApprovalsHandler := connect.NewServerStreamHandler(
 		ControlServiceWatchApprovalsProcedure,
 		svc.WatchApprovals,
@@ -1897,42 +1649,6 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 		ControlServiceFetchRequestDiffProcedure,
 		svc.FetchRequestDiff,
 		connect.WithSchema(controlServiceMethods.ByName("FetchRequestDiff")),
-		connect.WithHandlerOptions(opts...),
-	)
-	controlServiceListPeerProjectsHandler := connect.NewUnaryHandler(
-		ControlServiceListPeerProjectsProcedure,
-		svc.ListPeerProjects,
-		connect.WithSchema(controlServiceMethods.ByName("ListPeerProjects")),
-		connect.WithHandlerOptions(opts...),
-	)
-	controlServiceOpenPeerProjectHandler := connect.NewUnaryHandler(
-		ControlServiceOpenPeerProjectProcedure,
-		svc.OpenPeerProject,
-		connect.WithSchema(controlServiceMethods.ByName("OpenPeerProject")),
-		connect.WithHandlerOptions(opts...),
-	)
-	controlServiceListPeerDirectoryHandler := connect.NewUnaryHandler(
-		ControlServiceListPeerDirectoryProcedure,
-		svc.ListPeerDirectory,
-		connect.WithSchema(controlServiceMethods.ByName("ListPeerDirectory")),
-		connect.WithHandlerOptions(opts...),
-	)
-	controlServiceSearchPeerProjectHandler := connect.NewUnaryHandler(
-		ControlServiceSearchPeerProjectProcedure,
-		svc.SearchPeerProject,
-		connect.WithSchema(controlServiceMethods.ByName("SearchPeerProject")),
-		connect.WithHandlerOptions(opts...),
-	)
-	controlServiceReadPeerPageHandler := connect.NewUnaryHandler(
-		ControlServiceReadPeerPageProcedure,
-		svc.ReadPeerPage,
-		connect.WithSchema(controlServiceMethods.ByName("ReadPeerPage")),
-		connect.WithHandlerOptions(opts...),
-	)
-	controlServicePeerDocumentVersionsHandler := connect.NewUnaryHandler(
-		ControlServicePeerDocumentVersionsProcedure,
-		svc.PeerDocumentVersions,
-		connect.WithSchema(controlServiceMethods.ByName("PeerDocumentVersions")),
 		connect.WithHandlerOptions(opts...),
 	)
 	controlServiceReloadHandler := connect.NewUnaryHandler(
@@ -2035,32 +1751,12 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 			controlServiceRenamePeerHandler.ServeHTTP(w, r)
 		case ControlServiceRevokePeerProcedure:
 			controlServiceRevokePeerHandler.ServeHTTP(w, r)
-		case ControlServicePublishProjectProcedure:
-			controlServicePublishProjectHandler.ServeHTTP(w, r)
-		case ControlServiceListPublicationsProcedure:
-			controlServiceListPublicationsHandler.ServeHTTP(w, r)
-		case ControlServiceUnpublishProjectProcedure:
-			controlServiceUnpublishProjectHandler.ServeHTTP(w, r)
-		case ControlServiceSetAutoPublishProcedure:
-			controlServiceSetAutoPublishHandler.ServeHTTP(w, r)
 		case ControlServiceWatchApprovalsProcedure:
 			controlServiceWatchApprovalsHandler.ServeHTTP(w, r)
 		case ControlServiceAnswerApprovalProcedure:
 			controlServiceAnswerApprovalHandler.ServeHTTP(w, r)
 		case ControlServiceFetchRequestDiffProcedure:
 			controlServiceFetchRequestDiffHandler.ServeHTTP(w, r)
-		case ControlServiceListPeerProjectsProcedure:
-			controlServiceListPeerProjectsHandler.ServeHTTP(w, r)
-		case ControlServiceOpenPeerProjectProcedure:
-			controlServiceOpenPeerProjectHandler.ServeHTTP(w, r)
-		case ControlServiceListPeerDirectoryProcedure:
-			controlServiceListPeerDirectoryHandler.ServeHTTP(w, r)
-		case ControlServiceSearchPeerProjectProcedure:
-			controlServiceSearchPeerProjectHandler.ServeHTTP(w, r)
-		case ControlServiceReadPeerPageProcedure:
-			controlServiceReadPeerPageHandler.ServeHTTP(w, r)
-		case ControlServicePeerDocumentVersionsProcedure:
-			controlServicePeerDocumentVersionsHandler.ServeHTTP(w, r)
 		case ControlServiceReloadProcedure:
 			controlServiceReloadHandler.ServeHTTP(w, r)
 		case ControlServiceSettingsProcedure:
@@ -2236,22 +1932,6 @@ func (UnimplementedControlServiceHandler) RevokePeer(context.Context, *connect.R
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.RevokePeer is not implemented"))
 }
 
-func (UnimplementedControlServiceHandler) PublishProject(context.Context, *connect.Request[ladulasv1.PublishProjectRequest]) (*connect.Response[ladulasv1.PublishProjectResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.PublishProject is not implemented"))
-}
-
-func (UnimplementedControlServiceHandler) ListPublications(context.Context, *connect.Request[ladulasv1.ListPublicationsRequest]) (*connect.Response[ladulasv1.ListPublicationsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.ListPublications is not implemented"))
-}
-
-func (UnimplementedControlServiceHandler) UnpublishProject(context.Context, *connect.Request[ladulasv1.UnpublishProjectRequest]) (*connect.Response[ladulasv1.UnpublishProjectResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.UnpublishProject is not implemented"))
-}
-
-func (UnimplementedControlServiceHandler) SetAutoPublish(context.Context, *connect.Request[ladulasv1.SetAutoPublishRequest]) (*connect.Response[ladulasv1.SetAutoPublishResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.SetAutoPublish is not implemented"))
-}
-
 func (UnimplementedControlServiceHandler) WatchApprovals(context.Context, *connect.Request[ladulasv1.WatchApprovalsRequest], *connect.ServerStream[ladulasv1.ApprovalPrompt]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.WatchApprovals is not implemented"))
 }
@@ -2262,30 +1942,6 @@ func (UnimplementedControlServiceHandler) AnswerApproval(context.Context, *conne
 
 func (UnimplementedControlServiceHandler) FetchRequestDiff(context.Context, *connect.Request[ladulasv1.FetchRequestDiffRequest]) (*connect.Response[ladulasv1.FetchRequestDiffResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.FetchRequestDiff is not implemented"))
-}
-
-func (UnimplementedControlServiceHandler) ListPeerProjects(context.Context, *connect.Request[ladulasv1.ListPeerProjectsRequest]) (*connect.Response[ladulasv1.ListPeerProjectsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.ListPeerProjects is not implemented"))
-}
-
-func (UnimplementedControlServiceHandler) OpenPeerProject(context.Context, *connect.Request[ladulasv1.OpenPeerProjectRequest]) (*connect.Response[ladulasv1.OpenPeerProjectResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.OpenPeerProject is not implemented"))
-}
-
-func (UnimplementedControlServiceHandler) ListPeerDirectory(context.Context, *connect.Request[ladulasv1.ListPeerDirectoryRequest]) (*connect.Response[ladulasv1.ListPeerDirectoryResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.ListPeerDirectory is not implemented"))
-}
-
-func (UnimplementedControlServiceHandler) SearchPeerProject(context.Context, *connect.Request[ladulasv1.SearchPeerProjectRequest]) (*connect.Response[ladulasv1.SearchPeerProjectResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.SearchPeerProject is not implemented"))
-}
-
-func (UnimplementedControlServiceHandler) ReadPeerPage(context.Context, *connect.Request[ladulasv1.ReadPeerPageRequest]) (*connect.Response[ladulasv1.ReadPeerPageResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.ReadPeerPage is not implemented"))
-}
-
-func (UnimplementedControlServiceHandler) PeerDocumentVersions(context.Context, *connect.Request[ladulasv1.PeerDocumentVersionsRequest]) (*connect.Response[ladulasv1.PeerDocumentVersionsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.PeerDocumentVersions is not implemented"))
 }
 
 func (UnimplementedControlServiceHandler) Reload(context.Context, *connect.Request[ladulasv1.ReloadRequest]) (*connect.Response[ladulasv1.ReloadResponse], error) {

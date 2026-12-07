@@ -3,8 +3,6 @@ package gitctx
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/base32"
 	"errors"
 	"fmt"
 	"os/exec"
@@ -34,58 +32,6 @@ type Options struct {
 	Env []string
 }
 
-// projectIDEncoding keeps a derived project identifier short and safe to put in
-// a file name and a URL.
-var projectIDEncoding = base32.StdEncoding.WithPadding(base32.NoPadding)
-
-// ProjectID is the identifier a project answers to, derived rather than
-// assigned (§6).
-//
-// It lives here because both the thing that publishes a project and the thing
-// that signs a commit in one have to arrive at the same string, and what they
-// have in common is a repository. The origin URL comes first because it is what
-// survives the directory being moved; a project with no remote is identified by
-// its path alone, and is therefore a different project on every machine, which
-// is the honest answer.
-func ProjectID(originURL, path string) string {
-	sum := sha256.Sum256([]byte(
-		"ladulas-project-v1\x00" + originURL + "\x00" + path))
-
-	return strings.ToLower(projectIDEncoding.EncodeToString(sum[:10]))
-}
-
-// Repository is where a working directory says it lives: the same
-// requester-asserted facts a signing request carries, wanted on their own by
-// project publishing (§6).
-type Repository struct {
-	// Path is the repository's top level, which is the project rather than
-	// whichever directory the command was run in.
-	Path      string
-	OriginURL string
-	Branch    string
-	// Head is the commit HEAD points at, and is what a publication records so
-	// that a later signing request can be labelled stale against it.
-	Head string
-}
-
-// InspectRepository asks git where it is. Everything it cannot answer comes
-// back empty: a directory that is not a repository is still a project somebody
-// may want to publish, it simply has no commit to be measured against.
-func InspectRepository(ctx context.Context, opts Options) Repository {
-	runner := &gitRunner{
-		exe: gitExecutable(opts.Git),
-		dir: opts.Dir,
-		env: opts.Env,
-	}
-
-	return Repository{
-		Path:      runner.line(ctx, "rev-parse", "--show-toplevel"),
-		OriginURL: runner.line(ctx, "config", "--get", "remote.origin.url"),
-		Branch:    runner.branch(ctx),
-		Head:      runner.line(ctx, "rev-parse", "HEAD"),
-	}
-}
-
 // Collect gathers the context that goes with a signing request.
 //
 // Everything it returns except the raw object is requester-asserted: it is what
@@ -109,13 +55,6 @@ func Collect(ctx context.Context, payload []byte, opts Options) *ladulasv1.GitCo
 	git.RepositoryPath = runner.line(ctx, "rev-parse", "--show-toplevel")
 	git.OriginUrl = runner.line(ctx, "config", "--get", "remote.origin.url")
 	git.Branch = runner.branch(ctx)
-
-	// The project identifier is derived from the same two facts on both sides,
-	// so naming it here costs nothing and lets an approver find the
-	// documentation this change belongs to (§6).
-	if git.GetRepositoryPath() != "" {
-		git.ProjectId = ProjectID(git.GetOriginUrl(), git.GetRepositoryPath())
-	}
 
 	object, err := ParseObject(payload)
 	if err != nil {

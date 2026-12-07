@@ -39,7 +39,7 @@ func (s *peerService) AnnounceKeys(
 	ctx context.Context,
 	req *connect.Request[ladulasv1.AnnounceKeysRequest],
 ) (*connect.Response[ladulasv1.AnnounceKeysResponse], error) {
-	peer, record, err := s.node.publisherFor(ctx)
+	peer, record, err := s.node.approverFor(ctx)
 	if err != nil {
 		return nil, err
 	}

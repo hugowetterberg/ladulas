@@ -26,9 +26,6 @@ import { bridge } from "./bridge.js";
 import * as ui from "./ui.js";
 import * as screens from "./screens.js";
 import { renderPrompt } from "./prompt.js";
-import {
-  renderProject, renderProjectList, documentsRoute,
-} from "./projects.js";
 import { renderUnlock, lockControls } from "./lock.js";
 import { addMachine } from "./pairing.js";
 
@@ -38,8 +35,8 @@ import { addMachine } from "./pairing.js";
 const REFRESH_MS = 4000;
 
 // The screens the poll may redraw under the reader. The rest own data they went
-// and fetched — a document read from another machine, a request card, one
-// decision out of the log — and redrawing those would throw away what somebody is
+// and fetched — a machine's page, a request card, one decision out of the log —
+// and redrawing those would throw away what somebody is
 // looking at to show them the same thing again.
 //
 // Keys is among them again. It was taken out when the "make a new key" form was
@@ -263,8 +260,7 @@ class Shell {
       // count was on the sidebar there was nothing anywhere to say one had
       // arrived (decision S).
       this.navItem("keys", "Keys", "key", (instance.offers || []).length),
-      this.navItem("activity", "Activity", "clock"),
-      this.navItem("documents", "Documents", "book"));
+      this.navItem("activity", "Activity", "clock"));
 
     const machines = el("div", "nav");
     const peers = instance.peers || [];
@@ -377,7 +373,7 @@ class Shell {
     }
 
     const body = append(
-      el("div", screen.wide ? "pane-body wide" : "pane-body"), ...screen.body);
+      el("div", "pane-body"), ...screen.body);
 
     if (this.error) {
       body.prepend(ui.warning(this.error, true));
@@ -415,8 +411,6 @@ class Shell {
         return peerScreen(state, this.route.id, go);
       case "pair":
         return pairScreen(state);
-      case "documents":
-        return documentsScreen(this.route, this.instance);
       case "settings":
         return screens.settings(state);
       case "request":
@@ -502,112 +496,13 @@ async function requestScreen(state, id, go) {
   };
 }
 
-// documentsScreen is the doc browser, in the pane rather than in a window of its
-// own (§6, decision Q).
-//
-// **Where it is lives in the fragment**, like every other screen's does, and
-// that is what makes leaving it free.
-//
-// It used to live in the query string, on the reasoning that a project is named
-// the way the browser's own links name it. What that cost was the one thing
-// nobody would have chosen: a query string cannot be left without loading the
-// page, so going from a document to Home or Keys tore the whole application
-// down and built it again — half a second of "Asking the daemon…" for a move
-// that is instant from anywhere else. A fragment carries the same three fields
-// and changes in place.
-//
-// A query string still works, because it is the host's: /?peer=…&project=… is
-// how iOS pushes a screen and how an external link names one, and both of those
-// are a load whatever this does.
-//
-// The browser is still not a screen the poll may redraw — a repaint while
-// somebody is reading would put them back at the front page.
-async function documentsScreen(route, instance) {
-  const params = documentParams(route);
-  const peer = params.get("peer");
-  const projectID = params.get("project");
-  const from = params.get("from");
-
-  if (peer && projectID) {
-    const reader = await renderProject(
-      peer, projectID, params.get("file"), params.get("frag"), from);
-
-    return {
-      title: "Documentation",
-      wide: true,
-      back: readerBack(from, peer, instance),
-      // The (i) is the reader's, not the shell's: it reports the document on
-      // screen, and only the reader knows which that is.
-      actions: reader.actions,
-      body: [reader.node],
-    };
-  }
-
-  return {
-    title: "Documentation",
-    body: [renderProjectList(await bridge.projects(peer), peer)],
-  };
-}
-
-// readerBack is where leaving a document goes, and the way in is what decides.
-//
-// A document is reached from two places — the Documents section, and the page
-// of the machine that publishes it — and "back" has to mean the one this
-// reader actually used. A single fixed destination is wrong half the time, and
-// wrong in the way that is hardest to recover from: it puts somebody on a
-// screen they were never on and calls it going back.
-//
-// So the way in is written into the route beside the project and travels with
-// every move inside it. Picking another file or following a link must not
-// quietly change what leaving means, which is what carrying it in the route
-// rather than in a variable buys.
-//
-// The publisher is the machine whose page the reader came from — a machine
-// page lists only what that machine publishes — so the fingerprint already in
-// the route is the one to go back to, and only the name has to be looked up.
-// A route with no way in recorded, which is what an external link or a
-// bookmark is, goes to the Documents section: it is the destination that
-// exists whoever is asking.
-function readerBack(from, peer, instance) {
-  if (from === "peer") {
-    const peers = (instance || {}).peers || [];
-    const named = peers.find((candidate) => candidate.fingerprint === peer);
-
-    if (named && named.name) {
-      return {
-        label: named.name,
-        route: "peer/" + encodeURIComponent(peer),
-      };
-    }
-  }
-
-  return { label: "Documents", route: "documents" };
-}
-
-// documentParams is where the doc browser is, from the fragment when the shell
-// put it there and from the query string when a host or an external link did.
-function documentParams(route) {
-  if (route && route.id) {
-    return new URLSearchParams(route.id);
-  }
-
-  return new URLSearchParams(location.search);
-}
-
 // parseRoute reads the screen out of the address.
 //
 // The fragment is the shell's, and the query string is the host's: /?diff=<id> is
-// a pane a phone pushed and /?peer=…&project=… is the doc browser's own way of
-// naming where it is. A fingerprint is base64 and carries slashes, so the
+// a pane a phone pushed. A fingerprint is base64 and carries slashes, so the
 // identifier is whatever follows the first one and is percent-encoded on the way
 // in.
 export function parseRoute() {
-  const params = new URLSearchParams(location.search);
-
-  if (params.get("projects") || params.get("peer")) {
-    return { name: "documents", id: "" };
-  }
-
   const raw = location.hash.replace(/^#\/?/, "");
   const cut = raw.indexOf("/");
   const name = cut < 0 ? raw : raw.slice(0, cut);
@@ -616,7 +511,6 @@ export function parseRoute() {
   switch (name) {
     case "keys":
     case "activity":
-    case "documents":
     case "settings":
     case "peer":
     case "pair":

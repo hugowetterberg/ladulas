@@ -275,11 +275,6 @@ func renderGit(b *builder, view bridge.RequestView) {
 			b.wrap(b.st.message, line)
 		}
 	}
-
-	if project := view.Project; project != nil && project.ProjectID != "" {
-		b.blank()
-		b.wrap(b.st.note, project.Note)
-	}
 }
 
 func renderSSHAuth(b *builder, view bridge.RequestView) {

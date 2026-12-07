@@ -14,7 +14,6 @@ import (
 
 	"github.com/hugowetterberg/ladulas/pkg/approval"
 	"github.com/hugowetterberg/ladulas/pkg/identity"
-	"github.com/hugowetterberg/ladulas/pkg/project"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 	"github.com/hugowetterberg/ladulas/pkg/storepb"
 	"github.com/hugowetterberg/ladulas/pkg/transport"
@@ -143,61 +142,12 @@ func (n *Node) outgoing(
 		msg.Timeout = durationpb.New(remaining)
 	}
 
-	n.autoPublish(ctx, msg.GetSshsig().GetGitContext())
-
 	body, err := proto.MarshalOptions{Deterministic: true}.Marshal(msg)
 	if err != nil {
 		return nil, nil, fmt.Errorf("peer: serialize the request: %w", err)
 	}
 
 	return msg, body, nil
-}
-
-// autoPublish marks the project a request is about as published, on the way
-// past (decision Q).
-//
-// This is the case the setting exists for: the moment an approver most wants a
-// project's documentation is while it is being asked to sign something in it,
-// and having to remember to publish in advance is how nobody ever has it. It is
-// a setting rather than the only behaviour, because a machine that signs in
-// repositories it would rather not name should be able to say so.
-//
-// A project that is already published is left alone rather than re-described.
-// Nothing about the record goes stale — the branch and the commit are re-read
-// every time an approver lists it — so the git invocation here happens once per
-// project rather than once per signature.
-func (n *Node) autoPublish(ctx context.Context, git *ladulasv1.GitContext) {
-	id := git.GetProjectId()
-
-	if id == "" || git.GetRepositoryPath() == "" || !n.trust.AutoPublish() {
-		return
-	}
-
-	if _, ok := n.trust.Publication(id); ok {
-		return
-	}
-
-	publication, err := project.Describe(ctx, git.GetRepositoryPath(), "")
-	if err != nil {
-		// Failing to publish is not a reason to fail a signature. The approver
-		// gets a card that names a project it cannot open, which is what it
-		// would have got before this existed.
-		n.log.Debug("a project could not be published automatically",
-			"path", git.GetRepositoryPath(), "error", err.Error())
-
-		return
-	}
-
-	if err := n.trust.PutPublication(publication); err != nil {
-		n.log.Error("a project could not be published automatically",
-			"path", git.GetRepositoryPath(), "error", err.Error())
-
-		return
-	}
-
-	n.engine.LogLifecycle(fmt.Sprintf(
-		"published %q from %s, because a signature was asked for in it",
-		publication.GetName(), publication.GetPath()))
 }
 
 // ask runs one streamed RequestApproval against one of the link's paths.

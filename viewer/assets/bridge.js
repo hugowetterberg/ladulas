@@ -176,20 +176,10 @@ export const bridge = {
       allowPublic: Boolean(allowPublic),
     }),
   clearListen: () => call("POST", "/settings/listen", { clear: true }),
-  // Whether projects this instance asks for signatures in are published to
-  // its approvers automatically (decision Q).
-  setAutoPublish: (enabled) =>
-    call("POST", "/settings/auto-publish", { enabled: Boolean(enabled) }),
   // The tunnel upgrade's switch (decision AX). The read rides on the instance
   // view; this answers with the state as it now stands.
   setTunnel: (enabled) =>
     call("POST", "/settings/tunnel", { enabled: Boolean(enabled) }),
-  // What is published by hand: a directory offered to the approvers, and one
-  // project taken off the list. Both answer with what a read now says.
-  publishProject: (path, name) =>
-    call("POST", "/publications", { path, name }),
-  unpublishProject: (project) =>
-    call("POST", "/publications/unpublish", { project }),
   // Whether the store opens from the platform keychain at login (decision I).
   setUnlockAtLogin: (enrol) =>
     call("POST", "/settings/unlock-at-login", { enrol: Boolean(enrol) }),
@@ -218,72 +208,4 @@ export const bridge = {
     call("POST", "/requests/" + encodeURIComponent(id) + "/diff", {
       path: path || "",
     }),
-
-  // The doc browser (§6, decision Q). A project is named by the peer that
-  // publishes it and the identifier both ends derive, in the query rather than
-  // the path: a fingerprint carries slashes, and a path segment that has to be
-  // escaped to hold one is a trap for whichever host forgets to.
-  //
-  // kept asks for what is held here and asks no publisher: the answer a screen
-  // draws first, and the ordinary call's answer replaces (§6).
-  projects: (fingerprint, kept) =>
-    call("GET", "/projects" + where({ peer: fingerprint, kept: kept ? "1" : "" })),
-  projectDirectory: (fingerprint, projectID, path, token, kept) =>
-    call(
-      "GET",
-      "/projects/directory" +
-        where({
-          peer: fingerprint,
-          project: projectID,
-          path,
-          token,
-          kept: kept ? "1" : "",
-        }),
-    ),
-  projectSearch: (fingerprint, projectID, query, token) =>
-    call(
-      "GET",
-      "/projects/search" +
-        where({ peer: fingerprint, project: projectID, q: query, token }),
-    ),
-  // compare names a version to mark the changes since, as {digest} or
-  // {commit}; without one the document comes back plain, which is the ordinary
-  // read and the one that has to stay cheap (decision AP).
-  projectFile: (fingerprint, projectID, path, compare) =>
-    call(
-      "GET",
-      "/projects/file" +
-        where({
-          peer: fingerprint,
-          project: projectID,
-          path,
-          digest: (compare || {}).digest,
-          commit: (compare || {}).commit,
-        }),
-    ),
-  // The picker's list, answered from what is held here rather than by walking
-  // the publisher's disk (decision AP).
-  projectDocuments: (fingerprint, projectID) =>
-    call(
-      "GET",
-      "/projects/documents" + where({ peer: fingerprint, project: projectID }),
-    ),
-  projectVersions: (fingerprint, projectID, path) =>
-    call(
-      "GET",
-      "/projects/versions" +
-        where({ peer: fingerprint, project: projectID, path }),
-    ),
 };
-
-function where(params) {
-  const query = new URLSearchParams();
-
-  for (const [name, value] of Object.entries(params)) {
-    if (value) {
-      query.set(name, value);
-    }
-  }
-
-  return "?" + query.toString();
-}

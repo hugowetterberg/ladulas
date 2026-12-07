@@ -141,10 +141,6 @@ type AuditEntry struct {
 	// text, so the log records what was actually on screen and not just what the
 	// request contained (§9).
 	PromptShown string `protobuf:"bytes,8,opt,name=prompt_shown,json=promptShown,proto3" json:"prompt_shown,omitempty"`
-	// The documentation label the card carried, when the host that drew it drew
-	// one (§6). Present only where a human was asked and the prompt named a
-	// project.
-	ProjectShown *PresentedProject `protobuf:"bytes,14,opt,name=project_shown,json=projectShown,proto3" json:"project_shown,omitempty"`
 	// Free text detail, and the error for ERROR entries.
 	Detail string `protobuf:"bytes,9,opt,name=detail,proto3" json:"detail,omitempty"`
 	Error  string `protobuf:"bytes,10,opt,name=error,proto3" json:"error,omitempty"`
@@ -255,13 +251,6 @@ func (x *AuditEntry) GetPromptShown() string {
 	return ""
 }
 
-func (x *AuditEntry) GetProjectShown() *PresentedProject {
-	if x != nil {
-		return x.ProjectShown
-	}
-	return nil
-}
-
 func (x *AuditEntry) GetDetail() string {
 	if x != nil {
 		return x.Detail
@@ -297,113 +286,12 @@ func (x *AuditEntry) GetProcess() *ClientProcess {
 	return nil
 }
 
-// PresentedProject is the "published documentation" panel as one card carried
-// it: which project the change belongs to, and how current what had been read
-// of it was (§6).
-//
-// It is written down rather than worked out again because it cannot be worked
-// out again. Every other part of a card is a rendering of the request, and the
-// request is in the log — but this sentence is the approver's own state at that
-// moment, the pages it happened to hold and the commit they were read at, and
-// all of that moves. A record of what somebody was told has to be a record.
-type PresentedProject struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// The project, named the way §6 names one: by the peer that publishes it and
-	// the identifier both ends derive.
-	PeerFingerprint string `protobuf:"bytes,1,opt,name=peer_fingerprint,json=peerFingerprint,proto3" json:"peer_fingerprint,omitempty"`
-	ProjectId       string `protobuf:"bytes,2,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	Name            string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
-	// Note is the sentence the card showed.
-	Note string `protobuf:"bytes,4,opt,name=note,proto3" json:"note,omitempty"`
-	// Stale says the card was marked: the pages read here were from a commit the
-	// change was not built on.
-	Stale bool `protobuf:"varint,5,opt,name=stale,proto3" json:"stale,omitempty"`
-	// Known says something of the project had been read at the time. A card that
-	// named a project nothing had been read of said so, and that is worth keeping
-	// too.
-	Known         bool `protobuf:"varint,6,opt,name=known,proto3" json:"known,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *PresentedProject) Reset() {
-	*x = PresentedProject{}
-	mi := &file_ladulas_v1_audit_proto_msgTypes[1]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *PresentedProject) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*PresentedProject) ProtoMessage() {}
-
-func (x *PresentedProject) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_audit_proto_msgTypes[1]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use PresentedProject.ProtoReflect.Descriptor instead.
-func (*PresentedProject) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_audit_proto_rawDescGZIP(), []int{1}
-}
-
-func (x *PresentedProject) GetPeerFingerprint() string {
-	if x != nil {
-		return x.PeerFingerprint
-	}
-	return ""
-}
-
-func (x *PresentedProject) GetProjectId() string {
-	if x != nil {
-		return x.ProjectId
-	}
-	return ""
-}
-
-func (x *PresentedProject) GetName() string {
-	if x != nil {
-		return x.Name
-	}
-	return ""
-}
-
-func (x *PresentedProject) GetNote() string {
-	if x != nil {
-		return x.Note
-	}
-	return ""
-}
-
-func (x *PresentedProject) GetStale() bool {
-	if x != nil {
-		return x.Stale
-	}
-	return false
-}
-
-func (x *PresentedProject) GetKnown() bool {
-	if x != nil {
-		return x.Known
-	}
-	return false
-}
-
 var File_ladulas_v1_audit_proto protoreflect.FileDescriptor
 
 const file_ladulas_v1_audit_proto_rawDesc = "" +
 	"\n" +
 	"\x16ladulas/v1/audit.proto\x12\n" +
-	"ladulas.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19ladulas/v1/approval.proto\"\xc4\x05\n" +
+	"ladulas.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19ladulas/v1/approval.proto\"\x96\x05\n" +
 	"\n" +
 	"AuditEntry\x12\x19\n" +
 	"\bentry_id\x18\x01 \x01(\tR\aentryId\x128\n" +
@@ -415,22 +303,13 @@ const file_ladulas_v1_audit_proto_rawDesc = "" +
 	"\bresponse\x18\x06 \x01(\v2\x1c.ladulas.v1.ApprovalResponseR\bresponse\x12C\n" +
 	"\x0fsigned_approval\x18\a \x01(\v2\x1a.ladulas.v1.SignedApprovalR\x0esignedApproval\x12C\n" +
 	"\x0fremote_approval\x18\r \x01(\v2\x1a.ladulas.v1.SignedApprovalR\x0eremoteApproval\x12!\n" +
-	"\fprompt_shown\x18\b \x01(\tR\vpromptShown\x12A\n" +
-	"\rproject_shown\x18\x0e \x01(\v2\x1c.ladulas.v1.PresentedProjectR\fprojectShown\x12\x16\n" +
+	"\fprompt_shown\x18\b \x01(\tR\vpromptShown\x12\x16\n" +
 	"\x06detail\x18\t \x01(\tR\x06detail\x12\x14\n" +
 	"\x05error\x18\n" +
 	" \x01(\tR\x05error\x12'\n" +
 	"\x0fkey_fingerprint\x18\v \x01(\tR\x0ekeyFingerprint\x12'\n" +
 	"\x05grant\x18\f \x01(\v2\x11.ladulas.v1.GrantR\x05grant\x123\n" +
-	"\aprocess\x18\x0f \x01(\v2\x19.ladulas.v1.ClientProcessR\aprocess\"\xb0\x01\n" +
-	"\x10PresentedProject\x12)\n" +
-	"\x10peer_fingerprint\x18\x01 \x01(\tR\x0fpeerFingerprint\x12\x1d\n" +
-	"\n" +
-	"project_id\x18\x02 \x01(\tR\tprojectId\x12\x12\n" +
-	"\x04name\x18\x03 \x01(\tR\x04name\x12\x12\n" +
-	"\x04note\x18\x04 \x01(\tR\x04note\x12\x14\n" +
-	"\x05stale\x18\x05 \x01(\bR\x05stale\x12\x14\n" +
-	"\x05known\x18\x06 \x01(\bR\x05known*\xf9\x01\n" +
+	"\aprocess\x18\x0f \x01(\v2\x19.ladulas.v1.ClientProcessR\aprocessJ\x04\b\x0e\x10\x0fR\rproject_shown*\xf9\x01\n" +
 	"\n" +
 	"AuditEvent\x12\x1b\n" +
 	"\x17AUDIT_EVENT_UNSPECIFIED\x10\x00\x12\x17\n" +
@@ -456,33 +335,31 @@ func file_ladulas_v1_audit_proto_rawDescGZIP() []byte {
 }
 
 var file_ladulas_v1_audit_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_ladulas_v1_audit_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_ladulas_v1_audit_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
 var file_ladulas_v1_audit_proto_goTypes = []any{
 	(AuditEvent)(0),               // 0: ladulas.v1.AuditEvent
 	(*AuditEntry)(nil),            // 1: ladulas.v1.AuditEntry
-	(*PresentedProject)(nil),      // 2: ladulas.v1.PresentedProject
-	(*timestamppb.Timestamp)(nil), // 3: google.protobuf.Timestamp
-	(*ApprovalRequest)(nil),       // 4: ladulas.v1.ApprovalRequest
-	(*ApprovalResponse)(nil),      // 5: ladulas.v1.ApprovalResponse
-	(*SignedApproval)(nil),        // 6: ladulas.v1.SignedApproval
-	(*Grant)(nil),                 // 7: ladulas.v1.Grant
-	(*ClientProcess)(nil),         // 8: ladulas.v1.ClientProcess
+	(*timestamppb.Timestamp)(nil), // 2: google.protobuf.Timestamp
+	(*ApprovalRequest)(nil),       // 3: ladulas.v1.ApprovalRequest
+	(*ApprovalResponse)(nil),      // 4: ladulas.v1.ApprovalResponse
+	(*SignedApproval)(nil),        // 5: ladulas.v1.SignedApproval
+	(*Grant)(nil),                 // 6: ladulas.v1.Grant
+	(*ClientProcess)(nil),         // 7: ladulas.v1.ClientProcess
 }
 var file_ladulas_v1_audit_proto_depIdxs = []int32{
-	3, // 0: ladulas.v1.AuditEntry.timestamp:type_name -> google.protobuf.Timestamp
+	2, // 0: ladulas.v1.AuditEntry.timestamp:type_name -> google.protobuf.Timestamp
 	0, // 1: ladulas.v1.AuditEntry.event:type_name -> ladulas.v1.AuditEvent
-	4, // 2: ladulas.v1.AuditEntry.request:type_name -> ladulas.v1.ApprovalRequest
-	5, // 3: ladulas.v1.AuditEntry.response:type_name -> ladulas.v1.ApprovalResponse
-	6, // 4: ladulas.v1.AuditEntry.signed_approval:type_name -> ladulas.v1.SignedApproval
-	6, // 5: ladulas.v1.AuditEntry.remote_approval:type_name -> ladulas.v1.SignedApproval
-	2, // 6: ladulas.v1.AuditEntry.project_shown:type_name -> ladulas.v1.PresentedProject
-	7, // 7: ladulas.v1.AuditEntry.grant:type_name -> ladulas.v1.Grant
-	8, // 8: ladulas.v1.AuditEntry.process:type_name -> ladulas.v1.ClientProcess
-	9, // [9:9] is the sub-list for method output_type
-	9, // [9:9] is the sub-list for method input_type
-	9, // [9:9] is the sub-list for extension type_name
-	9, // [9:9] is the sub-list for extension extendee
-	0, // [0:9] is the sub-list for field type_name
+	3, // 2: ladulas.v1.AuditEntry.request:type_name -> ladulas.v1.ApprovalRequest
+	4, // 3: ladulas.v1.AuditEntry.response:type_name -> ladulas.v1.ApprovalResponse
+	5, // 4: ladulas.v1.AuditEntry.signed_approval:type_name -> ladulas.v1.SignedApproval
+	5, // 5: ladulas.v1.AuditEntry.remote_approval:type_name -> ladulas.v1.SignedApproval
+	6, // 6: ladulas.v1.AuditEntry.grant:type_name -> ladulas.v1.Grant
+	7, // 7: ladulas.v1.AuditEntry.process:type_name -> ladulas.v1.ClientProcess
+	8, // [8:8] is the sub-list for method output_type
+	8, // [8:8] is the sub-list for method input_type
+	8, // [8:8] is the sub-list for extension type_name
+	8, // [8:8] is the sub-list for extension extendee
+	0, // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_ladulas_v1_audit_proto_init() }
@@ -497,7 +374,7 @@ func file_ladulas_v1_audit_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ladulas_v1_audit_proto_rawDesc), len(file_ladulas_v1_audit_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   2,
+			NumMessages:   1,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

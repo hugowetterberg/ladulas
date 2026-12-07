@@ -16,7 +16,6 @@ import (
 	"github.com/hugowetterberg/ladulas/pkg/approval"
 	"github.com/hugowetterberg/ladulas/pkg/identity"
 	"github.com/hugowetterberg/ladulas/pkg/keystore"
-	"github.com/hugowetterberg/ladulas/pkg/project"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 	"github.com/hugowetterberg/ladulas/pkg/storepb"
 	"github.com/hugowetterberg/ladulas/pkg/transport"
@@ -27,28 +26,10 @@ import (
 // durability is the keystore package's business; what these tests are about is
 // what the node does with the records.
 type memoryStore struct {
-	mu            sync.Mutex
-	records       []*storepb.TrustRecord
-	publications  []*ladulasv1.Publication
-	pairings      []*storepb.PendingPairing
-	borrowed      []*storepb.BorrowedKey
-	noAutoPublish bool
-}
-
-func (m *memoryStore) AutoPublish() bool {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	return !m.noAutoPublish
-}
-
-func (m *memoryStore) SetAutoPublish(enabled bool) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	m.noAutoPublish = !enabled
-
-	return nil
+	mu       sync.Mutex
+	records  []*storepb.TrustRecord
+	pairings []*storepb.PendingPairing
+	borrowed []*storepb.BorrowedKey
 }
 
 func (m *memoryStore) BorrowedKeys() []*storepb.BorrowedKey {
@@ -248,60 +229,6 @@ func (m *memoryStore) SetPeerDirections(
 	return nil, trust.ErrNoSuchPeer
 }
 
-func (m *memoryStore) Publications() []*ladulasv1.Publication {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	return append([]*ladulasv1.Publication(nil), m.publications...)
-}
-
-func (m *memoryStore) Publication(ref string) (*ladulasv1.Publication, bool) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	for _, publication := range m.publications {
-		if publication.GetProjectId() == ref || publication.GetName() == ref {
-			return publication, true
-		}
-	}
-
-	return nil, false
-}
-
-func (m *memoryStore) PutPublication(publication *ladulasv1.Publication) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	for i, existing := range m.publications {
-		if existing.GetProjectId() == publication.GetProjectId() {
-			m.publications[i] = publication
-
-			return nil
-		}
-	}
-
-	m.publications = append(m.publications, publication)
-
-	return nil
-}
-
-func (m *memoryStore) RemovePublication(ref string) (*ladulasv1.Publication, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	for i, publication := range m.publications {
-		if publication.GetProjectId() == ref || publication.GetName() == ref {
-			m.publications = append(m.publications[:i], m.publications[i+1:]...)
-
-			return publication, nil
-		}
-	}
-
-	return nil, errNoSuchPublication
-}
-
-var errNoSuchPublication = errors.New("no such publication")
-
 func (m *memoryStore) RenamePeer(ref, name string) (*storepb.TrustRecord, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -473,7 +400,6 @@ type instance struct {
 	engine   *approval.Engine
 	store    *memoryStore
 	keys     *memoryKeys
-	projects *project.Cache
 	vault    *keystore.Vault
 	identity *identity.Identity
 	audit    string
@@ -542,18 +468,11 @@ func newInstanceOn(t *testing.T, name, listen string) *instance {
 		t.Fatalf("store: %v", err)
 	}
 
-	projects, err := project.OpenCache(
-		t.TempDir(), plainCipher{}, project.DefaultLimits)
-	if err != nil {
-		t.Fatalf("project cache: %v", err)
-	}
-
 	node, err := New(Options{
 		Identity:    id,
 		Trust:       store,
 		Engine:      engine,
 		Keys:        keys,
-		Projects:    projects,
 		Delegations: ledger,
 		Handovers:   vault,
 		Listen:      listen,
@@ -604,7 +523,6 @@ func newInstanceOn(t *testing.T, name, listen string) *instance {
 		store:    store,
 		ledger:   ledger,
 		keys:     keys,
-		projects: projects,
 		vault:    vault,
 		identity: id,
 		audit:    auditPath,

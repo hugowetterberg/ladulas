@@ -71,7 +71,7 @@ func (s *peerService) FetchDiff(
 	ctx context.Context,
 	req *connect.Request[ladulasv1.FetchDiffRequest],
 ) (*connect.Response[ladulasv1.FetchDiffResponse], error) {
-	peer, _, err := s.node.publisherFor(ctx)
+	peer, _, err := s.node.approverFor(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -115,6 +115,11 @@ func requestedPaths(git *ladulasv1.GitContext, name string) ([]string, error) {
 		fmt.Errorf("the request's diff does not name %q", name))
 }
 
+// maxDiffBytes caps the answer to a diff fetch. The larger diff cap on the
+// requester's side is well under this; the difference is room for the encoding
+// and for nothing else.
+const maxDiffBytes = 16 << 20
+
 // FetchRemoteDiff asks a requester for the rest of a diff it sent capped.
 func (n *Node) FetchRemoteDiff(
 	ctx context.Context, fingerprint, requestID, path string,
@@ -136,7 +141,7 @@ func (n *Node) FetchRemoteDiff(
 		ctx context.Context, client *http.Client, baseURL string,
 	) error {
 		approvals := ladulasv1connect.NewApprovalServiceClient(
-			client, baseURL, connect.WithReadMaxBytes(maxProjectBytes))
+			client, baseURL, connect.WithReadMaxBytes(maxDiffBytes))
 
 		resp, err := approvals.FetchDiff(ctx, connect.NewRequest(
 			&ladulasv1.FetchDiffRequest{RequestId: requestID, Path: path}))

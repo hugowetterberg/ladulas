@@ -205,8 +205,8 @@ func TestSealedInstanceRefusesWhatItPromisesTo(t *testing.T) {
 	}
 
 	// Everything else on the control service is refused, and says why.
-	_, err := inst.client.Control().ListPublications(context.Background(),
-		connect.NewRequest(&ladulasv1.ListPublicationsRequest{}))
+	_, err := inst.client.Control().ListPendingPairings(context.Background(),
+		connect.NewRequest(&ladulasv1.ListPendingPairingsRequest{}))
 	if err == nil {
 		t.Fatal("a sealed instance answered a call that needs the store")
 	}
@@ -306,8 +306,8 @@ func TestSoftLockKeepsTheKeysAndTheListener(t *testing.T) {
 	}
 
 	// And the control surface is still the whole surface.
-	if _, err := inst.client.Control().ListPublications(context.Background(),
-		connect.NewRequest(&ladulasv1.ListPublicationsRequest{})); err != nil {
+	if _, err := inst.client.Control().ListPendingPairings(context.Background(),
+		connect.NewRequest(&ladulasv1.ListPendingPairingsRequest{})); err != nil {
 		t.Errorf("a soft-locked instance refused a management call: %v", err)
 	}
 

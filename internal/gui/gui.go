@@ -80,9 +80,8 @@ const (
 // string stays what it has always been — a host asking for one pane rather than
 // for the application (§12).
 const (
-	routeHome      = "/#/home"
-	routeDocuments = "/#/documents"
-	routeSettings  = "/#/settings"
+	routeHome     = "/#/home"
+	routeSettings = "/#/settings"
 )
 
 // GUI is the tray application, and the bridge's Presenter: it knows what
@@ -504,10 +503,6 @@ func (g *GUI) menu() *application.Menu {
 
 	menu.Add("Open Ladulås").OnClick(func(*application.Context) {
 		g.showMain(routeHome)
-	})
-
-	menu.Add("Published documentation…").OnClick(func(*application.Context) {
-		g.showMain(routeDocuments)
 	})
 
 	menu.AddSeparator()

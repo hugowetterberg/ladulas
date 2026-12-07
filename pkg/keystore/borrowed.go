@@ -110,9 +110,8 @@ func staleBorrowed(
 // DropBorrowedKeys forgets everything a peer offered, and says how much it
 // forgot.
 //
-// This is the other half of revoking a pairing, the same shape the published
-// documentation has: a peer that is no longer trusted should not still be
-// occupying the key list (§7).
+// This is the other half of revoking a pairing: a peer that is no longer trusted
+// should not still be occupying the key list (§7).
 func (v *Vault) DropBorrowedKeys(fingerprint string) (int, error) {
 	v.mu.Lock()
 	defer v.mu.Unlock()

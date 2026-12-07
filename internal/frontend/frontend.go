@@ -159,7 +159,6 @@ func New(opts Options) (*Frontend, error) {
 		Pairing:            &pairingControl{front: front},
 		Join:               front.join,
 		Nearby:             &nearbyControl{front: front},
-		Projects:           &projects{front: front},
 		FetchDiff:          front.fetchDiff,
 		History:            front.history,
 		Reload:             front.reload,
@@ -168,12 +167,8 @@ func New(opts Options) (*Frontend, error) {
 		SetSignTimeout:     front.setSignTimeout,
 		Listen:             front.listen,
 		SetListen:          front.setListen,
-		Publishing:         front.publishing,
-		SetAutoPublish:     front.setAutoPublish,
 		Tunnel:             front.tunnel,
 		SetTunnel:          front.setTunnel,
-		PublishProject:     front.publishProject,
-		UnpublishProject:   front.unpublishProject,
 		UnlockAtLogin:      front.unlockAtLogin,
 		SetUnlockAtLogin:   front.setUnlockAtLogin,
 		Locations:          nil,
@@ -312,7 +307,7 @@ func (f *Frontend) prompt(ctx context.Context, event *ladulasv1.ApprovalPrompt) 
 		return
 	}
 
-	if err := f.answer(context.WithoutCancel(ctx), id, req, answer); err != nil {
+	if err := f.answer(context.WithoutCancel(ctx), id, answer); err != nil {
 		f.log.Error("an answer did not reach the instance",
 			"request_id", id, "error", err.Error())
 	}
@@ -320,7 +315,7 @@ func (f *Frontend) prompt(ctx context.Context, event *ladulasv1.ApprovalPrompt) 
 
 func (f *Frontend) answer(
 	ctx context.Context, id string,
-	req *approval.Request, answer *approval.Answer,
+	answer *approval.Answer,
 ) error {
 	f.mu.Lock()
 	token := f.tokens[id]
@@ -330,7 +325,6 @@ func (f *Frontend) answer(
 		RequestId:   id,
 		Decision:    answer.Decision,
 		Reason:      answer.Reason,
-		Presented:   req.Shown(),
 		PromptToken: token,
 	}
 

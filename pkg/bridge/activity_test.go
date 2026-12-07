@@ -13,50 +13,8 @@ import (
 // What a past decision can be asked about afterwards (§18).
 //
 // The promise the log makes is that it records what was in front of somebody,
-// and the promise is only worth something if it can be read back. These are the
-// two halves of that: the card was captured, and the card comes back.
-
-// TestTheCardIsCapturedWhenItIsDrawn: the documentation panel is written down
-// at the moment it is shown, because it is the one part of a card that cannot
-// be worked out again (§6).
-func TestTheCardIsCapturedWhenItIsDrawn(t *testing.T) {
-	f := newProjectFixture(t)
-
-	if status, body := f.get(t, browse("file", map[string]string{
-		"path": "README.md",
-	})); status != http.StatusOK {
-		t.Fatalf("read the README: %d %s", status, body)
-	}
-
-	req := remoteGitRequest(t, "req-kept", published, publishedCommit)
-	answers := f.decide(t, req)
-
-	// Nothing is captured until a host draws the card. A request answered from
-	// a notification action showed nobody a documentation panel, and claiming
-	// one in the log would be inventing it.
-	if shown := req.Shown(); shown != nil {
-		t.Errorf("a card nobody fetched recorded %+v", shown)
-	}
-
-	view := f.requestView(t, "req-kept")
-
-	shown := req.Shown()
-	if shown == nil {
-		t.Fatal("the card was drawn and nothing was recorded")
-	}
-
-	if shown.GetNote() != view.Project.Note {
-		t.Errorf("the log recorded %q, the card said %q",
-			shown.GetNote(), view.Project.Note)
-	}
-
-	if shown.GetProjectId() != published || !shown.GetKnown() {
-		t.Errorf("the recorded panel is %+v", shown)
-	}
-
-	f.session.Deny("req-kept", "done")
-	<-answers
-}
+// and the promise is only worth something if it can be read back: the card
+// comes back.
 
 // TestAPastDecisionOpensAsItStood: an activity row is a way back to the card,
 // not a summary of one.
@@ -65,7 +23,7 @@ func TestAPastDecisionOpensAsItStood(t *testing.T) {
 		EntryId:   "audit-1",
 		Event:     ladulasv1.AuditEvent_AUDIT_EVENT_DECISION,
 		RequestId: "req-past",
-		Request:   remoteGitRequest(t, "req-past", published, publishedCommit).Msg,
+		Request:   remoteGitRequest(t, "req-past", parentCommit).Msg,
 		Response: &ladulasv1.ApprovalResponse{
 			Decision: ladulasv1.Decision_DECISION_APPROVE,
 			Source:   ladulasv1.DecisionSource_DECISION_SOURCE_USER,
@@ -73,14 +31,6 @@ func TestAPastDecisionOpensAsItStood(t *testing.T) {
 			Approver: &ladulasv1.ApproverInfo{Name: "iPhone"},
 		},
 		PromptShown: "Sign a commit\ntighten the socket permissions\n",
-		ProjectShown: &ladulasv1.PresentedProject{
-			PeerFingerprint: publisher,
-			ProjectId:       published,
-			Name:            "ladulas",
-			Note: "1 page read here on 9 Aug 09:00, at 937fa9137d, which is " +
-				"the commit this change is built on.",
-			Known: true,
-		},
 	}
 
 	session := bridge.NewSession(bridge.Options{
@@ -123,13 +73,6 @@ func TestAPastDecisionOpensAsItStood(t *testing.T) {
 	// No buttons. The offer to approve for a while was made once.
 	if detail.Request.Grant != nil {
 		t.Errorf("a decided request still offers %+v", detail.Request.Grant)
-	}
-
-	// And the documentation panel is the sentence that was shown, not one
-	// worked out now against a cache that has moved on.
-	if detail.Request.Project == nil ||
-		!strings.Contains(detail.Request.Project.Note, "9 Aug 09:00") {
-		t.Errorf("the documentation panel is %+v", detail.Request.Project)
 	}
 
 	// A decision the log no longer goes back to is a plain answer rather than

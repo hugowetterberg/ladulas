@@ -449,9 +449,6 @@ type Options struct {
 	// joins one by the PIN alone (decision AW). Optional: the desktop sets it,
 	// and a phone, which pairs by camera, does not.
 	Nearby Nearby
-	// Projects is the documentation paired instances have published here (§6).
-	// Optional.
-	Projects Projects
 	// FetchDiff asks the requester for the rest of a diff the caps cut short
 	// (§5). Optional; without it the viewer does not offer to.
 	FetchDiff func(
@@ -494,30 +491,11 @@ type Options struct {
 	SetListen func(
 		ctx context.Context, spec string, allowPublic, clear bool,
 	) (*ladulasv1.SetPeerListenResponse, error)
-	// Publishing is what this instance publishes to its approvers: whether it
-	// does so automatically for the projects it asks for signatures in, and
-	// what it publishes now, by name or by hand (decision Q). SetAutoPublish
-	// changes the first; PublishProject and UnpublishProject change the second.
-	//
-	// PublishProject takes a directory rather than a repository, the way the
-	// CLI does, and the host decides what the directory is: the project's
-	// identity is derived from the repository the path is in (core §6). The
-	// name is what approvers see it as, and empty means the host's default,
-	// which is the directory's basename.
-	//
-	// UnpublishProject names a publication the way the daemon accepts one — by
-	// name or by project identifier. The screen sends the identifier, because
-	// two publications can share a name and one of them is the one whose row
-	// the button sat on.
-	Publishing     func() (PublishingView, error)
-	SetAutoPublish func(ctx context.Context, enabled bool) error
 	// Tunnel is the tunnel upgrade and SetTunnel its switch (decision AX).
 	// Both optional and offered together; a host without them draws no
 	// section. The switch answers with the state as it now stands.
-	Tunnel           func() (*ladulasv1.TunnelState, error)
-	SetTunnel        func(ctx context.Context, enabled bool) (*ladulasv1.TunnelState, error)
-	PublishProject   func(ctx context.Context, path, name string) (PublicationView, error)
-	UnpublishProject func(ctx context.Context, project string) error
+	Tunnel    func() (*ladulasv1.TunnelState, error)
+	SetTunnel func(ctx context.Context, enabled bool) (*ladulasv1.TunnelState, error)
 	// UnlockAtLogin is whether this instance unlocks from the platform keychain
 	// at login, and SetUnlockAtLogin enrols it or forgets it (decision I). Both
 	// optional and offered together. Enrolling copies the data encryption key
@@ -900,9 +878,8 @@ func (s *Session) history(limit int) ([]*ladulasv1.AuditEntry, error) {
 // handleActivity is one past decision, opened again (§18).
 //
 // A row in the activity list is worth tapping because the log kept more than
-// the row: it kept the request as it was evaluated and the panel the host drew
-// beside it, so the card can be put back on screen as it stood rather than
-// summarised after the fact. What it does not get back are the buttons — this
+// the row: it kept the request as it was evaluated, so the card can be put back
+// on screen as it stood rather than summarised after the fact. What it does not get back are the buttons — this
 // was decided, and the decision is part of what is shown.
 func (s *Session) handleActivity(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
@@ -944,8 +921,6 @@ func (s *Session) activityDetail(entry *ladulasv1.AuditEntry) ActivityDetailView
 		Msg:    msg,
 		Prompt: approval.RenderPrompt(msg),
 	})
-
-	request.Project = projectShown(entry.GetProjectShown())
 
 	return ActivityDetailView{
 		ActivityView: activityView(entry),
@@ -1029,10 +1004,7 @@ func (s *Session) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/settings/sign-timeout", s.handleSetSignTimeout)
 	mux.HandleFunc("GET /api/v1/settings/listen", s.handleListen)
 	mux.HandleFunc("POST /api/v1/settings/listen", s.handleSetListen)
-	mux.HandleFunc("POST /api/v1/settings/auto-publish", s.handleSetAutoPublish)
 	mux.HandleFunc("POST /api/v1/settings/tunnel", s.handleSetTunnel)
-	mux.HandleFunc("POST /api/v1/publications", s.handlePublishProject)
-	mux.HandleFunc("POST /api/v1/publications/unpublish", s.handleUnpublishProject)
 	mux.HandleFunc("POST /api/v1/settings/unlock-at-login",
 		s.handleSetUnlockAtLogin)
 	mux.HandleFunc("GET /api/v1/lock", s.handleLockState)
@@ -1043,8 +1015,9 @@ func (s *Session) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/requests/{id}/answer", s.handleAnswer)
 	mux.HandleFunc("POST /api/v1/requests/{id}/diff", s.handleRequestDiff)
 	mux.HandleFunc("GET /api/v1/activity/{id}", s.handleActivity)
-	// The peer is named in the body rather than in the path, for the reason the
-	// browsing calls put it in the query: a fingerprint carries slashes.
+	// The peer is named in the body rather than in the path: a fingerprint
+	// carries slashes, and a path segment that has to be escaped to hold one is
+	// a trap for whichever host forgets to.
 	mux.HandleFunc("POST /api/v1/peers/revoke", s.handleRevokePeer)
 	mux.HandleFunc("POST /api/v1/peers/rename", s.handleRenamePeer)
 	mux.HandleFunc("POST /api/v1/peers/keys", s.handleSetPeerKeys)
@@ -1073,17 +1046,6 @@ func (s *Session) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/grants/{id}/revoke", s.handleRevokeGrant)
 	mux.HandleFunc("POST /api/v1/grants/{id}/extend", s.handleExtendGrant)
 	mux.HandleFunc("GET /api/v1/avatar", s.handleAvatar)
-	// The browsing calls name a project by peer and project id in the query
-	// rather than in the path (§6): a fingerprint carries slashes, and a path
-	// segment that has to be escaped to hold one is a trap for whichever host
-	// forgets to.
-	mux.HandleFunc("GET /api/v1/projects", s.handleProjects)
-	mux.HandleFunc("GET /api/v1/projects/one", s.handleProject)
-	mux.HandleFunc("GET /api/v1/projects/directory", s.handleProjectDirectory)
-	mux.HandleFunc("GET /api/v1/projects/search", s.handleProjectSearch)
-	mux.HandleFunc("GET /api/v1/projects/file", s.handleProjectFile)
-	mux.HandleFunc("GET /api/v1/projects/versions", s.handleProjectVersions)
-	mux.HandleFunc("GET /api/v1/projects/documents", s.handleProjectDocuments)
 
 	// Anything that is not the API is the bundle, including the paths the
 	// viewer's own routing uses.
@@ -1126,16 +1088,44 @@ func (s *Session) handleRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	view := requestView(pending.Request)
-	view.Project = s.requestProject(pending.Request)
+	writeJSON(w, http.StatusOK, requestView(pending.Request))
+}
 
-	// The log keeps what was drawn, not what could be worked out again later.
-	// The documentation panel is the one part of a card that is this instance's
-	// own state rather than a rendering of the request, so it is handed to the
-	// engine now, while it still says what it said (§6, §18).
-	pending.Request.Presented(presentedProject(view.Project))
+// handleRequestDiff is the deferred fetch-back: the approver asks the requester
+// for what the caps cut short (§5).
+func (s *Session) handleRequestDiff(w http.ResponseWriter, r *http.Request) {
+	if s.opts.FetchDiff == nil {
+		writeError(w, http.StatusNotImplemented,
+			"this host cannot fetch the rest of a diff")
 
-	writeJSON(w, http.StatusOK, view)
+		return
+	}
+
+	pending := s.lookup(r.PathValue("id"))
+	if pending == nil {
+		writeError(w, http.StatusNotFound, "this request is no longer waiting")
+
+		return
+	}
+
+	var body struct {
+		Path string `json:"path"`
+	}
+
+	if r.Body != nil {
+		// An empty body means the whole diff, which is what the button at the
+		// bottom of a truncated one asks for.
+		_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body)
+	}
+
+	diff, err := s.opts.FetchDiff(r.Context(), pending.Request, body.Path)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+
+		return
+	}
+
+	writeJSON(w, http.StatusOK, diffView(diff))
 }
 
 // answerBody is what a surface sends back: the decision, and the promise that
@@ -1293,12 +1283,6 @@ func (s *Session) handleInstance(w http.ResponseWriter, _ *http.Request) {
 		} else {
 			listen := listenView(state)
 			view.Listen = &listen
-		}
-	}
-
-	if s.opts.Publishing != nil {
-		if publishing, err := s.opts.Publishing(); err == nil {
-			view.Publishing = &publishing
 		}
 	}
 
@@ -1542,44 +1526,6 @@ func (s *Session) handleSetListen(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// handleSetAutoPublish turns automatic publishing on or off (decision Q). The
-// field is a pointer for the reason the signing budget's is: a missing one and
-// a deliberate off read alike in JSON.
-func (s *Session) handleSetAutoPublish(w http.ResponseWriter, r *http.Request) {
-	if s.opts.SetAutoPublish == nil {
-		writeError(w, http.StatusNotImplemented,
-			"this host cannot change what is published")
-
-		return
-	}
-
-	var body struct {
-		Enabled *bool `json:"enabled"`
-	}
-
-	if err := json.NewDecoder(
-		http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, "the setting could not be read")
-
-		return
-	}
-
-	if body.Enabled == nil {
-		writeError(w, http.StatusBadRequest,
-			"the request does not say whether to publish automatically")
-
-		return
-	}
-
-	if err := s.opts.SetAutoPublish(r.Context(), *body.Enabled); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-
-		return
-	}
-
-	s.writePublishing(w, PublishingView{AutoPublish: *body.Enabled})
-}
-
 // handleSetTunnel turns the tunnel upgrade on or off (decision AX). The field
 // is a pointer for the reason the signing budget's is: a missing one and a
 // deliberate off read alike in JSON, and an off that nobody meant is every
@@ -1618,106 +1564,6 @@ func (s *Session) handleSetTunnel(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, tunnelView(state))
-}
-
-// writePublishing answers a change to what is published with what a read now
-// says, falling back to what the handler knows when the host cannot be read
-// back — a host that offers the write and not the read is an odd one, but the
-// option is optional and a half-wired host should still get its answer.
-func (s *Session) writePublishing(w http.ResponseWriter, fallback PublishingView) {
-	if s.opts.Publishing != nil {
-		if publishing, err := s.opts.Publishing(); err == nil {
-			writeJSON(w, http.StatusOK, publishing)
-
-			return
-		}
-	}
-
-	writeJSON(w, http.StatusOK, fallback)
-}
-
-// handlePublishProject offers a directory's repository to the instances that
-// approve for this one (decision Q). The path is typed, not picked: a webview
-// has no directory picker worth the name, and the CLI's `ladulas projects
-// publish .` is the way in from inside a project anyway.
-func (s *Session) handlePublishProject(w http.ResponseWriter, r *http.Request) {
-	if s.opts.PublishProject == nil {
-		writeError(w, http.StatusNotImplemented,
-			"this host cannot publish a project")
-
-		return
-	}
-
-	var body struct {
-		Path string `json:"path"`
-		Name string `json:"name"`
-	}
-
-	if err := json.NewDecoder(
-		http.MaxBytesReader(w, r.Body, 8192)).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, "the project could not be read")
-
-		return
-	}
-
-	body.Path = strings.TrimSpace(body.Path)
-	body.Name = strings.TrimSpace(body.Name)
-
-	if body.Path == "" {
-		writeError(w, http.StatusBadRequest,
-			"the request does not say which directory to publish")
-
-		return
-	}
-
-	publication, err := s.opts.PublishProject(r.Context(), body.Path, body.Name)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-
-		return
-	}
-
-	writeJSON(w, http.StatusOK, publication)
-}
-
-// handleUnpublishProject stops publishing one project. Nothing is taken back
-// from anybody — what an approver has read stays read (decision Q) — so it is
-// one press, not two: publishing it again is one press as well.
-func (s *Session) handleUnpublishProject(w http.ResponseWriter, r *http.Request) {
-	if s.opts.UnpublishProject == nil {
-		writeError(w, http.StatusNotImplemented,
-			"this host cannot change what is published")
-
-		return
-	}
-
-	var body struct {
-		Project string `json:"project"`
-	}
-
-	if err := json.NewDecoder(
-		http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, "the project could not be read")
-
-		return
-	}
-
-	body.Project = strings.TrimSpace(body.Project)
-
-	if body.Project == "" {
-		writeError(w, http.StatusBadRequest,
-			"the request does not say which project to stop publishing")
-
-		return
-	}
-
-	if err := s.opts.UnpublishProject(r.Context(), body.Project); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-
-		return
-	}
-
-	s.writePublishing(w, PublishingView{})
 }
 
 // handleSetUnlockAtLogin enrols the platform keychain or forgets it (decision

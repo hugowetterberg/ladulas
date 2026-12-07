@@ -86,7 +86,6 @@ func (s *controlService) Status(
 			Store:         s.app.Config.StorePath(),
 			Policy:        s.app.Config.PolicyPath(),
 			AuditLog:      s.app.Config.AuditPath(),
-			ProjectsDir:   s.app.Config.ProjectsDir(),
 			AgentSocket:   s.app.Config.SocketPath,
 			ControlSocket: s.app.Config.ControlSocket,
 		},
@@ -926,50 +925,6 @@ func (s *controlService) RevokePeer(
 	}
 
 	return node.RevokePeer(ctx, req)
-}
-
-func (s *controlService) PublishProject(
-	ctx context.Context, req *connect.Request[ladulasv1.PublishProjectRequest],
-) (*connect.Response[ladulasv1.PublishProjectResponse], error) {
-	node, err := s.peerControl()
-	if err != nil {
-		return nil, err
-	}
-
-	return node.PublishProject(ctx, req)
-}
-
-func (s *controlService) ListPublications(
-	ctx context.Context, req *connect.Request[ladulasv1.ListPublicationsRequest],
-) (*connect.Response[ladulasv1.ListPublicationsResponse], error) {
-	node, err := s.peerControl()
-	if err != nil {
-		return nil, err
-	}
-
-	return node.ListPublications(ctx, req)
-}
-
-func (s *controlService) SetAutoPublish(
-	ctx context.Context, req *connect.Request[ladulasv1.SetAutoPublishRequest],
-) (*connect.Response[ladulasv1.SetAutoPublishResponse], error) {
-	node, err := s.peerControl()
-	if err != nil {
-		return nil, err
-	}
-
-	return node.SetAutoPublish(ctx, req)
-}
-
-func (s *controlService) UnpublishProject(
-	ctx context.Context, req *connect.Request[ladulasv1.UnpublishProjectRequest],
-) (*connect.Response[ladulasv1.UnpublishProjectResponse], error) {
-	node, err := s.peerControl()
-	if err != nil {
-		return nil, err
-	}
-
-	return node.UnpublishProject(ctx, req)
 }
 
 // The parked keys' verbs (§10, decision AU).

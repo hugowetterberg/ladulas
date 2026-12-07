@@ -73,11 +73,6 @@ message AuditEntry {
   // request contained (§9).
   string prompt_shown = 8;
 
-  // The documentation label the card carried, when the host that drew it drew
-  // one (§6). Present only where a human was asked and the prompt named a
-  // project.
-  PresentedProject project_shown = 14;
-
   // Free text detail, and the error for ERROR entries.
   string detail = 9;
   string error = 10;
@@ -92,30 +87,11 @@ message AuditEntry {
   // rather than folded into detail so that a log can be asked "what did this
   // session put in the agent" without parsing a sentence.
   ClientProcess process = 15;
-}
 
-// PresentedProject is the "published documentation" panel as one card carried
-// it: which project the change belongs to, and how current what had been read
-// of it was (§6).
-//
-// It is written down rather than worked out again because it cannot be worked
-// out again. Every other part of a card is a rendering of the request, and the
-// request is in the log — but this sentence is the approver's own state at that
-// moment, the pages it happened to hold and the commit they were read at, and
-// all of that moves. A record of what somebody was told has to be a record.
-message PresentedProject {
-  // The project, named the way §6 names one: by the peer that publishes it and
-  // the identifier both ends derive.
-  string peer_fingerprint = 1;
-  string project_id = 2;
-  string name = 3;
-  // Note is the sentence the card showed.
-  string note = 4;
-  // Stale says the card was marked: the pages read here were from a commit the
-  // change was not built on.
-  bool stale = 5;
-  // Known says something of the project had been read at the time. A card that
-  // named a project nothing had been read of said so, and that is worth keeping
-  // too.
-  bool known = 6;
+  // 14 was the documentation label the card carried, when the prompt named a
+  // published project. Publishing is gone (§6). Entries written before then
+  // still carry it as projectShown, which is why reading the log discards
+  // fields it does not know rather than refusing the line.
+  reserved 14;
+  reserved "project_shown";
 }

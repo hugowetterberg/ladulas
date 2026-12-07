@@ -56,39 +56,6 @@ type Request struct {
 	// bytes, which carry the requester's parse and verdict, or none at all, and
 	// a card drawn from them is a card drawn from a claim (§5).
 	Display []byte
-
-	// shown is what the host that drew the card added to the prompt this
-	// package rendered. See Presented.
-	shownMu sync.Mutex
-	shown   *ladulasv1.PresentedProject
-}
-
-// Presented is a host telling the log what it put on screen beyond the rendered
-// prompt (§9, §18).
-//
-// The engine renders the prompt and can therefore record it, which is most of
-// what the promise "the log says what was actually shown" needs. The rest is
-// the documentation panel: it is drawn out of this instance's own state — the
-// pages it holds of the requester's project and the commit they were read at —
-// which the engine does not have and which will not be the same state later.
-// So the host that drew it hands it back, and a host that drew no such panel
-// hands back nothing.
-//
-// It is safe to call from whichever goroutine drew the card; the engine reads it
-// once the request has been answered.
-func (r *Request) Presented(project *ladulasv1.PresentedProject) {
-	r.shownMu.Lock()
-	defer r.shownMu.Unlock()
-
-	r.shown = project
-}
-
-// Shown is what Presented recorded, for the audit entry.
-func (r *Request) Shown() *ladulasv1.PresentedProject {
-	r.shownMu.Lock()
-	defer r.shownMu.Unlock()
-
-	return r.shown
 }
 
 // Origin says where a request came from, and — for the two that came from a
@@ -575,7 +542,6 @@ func (e *Engine) submit(
 		SignedApproval: signed,
 		RemoteApproval: remote,
 		PromptShown:    req.Prompt.Text(),
-		ProjectShown:   req.Shown(),
 	})
 
 	e.log.Info("decided",

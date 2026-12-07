@@ -32,8 +32,8 @@ broken is most of the triage:
   and the lock state. It exists from the moment the process starts and does
   not need the store. A daemon in this state answers `ladulas status` and
   `ladulas unlock`, lists no keys, and signs nothing.
-* **The inner half** — the vault, the approval engine, the project cache
-  and the peer channel. It is built by unsealing and destroyed by sealing.
+* **The inner half** — the vault, the approval engine and the peer
+  channel. It is built by unsealing and destroyed by sealing.
 
 **A sealed instance is not a broken instance.** It is the state every
 daemon comes up in unless the keychain is enrolled, and the fix is a person
@@ -221,8 +221,13 @@ rotation that works while the phone is in a drawer.
 | The encrypted store | `~/.local/share/ladulas/store.age` | Keys, identity key, trust records, pending pairings, grants, wake-up routes, borrowed-key cache, and the tunnel setting, keys, persisted DERP region and each peer's tunnel offer |
 | The audit log | `~/.local/share/ladulas/audit.jsonl` | Every request, decision, signature and transfer. Outlives the store's key deliberately |
 | The policy | `~/.config/ladulas/policy.json` | Auto-approve, deny and prompt rules. Re-read on SIGHUP and on `Reload` |
-| Project pages | `~/.local/share/ladulas/projects/` | What this instance has read of peers' projects. Sealed with the same key; a cache, discardable |
 | Relay registrations | `%S/ladulas-relay/devices.json` | Device tokens by opaque instance id. The whole of the relay's state |
+
+A data directory from before 2026-12-07 may also hold `projects/` and
+`versions/`, the sealed pages and working-tree snapshots of project
+publishing ([architecture §6](architecture.md#6-project-publishing-and-doc-browsing)).
+Nothing reads them, and the daemon removes both the next time the store is
+unlocked, saying so at info level.
 
 The store is a plain age file with scrypt passphrase recipients, so
 `age`/`rage` plus the passphrase opens a backup of it with no Ladulås
@@ -750,7 +755,7 @@ each other directly; a pair with no direct path cannot heal it that way. A
 raise that gets through and then fails the pinned Ping reached somebody
 else, and is refused for exactly that reason.
 
-### A pair is on a relayed tunnel and document sync is slow
+### A pair is on a relayed tunnel and large transfers are slow
 
 **Signal:** the peer's path is `tunnel relayed <region>`, and
 `ladulas_peers{path="tunnel_relayed"}` is non-zero.
@@ -758,9 +763,10 @@ else, and is refused for exactly that reason.
 UDP blocked — and no direct TCP address answers either, or the pair would
 be on that instead (a relayed tunnel yields to any direct address that
 answers the probe). Everything works, but through a relay that is free,
-throttled, and makes no promises, and the throttle lands on document sync
-first, since it is the one large flow. Opening UDP outbound on either side
-is what lets it punch; a self-hosted DERP map is what removes the throttle.
+throttled, and makes no promises, and the throttle lands first on whatever
+is large — a whole diff fetched for a card, a key handed over. Opening UDP
+outbound on either side is what lets it punch; a self-hosted DERP map is
+what removes the throttle.
 
 ### The CLI says nothing is listening, but the daemon is running
 

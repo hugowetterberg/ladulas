@@ -10,8 +10,6 @@ package ladulas.v1;
 import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
 import "ladulas/v1/approval.proto";
-import "ladulas/v1/audit.proto";
-import "ladulas/v1/project.proto";
 import "ladulas/v1/service.proto";
 
 option go_package = "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1;ladulasv1";
@@ -336,24 +334,6 @@ service ControlService {
   // RevokePeer forgets a peer and drops any connection it is holding.
   rpc RevokePeer(RevokePeerRequest) returns (RevokePeerResponse);
 
-  // PublishProject marks a project as published to the peers that approve for
-  // this instance (§6). It sends nothing (decision Q).
-  rpc PublishProject(PublishProjectRequest) returns (PublishProjectResponse);
-
-  // ListPublications reports both halves of publishing: what this instance
-  // publishes, and what it has read of what others publish.
-  rpc ListPublications(ListPublicationsRequest) returns (ListPublicationsResponse);
-
-  // UnpublishProject stops publishing one of ours, or forgets what has been
-  // read of somebody else's.
-  rpc UnpublishProject(UnpublishProjectRequest) returns (UnpublishProjectResponse);
-
-  // SetAutoPublish turns the default of decision Q on or off: publish,
-  // automatically, any project this instance sends an approval request for. It
-  // is a setting rather than the only behaviour, because a machine that signs
-  // in repositories it would rather not name should be able to say so.
-  rpc SetAutoPublish(SetAutoPublishRequest) returns (SetAutoPublishResponse);
-
   // WatchApprovals attaches a front end that answers prompts, and streams it
   // everything a human at this machine is supposed to see (decision Z).
   //
@@ -395,36 +375,6 @@ service ControlService {
   // daemon's and the request is the daemon's; the front end knows only the
   // identifier it was handed.
   rpc FetchRequestDiff(FetchRequestDiffRequest) returns (FetchRequestDiffResponse);
-
-  // The doc browser, for a front end that is not in the daemon's process
-  // (§6, decision Q). What a peer publishes is read through the peer channel
-  // and kept in a cache sealed with the store key, so both halves of an answer
-  // are the daemon's to give.
-  //
-  // The five calls are the five a browser makes: what is published, one
-  // project's identity, a directory, a search, and a page. Every one of them
-  // reports whether the answer came from the publishing machine or from what
-  // has been read of it before, because under decision Q those are different
-  // answers and a browser that blurred them would claim to know things it does
-  // not.
-  rpc ListPeerProjects(ListPeerProjectsRequest) returns (ListPeerProjectsResponse);
-
-  rpc OpenPeerProject(OpenPeerProjectRequest) returns (OpenPeerProjectResponse);
-
-  rpc ListPeerDirectory(ListPeerDirectoryRequest) returns (ListPeerDirectoryResponse);
-
-  rpc SearchPeerProject(SearchPeerProjectRequest) returns (SearchPeerProjectResponse);
-
-  rpc ReadPeerPage(ReadPeerPageRequest) returns (ReadPeerPageResponse);
-
-  // PeerDocumentVersions is what one document has been: the publisher's
-  // working-tree states since its last commit, then the commits that touched
-  // it (decision AP).
-  //
-  // It goes through the daemon like every other browsing call, because the
-  // answer is the publisher's and reaching a publisher needs the identity key.
-  rpc PeerDocumentVersions(PeerDocumentVersionsRequest)
-      returns (PeerDocumentVersionsResponse);
 
   // Reload re-reads the store and the policy from disk, which is the same thing
   // SIGHUP does to the daemon. It is here because the front end offers it in a
@@ -631,8 +581,11 @@ message InstanceLocations {
   string store = 1;
   string policy = 2;
   string audit_log = 3;
-  // Where the pages this instance has read of its peers' projects are kept.
-  string projects_dir = 4;
+
+  // 4 was where the pages this instance had read of its peers' published
+  // projects were kept. Publishing is gone (§6).
+  reserved 4;
+  reserved "projects_dir";
   string agent_socket = 5;
   string control_socket = 6;
 }
@@ -871,8 +824,7 @@ message SetPeerListenResponse {
 }
 
 // KeyOrigin says where a key came from. It mirrors the store's own enum, which
-// this file cannot import: the store document imports this one, for the
-// publications it holds.
+// this file does not import.
 enum KeyOrigin {
   KEY_ORIGIN_UNSPECIFIED = 0;
   KEY_ORIGIN_IMPORTED = 1;
@@ -1505,145 +1457,6 @@ message RevokePeerResponse {
   string fingerprint = 1;
 }
 
-// CachedProject is what this instance has read of a project somebody else
-// publishes (decision Q).
-//
-// It is a record of reading rather than of receiving. Nothing is here because a
-// peer sent it; everything is here because somebody opened it, which is what
-// makes it readable again with no signal and what keeps a phone from holding
-// the doc set of every machine it approves for.
-message CachedProject {
-  // Names the project inside this instance: the publisher and the project id
-  // together, since two peers may well both have a project called "docs".
-  string key = 1;
-  string peer = 2;
-  string peer_fingerprint = 3;
-  // The project as it was described the last time the publisher was reached.
-  Publication project = 4;
-  google.protobuf.Timestamp first_read_at = 5;
-  google.protobuf.Timestamp last_read_at = 6;
-  // The pages that have a reader here, newest first.
-  repeated CachedFile files = 7;
-}
-
-// CachedFile is one page that has been read, and when.
-message CachedFile {
-  string path = 1;
-  // SHA-256 of the contents, computed here rather than taken from the
-  // publisher: it is what the blob is stored under, and a digest somebody else
-  // chose would be somebody else choosing the file name.
-  bytes digest = 2;
-  int64 size = 3;
-  google.protobuf.Timestamp modified_at = 4;
-  google.protobuf.Timestamp read_at = 5;
-  // The commit the project was at when this page was read, which is what "the
-  // documentation you have is from before this change" is computed against.
-  string commit = 6;
-  // The whole file's size, when what is held is only the start of it. Zero
-  // means the copy is complete, so `size` is the answer to both questions for
-  // every document that fits.
-  int64 full_size = 7;
-}
-
-// TrackedProject is the working-tree history this instance keeps for one
-// project it publishes (decision AP).
-//
-// It is the publisher's side of versions and it exists only for kinds the
-// policy snapshots — markdown, by default. A kind that is served but pulled has
-// its history in git and needs nothing here, which is what keeps this store the
-// size of a doc set rather than the size of a repository.
-//
-// Like the approver's cache it is content-addressed and sealed with the store
-// key, and for the same reason: what is in somebody's working tree before they
-// have committed it is at least as private as what they have.
-message TrackedProject {
-  string project_id = 1;
-  // Where the project is on this machine, as the publication records it. Kept
-  // here so that a store found on disk says which tree it describes without
-  // having to be read against the publications.
-  string path = 2;
-  repeated TrackedDocument documents = 3;
-  google.protobuf.Timestamp updated_at = 4;
-}
-
-// TrackedDocument is one document's working-tree states since the last commit.
-message TrackedDocument {
-  string path = 1;
-  // Oldest first, so that the newest is the last and a reader asking "what has
-  // changed since I read it" walks forward from where it was.
-  repeated DocumentSnapshot snapshots = 2;
-}
-
-// DocumentSnapshot is one working-tree state of one document.
-message DocumentSnapshot {
-  // SHA-256 of the contents, which is what the blob is stored under.
-  bytes digest = 1;
-  int64 size = 2;
-  google.protobuf.Timestamp taken_at = 3;
-  // The commit HEAD was at when this was taken.
-  //
-  // It is the whole of the garbage collection rule and the whole of the
-  // correctness rule, which are deliberately the same rule: a snapshot
-  // describes a working tree relative to a commit, so once HEAD moves it
-  // describes a tree that no longer exists and is neither served to a peer nor
-  // kept. Recorded per snapshot rather than once per project so that a snapshot
-  // which somehow outlives a sweep is detectably stale rather than silently
-  // adopted by the new HEAD.
-  string head = 4;
-}
-
-message PublishProjectRequest {
-  // The directory to publish, as an absolute path. The caller resolves it:
-  // the daemon's working directory is its own, not the one somebody typing
-  // `ladulas projects publish ../notes` is standing in, so a relative path
-  // here would name a different directory than the one they meant. A path
-  // that is not absolute is refused rather than guessed at.
-  string path = 1;
-  // A name for the project. Empty means the directory's own name.
-  string name = 2;
-}
-
-message PublishProjectResponse {
-  Publication publication = 1;
-}
-
-message ListPublicationsRequest {}
-
-message ListPublicationsResponse {
-  repeated Publication published = 1;
-  // What has been read of other instances' projects, which is the only sense in
-  // which this one holds any of them.
-  repeated CachedProject cached = 2;
-  // Whether projects this instance asks for signatures in are published
-  // automatically (decision Q). On unless somebody turned it off.
-  bool auto_publish = 3;
-}
-
-message SetAutoPublishRequest {
-  bool enabled = 1;
-}
-
-message SetAutoPublishResponse {
-  bool enabled = 1;
-}
-
-message UnpublishProjectRequest {
-  // A publication's name or project id, or a cached project's key. One verb for
-  // both directions, because "stop showing me these documents" is one intent
-  // whichever end of the pairing it is typed at.
-  string project = 1;
-}
-
-message UnpublishProjectResponse {
-  string project_id = 1;
-  // True when what was withdrawn was one of ours. Nobody is told either way:
-  // there is no copy anywhere to take back (decision Q), and an approver that
-  // asks next is told there is no such project.
-  bool published_here = 2;
-  // How many pages were forgotten, when what was named was a cached project.
-  int32 forgotten = 3;
-}
-
 // WatchApprovalsRequest attaches a front end.
 message WatchApprovalsRequest {
   // What to call this approver in the audit log: "desktop". The daemon does not
@@ -1738,9 +1551,6 @@ message AnswerApprovalRequest {
   // promise that was quietly shortened is a promise nobody made.
   google.protobuf.Duration grant_ttl = 4;
   GrantReach grant_reach = 5;
-  // The documentation panel that was on screen when this was answered, kept as
-  // it was shown rather than recomputed later (§6).
-  PresentedProject presented = 6;
   // The token from the ApprovalPrompt being answered. It is what makes this an
   // answer to one card rather than to a request, so that the prompts on the
   // other screens are withdrawn instead of being handed somebody else's answer
@@ -1749,6 +1559,11 @@ message AnswerApprovalRequest {
   // A front end that sends none is answered as it always was, which works when
   // it is the only one attached and cannot be got right when it is not.
   string prompt_token = 7;
+
+  // 6 was the documentation panel that was on screen when the card was
+  // answered, for the audit log. The panel went with publishing (§6).
+  reserved 6;
+  reserved "presented";
 }
 
 message AnswerApprovalResponse {}
@@ -1761,168 +1576,6 @@ message FetchRequestDiffRequest {
 
 message FetchRequestDiffResponse {
   GitDiff diff = 1;
-}
-
-// PeerProject is a project a paired instance publishes, as this instance can
-// currently account for it (§6).
-message PeerProject {
-  string fingerprint = 1;
-  // The name this instance gave the publisher.
-  string peer = 2;
-  Publication project = 3;
-  // The publisher answered just now, so the commit and the branch are what that
-  // machine is standing on rather than what it was standing on when somebody
-  // last read a page.
-  bool live = 4;
-  // The publisher answered and did not name this project: it has stopped
-  // publishing, and what is left is what was read before it did.
-  bool withdrawn = 5;
-  // How many pages have been read here, and when the last one was.
-  int32 kept = 6;
-  google.protobuf.Timestamp read = 7;
-  // Why the publisher could not be asked, in the words to show. A project with
-  // this set is still listed: what has been read of it is still readable.
-  string error = 8;
-  // Nobody was asked: this is what is held here, drawn before the publisher
-  // has answered, and it says nothing about whether it can be reached.
-  bool unasked = 9;
-}
-
-// PeerListing is one directory, or one search.
-message PeerListing {
-  string path = 1;
-  repeated ProjectEntry entries = 2;
-  // The token that fetches the next page, empty at the end.
-  string next = 3;
-  int32 total = 4;
-  bool truncated = 5;
-  // Whether this came from the publisher. When it is false the entries are the
-  // pages that have been read here, which is a different and much shorter list
-  // than the directory.
-  bool live = 6;
-  string error = 7;
-  // The publishing machine's account of itself, taken in the same exchange as
-  // the entries, and unset when they did not come from it. Both halves of what
-  // a browser puts above a listing have their own provenance, and a header
-  // assembled out of the pages somebody read once would put the commit those
-  // were read at over a directory the publisher answered just now (§6).
-  PeerProject publisher = 8;
-  // Nobody was asked: the entries are what is held here, drawn before the
-  // publisher has answered.
-  bool unasked = 9;
-}
-
-// PeerPage is one document.
-message PeerPage {
-  string path = 1;
-  bytes content = 2;
-  google.protobuf.Timestamp modified = 3;
-  google.protobuf.Timestamp read_at = 4;
-  // The commit the project was at when this was read.
-  string commit = 5;
-  bool live = 6;
-  string error = 7;
-  // The whole document's size when the content is only the start of it, and
-  // zero when it is all here (decision AP).
-  int64 full_size = 8;
-}
-
-message ListPeerProjectsRequest {
-  // One publisher, or empty for all of them.
-  string fingerprint = 1;
-  // Answer from what is held here without asking anybody, which is what a
-  // screen draws first: the publishers' answer replaces it when it arrives.
-  bool kept_only = 2;
-}
-
-message ListPeerProjectsResponse {
-  repeated PeerProject projects = 1;
-}
-
-message OpenPeerProjectRequest {
-  string fingerprint = 1;
-  string project_id = 2;
-  // Answer from what has been read here without asking the publisher, which is
-  // what drawing a card does: somebody is waiting in front of it (decision Q).
-  bool cached_only = 3;
-}
-
-message OpenPeerProjectResponse {
-  PeerProject project = 1;
-  // False when cached_only was asked for and nothing has been read of it.
-  bool found = 2;
-}
-
-message ListPeerDirectoryRequest {
-  string fingerprint = 1;
-  string project_id = 2;
-  string path = 3;
-  // A filename filter applied by the publisher, so a directory of ten thousand
-  // files costs one page either way.
-  string filter = 4;
-  string token = 5;
-  int32 size = 6;
-  // Answer from what is held here without asking the publisher. The token and
-  // the size are ignored: what is held here is one page.
-  bool kept_only = 7;
-}
-
-message ListPeerDirectoryResponse {
-  PeerListing listing = 1;
-}
-
-message SearchPeerProjectRequest {
-  string fingerprint = 1;
-  string project_id = 2;
-  string query = 3;
-  string token = 4;
-  int32 size = 5;
-}
-
-message SearchPeerProjectResponse {
-  PeerListing listing = 1;
-}
-
-message ReadPeerPageRequest {
-  string fingerprint = 1;
-  string project_id = 2;
-  string path = 3;
-  // A version to also fetch, so that the front end can mark what changed since
-  // it (decision AP). Named the way the version list named it: a snapshot by
-  // its digest, a commit by its hash, and neither for the ordinary read.
-  bytes compare_digest = 4;
-  string compare_commit = 5;
-}
-
-message ReadPeerPageResponse {
-  PeerPage page = 1;
-  // The version asked for, when one was and it was still there. A snapshot can
-  // expire between the list and this call — the project moved to another commit
-  // — and that is not a reason to refuse the document: the page above is still
-  // the page, and compare_error says why there is nothing to compare it with.
-  PeerPage compared_to = 2;
-  DocumentVersion version = 3;
-  string compare_error = 4;
-}
-
-message PeerDocumentVersionsRequest {
-  string fingerprint = 1;
-  string project_id = 2;
-  string path = 3;
-  // How far back through the commits to walk. Zero is the publisher's default.
-  int32 commit_limit = 4;
-}
-
-message PeerDocumentVersionsResponse {
-  repeated DocumentVersion versions = 1;
-  string head = 2;
-  bytes current_digest = 3;
-  bool truncated = 4;
-  // Whether the publisher answered. A version history has no offline half —
-  // the versions are the publisher's and always were — so this being false
-  // means there is nothing to show and error says why.
-  bool live = 5;
-  string error = 6;
 }
 
 message ReloadRequest {}

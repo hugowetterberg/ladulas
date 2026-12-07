@@ -145,6 +145,9 @@ func (l *AuditLog) Close() error {
 	return nil
 }
 
+// readOptions is how a line is read back. See ReadAuditLog.
+var readOptions = protojson.UnmarshalOptions{DiscardUnknown: true}
+
 // maxAuditLine caps how long a single entry may be when reading back. Entries
 // carry commit context and binding chains, so the default bufio limit is not
 // generous enough.
@@ -152,6 +155,13 @@ const maxAuditLine = 4 << 20
 
 // ReadAuditLog reads the last limit entries, newest last. A limit of zero reads
 // everything.
+//
+// Fields it does not know are discarded rather than refused. A log is written
+// over years by whichever build was installed at the time, and one line naming
+// a field this build has dropped or not yet heard of must not make the whole
+// history unreadable — which is what protojson's default does. The case that
+// made this matter is project publishing (§6): entries written while it
+// existed carry `projectShown`, and the field went with it.
 func ReadAuditLog(path string, limit int) ([]*ladulasv1.AuditEntry, error) {
 	file, err := os.Open(path) //nolint:gosec // the path is configuration
 	if errors.Is(err, os.ErrNotExist) {
@@ -179,7 +189,7 @@ func ReadAuditLog(path string, limit int) ([]*ladulasv1.AuditEntry, error) {
 
 		var entry ladulasv1.AuditEntry
 
-		if err := protojson.Unmarshal(line, &entry); err != nil {
+		if err := readOptions.Unmarshal(line, &entry); err != nil {
 			return nil, fmt.Errorf("parse audit entry: %w", err)
 		}
 

@@ -33,7 +33,6 @@ import (
 	"github.com/hugowetterberg/ladulas/pkg/approval"
 	"github.com/hugowetterberg/ladulas/pkg/keystore"
 	"github.com/hugowetterberg/ladulas/pkg/peer"
-	"github.com/hugowetterberg/ladulas/pkg/project"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 	"github.com/hugowetterberg/ladulas/pkg/storepb"
 	"github.com/hugowetterberg/ladulas/pkg/transport"
@@ -132,23 +131,33 @@ func (c Config) AuditPath() string {
 	return filepath.Join(c.DataDir, "audit.jsonl")
 }
 
-// ProjectsDir is where the pages this instance has read of its peers' projects
-// are kept. They sit beside the store rather than inside it: the contents are
-// sealed with the same key, but a page is bulk content and the store document
-// is rewritten whole on every change (§6, §10).
-func (c Config) ProjectsDir() string {
-	return filepath.Join(c.DataDir, "projects")
-}
+// retiredDirs are the directories project publishing kept under the data
+// directory (§6): "projects" held the pages this instance had read of its
+// peers' projects, and "versions" the working-tree states of its own published
+// documents between commits. Both were sealed with the store key and are
+// unreadable to anything now, so opening the store removes them.
+var retiredDirs = []string{"projects", "versions"}
 
-// VersionsDir is where the working-tree states of this instance's *own*
-// published documents are kept (decision AP).
-//
-// A sibling of ProjectsDir rather than a subdirectory of it, because the two
-// hold opposite things and confusing them would be bad in one direction: that
-// one is what has been read of other machines' projects, and this one is what
-// has not yet been committed on this one. Both are sealed with the store key.
-func (c Config) VersionsDir() string {
-	return filepath.Join(c.DataDir, "versions")
+// removeRetiredDirs deletes what retiredDirs names, once, and says so. A
+// failure is logged rather than fatal: a directory nothing reads costs disk,
+// not correctness.
+func (a *App) removeRetiredDirs(dataDir string) {
+	for _, name := range retiredDirs {
+		dir := filepath.Join(dataDir, name)
+
+		if _, err := os.Lstat(dir); err != nil {
+			continue
+		}
+
+		if err := os.RemoveAll(dir); err != nil {
+			a.log.Warn("could not remove what project publishing left behind",
+				"dir", dir, "error", err.Error())
+
+			continue
+		}
+
+		a.log.Info("removed what project publishing left behind", "dir", dir)
+	}
 }
 
 // DefaultDataDir is $XDG_DATA_HOME/ladulas, or ~/.local/share/ladulas.
@@ -239,13 +248,8 @@ type App struct {
 // unsealing and dropped by sealing, which is what makes "the DEK is not in
 // memory" a statement about the process rather than a hope.
 type core struct {
-	vault    *keystore.Vault
-	engine   *approval.Engine
-	projects *project.Cache
-	// versions is what this instance keeps of its own documents between
-	// commits, which is the publisher's side of decision AP. projects above is
-	// the approver's side, and they are not the same thing in either direction.
-	versions *project.VersionStore
+	vault  *keystore.Vault
+	engine *approval.Engine
 	// peer is nil when peering is switched off.
 	peer *peer.Node
 	// listen is where the peer channel was told to bind, and what said so. It
@@ -473,27 +477,12 @@ func (a *App) buildCore(vault *keystore.Vault) (*core, error) {
 		return nil, err
 	}
 
-	projects, err := project.OpenCache(
-		cfg.ProjectsDir(), vault, project.DefaultLimits)
-	if err != nil {
-		return nil, err
-	}
-
-	// The publisher's half of versions. It is opened with the store, because it
-	// is sealed with the store's key and a sealed instance keeps no versions at
-	// all — there would be nothing to encrypt them with and nobody able to read
-	// them (decision AP).
-	versions, err := project.OpenVersions(cfg.VersionsDir(), vault)
-	if err != nil {
-		return nil, err
-	}
+	a.removeRetiredDirs(cfg.DataDir)
 
 	built := &core{
-		vault:    vault,
-		engine:   engine,
-		projects: projects,
-		versions: versions,
-		nearby:   discovery.NewBrowser(a.log),
+		vault:  vault,
+		engine: engine,
+		nearby: discovery.NewBrowser(a.log),
 	}
 
 	built.listen = a.listenSetting(vault)
@@ -562,16 +551,10 @@ func (a *App) buildPeerNode(built *core) (*peer.Node, error) {
 	}
 
 	node, err := peer.New(peer.Options{
-		Identity: built.vault.Identity(),
-		Trust:    built.vault,
-		Engine:   built.engine,
-		Keys:     built.vault,
-		Projects: built.projects,
-		Versions: built.versions,
-		// Explicit rather than relying on the zero value resolving, so that the
-		// policy this instance serves under is one line to find and one line to
-		// change (decision AP).
-		Serving:      project.DefaultServing,
+		Identity:     built.vault.Identity(),
+		Trust:        built.vault,
+		Engine:       built.engine,
+		Keys:         built.vault,
 		Delegations:  built.vault,
 		Wakeups:      built.vault,
 		Handovers:    built.vault,
@@ -697,19 +680,6 @@ func (a *App) Peer() *peer.Node {
 	return a.core.peer
 }
 
-// Projects is what this instance has read of the projects its peers publish,
-// or nil while sealed.
-func (a *App) Projects() *project.Cache {
-	a.mu.RLock()
-	defer a.mu.RUnlock()
-
-	if a.core == nil {
-		return nil
-	}
-
-	return a.core.projects
-}
-
 func (a *App) currentCore() *core {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
@@ -832,12 +802,6 @@ func (a *App) startPeer(ctx context.Context, c *core) error {
 	c.stop = stop
 	c.served = served
 	a.mu.Unlock()
-
-	// The documentation this instance reads is kept up to date with the peer
-	// channel, because reaching a publisher is what that does (decision AP).
-	// The node is handed over rather than the core: c.peer is nilled under the
-	// lock when the channel stops, and a loop reading it would race that.
-	a.startDocSync(peerCtx, c.peer, c.projects)
 
 	return nil
 }

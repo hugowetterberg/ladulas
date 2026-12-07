@@ -394,10 +394,6 @@ func (s *controlService) AnswerApproval(
 	}
 
 	for _, entry := range waiting {
-		if presented := req.Msg.GetPresented(); presented != nil {
-			entry.req.Presented(presented)
-		}
-
 		select {
 		case entry.answer <- answer:
 		default:

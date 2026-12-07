@@ -57,8 +57,7 @@ Goals:
   sign.
 * Desktop-to-desktop approval as well as mobile-to-desktop.
 * Rich approval context everywhere: commit message, diff, and repo details
-  on desktop *and* mobile, plus browsable project documentation published
-  by requesters ahead of time.
+  on desktop *and* mobile.
 * **No mandatory infrastructure.** Instances connect peer-to-peer over any
   IP network. Tailscale, push notifications and the tunnel upgrade are
   optional enhancements; nobody is forced to route through infrastructure
@@ -146,9 +145,10 @@ From the initial discussion:
   and diff (§5).
 * **The rich viewer runs on mobile too** — one shared webview-hosted
   viewer bundle across desktop and mobile (§12).
-* **Project publishing** — requesters can proactively publish a project's
-  markdown documentation to approvers, browsable from the approval UI
-  (§6).
+* ~~**Project publishing** — requesters can proactively publish a project's
+  markdown documentation to approvers, browsable from the approval UI.~~
+  **Removed 2026-12-07** (§6): a project's documentation will reach an
+  approver through sync rather than through a channel of its own.
 
 ## 3. System overview
 
@@ -201,11 +201,10 @@ live on its paired key holders and forwards sign requests to them.
   "something is pending" and nothing else (§11). Nothing depends on it.
 * **Ladulås mobile** — iOS today (a SwiftUI shell over the gomobile core),
   Android with M10. Approval prompts, key generation in hardware, remote
-  signing, project doc browsing.
+  signing.
 * **Shared viewer bundle** — one HTML/JS bundle, `viewer/`. On the desktop
-  it renders request cards, the commit/diff viewer and the project doc
-  browser; on the phone it keeps the two panes that are documents and the
-  shell draws the rest (§12, decisions O and R).
+  it renders request cards and the commit/diff viewer; on the phone it
+  keeps the diff and the shell draws the rest (§12, decision O).
 
 ### Process model
 
@@ -275,7 +274,7 @@ because an instance serves one account on one machine.
   noticing (§14).
 
 **Sealing destroys the inner half rather than flagging it.** The engine,
-the vault, the project cache and the peer node — links, listener,
+the vault and the peer node — links, listener,
 convergence loop, the DNS-SD responder and browser, and the tailcat servers
 with them — are built by unsealing and dropped by sealing, which is what
 makes "the DEK is not in memory" a statement about the process rather than
@@ -629,191 +628,92 @@ popup is answering before any of its rows.
 
 ## 6. Project publishing and doc browsing
 
-Approving for a headless box is easier when you know what the project is.
-A requester **marks a project as published to its paired approvers**, and
-an approver can browse that project's documentation — from the peer it
-belongs to, or from the card asking it to sign something in it.
+**Removed 2026-12-07.** Nothing in Ladulås publishes a project or browses
+one any more. The section keeps its number because a hundred comments and
+decision rows cite it, and what follows is the history: what the feature
+was, what it cost, and what must not come back.
 
-Publishing is a **state, not an action** (decision Q, §19): marking a
-project published sends nothing, and an approver that wants to read one
-lists the directories a page at a time, searches them by filename, and
-fetches the files it opens — keeping those, so what has been read once
-stays readable with no signal.
+**What it was.** A requester could mark a project as published to the
+peers that approve for it, by hand (`ladulas projects publish`, or a sheet
+in the desktop window) or automatically for any repository it asked for a
+signature in. An approver could then browse that project's documentation
+— from the page of the peer that published it, or from a link on the
+approval card asking it to sign something in it, which carried a staleness
+label saying whether the pages it held were read at the commit the change
+was built on. Over its life it grew into a second file-distribution system:
 
-**What that applies to is decided per file kind** (decision AP). A kind
-carries three separate answers, and keeping them separate is the whole of
-it: whether its contents may be **served** at all, how they are
-**distributed** — pulled when somebody opens one, or pushed ahead of
-anybody asking — and what **versions** are kept, none, the commits that
-touched the file, or those plus the working-tree states since the last
-commit. The default is markdown: served, pushed, snapshotted. Nothing else
-is served at all, and a kind turned on later arrives pull-only.
+* **publishing as a state rather than an action** (decision Q): marking a
+  project sent nothing, an approver listed directories a page at a time,
+  searched by filename and fetched what it opened, and kept what it had
+  read in a cache sealed with the store key, so a page read once stayed
+  readable with no signal;
+* **a per-kind policy** (decision AP): every file kind carried three
+  answers — whether it was *served*, whether it was *pushed* ahead of
+  anybody asking or pulled when opened, and what *versions* were kept (the
+  commits that touched it, plus the working-tree states since the last
+  one, captured by a filesystem watcher). Markdown was served, pushed and
+  snapshotted, and nothing else was served at all. An `EventService`
+  stream told an approver when a document changed, and a sync loop pulled
+  it;
+* **the doc browser** on the desktop and on the phone: a markdown renderer
+  in the shared bundle fed blocks parsed in Go, a file picker, an outline
+  and in-document search, a version clock and a changes panel comparing a
+  document against an earlier state of it — and on iOS a SwiftUI browser
+  around a document-only webview pane (decision R).
 
-So the price of never shipping a tree is now paid by the tree and not by
-the documentation. A doc set is small and is what an approver actually
-reads, so it is sent ahead and opening it is a read from local disk; a
-project's source is not, and a project nobody has opened is still not
-readable offline beyond its docs. **What must not be reintroduced is a
-policy that pushes a source kind, or a default that pushes whatever it
-finds** — that is decision F, which decision Q removed because it paid for
-offline browsing by shipping every doc set to every approver whether or
-not anybody would ever open one.
+The safety rails were sound and are worth remembering for whatever takes
+its place: paths confined with `os.Root` on the serving side and checked
+again on the reading side, caps on every listing and every file, markdown
+parsed in Go so that the bundle had no parser in it, and every byte of it
+labelled requester-asserted context rather than evidence.
 
-Only a snapshotted kind costs a filesystem watch, which is what makes the
-watcher affordable: inotify is not recursive, so a watch over the pushed
-kinds is a watch over a doc set, while a watch over the tree is a watch
-over somebody's `node_modules`.
+**Why it went.** It was a second mechanism for moving a project's files
+between the same machines. The tools being merged into Ladulås include
+psync, which already keeps a project's working tree in step between
+machines, with conflicts, ignore rules and a trash. Publishing duplicated
+that job with its own wire protocol (`ProjectService`, `EventService`),
+its own cache, its own watcher, its own version store and its own
+staleness rules, and every one of those was a second answer to a question
+sync answers anyway. Its replacement is a sync replica: an approver,
+phones included, will hold a project's documentation because it syncs a
+copy of the project filtered to `*.md`, and reads it from local disk.
+Until that exists a phone has no doc browser, which was accepted.
 
-Published per project:
+**What must not be reintroduced** is publishing under another name
+alongside sync: a second channel that sends a project's files to an
+approver, a second cache of them, a second watcher deciding what changed,
+or a second notion of which version is current. If documentation reaches
+an approver it reaches it through the sync replica, and anything that
+needs a project's files on another machine asks sync for them.
 
-* identity: a name, the path on the requester, the `origin` URL, and the
-  branch/HEAD it was last read at;
-* the files of the project's working directory, browsable. Markdown is
-  what the viewer renders today and the listing is deliberately not
-  limited to it — what can be *shown* is a separate question from what can
-  be *listed*, and the answer to the first will grow. Symlinks are never
-  followed, and per-file, per-page and per-project caps bound both what an
-  approver has to store and what a single call can be made to return.
+**What stayed.** The repository facts a signing request carries — path,
+origin, branch, the commit's parse and its diff — are §5's and did not
+change; only the project identifier derived from them, which existed to
+link a card to a publication, is gone. `GitContext` field 6, the store
+document's fields 8 and 14, `InstanceLocations` field 4,
+`AnswerApprovalRequest` field 6 and `AuditEntry` field 14 are reserved.
+An existing store still opens: the keystore drops the two retired fields
+when it reads the document, so the next write leaves them behind. The
+audit log reads lines that carry the old `projectShown` panel by ignoring
+fields it does not know. The daemon removes the `projects` and `versions`
+directories it kept under the data directory, which held sealed pages and
+working-tree snapshots that nothing can read any more.
 
-**A document over the per-file cap is served cut short, not refused.** The
-cap used to mean "not offered": the file was listed as unreadable with a
-reason, and the sync neither sent it nor took away an older copy. That is
-the right answer for a kind nobody can render and the wrong one for the
-case it kept hitting — a long document. This repository's own
-`architecture.md` was three hundred kilobytes against a cap of two
-hundred and fifty-six, so the file every other document tells the reader
-to go and read was the one they could not open, and once the picker
-listed what had been *synced* rather than what the publisher *had*, it
-did not appear at all: no entry, no reason, nothing to notice. The cap is
-about what a machine will send, not about what a reader may see. So the
-cap is a megabyte, and a file past it is cut back to the last line ending
-before it — a line ending because a markdown parser handed half a fenced
-block produces a document that is wrong rather than short — with a
-lookback bounding the search, past which the cut falls where the cap
-does and the last line is ragged. The entry says it was cut and how big
-the whole file is, and the reader is told in a line above the text.
-**Only text is cut**: half of anything else is not a shorter version of
-it, so a kind that is not text is still refused at its full size.
-
-**What of markdown is understood is a security boundary, not a feature
-list.** Headings, paragraphs, fenced and indented code, quotes, lists, pipe
-tables, rules, and inline emphasis, code spans and links — parsed in Go into
-typed blocks, because a renderer with no parser in it has very little to get
-wrong (§12, §16). Tables are in because the documents this exists for are
-full of them: a README says what a flag does in a table, and a reader shown
-the pipes instead is being asked to parse it themselves. Footnotes,
-reference links and raw HTML are not interpreted and arrive as the text they
-are, which is the right failure mode for a document viewer that must not
-become a rendering engine.
-
-A heading carries an anchor derived from its own text, and a link to one is
-the only link in a published document that navigates nothing at all — the
-page scrolls. Both halves are computed in Go, so every host lands on the
-same heading for the same fragment, and a fragment naming no heading in that
-document is demoted to text rather than drawn as a button that does nothing
-when it is tapped. A fragment that travels with a path to another file is
-that file's business and is checked when it is opened, which is also how it
-survives the phone: it rides as its own parameter through the shell that
-takes the link over (decision R), rather than as a URL fragment nobody
-promised to hand on.
-
-**Who says so is the browser, not the publisher** (decision R). Keeping
-listing and showing apart is a property of the protocol and not an
-instruction to draw every entry: a desktop window has room for a
-greyed-out row with "not a kind this instance offers to read" beside it,
-and a phone does not — there the same honesty is forty rows that do
-nothing when tapped. So a browsing call may say it will only draw what it
-can show (`only=readable` on a directory or a search), and the answer
-drops what the publisher would refuse. Because paging belongs to the
-publisher, filtering can empty a page that still has a token in it, so the
-same call reads on until it has something or the directory ends — bounded,
-because an unbounded walk of somebody else's repository is not a thing to
-do on the strength of a query parameter. A caller that does not ask gets
-the listing whole, which is what the shared bundle asks for.
-
-**A folder that leads nowhere is answered by the publisher.** Filtering
-files out leaves the folders that contain only files that were filtered
-out, and an approver cannot tell which those are without a call per folder
-and then a call per folder inside it — down a network, to find out whether
-a row is worth drawing, and still wrong about a folder whose only document
-is four levels down. So the entry for a directory carries
-`nothing_readable`: the publisher walks its own disk, stops at the first
-file it would serve, and says so. The field is stated the empty way round
-and every uncertainty resolves to false — a walk that fails, a walk that
-hits its cap, a publisher too old to have heard of it — because a browser
-that hides on true then shows a folder it should not rather than hiding
-every folder there is.
-
-**What is held here is drawn before anybody is asked, and says that it
-was.** A screen listing a peer's projects, or one directory of one, asks
-the bridge twice: once with `kept=1` (`kept_only` over the control
-socket), which answers from the disk and dials nobody, and then the
-ordinary way, whose answer replaces the first. Every host does this — the
-viewer bundle's peer screen and both phone shells — because the failure it
-removes was the same on all of them: the list was one call to the
-publisher, and the pages a phone had already read sat unreadable behind a
-spinner until that call came back, or for twenty seconds until it did not.
-Decision Q's whole promise is that what has been read once stays readable
-with no signal, and a screen that would not draw it without a signal was
-breaking the promise at the last step. The rows drawn first carry
-`unasked`, and their sentence is "Read from *X* before. *N* pages readable
-with no signal." — not "*X* could not be reached", because nothing has
-been tried, and not the live wording either, because nothing has answered.
-A phone that paraphrased either would be claiming to know which. The first
-draw is skipped when it would be empty, so a peer nothing has been read
-from still shows that it is being asked. What must not be reintroduced is
-the single call: a screen whose only source of rows is the publisher's
-answer is a screen that goes blank whenever the publisher is slow, and a
-publisher on the other side of a laptop lid is slow most of the time.
-
-Signing requests reference the project they belong to — by an identifier both
-ends derive from the origin URL and the repository path, so nothing has to be
-carried — and an approval prompt links straight to the docs. The link is
-offered whether or not anything of the project has been read, because
-browsing is a pull and the machine that is asking for a signature is by
-definition awake. Staleness is labelled against the commit the change is
-built on, since the commit being signed has no identifier until the signature
-exists: "2 pages read here on 9 Aug 14:03, at X, which is the commit this
-change is built on", or "…; this change is built on Y". A project nothing has
-been read of has nothing to be stale against, and says so.
-
-**Decision F — publication model:**
+**Decision F — publication model** (resolved 2026-08-08):
 
 * **F1 — snapshot push.** Publishing sends the doc set to approvers, who
-  store it. Browsable offline (phone on the bus), survives the requester
-  going away; can go stale.
+  store it.
 * **F2 — live pull.** Approvers fetch tree and files from the requester
-  on browse. Always current, nothing stored, but only works while the
-  requester is reachable.
-* **F3 — snapshot + live refresh (recommended).** Publish pushes a
-  snapshot; when the requester is reachable, the viewer refreshes files
-  on demand and shows what changed. Offline browsing and freshness both;
-  the extra cost is a content-addressed manifest, which the staleness
-  labelling wants anyway.
+  on browse.
+* **F3 — snapshot + live refresh.** Publish pushes a snapshot; the viewer
+  refreshes files on demand while the requester is reachable.
 
-**Resolved: F3, snapshot + live refresh** — and then **superseded in part
-by decision Q**, which keeps the live half and drops the snapshot. The
-argument F3 won on was offline browsing; the argument it lost on is that
-it paid for offline browsing by shipping every doc set to every approver
-whether or not anybody would ever open one. Q keeps what an approver has
-actually read, which is the same offline property for the pages that
-have a reader.
-
-**Decision AP then gave part of the snapshot back, per file kind.** F3's
-argument was right about documentation and wrong about everything else,
-and the two were never separated: markdown is pushed and versioned now,
-source is not served at all, and a kind turned on later is pull-only. The
-sentence above is still the test any future widening has to pass — a
-policy that pushes whatever it finds is F3 again, and fails it.
-
-Safety rails, independent of model: the doc server side canonicalizes
-paths against the project root (symlinks resolved, `..` and absolute paths
-rejected) so a compromised requester cannot use browsing to read arbitrary
-files *from the requester* — and more importantly the approver treats all
-of it as untrusted display content: rendered by the sandboxed markdown
-renderer in the viewer (no scripts, no remote fetches, §12), with per-file
-and per-project size caps. Published content is requester-asserted
-context, not evidence, and the UI labels it as such.
+**Resolved: F3**, then superseded in part by decision Q, which dropped the
+push because it shipped every doc set to every approver whether or not
+anybody would open one; decision AP gave the push back for markdown only.
+**All three reversed 2026-12-07** with the rest of this section. The
+argument F3 won on — documentation readable offline — is the one the sync
+replica answers, and it answers it without a second channel.
 
 ## 7. Identity, pairing, and trust
 
@@ -1487,17 +1387,19 @@ were promised then and arrived with the dialling (decision AY), through the
 same function as promised. `ladulas peers` and `ladulas status` print it as a
 column and the desktop's peer sheet as a row.
 
-**Where the answer comes from for a device that dials in**, since none of the
-dialling machinery ever hears from it: every call a peer makes goes through one
-of the two authorisation chokepoints — `authorize` for a peer asking this
-instance to approve, `publisherFor` for an approver collecting work or reading
-documentation — and both record the contact (`peer.Node.saw`). A long poll for
-parked requests also registers as a call *held open* (`peer.Node.holding`),
-which is as connected as a device that does not listen ever gets, so a phone
-with the app open reads as `connected` and one in a pocket reads as when it was
-last used. Everything a phone does is one of those calls: collecting what is
-parked for it, announcing the keys it holds, reading a page of a published
-project.
+**Where the answer comes from for a device that dials in**, since none of
+the dialling machinery ever hears from it: every call a peer makes goes
+through one of the two authorisation chokepoints — `authorize` for a peer
+asking this instance to approve, `approverFor` for an approver collecting
+work or fetching the rest of a diff — and both record the contact
+(`peer.Node.saw`). A long poll for parked requests also registers as a
+call *held open* (`peer.Node.holding`), which is as connected as a device
+that does not listen ever gets, so a phone with the app open reads as
+`connected` and one in a pocket reads as when it was last used. Everything
+a phone does is one of those calls: collecting what is parked for it, and
+announcing the keys it holds. (`approverFor` was called `publisherFor`
+while project browsing existed, which was the first call to run in that
+direction; it never checked anything about publishing.)
 
 It is in memory and not in the store. Presence is worth nothing after a restart
 and stamping the encrypted store on every poll would be a write a second for a
@@ -1714,8 +1616,8 @@ which spends a human ceremony on bookkeeping. There is no new RPC for it;
 the list rides on calls that are already made. An approver says it on every
 presence heartbeat, which is the stream a requester holds open to it. A
 requester says it as it opens that stream, which is the one time an
-approver — a machine that only ever dials a requester back, for
-documentation — hears from it. And a requester says it on every
+approver — a machine that only ever dials a requester back, for a diff
+or to collect — hears from it. And a requester says it on every
 `FetchPending`, because a phone holds no stream and is dialled by nobody,
 and the poll is the one call it reliably makes (§3). The receiving side
 rewrites its record when the set differs, and reconciles so its links work
@@ -1991,7 +1893,8 @@ direct path already does well.
 *Who raises a client.* "The side that dials" is not one side. Three things
 dial: a requester's link to each approver; both sides of a mutual pair,
 since `Reconcile` links every peer that may approve; and an approver dialling
-back to a requester through the dialer, for documentation, diffs and sync.
+back to a requester through the dialer, for diffs and collection (and,
+until §6 was removed, for documentation and its sync).
 So **every side that issues RPCs to a peer raises its own client** to that
 peer's server address (`pkg/peer/raise.go`, `tunnelPath`), and every side
 with a server admits each peer's client key, which the listening half
@@ -2006,11 +1909,10 @@ lock, so a dial-back that takes the client in between is never handed one
 that is about to close. Turning the upgrade off (`SetTunnel`) drops every
 dialer's client at once rather than at its next call: each is a whole tailcat
 stack with its DERP and WireGuard sessions, and switching off a public
-exposure (decision AX) should end it. Without the dialer's client,
-documentation — the one large flow —
-would fail off-LAN in exactly the case the upgrade is for: the approver at
-home opening a café laptop's project pages would dial the laptop's
-unreachable direct addresses. The engine count is one server, one client
+exposure (decision AX) should end it. Without the dialer's client, a
+dial-back would fail off-LAN in exactly the case the upgrade is for: the
+approver at home fetching the rest of a café laptop's diff would dial the
+laptop's unreachable direct addresses. The engine count is one server, one client
 per peer and direction in use, and one pairing server while a code is
 displayed with the tunnel up (§7, decision AZ).
 
@@ -2295,10 +2197,6 @@ The protocol (sketch — to be specified precisely in a follow-up):
   reconstruction and its engine are the same code either way.
 * `FetchDiff` — the rest of a diff the caps cut short, asked of the requester
   about a request it currently has out to the asking peer, and only then.
-* `PushProject` / `ListProjects` / `FetchProjectFile` / `DropProject` —
-  project doc publishing and browsing (§6). The push goes to an approver; the
-  listing and the fetch go the other way, from a browsing approver to the
-  requester, so the two are authorized by the two halves of a pairing.
 * `FetchPending` / `AnswerPending` — the inbox (§3, M6): an approver that
   cannot be dialled asks a requester what is waiting for it, and posts its
   decision back. Both are authorized by the same half of a pairing as
@@ -2377,10 +2275,10 @@ to answer cannot approve anything by itself. Adding a second setting here
 is deliberate work, and that is the point. The bounds are on the surfaces
 rather than on the document: a hand-edited `policy.json` stays unbounded,
 because somebody editing the file has said what they mean. The other
-settings the desktop's screen changes — where the peer channel listens,
-whether projects are published automatically, whether the store opens from
-the keychain at login — are the daemon's stored settings and not the
-policy's, and none of them decides an approval (decision AS).
+settings the desktop's screen changes — where the peer channel listens and
+whether the store opens from the keychain at login — are the daemon's
+stored settings and not the policy's, and none of them decides an approval
+(decision AS).
 
 **An answer settles one card, and the others are withdrawn** (decision AM).
 The engine cancels the losers the moment a decision arrives, and each
@@ -2814,17 +2712,17 @@ first; signing chain/tamper-evidence is a later refinement.)
 
 "What was shown" is the whole card and not only the request behind it,
 because those are not the same thing. The request is in the log and the
-prompt is a deterministic rendering of it, so most of a card can be drawn
-again from what is written down — but the documentation panel (§6) is the
-approving instance's own state at that moment, the pages it happened to hold
-of the requester's project and the commit they were read at, and all of that
-moves. So the host that drew a panel hands it back and the entry keeps it,
-and a host that drew none records none. What follows is that **a decision
-can be opened again**: the activity list is a way back to the card that was
-answered, drawn by the renderer that drew it at the time, with the decision
-and the log's own recorded prompt beside it — rather than a summary written
-after the fact, which is what a record of what somebody was told must not
-be.
+prompt is a deterministic rendering of it, so a card can be drawn again
+from what is written down. (Until 2026-12-07 one part of it could not: the
+documentation panel of §6 was the approving instance's own state at the
+moment, so the host that drew it handed it back and the entry kept it as
+`projectShown`. The panel went with publishing; entries that carry it
+still read, because the log ignores fields it does not know.) What follows
+is that **a decision can be opened again**: the activity list is a way
+back to the card that was answered, drawn by the renderer that drew it at
+the time, with the decision and the log's own recorded prompt beside it —
+rather than a summary written after the fact, which is what a record of
+what somebody was told must not be.
 
 ## 10. Keys and key storage
 
@@ -2893,8 +2791,7 @@ The rules that make it a cache rather than a second source of truth:
   disappears at the next refresh rather than lingering.
 * **A holder that could not be asked has said nothing**, which is not the
   same answer as an empty list, and leaves what is remembered alone.
-* **Revoking a peer drops its keys**, the same way it already drops the
-  documentation it published (§7).
+* **Revoking a peer drops its keys** (§7).
 * **Availability is shown, never implied.** Every surface says which keys
   can be used right now and, for the rest, when the holder was last there
    — "held by iphone, last seen 4 hours ago". The one exception is the
@@ -3113,7 +3010,7 @@ evidence that it was.
 
 The keys themselves live in Keystore/Secure Enclave (non-exportable), so
 there is no DEK-wrapped key store to protect — remaining state (identity
-key handle, trust records, audit log, published project snapshots) is
+key handle, trust records, audit log) is
 encrypted with a Keystore-resident key (EncryptedSharedPreferences-
 equivalent / iOS Keychain with `WhenUnlockedThisDeviceOnly`).
 
@@ -3945,9 +3842,10 @@ more than the diff.
 
 ### The shared approval viewer
 
-The rich request/context UI is **one HTML/JS bundle**: request cards, the
-commit viewer (message, author, diffstat, full diff), and the project doc
-browser with its sandboxed markdown renderer (§6). Desktop hosts it in
+The rich request/context UI is **one HTML/JS bundle**: request cards and
+the commit viewer (message, author, diffstat, full diff). It also held the
+project doc browser and its markdown renderer until both went with §6 on
+2026-12-07. Desktop hosts it in
 Wails' webview; Android will host it in a WebView inside the Compose
 shell. The bundle is local content only — strict CSP, no network access,
 no remote resources; data arrives through a small bridge API from the Go
@@ -3957,20 +3855,18 @@ document viewer, which is exactly what webviews are good at.
 
 **On iOS the split moved** (decision O, §19). Everything that is chrome —
 the tabs, the home screen, the peer list, the banners, and the approval
-card itself — is SwiftUI, and the bundle keeps the two things that are
-documents: the diff behind a commit and the markdown a paired instance
-published. The bridge API did not change and neither did the seam; what
-changed is how much of the page the shell draws for itself. The card
-therefore exists twice, which is a cost, and §19 says what buys it.
+card itself — is SwiftUI, and the bundle keeps the thing that is a
+document: the diff behind a commit (and, until §6 was removed, the
+markdown a paired instance published). The bridge API did not change and
+neither did the seam; what changed is how much of the page the shell draws
+for itself. The card therefore exists twice, which is a cost, and §19 says
+what buys it.
 
 **And then it moved once more, through the doc browser** (decision R,
-§19). The project list, the directories, the filename search and the
-provenance labelling are SwiftUI too, reading `/api/v1/projects/*`; the
-bundle is opened one page at a time in a document-only mode, and a link
-inside a page is handed back to the shell so that reading on is a screen
-rather than a navigation inside a webview. What is left in the webview on
-a phone is a diff and a document, which is the whole of what §12 ever
-claimed a webview was for. Desktop hosts the browser as it always has.
+§19), which drew the project list, the directories and the search in
+SwiftUI and opened the bundle one document at a time. The doc browser is
+gone with §6 (2026-12-07), so what is left in the webview on a phone is
+the diff, which is the whole of what §12 ever claimed a webview was for.
 
 **And the card itself learned what to lead with** (decision W, §19). Every
 fact the core could render used to be on the approval card, in order, as
@@ -3990,18 +3886,17 @@ which program on which machine, and with which key** — and the
 kind-specific card under it carries the verdicts rather than the material
 they were reached from: "a host this machine has connected to before",
 "not bound to this host", the provenance line on a commit. Everything else
-is behind an (i) on the summary card, in the same idiom decision R gave
-the doc browser: fingerprints, host keys, digests, algorithms, pids,
-session numbers, the process chain, and a commit's tree, parents, extra
-headers, committer and remote URL. **None of it is dropped**, and
-reintroducing any of it to the
-card is not the fix for wanting to read it — each is the answer to a
-question asked afterwards ("which key was that", "was that host in
-known_hosts", "what ran it"), and a prompt that could not answer those
-would be asking for trust it had not earned (§5). The rendered detail list
-is now drawn only for a kind with no card of its own, which is what it
-always was for. Desktop is unchanged: a window has the room, and the same
-JSON draws both.
+is behind an (i) on the summary card, in the idiom decision R gave the doc
+browser before it was removed: fingerprints, host keys, digests,
+algorithms, pids, session numbers, the process chain, and a commit's tree,
+parents, extra headers, committer and remote URL. **None of it is
+dropped**, and reintroducing any of it to the card is not the fix for
+wanting to read it — each is the answer to a question asked afterwards
+("which key was that", "was that host in known_hosts", "what ran it"), and
+a prompt that could not answer those would be asking for trust it had not
+earned (§5). The rendered detail list is now drawn only for a kind with no
+card of its own, which is what it always was for. Desktop is unchanged: a
+window has the room, and the same JSON draws both.
 
 The commit card is the same treatment applied to the one screen that had
 the most to say. Its subject was drawn three times — on the summary card,
@@ -4044,8 +3939,8 @@ is how the two are the same colour rather than nearly.
 the phone made one look that way, and all three are now closed.
 
 The one that mattered most was interactive glass inside a button. Every
-row that is tappable — a waiting request, a paired machine, a live grant,
-a published project — is a `Button` or a `NavigationLink` whose label
+row that is tappable — a waiting request, a paired machine, a live grant —
+is a `Button` or a `NavigationLink` whose label
 carries a glass panel, and that panel was asking for `.interactive()`.
 Interactive glass follows the finger itself, which is exactly what makes
 a plain view feel like a control; a row is not a plain view, and the
@@ -4059,43 +3954,39 @@ any shell that copies it — the rendering is worth less than the tap.
 
 The first was the shell rebuilding itself on a timer. Everything the home
 screen draws is re-read from the core every three seconds, which is what
-keeps a countdown honest and notices a peer going offline — but the
-answer was assigned to the published properties whether or not it
-differed from the last one, and an assignment to a published property
-invalidates every view holding the model, which here is every screen
-there is. So the whole hierarchy was rebuilt under the reader's finger
-several times a minute, and a row rebuilt mid-tap sometimes loses the
-tap. It presented as "sometimes tapping a file or a request does
-nothing", intermittent because it depended on where in the three seconds
-the finger landed. The fix is to assign only what moved, which is why the
-instance view is `Equatable`: nothing about the refresh interval changed,
-only whether a poll that found nothing gets to redraw the app.
+keeps a countdown honest and notices a peer going offline — but the answer
+was assigned to the published properties whether or not it differed from
+the last one, and an assignment to a published property invalidates every
+view holding the model, which here is every screen there is. So the whole
+hierarchy was rebuilt under the reader's finger several times a minute,
+and a row rebuilt mid-tap sometimes loses the tap. It presented as
+"sometimes tapping a request does nothing", intermittent because it
+depended on where in the three seconds the finger landed. The fix is to
+assign only what moved, which is why the instance view is `Equatable`:
+nothing about the refresh interval changed, only whether a poll that found
+nothing gets to redraw the app.
 
-The second was a hosted pane with nothing in it. Reading a document is a
-pull from the machine that publishes it (decision Q), so it takes as long
-as that machine takes to wake up and answer, and the shell pushes the
-screen for it immediately — correctly, because waiting on the network
-before transitioning would be worse. But the bundle put nothing in the
-DOM until the document arrived, so what filled that screen was the bare
-`Loading…` that `index.html` ships, on the bundle's own background, and a
-sleeping publisher left it there for seconds. So the reader now says it
-is reading, and drops its background at the same moment rather than when
-the document lands, which is the shell's surface from the first frame.
-**A hosted pane that can wait says so before it starts waiting**, the way
-the project list already did.
+The second was a hosted pane with nothing in it: the doc browser's reader
+(§6, since removed) waited on the machine that published the document, and
+the bundle put nothing in the DOM until it arrived, so the screen the
+shell pushed showed the bare `Loading…` that `index.html` ships, on the
+bundle's own background, for seconds. **A hosted pane that can wait says
+so before it starts waiting**, and drops its background at once rather
+than when the content lands; the diff pane, the one that is left, does.
 
 ### The desktop is one window with a sidebar — **decision AA**
 
-The window is the phone's app in a window. The phone has four tabs and puts
-the paired machines on its home screen, because a tab bar holds four things;
-a window has a side to put a list down, so the machines are *in* the sidebar,
-one entry each with its own face and its own state dot, and "This phone"
-becomes Settings at the bottom of it. Home, Keys, Activity and Documents are
-the phone's tabs, over the same `/api/v1/instance` JSON, and a peer's entry
-opens the screen `PeerDetailView` draws. `viewer/assets/shell.js` is the
-sidebar and the routing, `screens.js` is one function per entry, and the
-prompt card is `prompt.js` — shared with the popup, because a request being
-answered under a signature must not be rendered two ways (§5).
+The window is the phone's app in a window. The phone has four tabs and
+puts the paired machines on its home screen, because a tab bar holds four
+things; a window has a side to put a list down, so the machines are *in*
+the sidebar, one entry each with its own face and its own state dot, and
+"This phone" becomes Settings at the bottom of it. Home, Keys and Activity
+are the phone's tabs (Documents was a fourth until §6 was removed), over
+the same `/api/v1/instance` JSON, and a peer's entry opens the screen
+`PeerDetailView` draws. `viewer/assets/shell.js` is the sidebar and the
+routing, `screens.js` is one function per entry, and the prompt card is
+`prompt.js` — shared with the popup, because a request being answered
+under a signature must not be rendered two ways (§5).
 
 **What it replaced, and why that had to go.** The desktop had three windows
 and no application. `Status and recent activity…` opened one long scrolling
@@ -4272,7 +4163,7 @@ the asking meaningful.
 It shares the cog with the pairing's own facts — the fingerprint the two
 machines compared, which keys the peer may use, the addresses, when it was
 last connected. Both were rows down the screen, under everything a peer is
-*for*: the keys it lends and what it publishes. They are read once each, when
+*for*: the keys it lends. They are read once each, when
 two fingerprints are being compared or somebody is working out why a machine
 cannot be reached, and once ever, when a phone is lost — which is the
 definition of what belongs behind a cog rather than in front of one
@@ -4356,44 +4247,26 @@ asking for `auto` (§14). The daemon's own sentence about what happened stays
 on the sheet, since a bind that failed and fell back *is* a success as far
 as the state can tell. The peer channel's addresses left the "where things
 are" list the same day: a list of paths is not the place to explain why an
-address was chosen. Whether projects are published automatically (decision
-Q) and whether the store unlocks from the keychain at login (decision I)
-are a card each, and the second says what enrolling gives up before the
+address was chosen. Whether the store unlocks from the keychain at login
+(decision I) is a card, and it says what enrolling gives up before the
 button is pressed, since it is a screen anybody logged in as this user can
-reach. Every one of these is a body the bridge refuses when it does not say
-which way — a missing boolean reads as *off* in JSON, and one of them is a
+reach. The switch is a body the bridge refuses when it does not say
+which way — a missing boolean reads as *off* in JSON, and here that is a
 store that stops opening at login because a field was misspelled.
 
-**What is published from here is under the same heading**, since
-2026-09-04: every project this instance offers its approvers, however it got
-onto the list — automatically, by `ladulas projects publish`, or from the
-sheet — with the directory, the remote, and the branch and commit the
-repository is at *now*, which is what the daemon re-reads on every listing
-and what a staleness label compares against (decision Q). *Stop publishing*
-is one press, not two. Nothing is taken back by it — what an approver has
-read stays read on their machine, and only the next read changes — and
-publishing again is one press as well, so the two-press shape kept for the
-irreversible would be theatre. *Publish a directory* is a sheet with a typed
-path and an optional name. Typed, not picked: a webview's directory picker
-is not worth what it costs the shell (decision AF's reason, without the
-passphrase), and `ladulas projects publish .` from inside the project is the
-shorter way in anyway. The sheet is for somebody who is already on this
-screen. The window makes the path absolute before it asks, the way the CLI
-does, because the daemon has no idea what directory a window thinks it is
-in. The bridge's `PublishingView` carries the list beside the switch, so the
-phones draw it from the same instance view when their shells have a place
-for it.
+Until 2026-12-07 the same heading listed what this instance published to
+its approvers, with a switch for publishing automatically and a sheet for
+publishing a directory by hand. All of it went with §6.
 
 **Three rules the sidebar screens follow, all three learned on the phone.**
 A poll that found nothing new redraws nothing: the instance is re-read every
 few seconds to keep a countdown honest, and a pane rebuilt under somebody's
 cursor loses the click that was landing on it. A screen that has to ask
-another machine says so before it starts asking — reading what a peer
-publishes is a pull (decision Q) and a sleeping build box takes seconds to
-answer. And the screens that fetched something of their own are not
-repainted by the poll at all, because throwing away a document somebody is
-three directories into, to show them the same document again, is the same
-bug wearing a hat.
+another machine says so before it starts asking, because a sleeping build
+box takes seconds to answer. And the screens that fetched something of their
+own — a request card, one decision out of the log — are not repainted by the
+poll at all, because throwing away what somebody is reading to show them the
+same thing again is the same bug wearing a hat.
 
 **The GTK loop runs on the goroutine that started the process, and two hangs
 came of it not doing so.** Wails locks the goroutine that imported it to the
@@ -4593,9 +4466,10 @@ logic.
 Decision O turned that exception into the rule. The shell draws the tabs,
 the home screen, the peers, the banners and the approval card, all from
 the same JSON the bundle would have read, and the bundle keeps the diff
-and the published markdown. "Thin" still means the same thing — the shell
-decides nothing, verifies nothing and words nothing — but there is more of
-it, and one card's worth of drawing now exists on both sides.
+(and kept the published markdown until §6 was removed). "Thin" still means
+the same thing — the shell decides nothing, verifies nothing and words
+nothing — but there is more of it, and one card's worth of drawing now
+exists on both sides.
 
 Running M6 on a real phone found the shell doing one thing it decides, and
 therefore should not have been: deciding what was on screen. Presenting and
@@ -4778,22 +4652,6 @@ The surface (existing pieces from M2/M3 plus planned):
   than in the desktop binary alone: a headless box reached over SSH is
   precisely where a terminal that can read a diff and make a promise is
   worth having, and it needs no GUI toolchain to build;
-* projects — publish, list, unpublish, auto. `unpublish` works in both
-  directions: on one of this instance's own publications it withdraws the
-  offer, and on one it has been reading it forgets the pages it kept. There
-  is no `refresh`, because under decision Q there is nothing to refresh — a
-  branch and a commit are re-read every time an approver lists a project,
-  and a page is read from the machine that has it every time somebody
-  opens it. `auto` is the setting instead: publish, automatically, any
-  project this instance asks for a signature in, which is on by default.
-  **The directory `publish` is given is resolved by the CLI, and the
-  daemon refuses one that is not absolute.** A thin client passes what it
-  was given through, but a path is the one argument it cannot: the two
-  processes have different working directories — the daemon's is a
-  systemd unit's — so `publish ../notes` resolved on the far side would
-  quietly name some other directory, or nothing, while the person who
-  typed it believed they had published the sibling of the project they
-  were standing in;
 * audit — tail the decision log.
 
 **And the half a front end needs, which a command line does not**
@@ -4824,11 +4682,6 @@ rather than from inside the daemon, so four things joined the surface:
 * `FetchRequestDiff` — the deferred diff (§5) for a front end that has no
   connection to the requester. Only a request that is on a screen right
   now can be asked about, which is the peer channel's rule word for word;
-* the doc browser — `ListPeerProjects`, `OpenPeerProject`,
-  `ListPeerDirectory`, `SearchPeerProject`, `ReadPeerPage`. Both halves of
-  an answer are the daemon's: what a peer publishes is read over the peer
-  channel, and what has been read before is in a cache sealed with the
-  store key. Every one of them says which half it came from (decision Q);
 * `Reload`, because a menu item may not depend on being able to signal a
   process, and `Status` grew the instance's file locations — a front end
   started from a menu was not started with the unit's environment, so
@@ -5044,11 +4897,10 @@ key that has to be in an agent for a while is `ssh-add`ed into this one.
 Threat model sketch (to be expanded in its own document):
 
 * **Compromised requester (the main threat)**: a hostile headless box can
-  ask for signatures with false context, and publish misleading project
-  docs. Mitigations: the approver independently parses the payload it
-  signs (§5 — message/author are provable, repo/diff labelled as
-  requester-asserted); published docs are labelled untrusted context and
-  rendered sandboxed (§6); per-key/per-peer policy limits blast radius;
+  ask for signatures with false context. Mitigations: the approver
+  independently parses the payload it signs (§5 — message/author are
+  provable, repo/diff labelled as requester-asserted); per-key/per-peer
+  policy limits blast radius;
   audit logs on both ends; unbound/forwarded requests always prompt. One
   seam is that a policy `approve` rule or a TTL grant scopes on
   requester-asserted fields (repository, destination label, executable) — so
@@ -5160,20 +5012,8 @@ Threat model sketch (to be expanded in its own document):
   crosses it; poll-on-open bounds the missed-notification damage. The metadata
   leak is the reason the wake capability (the instance id) is deliberately not
   derived from the identity key, and it is priced in rather than defended.
-* **Malicious published docs**: markdown is parsed in Go into typed blocks and
-  rendered by a viewer with no parser in it, with no script execution, no
-  remote fetches and capped sizes; the only links that survive are ones
-  pointing at another file of the same project and ones pointing at a heading
-  of the document being read, and both are buttons with no href, so a
-  published document cannot navigate an approver's window anywhere. A
-  heading's anchor is computed in Go from the heading's own text, and a
-  fragment naming no heading in the document is demoted to text before it is
-  drawn — so the second kind of link either scrolls the page it is on or is
-  not a link, and there is no third thing it can do. Path canonicalization
-  prevents the doc browser reading outside the project root, on the
-  publishing side and again on the browsing one (§6).
 * **Approval fatigue**: the real long-term risk. Rich context (§5),
-  project docs for orientation (§6), scoped TTL grants instead of blanket
+  scoped TTL grants instead of blanket
   auto-approves, notify-on-auto-approve, and decision X's disclosure of what a
   grant trusts are the countermeasures. Underneath them is a blunt ceiling:
   one peer may hold only so many decisions in flight at once
@@ -5256,7 +5096,7 @@ and only linked by the two server binaries.
 | C | Desktop stack | **Wails v3** — Fyne v2.8 remains the fallback if the beta misbehaves |
 | D | RPC layer | **connect-go** (over hand-rolled framing) |
 | E | 1Password key migration | **support import and fresh keys; recommend rotation** |
-| F | Project publication model | **snapshot + live refresh** |
+| F | Project publication model | **Reversed 2026-12-07 (§6)**, with publishing itself. Was: **snapshot + live refresh**, superseded in part by Q and AP |
 | G | Wake-up modes | **publisher-hosted FCM/APNs relay + opt-in Android foreground-service live connection**, on the always-present poll-on-open baseline; UnifiedPush deferred |
 | H | Listener bind default | **private/tailnet by default, public interfaces opt-in** — which of them, and what gets advertised, is decision AH, revised by AR |
 
@@ -5270,15 +5110,15 @@ Added 2026-08-09:
 | L | Who opens the store | **`ladulasd` and nothing else, with no exceptions** — the CLI and the GUI reach an instance only over the control socket, `ladulas init` included. Replaces the daemon-first/store-fallback rule; no `--offline` flag. Rationale in §14 |
 | M | How long a pairing lasts | **the code expires and the pairing does not.** `trust.CodeValidity` keeps its five minutes, its single use and its five attempts (what the code is and how an attempt is counted are decision AV's, since 2026-10-14); everything after the code has been proved is a pending pairing in the encrypted store on both sides, answered locally and reconciled with the peer whenever either can reach the other. Withdrawal propagates by the side that still holds an entry asking, not by a tombstone. Rationale in §7 |
 | N | The keys paired peers offer | **remembered, in the store, public halves only.** What a holder offers is written down as it is learned — label, algorithm, fingerprint, comment, which peer, when it was last confirmed — so an unreachable holder's keys stay listed and legible instead of vanishing. A successful refresh replaces what is remembered about that peer; a holder that could not be asked leaves it alone; revoking a peer drops it. The agent socket advertises only what can sign; every surface a person reads shows the rest with its availability and its last-seen. Qualified by decision T on both halves of "what can sign": which keys their holder offers to an agent at all, and what reachable means for a holder that collects. Rationale in §10 |
-| O | Where the phone's UI is drawn | **the shell draws, the webview keeps the documents.** On iOS the chrome and the approval card are SwiftUI reading the same `/api/v1` JSON the bundle reads; the diff behind a commit and published markdown stay in the shared bundle, which is what a webview is for. Accepted cost: the request card exists twice. Desktop and Android are unchanged. Deployment target rises to iOS 26 (Liquid Glass). Rationale in §12 |
+| O | Where the phone's UI is drawn | **the shell draws, the webview keeps the documents.** On iOS the chrome and the approval card are SwiftUI reading the same `/api/v1` JSON the bundle reads; the diff behind a commit and published markdown stay in the shared bundle, which is what a webview is for (the published markdown went with §6 on 2026-12-07; the diff is what is left). Accepted cost: the request card exists twice. Desktop and Android are unchanged. Deployment target rises to iOS 26 (Liquid Glass). Rationale in §12 |
 | P | Where a TTL grant lives | **follow the key.** A grant over a key the requester holds is **delegated**: a signed, scoped, expiring artifact the requester applies itself, so "approve for an hour" works with the phone asleep. A grant over a key held in an approver's Secure Enclave cannot be delegated and is unchanged — the private half never moves, so the holder is in the loop per signature whatever anyone decided. Delegated use is **reported back** and shown grouped under the grant. Supersedes the 2026-08-08 "TTL grants live approver-side" resolution for the first case only. Which case a request is, is the door it came through — a peer asking for a decision holds the key, a peer sending the bytes does not — and *not* whether the approver holds a copy, which was the implementation until 2026-08-13 and kept every promise about a portable key both machines hold. Rationale in §9 |
-| Q | How published projects reach an approver | **published is a state, and an approver pulls what it looks at.** A project is marked published on the requester and nothing is sent; an approver lists projects, browses directories with pagination and a filter, searches by filename, and fetches files on demand — keeping what it has actually opened, content-addressed, so a page it has read stays readable offline. Replaces the push half of decision F. A project nobody has opened is not readable offline, which is the price of never shipping a tree. Rationale in §6 |
+| Q | How published projects reach an approver | **Reversed 2026-12-07 (§6):** project publishing and the doc browser are removed, and a project's documentation will reach an approver through a sync replica instead. What follows is the decision as it stood. **published is a state, and an approver pulls what it looks at.** A project is marked published on the requester and nothing is sent; an approver lists projects, browses directories with pagination and a filter, searches by filename, and fetches files on demand — keeping what it has actually opened, content-addressed, so a page it has read stays readable offline. Replaces the push half of decision F. A project nobody has opened is not readable offline, which is the price of never shipping a tree. Rationale in §6 |
 
 Added 2026-08-11:
 
 | # | Decision | Resolution |
 |---|----------|------------|
-| R | How far into the doc browser the shell draws | **the webview keeps one document, and nothing around it.** On iOS the project list, the directories, the filename search and the provenance are SwiftUI reading the same `/api/v1/projects/*` JSON, and the bundle is opened one page at a time in a document-only mode; a link inside a page is handed back to the shell and becomes a screen rather than a navigation inside the webview. Two things follow, both stated in §6: a listing is asked for with `only=readable`, so a phone is shown what it can open and the core reads on when filtering empties a page; and the repository's path, remote, branch and commit move behind an (i) rather than sitting above every reader. Extends decision O; desktop is unchanged and still draws the greyed-out row with its reason |
+| R | How far into the doc browser the shell draws | **Reversed 2026-12-07 (§6)**: there is no doc browser for the shell to draw. The one idiom it introduced that outlives it is technical detail behind an (i), which decision W's card uses. What follows is the decision as it stood. **the webview keeps one document, and nothing around it.** On iOS the project list, the directories, the filename search and the provenance are SwiftUI reading the same `/api/v1/projects/*` JSON, and the bundle is opened one page at a time in a document-only mode; a link inside a page is handed back to the shell and becomes a screen rather than a navigation inside the webview. Two things follow, both stated in §6: a listing is asked for with `only=readable`, so a phone is shown what it can open and the core reads on when filtering empties a page; and the repository's path, remote, branch and commit move behind an (i) rather than sitting above every reader. Extends decision O; desktop is unchanged and still draws the greyed-out row with its reason |
 | S | Portable keys, and whether key material may travel | **a key whose private half is in the store is a key that can be handed over, once, on purpose.** Every instance can generate or import one, the phone included, where it sits beside the enclave keys rather than replacing them — a key that already exists, or has to outlive the device, cannot be an enclave key, and the alternative to holding it here is holding it in a password manager. Transfer is inside the pinned-TLS peer channel, with the store passphrase re-entered on the sending side, an explicit acceptance on the receiving side, an audit entry at both, and a record on the sender of where the key went. Portable-key signatures on mobile prompt through LocalAuthentication, which is the app's promise rather than the enclave's, and is stated as such. Qualifies the "private keys never move" half of §2: using a key still never moves it. Rationale in §10 |
 
 Added 2026-08-12:
@@ -5317,7 +5157,7 @@ Added 2026-08-18:
 
 | # | Decision | Resolution |
 |---|----------|------------|
-| AA | What the desktop application looks like | **one window with a sidebar, and requests as queued popups.** The letters A–Z are spent; this is the next one and the sequence carries on with two. The window is the phone's app in a window: Home, Keys, Activity and Documents are its tabs over the same `/api/v1/instance` JSON, the paired machines are entries in the sidebar rather than a list on the home screen — a side has room for them and a tab bar does not — and "This phone" becomes Settings at the bottom. It replaced three windows and no application: one long five-second-repainted pane of tables reached from a tray item, a second window for the doc browser, a third for the passphrase, and **a new window every time an item was clicked**, so a few clicks left a pile of identical windows each polling the daemon and none of them was "the Ladulås window". Requests stay windows and become popups that queue: one on screen at a time, centred, above the others, the next one starting when the one in front closes — because two overlapping always-on-top prompts is a decision made in whatever order the compositor happened to stack them. What is waiting is listed on Home too, which is where a popup closed by accident is answered from. Closing the window does not quit the application: the tray is the application, and `Quit` is on its menu. Both of those froze on GTK 4 until the loop was moved onto the goroutine that started the process — Wails compares every main-thread dispatch against the thread its own `init` locked, so a loop running anywhere else deadlocks the moment one main-thread call makes another, which is what both `App.cleanup` and `App.Quit` do. A live process with a tray icon whose every item does nothing, and no way for any approval to be shown again. Rationale in §12; the failure mode is in ops.md |
+| AA | What the desktop application looks like | **one window with a sidebar, and requests as queued popups.** The letters A–Z are spent; this is the next one and the sequence carries on with two. The window is the phone's app in a window: Home, Keys, Activity and Documents (until §6 was removed) are its tabs over the same `/api/v1/instance` JSON, the paired machines are entries in the sidebar rather than a list on the home screen — a side has room for them and a tab bar does not — and "This phone" becomes Settings at the bottom. It replaced three windows and no application: one long five-second-repainted pane of tables reached from a tray item, a second window for the doc browser, a third for the passphrase, and **a new window every time an item was clicked**, so a few clicks left a pile of identical windows each polling the daemon and none of them was "the Ladulås window". Requests stay windows and become popups that queue: one on screen at a time, centred, above the others, the next one starting when the one in front closes — because two overlapping always-on-top prompts is a decision made in whatever order the compositor happened to stack them. What is waiting is listed on Home too, which is where a popup closed by accident is answered from. Closing the window does not quit the application: the tray is the application, and `Quit` is on its menu. Both of those froze on GTK 4 until the loop was moved onto the goroutine that started the process — Wails compares every main-thread dispatch against the thread its own `init` locked, so a loop running anywhere else deadlocks the moment one main-thread call makes another, which is what both `App.cleanup` and `App.Quit` do. A live process with a tray icon whose every item does nothing, and no way for any approval to be shown again. Rationale in §12; the failure mode is in ops.md |
 
 Added 2026-08-19:
 
@@ -5361,7 +5201,7 @@ Added 2026-09-03:
 
 | # | Decision | Resolution |
 |---|----------|------------|
-| AP | How documentation reaches an approver, and what "published" costs the machine that published it | **per file kind, and markdown is the one that is pushed.** A file over the per-file cap is served cut short at a line ending rather than refused, and says so — the cap bounds what a machine sends, not what a reader may see, and refusing made this repository's own design authority unopenable and then invisible (§6). Decision Q made publishing a state rather than an action, and an approver reads what it opens: a project nobody has opened is not readable offline at all. That is still the right rule for most of a repository, and this does not overturn it — it narrows the set it applies to. A doc set is small, it is what an approver actually reads, and fetching it a page at a time down a link to somebody's laptop is why browsing is slow enough to be worth avoiding. So a kind now carries three separate answers rather than one: whether its contents may be **served** at all, which is the question `servable` used to answer alone; how they are **distributed**, pull or push; and what **versions** are kept of them, none, the commits that touched the file, or those plus the working-tree states since the last commit. The default policy is markdown — served, pushed, snapshotted — and nothing else served, which is exactly what this instance did before. **The objection decision Q raised is answered rather than overruled, and the difference matters.** Q superseded decision F because F paid for offline browsing by shipping every doc set to every approver whether or not anybody would ever open one; `pkg/project/cache.go` states the rule as "nothing is here because somebody might want it". What is pushed here is the documentation kinds, bounded by the approver's cache budget; a repository full of Go files does not become a repository that mirrors itself onto every phone that approves for it, and **that is what must not be reintroduced** — a policy that pushes a source kind, or a default that pushes whatever it finds, is decision F again with a new spelling. The rail is that turning a kind on is one act and pushing it is a second, and a kind arrives pull-only. **The version half is why the watcher is affordable.** Only a snapshotted kind needs a filesystem watch, and inotify is not recursive: a watch over the pushed kinds is a watch over a doc set, while a watch over the tree is a watch over somebody's `node_modules`. A served kind that is not snapshotted costs nothing until it is asked for, which is the normal case. Rejected: **a single global switch** for eager publishing, which is decision F with a flag in front of it and no way to say that documentation and source are different things. Rejected: **bounding the push by bytes alone** rather than by kind, which is a ceiling and not a principle — it makes the answer to "why is my phone full" depend on what somebody committed this week, and it still ships whatever fits. Rejected: **per-project opt-in**, which puts the reader in charge of a decision the publisher's file kinds already answer, and leaves an unfollowed project as slow as it was. Supersedes the part of decision Q that made *every* kind pull-only; the rest of Q stands, including that a listing is wider than what is served (§6) and that provenance travels with an answer. Rationale in §6 |
+| AP | How documentation reaches an approver, and what "published" costs the machine that published it | **Reversed 2026-12-07 (§6):** project publishing and the doc browser are removed, and a project's documentation will reach an approver through a sync replica instead. What follows is the decision as it stood. **per file kind, and markdown is the one that is pushed.** A file over the per-file cap is served cut short at a line ending rather than refused, and says so — the cap bounds what a machine sends, not what a reader may see, and refusing made this repository's own design authority unopenable and then invisible (§6). Decision Q made publishing a state rather than an action, and an approver reads what it opens: a project nobody has opened is not readable offline at all. That is still the right rule for most of a repository, and this does not overturn it — it narrows the set it applies to. A doc set is small, it is what an approver actually reads, and fetching it a page at a time down a link to somebody's laptop is why browsing is slow enough to be worth avoiding. So a kind now carries three separate answers rather than one: whether its contents may be **served** at all, which is the question `servable` used to answer alone; how they are **distributed**, pull or push; and what **versions** are kept of them, none, the commits that touched the file, or those plus the working-tree states since the last commit. The default policy is markdown — served, pushed, snapshotted — and nothing else served, which is exactly what this instance did before. **The objection decision Q raised is answered rather than overruled, and the difference matters.** Q superseded decision F because F paid for offline browsing by shipping every doc set to every approver whether or not anybody would ever open one; `pkg/project/cache.go` states the rule as "nothing is here because somebody might want it". What is pushed here is the documentation kinds, bounded by the approver's cache budget; a repository full of Go files does not become a repository that mirrors itself onto every phone that approves for it, and **that is what must not be reintroduced** — a policy that pushes a source kind, or a default that pushes whatever it finds, is decision F again with a new spelling. The rail is that turning a kind on is one act and pushing it is a second, and a kind arrives pull-only. **The version half is why the watcher is affordable.** Only a snapshotted kind needs a filesystem watch, and inotify is not recursive: a watch over the pushed kinds is a watch over a doc set, while a watch over the tree is a watch over somebody's `node_modules`. A served kind that is not snapshotted costs nothing until it is asked for, which is the normal case. Rejected: **a single global switch** for eager publishing, which is decision F with a flag in front of it and no way to say that documentation and source are different things. Rejected: **bounding the push by bytes alone** rather than by kind, which is a ceiling and not a principle — it makes the answer to "why is my phone full" depend on what somebody committed this week, and it still ships whatever fits. Rejected: **per-project opt-in**, which puts the reader in charge of a decision the publisher's file kinds already answer, and leaves an unfollowed project as slow as it was. Supersedes the part of decision Q that made *every* kind pull-only; the rest of Q stands, including that a listing is wider than what is served (§6) and that provenance travels with an answer. Rationale in §6 |
 
 Added 2026-09-04:
 
@@ -5369,7 +5209,7 @@ Added 2026-09-04:
 |---|----------|------------|
 | AQ | Whether where a peer can be dialled is ever written again after the pairing | **it is, every time the two are in contact anyway, and the peer's own word replaces the list.** A trust record kept the addresses the peer advertised at the moment of pairing and nothing ever rewrote them, so the record was a photograph of one moment on one network: a tailnet number resolved wrongly during a boot was carried for good (§8), a machine that later began advertising its LAN address stayed dialled over the tailnet alone, and a list pruned of docker bridges on the peer stayed a dozen long here. The only repair was `peers forget` and pair again, which is a human ceremony spent on bookkeeping. **There is no new RPC.** The list rides on calls that are already made: an approver says it on every presence heartbeat, the stream a requester holds open to it; a requester says it as it opens that stream, the one time an approver — which only ever dials a requester back, for documentation — hears from it; and a requester says it on every `FetchPending`, because a phone holds no stream and is dialled by nobody, and the poll is the one call it reliably makes (§3). Three rules. An empty list says nothing and changes nothing — nothing arriving over the wire empties a record, and an instance with its channel off is not thereby forgotten. The address this instance is reaching the peer on right now stays on the list whether or not the peer names it, for the reason a pairing puts the dialled address first: reaching a machine is better evidence than being told about it, and a typed address through a forwarded port is one the peer does not know it has. (Since 2026-10-14 that rule is for **direct dials only**: a peer reached over a path that is not an address has said nothing about its addresses by being reached, the address from before it is marked unverified rather than kept, and only a direct `host:port` is ever written into the list, from a pairing or a beat. §8, "A path is not an address".) And the record is rewritten only when the set differs — order is the first attempt's, and not news. **What this cannot widen:** the peer is authenticated by the channel and can only rewrite its own record's dial list, and every address on it is still dialled with the peer's identity pinned, so the most a peer can do is send this instance's connection attempts somewhere that will not authenticate as it — which advertising an address at pairing already let it do. Rejected: an address-refresh RPC, which is a call nobody makes at the moment it would matter and which a phone could not receive at all; and a refresh only on reconnect, which leaves an approver that changes networks under a held stream unheard until the stream breaks for some other reason — the heartbeat was already carrying a name, and carries a handful of strings as cheaply. Rationale in §8 |
 | AR | Whether a tailnet takes the local network out of the default bind | **it does not: the tailnet and the local network are bound and advertised together, tailnet first, and loopback only by a machine that has neither.** Decision AH made them two tiers and bound only the better one present, because a peer holding both addresses spent its reconnections on the one that could not work from where it was. That was right about the reconnections and wrong about what a default is for. The default is what a machine does before anybody has configured anything, which is to say during bootstrap — and a tailnet is the component most likely to be absent at exactly that moment: down, or half up while NetworkManager and tailscaled settle the link, or not installed yet on the machine being paired. With the tailnet alone bound, such a machine advertised nothing a phone on the same Wi-Fi could reach, although the LAN address was up and typed in, and the way out was `ladulas listen set`, which is configuration in the way of the step that exists to avoid it. The flakiness was observed here often enough to count as the normal case. Meanwhile the cost AH was paying for has been paid on the dialling side: the address that last worked is tried alone for three consecutive failures before the rest of the record gets a turn (§8), so a phone away from home does not charge a dial timeout for the LAN address on every round, and a sweep that does reach it reports the most informative failure rather than the last. The `tier` field's `tailnet` and `private` values are gone rather than aliased, since either would read as a claim that the other kind was left out; the one value is `local`, and `ladulas listen` says which of the two the bound list actually holds. Rejected: keeping one tier and asking people to add the LAN address by hand, which is what this replaces; binding both and advertising the tailnet only, which leaves the bootstrap exactly where it was because pairing works off the advertised list; and bringing loopback back beside them, which is the part of the pre-AH list that made peers dial themselves and is the part of AH that stands. Qualifies decision AH; the interface rules and the two-list rule are unchanged. Rationale in §8 |
-| AS | Which of the daemon's settings a window may change, and which stay command lines | **anything the daemon stores and already serves a write RPC for, and nothing it was started with.** The settings screen had one number on it (decision AJ) and the CLI had `listen set`, `publish --auto`, `unlock-at-login` and half of `keys` — on a daemon whose whole premise is that somebody is sitting in front of the window, and where the case for each was the same: the tailnet is down and the phone on the Wi-Fi cannot reach this machine, and the way out was a command to remember. The line is drawn by *who owns the value*. A setting kept in the store and changed through the control socket — where the channel listens, whether documentation is published unasked, whether the keychain opens the store at login, the signing budget, what the agent offers — is the daemon's, is already validated by the daemon, and takes effect without a restart; a screen for it is a form over a call that exists. A startup flag — `--data-dir`, `--socket`, `--log-level`, `--no-keyring`, the suspend and idle hooks — is the process's, is read once, and belongs to whatever starts the process; a screen that appeared to change one would be writing a unit file it does not own, or lying. The policy document stays out on decision AJ's grounds, which this does not reopen: none of the settings here decides an approval. Two of them cost something the screen has to say before the button: enrolling the keychain hands an unsealed store to anybody logged in as this user (decision I), and a public bind is a consent the flag already required. Importing a key stays a command line for decision AF's reason — a file to pick and a passphrase to type into a webview — and so does anything that takes a policy rule as input. Rejected: a settings screen that mirrors `ladulasd --help`, which is a screen full of fields that do nothing until a restart nobody is told about; and leaving the stored settings on the CLI because the CLI is where they were, which is the state this replaces. The phones inherit the routes through the bridge and wire them when their shells have a settings screen to put them on. Rationale in §12 |
+| AS | Which of the daemon's settings a window may change, and which stay command lines | **anything the daemon stores and already serves a write RPC for, and nothing it was started with.** The settings screen had one number on it (decision AJ) and the CLI had `listen set`, `publish --auto`, `unlock-at-login` and half of `keys` — on a daemon whose whole premise is that somebody is sitting in front of the window, and where the case for each was the same: the tailnet is down and the phone on the Wi-Fi cannot reach this machine, and the way out was a command to remember. The line is drawn by *who owns the value*. A setting kept in the store and changed through the control socket — where the channel listens, whether documentation is published unasked (until §6 was removed), whether the keychain opens the store at login, the signing budget, what the agent offers — is the daemon's, is already validated by the daemon, and takes effect without a restart; a screen for it is a form over a call that exists. A startup flag — `--data-dir`, `--socket`, `--log-level`, `--no-keyring`, the suspend and idle hooks — is the process's, is read once, and belongs to whatever starts the process; a screen that appeared to change one would be writing a unit file it does not own, or lying. The policy document stays out on decision AJ's grounds, which this does not reopen: none of the settings here decides an approval. Two of them cost something the screen has to say before the button: enrolling the keychain hands an unsealed store to anybody logged in as this user (decision I), and a public bind is a consent the flag already required. Importing a key stays a command line for decision AF's reason — a file to pick and a passphrase to type into a webview — and so does anything that takes a policy rule as input. Rejected: a settings screen that mirrors `ladulasd --help`, which is a screen full of fields that do nothing until a restart nobody is told about; and leaving the stored settings on the CLI because the CLI is where they were, which is the state this replaces. The phones inherit the routes through the bridge and wire them when their shells have a settings screen to put them on. Rationale in §12 |
 
 Added 2026-09-15:
 
@@ -5573,7 +5413,8 @@ different one.
 **So on iOS the shell draws, and the webview keeps the documents.** The
 tabs, the home screen, the peer rows, the banners and the approval card
 are SwiftUI. The diff behind a commit and the markdown a paired machine
-published stay in the bundle, unchanged, opened as pages of it.
+published stay in the bundle, unchanged, opened as pages of it. (The
+markdown went with §6 on 2026-12-07; the diff is the document left.)
 
 The line is not "native is nicer". It is what each side is good at:
 
@@ -5611,6 +5452,8 @@ unlock screen, which §12 already argued should be native, stops being
 the exception and becomes an ordinary case of the rule.
 
 **Decision R in full — the doc browser goes the same way the card did.**
+*Reversed 2026-12-07 with §6: the doc browser is gone, on the phone and
+on the desktop, and this is kept as the record of what it was.*
 Decision O left the whole of §6's browser in the bundle, and it had the
 same three problems the approval card had, for the same reason: a
 directory listing is a list, a project is a place you navigate into and
@@ -5748,12 +5591,15 @@ view lists what it covered. A grant used two hundred times is one line
 that says two hundred, which is the number worth reading, and the two
 hundred lines are there for whoever wants them.
 
-**Decision Q in full.** Decision F chose a snapshot push with live
-refresh, and the snapshot was the wrong half. Publishing was an *action*
-that shipped a project's whole doc set to every approver, which is a lot
-of bytes to move on the strength of a guess that somebody will read them
-— and the guess gets worse the moment the set is not only markdown, which
-it will not be.
+**Decision Q in full.** *Reversed 2026-12-07 with §6, together with
+decisions F and AP: publishing is removed, and documentation will reach an
+approver through a sync replica. This is kept as the record of what it was
+and why it took this shape; §6 says why it went.* Decision F chose a
+snapshot push with live refresh, and the snapshot was the wrong half.
+Publishing was an *action* that shipped a project's whole doc set to every
+approver, which is a lot of bytes to move on the strength of a guess that
+somebody will read them — and the guess gets worse the moment the set is
+not only markdown, which it will not be.
 
 **So publishing becomes a state, and browsing becomes a pull.** A project
 is marked published on the requester and nothing leaves; an approver that
@@ -5915,7 +5761,8 @@ Still open, to resolve during early implementation:
    from the desktop.*
 4. **M4 — remote signing + project publishing**: keyless requester using
    desktop-held keys; `PublishProject`/doc browsing in the viewer; the
-   projects verbs on the control surface (§14).
+   projects verbs on the control surface (§14). The publishing half was
+   removed on 2026-12-07 (§6).
 5. **M5 — lock states + unlock surfaces**: passphrase-primary cold start
    with a GUI unlock dialog; sealed/locked/unlocked states in the engine;
    suspend/session-lock triggers via logind; seal-on-sleep option;
@@ -5956,7 +5803,8 @@ Still open, to resolve during early implementation:
    about, and this fixes it for requester-held keys **without any
    wake-up at all**. Push is a different problem — being told a request
    exists — and solves this one only while the app is resident.
-8. **M8 — project browsing** (decision Q) — **built**: publishing as
+8. **M8 — project browsing** (decision Q) — **built, and removed
+   2026-12-07** with the rest of §6: publishing as
    state, the paginated directory listing, filename search, fetch-and-keep
    on the approver, auto-publish for the project a request belongs to, and
    the two ways in — from a peer, and from the card asking for a

@@ -88,8 +88,8 @@ func (v *Vault) PutPeerWakeup(wakeup *storepb.PeerWakeup) error {
 //
 // Called when a peer withdraws, when a relay says nothing is registered under
 // its identifier, and when a pairing is revoked — the third for the same reason
-// borrowed keys and published documentation go: a peer that is no longer trusted
-// should not still be occupying anything.
+// borrowed keys go: a peer that is no longer trusted should not still be
+// occupying anything.
 func (v *Vault) DropPeerWakeup(fingerprint string) (bool, error) {
 	v.mu.Lock()
 	defer v.mu.Unlock()

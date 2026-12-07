@@ -1610,13 +1610,6 @@ type GitContext struct {
 	Operation string `protobuf:"bytes,4,opt,name=operation,proto3" json:"operation,omitempty"`
 	// Requester-asserted: the change the commit makes.
 	Diff *GitDiff `protobuf:"bytes,5,opt,name=diff,proto3" json:"diff,omitempty"`
-	// The project this change belongs to, derived from the origin URL and the
-	// repository path the same way on every instance (§6). It is what ties a
-	// signing request to the documentation an approver has been sent, and to the
-	// staleness label that says how far the two have drifted apart. Like
-	// everything else above it is the requester's word: an approver looks the id
-	// up among the projects that requester published and nowhere else.
-	ProjectId string `protobuf:"bytes,6,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
 	// The raw object, exactly as signed. "commit" or "tag" in object_type.
 	ObjectType string `protobuf:"bytes,10,opt,name=object_type,json=objectType,proto3" json:"object_type,omitempty"`
 	Object     []byte `protobuf:"bytes,11,opt,name=object,proto3" json:"object,omitempty"`
@@ -1697,13 +1690,6 @@ func (x *GitContext) GetDiff() *GitDiff {
 		return x.Diff
 	}
 	return nil
-}
-
-func (x *GitContext) GetProjectId() string {
-	if x != nil {
-		return x.ProjectId
-	}
-	return ""
 }
 
 func (x *GitContext) GetObjectType() string {
@@ -4034,7 +4020,7 @@ const file_ladulas_v1_approval_proto_rawDesc = "" +
 	"\ttruncated\x18\x05 \x01(\bR\ttruncated\x12'\n" +
 	"\x0ftruncation_note\x18\x06 \x01(\tR\x0etruncationNote\x12\x14\n" +
 	"\x05range\x18\a \x01(\tR\x05range\x12\x14\n" +
-	"\x05error\x18\b \x01(\tR\x05error\"\xa3\x03\n" +
+	"\x05error\x18\b \x01(\tR\x05error\"\x96\x03\n" +
 	"\n" +
 	"GitContext\x12'\n" +
 	"\x0frepository_path\x18\x01 \x01(\tR\x0erepositoryPath\x12\x1d\n" +
@@ -4042,16 +4028,15 @@ const file_ladulas_v1_approval_proto_rawDesc = "" +
 	"origin_url\x18\x02 \x01(\tR\toriginUrl\x12\x16\n" +
 	"\x06branch\x18\x03 \x01(\tR\x06branch\x12\x1c\n" +
 	"\toperation\x18\x04 \x01(\tR\toperation\x12'\n" +
-	"\x04diff\x18\x05 \x01(\v2\x13.ladulas.v1.GitDiffR\x04diff\x12\x1d\n" +
-	"\n" +
-	"project_id\x18\x06 \x01(\tR\tprojectId\x12\x1f\n" +
+	"\x04diff\x18\x05 \x01(\v2\x13.ladulas.v1.GitDiffR\x04diff\x12\x1f\n" +
 	"\vobject_type\x18\n" +
 	" \x01(\tR\n" +
 	"objectType\x12\x16\n" +
 	"\x06object\x18\v \x01(\fR\x06object\x12-\n" +
 	"\x06parsed\x18\f \x01(\v2\x15.ladulas.v1.GitObjectR\x06parsed\x128\n" +
 	"\x18verified_against_payload\x18\r \x01(\bR\x16verifiedAgainstPayload\x12-\n" +
-	"\x12verification_error\x18\x0e \x01(\tR\x11verificationError\"\xb4\x01\n" +
+	"\x12verification_error\x18\x0e \x01(\tR\x11verificationErrorJ\x04\b\x06\x10\aR\n" +
+	"project_id\"\xb4\x01\n" +
 	"\rSshsigRequest\x12\x1c\n" +
 	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12%\n" +
 	"\x0ehash_algorithm\x18\x02 \x01(\tR\rhashAlgorithm\x12%\n" +

@@ -311,13 +311,11 @@ message GitContext {
   string operation = 4;
   // Requester-asserted: the change the commit makes.
   GitDiff diff = 5;
-  // The project this change belongs to, derived from the origin URL and the
-  // repository path the same way on every instance (§6). It is what ties a
-  // signing request to the documentation an approver has been sent, and to the
-  // staleness label that says how far the two have drifted apart. Like
-  // everything else above it is the requester's word: an approver looks the id
-  // up among the projects that requester published and nowhere else.
-  string project_id = 6;
+  // 6 was the project this change belonged to, derived from the origin URL and
+  // the repository path, which tied a signing request to the documentation the
+  // requester published. Publishing is gone (§6), and nothing reads it.
+  reserved 6;
+  reserved "project_id";
 
   // The raw object, exactly as signed. "commit" or "tag" in object_type.
   string object_type = 10;

@@ -9,7 +9,6 @@
 
 import { el, append, facts, warnings, section, caution, ASSERTED } from "./dom.js";
 import { renderDiff, attachDiffFetch } from "./diff.js";
-import { documentsRoute } from "./projects.js";
 
 export function renderCard(request) {
   const root = el("div", "card");
@@ -152,51 +151,11 @@ function renderGitSign(request) {
       "The object carries a " + header.name + " header."));
   }
 
-  const project = renderProjectNote(request.project);
-
-  if (project) {
-    nodes.push(project);
-  }
-
   const trailing = git.diff
     ? section("Changes", attachDiffFetch(renderDiff(git.diff), request, git.diff))
     : [];
 
   return { nodes, trailing };
-}
-
-// renderProjectNote ties the request to the project it belongs to, and says how
-// far the two have drifted apart (§6).
-//
-// It offers the way in whether or not anything has been read here. Browsing is
-// a pull (decision Q), so the link works exactly when the machine that asked is
-// reachable — and it is asking for a signature, so it is awake. The staleness
-// label is the other half: pages read at one commit and a change built on
-// another is the ordinary case, and an approver reading them to decide should
-// know which state they describe.
-function renderProjectNote(project) {
-  if (!project || !project.projectId) {
-    return null;
-  }
-
-  const node = el("p", project.stale ? "provenance stale" : "provenance");
-
-  const open = el(
-    "button",
-    "doclink",
-    project.known
-      ? "Read the documentation for " + project.name
-      : "Read what this machine publishes about it",
-  );
-
-  open.onclick = () => {
-    location.hash = documentsRoute(project.fingerprint, project.projectId);
-  };
-
-  node.append(open);
-  node.append(el("span", "note-line", " " + project.note));
-
-  return node;
 }
 
 // provenance is the sentence that keeps the whole rich prompt honest, when

@@ -44,7 +44,6 @@ func TestUninitialisedDaemonServesAndIsInitialisedOverTheSocket(t *testing.T) {
 		{"grants", "list"},
 		{"keyring", "status"},
 		{"lock"},
-		{"projects", "list"},
 	} {
 		out, err := box.run(t, cli, "", args...)
 		if err == nil {

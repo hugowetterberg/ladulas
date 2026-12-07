@@ -315,7 +315,7 @@ func TestJoiningAPastedCodeReportsTheCard(t *testing.T) {
 }
 
 // The peer is named in the body and not in the path, because a fingerprint
-// carries slashes — the same reason the browsing calls put it in the query.
+// carries slashes.
 func TestAPairingIsRevokedByFingerprint(t *testing.T) {
 	var forgotten []string
 

@@ -20,9 +20,8 @@ import (
 
 // Some of M4 goes the other way down a pairing from everything before it.
 //
-// An approver browsing a requester's published documentation, or asking for the
-// rest of a diff it was only sent part of, is the side that does not normally
-// dial: it was dialled. connect-go over HTTP/2 has no reverse call, so the
+// An approver asking for the rest of a diff it was only sent part of is the side
+// that does not normally dial: it was dialled. connect-go over HTTP/2 has no reverse call, so the
 // approver dials back — which it can, because a pairing records the addresses
 // each side advertised whichever direction the approvals flow in, and the far
 // end's gate lets any paired identity through.
@@ -49,8 +48,8 @@ type reach struct {
 }
 
 // noteReach records how a dial went. It is called for every call made without a
-// link, whatever the call was for — fetching a diff, reading a project,
-// collecting an inbox — because all of them answer the same question.
+// link, whatever the call was for — fetching a diff, collecting an inbox —
+// because all of them answer the same question.
 func (n *Node) noteReach(fingerprint string, via pathKind, err error) {
 	if fingerprint == "" {
 		return

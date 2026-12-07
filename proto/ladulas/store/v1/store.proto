@@ -10,7 +10,6 @@ package ladulas.store.v1;
 
 import "google/protobuf/timestamp.proto";
 import "ladulas/v1/approval.proto";
-import "ladulas/v1/project.proto";
 import "ladulas/v1/service.proto";
 import "ladulas/v1/wakeup.proto";
 
@@ -438,18 +437,6 @@ message StoreDocument {
   // stated rather than worked around: a sealed instance can neither list nor
   // answer a pending pairing.
   repeated PendingPairing pending_pairings = 11;
-  // Projects this instance publishes to its approvers (§6). Only the record of
-  // what is published lives here — the pages an approver reads are served out
-  // of the working directory, and the ones it keeps are kept beside its own
-  // store, sealed with the same key.
-  repeated ladulas.v1.Publication publications = 8;
-  // Whether to publish, automatically, any project this instance sends an
-  // approval request for (decision Q). Unset means yes: the moment an approver
-  // most wants a project's documentation is while it is being asked to sign
-  // something in it, and having to remember to publish first is how nobody ever
-  // has it. It is optional rather than a plain bool so that "nobody has said"
-  // and "somebody said no" are different states, because the default is on.
-  optional bool auto_publish = 14;
   // How the peers that approve for this instance have asked to be woken (§11),
   // and how this instance has asked to be woken itself. Both are in the store
   // because both are the peer map again: a route says "that machine is a phone
@@ -502,6 +489,14 @@ message StoreDocument {
   // The tunnel upgrade's setting and keys (decision AX). Absent means nobody
   // has turned it on.
   TunnelSettings tunnel = 22;
+
+  // 8 and 14 were project publishing (§6): the projects this instance
+  // published to its approvers, and whether one was published automatically
+  // when a signature was asked for in it. A store written before publishing
+  // went still carries them, and opening it drops them so that the next write
+  // leaves them behind (dropRetired in pkg/keystore).
+  reserved 8, 14;
+  reserved "publications", "auto_publish";
 }
 
 // HeldEndorsement is an endorsement this instance keeps, and its ledger

@@ -3,45 +3,15 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
+	"path"
+	"path/filepath"
+	"strings"
 
 	"github.com/hugowetterberg/ladulas/pkg/approval"
-	"github.com/hugowetterberg/ladulas/pkg/bridge"
 	"github.com/hugowetterberg/ladulas/pkg/gitctx"
-	"github.com/hugowetterberg/ladulas/pkg/project"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 )
-
-// The viewer's two abilities that reach past this machine: the doc browser,
-// which reads from the instance that publishes a project and keeps what it
-// read (decision Q), and the deferred diff fetch, which has to know whether the
-// repository is here or on the other side of a pairing.
-
-// ProjectBrowser is what the shared viewer browses (§6). Nil when this instance
-// has no store open.
-func (a *App) ProjectBrowser() bridge.Projects {
-	browser := a.Browser()
-	if browser == nil {
-		return nil
-	}
-
-	return browser
-}
-
-// Browser is the doc browser: what has been read, and the peer channel to read
-// the rest over. Peering being switched off is not fatal to it — an instance
-// with no channel can still read what it has read before.
-func (a *App) Browser() *project.Browser {
-	cache := a.Projects()
-	if cache == nil {
-		return nil
-	}
-
-	if a.Peer() == nil {
-		return project.NewBrowser(cache, nil)
-	}
-
-	return project.NewBrowser(cache, a.Peer())
-}
 
 // FetchDiff gets the rest of a diff the caps cut short (§5).
 //
@@ -51,7 +21,7 @@ func (a *App) Browser() *project.Browser {
 // repository — and which will only answer about a request it currently has out
 // to us.
 func (a *App) FetchDiff(
-	ctx context.Context, req *approval.Request, path string,
+	ctx context.Context, req *approval.Request, name string,
 ) (*ladulasv1.GitDiff, error) {
 	git := req.Msg.GetSshsig().GetGitContext()
 	if git == nil {
@@ -67,7 +37,7 @@ func (a *App) FetchDiff(
 		}
 
 		return a.Peer().FetchRemoteDiff(ctx,
-			requester.GetInstanceId(), req.Msg.GetRequestId(), path)
+			requester.GetInstanceId(), req.Msg.GetRequestId(), name)
 	}
 
 	if git.GetRepositoryPath() == "" {
@@ -76,16 +46,34 @@ func (a *App) FetchDiff(
 
 	var paths []string
 
-	if path != "" {
-		if err := project.CheckPath(path); err != nil {
+	if name != "" {
+		if err := checkRelative(name); err != nil {
 			return nil, err
 		}
 
-		paths = []string{path}
+		paths = []string{name}
 	}
 
 	return gitctx.CollectDiff(ctx, git.GetObject(), gitctx.Options{
 		Dir:   git.GetRepositoryPath(),
 		Paths: paths,
 	}), nil
+}
+
+// checkRelative refuses a path that is not a plain one inside the repository.
+// It becomes an argument to git, after a `--`, so this is the cheap half of
+// the rail rather than all of it: git will not read outside the work tree
+// either.
+func checkRelative(name string) error {
+	if path.IsAbs(name) || filepath.IsAbs(name) || strings.ContainsRune(name, 0) {
+		return fmt.Errorf("%q is not a path inside the repository", name)
+	}
+
+	cleaned := path.Clean(name)
+	if cleaned != name || cleaned == "." || cleaned == ".." ||
+		strings.HasPrefix(cleaned, "../") {
+		return fmt.Errorf("%q is not a path inside the repository", name)
+	}
+
+	return nil
 }

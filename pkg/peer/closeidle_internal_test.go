@@ -31,7 +31,7 @@ func TestCloseIdleDropsTheConnectionAndKeepsTheAddress(t *testing.T) {
 		t.Fatal("the desktop has no record of the headless box")
 	}
 
-	list := func() bool {
+	ping := func() bool {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 
@@ -46,24 +46,23 @@ func TestCloseIdleDropsTheConnectionAndKeepsTheAddress(t *testing.T) {
 		err := desktop.node.call(ctx, record, func(
 			ctx context.Context, client *http.Client, baseURL string,
 		) error {
-			_, err := ladulasv1connect.NewProjectServiceClient(client, baseURL).
-				ListProjects(ctx, connect.NewRequest(
-					&ladulasv1.ListProjectsRequest{}))
+			_, err := ladulasv1connect.NewPresenceServiceClient(client, baseURL).
+				Ping(ctx, connect.NewRequest(&ladulasv1.PingRequest{}))
 
 			return err
 		})
 		if err != nil {
-			t.Fatalf("list: %v", err)
+			t.Fatalf("ping: %v", err)
 		}
 
 		return reused
 	}
 
-	if list() {
+	if ping() {
 		t.Fatal("the first call reused a connection nothing had opened")
 	}
 
-	if !list() {
+	if !ping() {
 		t.Fatal("the second call did not reuse the warm connection")
 	}
 
@@ -91,11 +90,11 @@ func TestCloseIdleDropsTheConnectionAndKeepsTheAddress(t *testing.T) {
 			before, after)
 	}
 
-	if list() {
+	if ping() {
 		t.Fatal("the call after CloseIdle reused the connection it was meant to drop")
 	}
 
-	if !list() {
+	if !ping() {
 		t.Fatal("the fresh connection was not kept warm in its turn")
 	}
 }

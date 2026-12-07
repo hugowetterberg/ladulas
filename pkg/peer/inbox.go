@@ -311,7 +311,7 @@ func (s *peerService) FetchPending(
 	// this instance agreed may approve for it. Whether it may also ask this
 	// instance for approvals is a separate half of the pairing and irrelevant
 	// to being handed something to decide.
-	peer, _, err := s.node.publisherFor(ctx)
+	peer, _, err := s.node.approverFor(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -422,7 +422,7 @@ func (s *peerService) AnswerPending(
 	ctx context.Context,
 	req *connect.Request[ladulasv1.AnswerPendingRequest],
 ) (*connect.Response[ladulasv1.AnswerPendingResponse], error) {
-	peer, record, err := s.node.publisherFor(ctx)
+	peer, record, err := s.node.approverFor(ctx)
 	if err != nil {
 		return nil, err
 	}

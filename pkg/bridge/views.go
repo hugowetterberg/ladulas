@@ -44,10 +44,6 @@ type RequestView struct {
 	Key       *KeyView       `json:"key,omitempty"`
 	Requester *RequesterView `json:"requester,omitempty"`
 
-	// Project is the published documentation this change belongs to, and how
-	// current it is (§6).
-	Project *RequestProjectView `json:"project,omitempty"`
-
 	Git     *GitView     `json:"git,omitempty"`
 	SSHAuth *SSHAuthView `json:"sshAuth,omitempty"`
 	Sshsig  *SshsigView  `json:"sshsig,omitempty"`
@@ -761,12 +757,11 @@ type InstanceView struct {
 	// the host offers one (§9).
 	Settings *SettingsView `json:"settings,omitempty"`
 	// Listen is where the peer channel listens, when the host can say (§8,
-	// decision AH). Publishing and UnlockAtLogin are the other two per-instance
-	// settings a surface may change (decisions Q and I); each is present only
-	// on a host that offers it, so a screen draws the sections it has and no
-	// heading over a control that would answer 501.
+	// decision AH). UnlockAtLogin is the other per-instance setting a surface
+	// may change (decision I); each is present only on a host that offers it,
+	// so a screen draws the sections it has and no heading over a control that
+	// would answer 501.
 	Listen        *ListenView        `json:"listen,omitempty"`
-	Publishing    *PublishingView    `json:"publishing,omitempty"`
 	UnlockAtLogin *UnlockAtLoginView `json:"unlockAtLogin,omitempty"`
 	// Tunnel is the tunnel upgrade, on a host that can say (decision AX).
 	Tunnel *TunnelView `json:"tunnel,omitempty"`
@@ -978,29 +973,6 @@ type NearbyView struct {
 type JoinView struct {
 	RequestID string `json:"requestId,omitempty"`
 	Message   string `json:"message,omitempty"`
-}
-
-// PublishingView is what this instance publishes to its approvers (decision
-// Q): whether projects it asks for signatures in are published automatically,
-// and what is published now, whichever way it got there.
-type PublishingView struct {
-	AutoPublish bool              `json:"autoPublish"`
-	Published   []PublicationView `json:"published,omitempty"`
-}
-
-// PublicationView is one project this instance publishes: what approvers see
-// it as, where it is on this machine, and which commit of which branch was
-// current when it was last looked at. The identifier is what an unpublish
-// names, because names are not unique and rows are.
-type PublicationView struct {
-	ProjectID string `json:"projectId"`
-	Name      string `json:"name"`
-	Path      string `json:"path"`
-	OriginURL string `json:"originUrl,omitempty"`
-	Branch    string `json:"branch,omitempty"`
-	Commit    string `json:"commit,omitempty"`
-	// PublishedAt is when it was offered, rendered for the screen.
-	PublishedAt string `json:"publishedAt,omitempty"`
 }
 
 // UnlockAtLoginView is whether this instance unlocks from the platform
@@ -1832,25 +1804,4 @@ func named(name, fingerprint string) string {
 	}
 
 	return fingerprint
-}
-
-// PublicationViewOf renders one of the daemon's publications for a screen. It
-// is exported because the hosts that read publications off the control socket
-// — the desktop window and the phones — should agree on the rendering rather
-// than each choosing a time format.
-func PublicationViewOf(pub *ladulasv1.Publication) PublicationView {
-	view := PublicationView{
-		ProjectID: pub.GetProjectId(),
-		Name:      pub.GetName(),
-		Path:      pub.GetPath(),
-		OriginURL: pub.GetOriginUrl(),
-		Branch:    pub.GetBranch(),
-		Commit:    pub.GetCommit(),
-	}
-
-	if at := pub.GetPublishedAt(); at != nil {
-		view.PublishedAt = at.AsTime().Local().Format(time.RFC1123)
-	}
-
-	return view
 }

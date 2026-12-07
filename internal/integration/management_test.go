@@ -190,7 +190,6 @@ func TestNoDaemonMeansAdviceRatherThanAPrompt(t *testing.T) {
 		{"lock"},
 		{"unlock"},
 		{"init"},
-		{"projects", "list"},
 	} {
 		out, err := dead.run(t, cli, args...)
 		if err == nil {

@@ -27,8 +27,8 @@ var assets embed.FS
 //
 // Everything is denied by default and then only what the viewer genuinely uses
 // is allowed back. The important part is that there is no 'unsafe-inline' for
-// scripts and no host but 'self' anywhere: a diff, a commit message, or a
-// published README (M4) is attacker-influenced text, and the policy is the
+// scripts and no host but 'self' anywhere: a diff or a commit message is
+// attacker-influenced text, and the policy is the
 // backstop for the rendering code getting it wrong.
 const ContentSecurityPolicy = "default-src 'none'; " +
 	"script-src 'self'; " +

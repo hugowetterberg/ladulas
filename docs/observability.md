@@ -158,7 +158,7 @@ its author meant, a phone that nobody is picking up.
   kept. The dialling half ([decision AY](architecture.md#19-decisions-resolved-2026-08-08-extended-2026-08-09))
   adds six. `raised` and `raise_failed` are clients raised to peers' servers
   in the background, or not: a few `raised` per link per unseal is normal,
-  and so is one per documentation burst from the dialer after its reaper
+  and so is one per burst of calls from the dialer after its reaper
   closed the last; a steady `raise_failed` is one of the causes in
   [ops](ops.md#the-tunnel-does-not-raise). `failed` is a tunnel that broke
   while in use, which sends traffic back to the direct path and holds the
@@ -250,8 +250,8 @@ touches no disk; they are as cheap as the scrape interval makes them.
   ([decision AY](architecture.md#19-decisions-resolved-2026-08-08-extended-2026-08-09)):
   `direct` (a pinned TLS connection to an address), `tunnel_direct` (the
   tunnel over a punched UDP path), `tunnel_relayed` (the tunnel through a
-  DERP relay — free, throttled, and where document sync slows first;
-  [ops](ops.md#a-pair-is-on-a-relayed-tunnel-and-document-sync-is-slow)), and
+  DERP relay — free, throttled, and where large transfers slow first;
+  [ops](ops.md#a-pair-is-on-a-relayed-tunnel-and-large-transfers-are-slow)), and
   `none` for every offline peer. All four combinations are emitted, zeroes
   included. The relay's region is deliberately not a label: it is a value
   from a peer's address and would make a series per region. The `path`

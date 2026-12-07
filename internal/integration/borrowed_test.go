@@ -273,9 +273,8 @@ func TestAKeyTheHolderStopsOfferingDisappears(t *testing.T) {
 		borrowedRows(t, cli, headless))
 }
 
-// TestRevokingAPeerDropsItsKeys follows the shape revocation already had for
-// published documentation (§7): a peer that is no longer trusted stops
-// occupying the surfaces it was on.
+// TestRevokingAPeerDropsItsKeys: a peer that is no longer trusted stops
+// occupying the surfaces it was on (§7).
 func TestRevokingAPeerDropsItsKeys(t *testing.T) {
 	testutil.RequireTool(t, "ssh-keygen")
 

@@ -12,7 +12,6 @@ import { el, append, facts } from "./dom.js";
 import { bridge } from "./bridge.js";
 import * as ui from "./ui.js";
 import { renderDecision } from "./prompt.js";
-import { documentsRoute } from "./projects.js";
 
 // The icon a waiting request gets, by kind. The same mapping the phone's home
 // screen uses.
@@ -1526,159 +1525,6 @@ function tunnelTitle(tunnel) {
     + (tunnel.detail ? " — " + tunnel.detail : "");
 }
 
-// autoPublishCard is whether projects this instance asks for signatures in are
-// published to its approvers automatically (decision Q).
-function autoPublishCard(state, publishing) {
-  const change = el("button", null,
-    publishing.autoPublish ? "Stop publishing automatically" : "Publish automatically");
-  const said = ui.note("");
-
-  said.hidden = true;
-
-  change.onclick = () => {
-    change.disabled = true;
-    said.hidden = true;
-
-    bridge
-      .setAutoPublish(!publishing.autoPublish)
-      .then(() => state.refresh())
-      .catch((error) => {
-        change.disabled = false;
-        said.textContent = error.message;
-        said.hidden = false;
-      });
-  };
-
-  return ui.card(null,
-    el("div", "row-title", publishing.autoPublish
-      ? "Projects are published to approvers automatically"
-      : "Nothing is published unless somebody says so"),
-    ui.note("A machine that asks another to approve a commit can let that "
-      + "machine read the repository's documentation, so the person "
-      + "approving knows what they are signing. Automatically means every "
-      + "project this machine asks for a signature in; off means only what "
-      + "`ladulas projects publish` names."),
-    append(el("div", "card-actions"), change),
-    said);
-}
-
-// publishedCard is what this instance publishes now, whichever way it got
-// there — automatically, or by `ladulas projects publish`, or from the sheet
-// below — and the way to stop publishing one (decision Q).
-//
-// Stopping is one press. Nothing is taken back from anybody by it: what an
-// approver has read stays read on their machine, and what changes is only
-// whether the next read is answered. Publishing it again is one press too. So
-// the two-press shape kept for the irreversible would be theatre here.
-function publishedCard(state, publishing) {
-  const published = publishing.published || [];
-  const publish = el("button", null, "Publish a directory");
-
-  publish.onclick = () => publishSheet(state);
-
-  if (!published.length) {
-    return ui.card(null,
-      el("div", "row-title", "Nothing is published from here"),
-      ui.note(publishing.autoPublish
-        ? "The first project this machine asks for a signature in will be, "
-          + "or name one below."
-        : "Name a directory below, or run `ladulas projects publish .` in "
-          + "a project."),
-      append(el("div", "card-actions"), publish));
-  }
-
-  const rows = [];
-
-  for (const pub of published) {
-    const stop = el("button", null, "Stop publishing");
-    const said = ui.note("");
-
-    said.hidden = true;
-
-    stop.onclick = () => {
-      stop.disabled = true;
-      said.hidden = true;
-
-      bridge
-        .unpublishProject(pub.projectId || pub.name)
-        .then(() => state.refresh())
-        .catch((error) => {
-          stop.disabled = false;
-          said.textContent = error.message;
-          said.hidden = false;
-        });
-    };
-
-    // Not a ui.row: that is a button, and a button holding a button is not
-    // a thing a browser will do what is meant with.
-    rows.push(append(el("div", "publication"),
-      el("div", "row-title", pub.name || pub.path),
-      facts([
-        { label: "Directory", value: pub.path, mono: true },
-        { label: "Remote", value: pub.originUrl, mono: true },
-        { label: "Branch", value: pub.branch },
-        { label: "Commit", value: pub.commit, mono: true },
-        { label: "Since", value: pub.publishedAt },
-      ]),
-      append(el("div", "card-actions"), stop),
-      said));
-  }
-
-  return ui.card(null,
-    el("div", "row-title", published.length === 1
-      ? "One project is published from here"
-      : published.length + " projects are published from here"),
-    ui.note("Each is read by the machines that approve for this one, while "
-      + "this one is reachable. The branch and commit are what the "
-      + "repository is at now, not what it was at when it was published."),
-    ...rows,
-    append(el("div", "card-actions"), publish));
-}
-
-// publishSheet offers a directory's repository to this instance's approvers.
-// The path is typed rather than picked (decision AF): a webview's directory
-// picker is not worth the shell it costs, and `ladulas projects publish .`
-// from inside the project is the shorter way in anyway. The sheet is for the
-// case where somebody is already here.
-function publishSheet(state) {
-  const path = field("Directory", "/home/me/projects/handbook", "text");
-  const name = field("Name", "the directory's name", "text");
-  const publish = el("button", "primary", "Publish");
-  const said = ui.note("");
-
-  said.hidden = true;
-
-  const sheet = ui.sheet("Publish a directory",
-    path.root,
-    name.root,
-    ui.note("The directory has to be in a git repository on this machine. "
-      + "The machines that approve for this one can then read its "
-      + "documentation, so the person approving knows what they are "
-      + "signing — and nothing else in it. The name is what they see it "
-      + "as; empty means the directory's own."),
-    append(el("div", "card-actions"), publish),
-    said);
-
-  publish.onclick = () => {
-    publish.disabled = true;
-    said.hidden = true;
-
-    bridge
-      .publishProject(path.input.value, name.input.value)
-      .then(() => {
-        sheet.close();
-        state.refresh();
-      })
-      .catch((error) => {
-        publish.disabled = false;
-        said.textContent = error.message;
-        said.hidden = false;
-      });
-  };
-
-  return sheet;
-}
-
 // listenCard is where the peer channel listens (§8), and the way to change it
 // (§14).
 //
@@ -1958,12 +1804,8 @@ export async function decision(state, id) {
   return { title: detail.title, body: [renderDecision(detail)] };
 }
 
-// peer is one paired instance: who it is, what the pairing allows, the keys it
-// lends this one, and what it publishes.
-//
-// The projects are read from that machine when the screen opens, because browsing
-// is a pull (decision Q) — so a machine that is asleep says so here, which is
-// where it belongs.
+// peer is one paired instance: who it is, what the pairing allows, and the keys
+// it lends this one.
 export async function peer(state, fingerprint, go) {
   const found = (state.instance.peers || [])
     .find((item) => item.fingerprint === fingerprint);
@@ -2025,67 +1867,6 @@ export async function peer(state, fingerprint, go) {
     }
   }
 
-  body.push(ui.heading("Published projects"));
-  body.push(ui.note("Read from " + found.name + " just now, or read from it once "
-    + "and kept. Nothing here is checked against anything, and none of it says "
-    + "anything about any signature."));
-
-  const projects = el("div", "cards");
-
-  projects.append(ui.empty("Asking " + found.name + "…",
-    "Documentation is read from the machine that publishes it, so this takes as "
-    + "long as that machine takes to answer."));
-
-  body.push(projects);
-
-  const draw = (list) => {
-    projects.replaceChildren();
-
-    if (!(list || []).length) {
-      projects.append(ui.empty(found.name + " publishes nothing readable",
-        "On that machine, run `ladulas projects publish` in a project "
-        + "directory — or let it publish the projects it asks for signatures "
-        + "in, which it does by default."));
-
-      return;
-    }
-
-    for (const project of list) {
-      projects.append(projectRow(project));
-    }
-  };
-
-  // The list arrives after the screen does, and in two parts (§6). What is
-  // held here is a disk read and goes up at once, each row saying it is what
-  // was read before and that nobody has been asked; the publisher's answer
-  // replaces it when it comes. A pane that waited on a sleeping build box
-  // before drawing anything is a pane that looks broken, which is the lesson
-  // the phone's reader already learned (§12) — and the first draw is skipped
-  // when it would say nothing, so the "asking" line stays for a peer nothing
-  // has been read from.
-  let answered = false;
-
-  bridge
-    .projects(found.fingerprint, true)
-    .then((list) => {
-      if (!answered && (list || []).length) {
-        draw(list);
-      }
-    })
-    .catch(() => {});
-
-  bridge
-    .projects(found.fingerprint)
-    .then((list) => {
-      answered = true;
-      draw(list);
-    })
-    .catch((error) => {
-      answered = true;
-      projects.replaceChildren(
-        ui.empty("Could not ask " + found.name, error.message));
-    });
-
   return {
     title: found.name,
     actions: [ui.action("gear", "The pairing",
@@ -2099,7 +1880,7 @@ export async function peer(state, fingerprint, go) {
 // to end it.
 //
 // The facts and the ending were down the screen, under everything a peer is
-// *for* — the keys it lends and what it publishes — and they belong together
+// *for* — the keys it lends — and they belong together
 // rather than apart. The facts are read once, when two machines are being
 // compared or somebody is working out why a peer cannot be reached; ending the
 // pairing is read once ever. What a person opens a peer for is what it does,
@@ -2374,23 +2155,6 @@ function keyAccess(peer) {
   return peer.mayUseKeys ? "all" : "none";
 }
 
-function projectRow(project) {
-  return ui.row(project.live ? "project" : "project kept",
-    project.projectId
-      ? () => {
-          // From here, leaving a document goes back to this machine rather
-          // than to the Documents section (readerBack in shell.js).
-          location.hash = documentsRoute(
-            project.fingerprint, project.projectId, { from: "peer" });
-        }
-      : null,
-    ui.icon("book", "kind"),
-    ui.stack(
-      ui.title(project.name || project.peer),
-      ui.sub(project.state),
-      project.error ? el("div", "row-warn", project.error) : null));
-}
-
 // settings is this instance: who it is to everything else, where its files are,
 // and the two things that can be done to the store from here.
 //
@@ -2449,12 +2213,6 @@ export function settings(state) {
   if (instance.settings) {
     body.push(ui.heading("Approvals"));
     body.push(signTimeoutCard(state, instance.settings));
-  }
-
-  if (instance.publishing) {
-    body.push(ui.heading("Documents"));
-    body.push(autoPublishCard(state, instance.publishing));
-    body.push(publishedCard(state, instance.publishing));
   }
 
   body.push(ui.heading("The daemon"));

@@ -23,7 +23,6 @@ import (
 
 	"github.com/hugowetterberg/ladulas/pkg/approval"
 	"github.com/hugowetterberg/ladulas/pkg/identity"
-	"github.com/hugowetterberg/ladulas/pkg/project"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 	"github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1/ladulasv1connect"
 	"github.com/hugowetterberg/ladulas/pkg/storepb"
@@ -73,18 +72,6 @@ type Store interface {
 	SetBorrowedKeys(
 		fingerprint string, keys []*ladulasv1.KeyRef, seen time.Time) error
 	DropBorrowedKeys(fingerprint string) (int, error)
-
-	// The publications are the record of what this instance publishes, which
-	// lives in the same document as the trust records (§6).
-	Publications() []*ladulasv1.Publication
-	Publication(ref string) (*ladulasv1.Publication, bool)
-	PutPublication(publication *ladulasv1.Publication) error
-	RemovePublication(ref string) (*ladulasv1.Publication, error)
-
-	// Whether a project this instance asks for a signature in is published on
-	// the way past (decision Q). On unless somebody said otherwise.
-	AutoPublish() bool
-	SetAutoPublish(enabled bool) error
 }
 
 // Options configures a node.
@@ -99,21 +86,6 @@ type Options struct {
 	// key access to (§3). Optional: a keyless box has none, and answers a peer
 	// that asks that it holds nothing to sign with.
 	Keys KeyStore
-	// Projects is what this instance has read of the projects its peers publish
-	// (§6). Optional: an instance that keeps none reads everything afresh, and
-	// reads nothing at all while it is offline.
-	Projects *project.Cache
-	// Serving is what this instance hands over of its own projects: the caps on
-	// one call, and which file kinds it offers, pushes and keeps versions of
-	// (decision AP). Optional, and the zero value is project.DefaultServing —
-	// which is markdown, pushed, with its working-tree versions tracked, and
-	// nothing else served at all.
-	Serving project.Serving
-	// Versions holds the working-tree states of this instance's own published
-	// documents (decision AP). Optional: an instance without one answers a
-	// version list with the commits alone, which is what a project that is not
-	// being edited on this machine has anyway.
-	Versions *project.VersionStore
 	// Delegations holds both halves of decision P: the standing permissions
 	// approvers have granted this instance, and the record of the ones it has
 	// granted. Optional; without it a TTL stays where it has always been, on
@@ -203,22 +175,10 @@ const (
 
 // Node is an instance's peer machinery.
 type Node struct {
-	identity *identity.Identity
-	trust    Store
-	engine   *approval.Engine
-	keys     KeyStore
-	projects *project.Cache
-	// serving is what this instance hands over of its own projects (decision
-	// AP). The zero value is not special-cased here because it does not have to
-	// be: project's own calls resolve an unset Serving to the default, so an
-	// instance built without one serves markdown and nothing else.
-	serving  project.Serving
-	versions *project.VersionStore
-	// docWatcher keeps the version store up to date with what is being edited.
-	// Nil when there is no version store, and on a node whose watch failed to
-	// start — in which case peers see committed versions only. Not to be
-	// confused with `watchers` below, which is the pairing commands waiting.
-	docWatcher   *project.Watcher
+	identity     *identity.Identity
+	trust        Store
+	engine       *approval.Engine
+	keys         KeyStore
 	delegations  Delegations
 	wakeups      Wakeups
 	handovers    Handovers
@@ -241,13 +201,9 @@ type Node struct {
 	// across a network call.
 	pairingMu sync.Mutex
 
-	// eventState is the doc-event fan-out (decision AP). It carries its own
-	// mutex rather than sharing mu, so that announcing an event never contends
+	// tunnelState is the tunnel upgrade (decision AX), under its own mutex so
+	// that the tunnel gate, which reads it during a handshake, never contends
 	// with a link coming up or a pairing settling.
-	eventState
-
-	// tunnelState is the tunnel upgrade (decision AX), under its own mutex for
-	// the same reason: the tunnel gate reads it during a handshake.
 	tunnelState
 
 	// refusalState is the refusals made here that the peer has not heard yet
@@ -273,8 +229,7 @@ type Node struct {
 	// They are the other half of `reached`, and the half a phone actually has. A
 	// device that advertises no address is never dialled, so nothing above ever
 	// learns anything about it — but it comes here constantly: to collect what is
-	// parked for it, to announce what keys it holds, to read a published
-	// document. Every one of those is the peer being present, and until this
+	// parked for it, to announce what keys it holds. Every one of those is the peer being present, and until this
 	// existed all of it was thrown away, so a phone somebody had just used read
 	// as one that had never been heard from (§7, §11).
 	//
@@ -376,9 +331,6 @@ func New(opts Options) (*Node, error) {
 		trust:               opts.Trust,
 		engine:              opts.Engine,
 		keys:                opts.Keys,
-		projects:            opts.Projects,
-		serving:             opts.Serving,
-		versions:            opts.Versions,
 		delegations:         opts.Delegations,
 		wakeups:             opts.Wakeups,
 		handovers:           opts.Handovers,
@@ -432,11 +384,6 @@ func New(opts Options) (*Node, error) {
 	}
 
 	node.server = server
-
-	// Last, and after the server, because the watcher's events are announced
-	// through this node and there has to be a whole one for them to reach
-	// (decision AP).
-	node.startWatching()
 
 	return node, nil
 }
@@ -543,7 +490,6 @@ func (n *Node) Close() error {
 		// client key, and seal closes it before the clients and the
 		// long-lived server (§3, decision AZ).
 		n.closePairingServer()
-		n.stopWatching()
 		n.stopLinks()
 		n.closeDialers()
 		// Clients, then the server (§3): an instance that claimed to hold
@@ -569,12 +515,9 @@ func (n *Node) handler() http.Handler {
 	options := connect.WithReadMaxBytes(maxRequestBytes)
 
 	mux.Handle(ladulasv1connect.NewApprovalServiceHandler(service, options))
-	mux.Handle(ladulasv1connect.NewEventServiceHandler(service, options))
 	mux.Handle(ladulasv1connect.NewInboxServiceHandler(service, options))
 	mux.Handle(ladulasv1connect.NewKeyServiceHandler(service, options))
 	mux.Handle(ladulasv1connect.NewPairingServiceHandler(service, options))
-	mux.Handle(ladulasv1connect.NewProjectServiceHandler(service,
-		connect.WithReadMaxBytes(maxProjectBytes)))
 	mux.Handle(ladulasv1connect.NewPresenceServiceHandler(service, options))
 	mux.Handle(ladulasv1connect.NewWakeupServiceHandler(service, options))
 
@@ -655,6 +598,40 @@ func (n *Node) authorize(
 			fmt.Errorf("%q is paired, but %s",
 				record.GetName(), trust.Describe(
 					record.GetMayApprove(), record.GetMayRequest())))
+	}
+
+	n.saw(peer.Fingerprint)
+
+	return peer, record, nil
+}
+
+// approverFor is authorize's other half: it admits a peer that approves for
+// this instance, for the calls an approver makes to the machine it answers
+// for — collecting what is parked for it, fetching the rest of a diff,
+// announcing its keys and its wake-up route.
+//
+// It was called publisherFor while project browsing existed (§6), because
+// browsing was the first call to run in this direction. The check was never
+// about publishing: may_approve is what admits an approver, whatever it has
+// come to ask.
+func (n *Node) approverFor(
+	ctx context.Context,
+) (*transport.PeerIdentity, *storepb.TrustRecord, error) {
+	peer := transport.PeerFrom(ctx)
+	if peer == nil {
+		return nil, nil, connect.NewError(connect.CodeUnauthenticated,
+			errors.New("the connection is not authenticated"))
+	}
+
+	record, ok := n.trust.Peer(peer.Fingerprint)
+	if !ok {
+		return nil, nil, connect.NewError(connect.CodePermissionDenied,
+			fmt.Errorf("%s is not a paired peer", peer.Fingerprint))
+	}
+
+	if !record.GetMayApprove() {
+		return nil, nil, connect.NewError(connect.CodePermissionDenied,
+			fmt.Errorf("%q does not approve for this instance", record.GetName()))
 	}
 
 	n.saw(peer.Fingerprint)

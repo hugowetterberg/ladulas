@@ -333,7 +333,7 @@ func (s *peerService) ReconcileGrants(
 	// The same half of the pairing that authorizes the inbox, and for the same
 	// reason: only a peer this instance agreed may approve for it can have
 	// granted it anything to reconcile.
-	_, record, err := s.node.publisherFor(ctx)
+	_, record, err := s.node.approverFor(ctx)
 	if err != nil {
 		return nil, err
 	}

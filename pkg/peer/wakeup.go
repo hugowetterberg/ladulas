@@ -90,7 +90,7 @@ func (s *peerService) AnnounceWakeup(
 	ctx context.Context,
 	req *connect.Request[ladulasv1.AnnounceWakeupRequest],
 ) (*connect.Response[ladulasv1.AnnounceWakeupResponse], error) {
-	peer, record, err := s.node.publisherFor(ctx)
+	peer, record, err := s.node.approverFor(ctx)
 	if err != nil {
 		return nil, err
 	}

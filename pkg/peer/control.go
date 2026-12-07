@@ -300,7 +300,6 @@ func (n *Node) RevokePeer(
 	}
 
 	if record != nil {
-		n.dropPeerProjects(record)
 		n.dropPeerKeys(record)
 		n.dropPeerHandovers(record)
 		n.forgetRecordTunnel(record)

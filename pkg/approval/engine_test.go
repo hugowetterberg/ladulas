@@ -19,8 +19,6 @@ type stubHandler struct {
 	answer *approval.Answer
 	err    error
 	delay  time.Duration
-	// shown is the panel this handler claims to have drawn beside the prompt.
-	shown *ladulasv1.PresentedProject
 
 	mu       sync.Mutex
 	prompts  []approval.Prompt
@@ -38,10 +36,6 @@ func (h *stubHandler) Decide(ctx context.Context, req *approval.Request) (*appro
 	h.prompts = append(h.prompts, req.Prompt)
 	h.requests = append(h.requests, req)
 	h.mu.Unlock()
-
-	if h.shown != nil {
-		req.Presented(h.shown)
-	}
 
 	if h.delay > 0 {
 		select {
@@ -887,12 +881,6 @@ func TestEngineWritesSignedAuditEntries(t *testing.T) {
 	f.engine.Register(&stubHandler{
 		id:     "gui",
 		answer: approveAnswer(),
-		shown: &ladulasv1.PresentedProject{
-			ProjectId: "abcdefghij",
-			Name:      "ladulas",
-			Note:      "3 pages read here, at abc1234567.",
-			Known:     true,
-		},
 	})
 
 	resp, err := f.engine.Submit(context.Background(),
@@ -924,13 +912,6 @@ func TestEngineWritesSignedAuditEntries(t *testing.T) {
 
 	if !strings.Contains(decision.GetPromptShown(), "bastion.example.net") {
 		t.Errorf("the log does not record what was shown: %q", decision.GetPromptShown())
-	}
-
-	// A host that drew more than the rendered prompt hands the rest back, and
-	// the log keeps that too: it is the part of a card nobody can reconstruct
-	// later, because it was this instance's own state at the time (§6).
-	if decision.GetProjectShown().GetNote() != "3 pages read here, at abc1234567." {
-		t.Errorf("the log records the panel as %+v", decision.GetProjectShown())
 	}
 
 	signed := decision.GetSignedApproval()

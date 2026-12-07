@@ -270,7 +270,6 @@ func Commands() []*cli.Command {
 		pairCommand(),
 		pairingsCommand(),
 		peersCommand(),
-		projectsCommand(),
 		versionCommand(),
 	}
 }

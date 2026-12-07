@@ -20,10 +20,7 @@ pending".
 The rich prompt is the other half. `ladulas-sign` replaces `ssh-keygen` as
 git's signing program, so what you approve is the commit message, the
 repository, the branch and the diff rather than a hash; an SSH login shows
-the destination host read out of the bytes being signed. A requester can
-publish its repositories' documentation to its approvers, so somebody being
-asked to sign for a machine they are not sitting at can read what the
-project is.
+the destination host read out of the bytes being signed.
 
 ## Documentation
 
@@ -65,7 +62,6 @@ pkg/              what a mobile core binds against, and so what is
   keystore/       the age-encrypted store, DEK wrapping, portable keys
   peer/           links, inbox, pairing, borrowed keys, wake-ups
   peercred/       the uid check, and the session a request came from
-  project/        project publishing, browsing and the read-page cache
   protocol/       generated protobuf and connect-go services
   relay/          the wake-up relay service, and its client
   sshsig/         SSHSIG wrapping
@@ -360,8 +356,8 @@ it is advertised.
 if the new addresses cannot be bound the previous ones come back and it says
 so. It cannot lock you out of the CLI, which reaches the daemon over a unix
 socket, only out of peering. The desktop window's Settings screen shows the
-same three lists and changes the setting the same way, alongside automatic
-publishing and unlocking at login (decision AS); a key's cog on its Keys
+same three lists and changes the setting the same way, alongside unlocking
+at login (decision AS); a key's cog on its Keys
 screen copies the public key, toggles what the agent offers, hands the key
 to a paired machine and removes it.
 
@@ -514,7 +510,7 @@ and the command says so.
 ### Resetting
 
 Everything an instance is lives in three places:
-`~/.local/share/ladulas/` (store, audit log, project pages),
+`~/.local/share/ladulas/` (store, audit log),
 `~/.config/ladulas/policy.json`, and `$XDG_RUNTIME_DIR/ladulas/` (the
 sockets). Stop the unit, remove the first two, and the next `ladulas init`
 is a new instance with a new identity — every peer will see a stranger.
@@ -664,8 +660,8 @@ of window come out of it (decision AA).
 
 **One application window**, opened by clicking the tray icon or its `Open
 Ladulås` item, and reused: asking for it again brings back the one that is open.
-It is the phone's app in a window — a sidebar with Home, Keys, Activity and
-Documents, one entry per paired machine below them, and Settings at the bottom
+It is the phone's app in a window — a sidebar with Home, Keys and Activity,
+one entry per paired machine below them, and Settings at the bottom
 where the phone has "This phone". Home is what is waiting for an answer, the
 machines and the promises still running; Settings is this instance's own
 fingerprint, where its files are, how long a signing request waits, and the
@@ -736,15 +732,8 @@ dial, and what the policy passed over with the reason — and `Change` opens the
 sheet: the automatic policy, off, typed addresses with the public-address
 consent beside them, or forgetting the stored setting. The daemon's sentence
 about what happened stays on the sheet, since a bind that fell back to the old
-addresses looks like a success from the state alone. Whether projects are
-published automatically (decision Q) and whether the store opens from the
-keychain at login (decision I) are a card each beside it — and under
-*Documents* the projects this instance publishes now, however they got there,
-each with its directory, remote, branch and commit and a one-press *Stop
-publishing*, plus *Publish a directory*, a sheet that takes a typed path and
-an optional name. `projects list`, `projects publish` and `projects
-unpublish` are the same at a terminal, and `projects publish .` from inside
-the project is the shorter way in.
+addresses looks like a success from the state alone. Whether the store opens
+from the keychain at login (decision I) is a card beside it.
 
 **A popup per request**, small, centred and above the others, the way 1Password
 and OpenSnitch ask. Only one is on screen at a time: the rest queue, and the
@@ -835,7 +824,7 @@ APNS_KEY_FILE=AuthKey_XXXX.p8 APNS_KEY_ID=… APNS_TEAM_ID=… \
 
 | Flag | Environment | Default | What it does |
 |---|---|---|---|
-| `--data-dir` | `LADULAS_DATA_DIR` | `$XDG_DATA_HOME/ladulas` | The encrypted store, the audit log and the project pages |
+| `--data-dir` | `LADULAS_DATA_DIR` | `$XDG_DATA_HOME/ladulas` | The encrypted store and the audit log |
 | `--config-dir` | `LADULAS_CONFIG_DIR` | `$XDG_CONFIG_HOME/ladulas` | The policy document |
 | `--socket` | `LADULAS_AGENT_SOCK` | `$XDG_RUNTIME_DIR/ladulas/agent.sock` | Where the SSH agent listens. `SSH_AUTH_SOCK` points here |
 | `--control-socket` | `LADULAS_SOCK` | `$XDG_RUNTIME_DIR/ladulas/control.sock` | The signing and control services. The CLI and `ladulas-sign` both find the instance here |
@@ -981,6 +970,13 @@ release so older instances and phones can still join; removing them, and
 moving the full code to version 2, is a later change that phones need a
 core release for first. The displaying side's card does not yet flag a
 joining name that matches an existing peer or this machine.
+
+**Project documentation on an approver.** Publishing a project and browsing
+its documentation from an approver, phones included, was removed on
+2026-12-07 ([architecture §6](docs/architecture.md#6-project-publishing-and-doc-browsing)).
+Its replacement is a sync replica of the project filtered to `*.md`, which
+comes with merging psync into Ladulås and is not built. Until then there is
+no doc browser anywhere, and the `ladulas projects` verbs are gone.
 
 **Socket activation.** The unit starts the daemon directly, so the agent
 socket exists from start-up rather than on first connection.

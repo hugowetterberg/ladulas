@@ -308,6 +308,8 @@ func Open(opts Options) (*Vault, error) {
 		return nil, fmt.Errorf("parse store: %w", err)
 	}
 
+	dropRetired(&doc)
+
 	if doc.GetVersion() != storeFormat {
 		return nil, fmt.Errorf(
 			"unsupported store format %d, this build understands %d",
@@ -486,6 +488,8 @@ func (v *Vault) Reload() error {
 	if err := proto.Unmarshal(body, &doc); err != nil {
 		return fmt.Errorf("parse store: %w", err)
 	}
+
+	dropRetired(&doc)
 
 	id, err := loadIdentity(&doc, v.hardware)
 	if err != nil {
@@ -745,50 +749,6 @@ func (v *Vault) save() error {
 
 		return nil
 	})
-}
-
-// Seal encrypts bytes to the store's own data encryption key, and Unseal reads
-// them back.
-//
-// They exist for content that belongs to the instance but does not belong in
-// the store document: the project documentation peers publish (§6), which is
-// megabytes of bulk text that would otherwise force a re-encryption of the key
-// store every time a README changed. Sealing it separately keeps the property
-// that matters — nothing interesting lies beside the ciphertext — without
-// making the document carry it.
-func (v *Vault) Seal(plaintext []byte) ([]byte, error) {
-	v.mu.RLock()
-	defer v.mu.RUnlock()
-
-	var out bytes.Buffer
-
-	w, err := age.Encrypt(&out, v.dek.Recipient())
-	if err != nil {
-		return nil, fmt.Errorf("encrypt: %w", err)
-	}
-
-	if _, err := w.Write(plaintext); err != nil {
-		return nil, fmt.Errorf("encrypt: %w", err)
-	}
-
-	if err := w.Close(); err != nil {
-		return nil, fmt.Errorf("close the age writer: %w", err)
-	}
-
-	return out.Bytes(), nil
-}
-
-// Unseal decrypts what Seal produced.
-func (v *Vault) Unseal(ciphertext []byte) ([]byte, error) {
-	v.mu.RLock()
-	defer v.mu.RUnlock()
-
-	body, err := decryptBytes(ciphertext, v.dek)
-	if err != nil {
-		return nil, fmt.Errorf("decrypt: %w", err)
-	}
-
-	return body, nil
 }
 
 func decryptBytes(raw []byte, dek *age.X25519Identity) ([]byte, error) {

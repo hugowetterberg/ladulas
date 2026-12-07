@@ -10,7 +10,7 @@ import (
 
 // A phone is never dialled, so everything a surface can say about whether it is
 // there comes from what it did on its own: collecting what is parked for it,
-// announcing its keys, reading a published document. This is that path, and
+// announcing its keys. This is that path, and
 // before it existed a phone somebody had just used was reported as one nothing
 // had ever heard from.
 func TestPeerStatusOfADeviceThatComesToUs(t *testing.T) {
