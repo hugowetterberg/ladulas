@@ -375,7 +375,12 @@ func (a *App) stopPeer(current *core) {
 	}
 
 	select {
-	case <-served:
+	case err := <-served:
+		// The serving goroutine has already logged an error that
+		// arrived before the stop; what comes after it is the stop.
+		if err != nil {
+			a.log.Debug("the peer channel stopped", "error", err.Error())
+		}
 	case <-time.After(peerStopTimeout):
 		a.log.Warn("the peer channel did not stop")
 	}

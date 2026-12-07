@@ -105,10 +105,18 @@ func startDaemonBox(t *testing.T, unlock string) *daemonBox {
 		}()
 
 		select {
-		case <-stopped:
+		case err := <-stopped:
+			if err != nil {
+				t.Logf("ladulasd exited: %v", err)
+			}
 		case <-time.After(10 * time.Second):
-			_ = run.Process.Kill()
-			<-stopped
+			if err := run.Process.Kill(); err != nil {
+				t.Logf("kill ladulasd: %v", err)
+			}
+
+			if err := <-stopped; err != nil {
+				t.Logf("ladulasd exited after the kill: %v", err)
+			}
 
 			t.Error("ladulasd did not stop")
 		}
