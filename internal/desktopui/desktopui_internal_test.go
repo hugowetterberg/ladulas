@@ -395,6 +395,8 @@ func texts(o fyne.CanvasObject) string {
 			out = append(out, l.Text)
 		case *kit.TapLabel:
 			out = append(out, l.Text)
+		case *kit.GroupLabel:
+			out = append(out, l.Text)
 		}
 	})
 

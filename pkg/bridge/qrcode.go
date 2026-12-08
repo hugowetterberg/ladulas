@@ -2,6 +2,8 @@ package bridge
 
 import (
 	"fmt"
+	"image"
+	"image/color"
 	"net/http"
 	"strings"
 
@@ -40,17 +42,9 @@ const qrQuietZone = 4
 // space it has: a pairing code is read by a phone camera held at arm's length,
 // and a picture that is 65 pixels across is not one.
 func qrSVG(text string) (string, error) {
-	if text == "" {
-		return "", fmt.Errorf("bridge: nothing to draw")
-	}
-
-	// Level M — the middle of the four, and the one a code this long fits at.
-	// A pairing code is read once, at arm's length, off a lit screen, so the
-	// stronger levels would buy resilience nothing here needs and spend it on a
-	// bigger symbol.
-	code, err := qr.Encode(text, qr.M)
+	code, err := encodeQR(text)
 	if err != nil {
-		return "", fmt.Errorf("bridge: draw the pairing code: %w", err)
+		return "", err
 	}
 
 	side := code.Size + 2*qrQuietZone
@@ -78,6 +72,57 @@ func qrSVG(text string) (string, error) {
 	svg.WriteString(`</svg>`)
 
 	return svg.String(), nil
+}
+
+// QRImage draws a QR for text as a bitmap, at one pixel per module with the
+// quiet zone included: the same symbol qrSVG draws, from the same encoder at
+// the same level, for a shell that draws pixels rather than markup.
+//
+// One pixel per module is deliberate. The window scales it up with
+// nearest-neighbour sampling to whatever space it has, which keeps every
+// module a crisp square; a bitmap drawn at some guessed size and scaled
+// smoothly from there is a blurred one, and a camera at arm's length reads
+// edges.
+func QRImage(text string) (*image.Gray, error) {
+	code, err := encodeQR(text)
+	if err != nil {
+		return nil, err
+	}
+
+	side := code.Size + 2*qrQuietZone
+	img := image.NewGray(image.Rect(0, 0, side, side))
+
+	for i := range img.Pix {
+		img.Pix[i] = 0xff
+	}
+
+	for y := range code.Size {
+		for x := range code.Size {
+			if code.Black(x, y) {
+				img.SetGray(x+qrQuietZone, y+qrQuietZone, color.Gray{})
+			}
+		}
+	}
+
+	return img, nil
+}
+
+// encodeQR is the one encoding both drawings share.
+func encodeQR(text string) (*qr.Code, error) {
+	if text == "" {
+		return nil, fmt.Errorf("bridge: nothing to draw")
+	}
+
+	// Level M — the middle of the four, and the one a code this long fits at.
+	// A pairing code is read once, at arm's length, off a lit screen, so the
+	// stronger levels would buy resilience nothing here needs and spend it on a
+	// bigger symbol.
+	code, err := qr.Encode(text, qr.M)
+	if err != nil {
+		return nil, fmt.Errorf("bridge: draw the pairing code: %w", err)
+	}
+
+	return code, nil
 }
 
 // handlePairingQR draws a pairing code for a camera.

@@ -779,9 +779,17 @@ offer. A diff lists its files shut, opens one at a time a few hundred lines
 at a go, fetches what the caps cut, and has a Copy button per file, since
 the diff text cannot be selected. A waiting row on Home opens the same card
 in the window, and Activity opens a past decision with what was decided and
-what the log recorded. Keys, a paired machine and Add a machine are pages
-that say they are not in this build yet, and the command line covers each
-meanwhile. The tray has no label in Fyne, so its icon carries a coloured dot
+what the log recorded. **It adds a machine** too: Add a machine asks what
+the pairing is for, then shows the PIN in two large groups beside the QR,
+the full code in a box with a Copy button, the older ten-character code,
+where this machine is announced and reachable, the expiry and every failed
+attempt — and, when the attempts are spent, a new PIN for the same pairing.
+The other side of the same page joins one: the machines on this network
+showing a PIN, polled every two seconds while the page is up, with
+duplicate names marked and never chosen between, or a PIN with an address,
+or a full code. Leaving the page takes the code off display. Keys and a
+paired machine are pages that say they are not in this build yet, and the
+command line covers each meanwhile. The tray has no label in Fyne, so its icon carries a coloured dot
 when something wants attention — red for a request waiting, slate for a
 sealed store or no daemon, amber for a locked one. The application window is
 titled exactly `Ladulås`, which is the half of the tiling rule below that

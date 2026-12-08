@@ -1,8 +1,8 @@
 // Package desktopui is the desktop application drawn with Fyne: one main
 // window with a sidebar and a pane, the gate a sealed store puts over the
-// pane, Home, Activity and Settings, a popup per request with its card, its
-// diff and its grant picker, the tray, and the toasts and dialogs that go
-// with them (§12, decision AA).
+// pane, Home, Activity, Add a machine and Settings, a popup per request with
+// its card, its diff and its grant picker, the tray, and the toasts and
+// dialogs that go with them (§12, decision AA).
 //
 // It draws and decides nothing. Every decision the window makes — the popup
 // queue, the gate's words, which buttons a store state allows, when a page is
@@ -150,6 +150,8 @@ type UI struct {
 	// request page in the pane, when the window is on one.
 	popup *popup
 	req   *requestPage
+	// pair is Add a machine, while the pane shows it.
+	pair *pairPage
 }
 
 var _ desktop.Screen = (*UI)(nil)

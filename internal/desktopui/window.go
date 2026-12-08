@@ -226,8 +226,14 @@ func (u *UI) paint(force bool) {
 	}
 }
 
-// setPane replaces what the pane shows. Call it on the UI goroutine.
+// setPane replaces what the pane shows. Replacing Add a machine, with
+// another page or with the gate, is leaving it. Call it on the UI goroutine.
 func (u *UI) setPane(obj fyne.CanvasObject) {
+	if u.pair != nil && obj != u.pair.obj {
+		u.pair.leave()
+		u.pair = nil
+	}
+
 	u.page = obj
 	u.pane.Objects = []fyne.CanvasObject{obj}
 	u.pane.Refresh()
@@ -254,8 +260,14 @@ func (u *UI) pageFor(route desktop.Route, in bridge.InstanceView) fyne.CanvasObj
 		return laterPage(peerName(in, route.ID), "A paired machine's facts, "+
 			"its keys and ending the pairing.", "`ladulas peers` shows it meanwhile.")
 	case desktop.RoutePair:
-		return laterPage("Add a machine", "Displaying a pairing code, joining "+
-			"one, and the machines nearby.", "`ladulas pair` does it meanwhile.")
+		// Asked for again while it is up — the sidebar pressed twice — it
+		// stays: building it again would take the code off display and
+		// throw away what somebody had typed.
+		if u.pair == nil {
+			u.pair = u.newPairPage()
+		}
+
+		return u.pair.obj
 	case desktop.RouteRequest:
 		u.req = u.newRequestPage(route.ID)
 
