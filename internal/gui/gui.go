@@ -14,7 +14,9 @@
 // Two kinds of window, and the difference is decision AA. The application window
 // is one window with a sidebar in it, reused: asking for it twice brings back
 // the one that is open. A prompt is a small popup with one request in it, and
-// there is only ever one on screen — the rest wait their turn.
+// there is only ever one on screen — the rest wait their turn. The queue that
+// decides which is internal/desktop's, shared with the Fyne shell to come; what
+// is here is the Wails window each popup is.
 //
 // Build with `-tags gui`. On a system with GTK 3 and webkit2gtk-4.1 rather
 // than GTK 4 and webkitgtk-6.0, add Wails' own tag: `-tags gui,gtk3`.
@@ -24,7 +26,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"slices"
 	"sync"
 	"time"
 
@@ -33,6 +34,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 
 	"github.com/hugowetterberg/ladulas/internal/branding"
+	"github.com/hugowetterberg/ladulas/internal/desktop"
 	"github.com/hugowetterberg/ladulas/internal/frontend"
 	"github.com/hugowetterberg/ladulas/internal/localapi"
 	"github.com/hugowetterberg/ladulas/pkg/bridge"
@@ -84,12 +86,13 @@ const (
 	routeSettings = "/#/settings"
 )
 
-// GUI is the tray application, and the bridge's Presenter: it knows what
-// showing a human something means on a desktop, and nothing else.
+// GUI is the tray application, and the windows desktop.Queue asks for: it
+// knows what showing a human something means on a desktop, and nothing else.
 type GUI struct {
 	front    *frontend.Frontend
 	log      *slog.Logger
 	session  *bridge.Session
+	queue    *desktop.Queue
 	wailsApp *application.App
 	tray     *application.SystemTray
 	notifier *notifications.NotificationService
@@ -100,10 +103,9 @@ type GUI struct {
 	// so this is nil between closing and reopening and the closing hook is what
 	// makes it nil.
 	main application.Window
-	// showing is the request whose popup is on screen, and waiting are the ones
-	// that arrived while it was (decision AA).
-	showing *prompt
-	waiting []*bridge.PendingRequest
+	// popups are the prompt windows by request id. The queue keeps it to one
+	// (decision AA); this is only what lets ClosePopup find it.
+	popups map[string]application.Window
 	// started says the Wails application is running, which is the earliest moment
 	// a window can exist: on GTK 4 the widget is built when the application's
 	// activate signal fires, so anything asked for before that gets a handle to
@@ -111,86 +113,16 @@ type GUI struct {
 	// while that was still true, and is opened the moment it stops being.
 	started bool
 	wanted  string
-	// quitting says the application is on its way out, and is what stops the
-	// queue from opening a window during shutdown. Wails closes the windows it
-	// knows about while holding its own window lock, and the closing hooks run on
-	// the goroutine draining a five-deep event channel — so a hook that asks for
-	// a new window there waits for a lock shutdown is holding, the channel fills
-	// behind it, and the shutdown that was closing windows blocks on putting the
-	// next event in. Nothing about that is visible: the application simply does
-	// not exit.
-	quitting bool
 }
 
-// prompt is one request's popup.
-type prompt struct {
-	id     string
-	window application.Window
-}
+var _ desktop.Popups = (*GUI)(nil)
 
-var (
-	_ bridge.Presenter = (*GUI)(nil)
-	_ bridge.Announcer = (*GUI)(nil)
-)
-
-// Present implements bridge.Presenter by putting the request in the queue,
-// which shows it if there is nothing in front of it.
-//
-// The bridge calls this from the goroutine that is deciding, and does the
-// waiting itself, so this only has to put the window up — or not, and let the
-// popup that is already there be answered first (decision AA).
-func (g *GUI) Present(req *bridge.PendingRequest) {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-
-	if g.showing != nil {
-		g.waiting = append(g.waiting, req)
-
-		// The popup on screen is what somebody is reading, so the news that
-		// another one arrived goes on the tray: a queued request has no window
-		// of its own to say so with.
-		g.blink()
-
-		return
-	}
-
-	g.open(req)
-}
-
-// Dismiss implements bridge.Presenter.
-//
-// A request that never got its turn just leaves the queue: there is no window to
-// take down and nothing to advance. The one on screen is closed, and its closing
-// hook is what starts the next — so a request that was answered and one that was
-// abandoned leave by the same door.
-func (g *GUI) Dismiss(id string) {
-	g.mu.Lock()
-
-	index := slices.IndexFunc(g.waiting, func(req *bridge.PendingRequest) bool {
-		return req.ID == id
-	})
-	if index >= 0 {
-		g.waiting = slices.Delete(g.waiting, index, index+1)
-		g.mu.Unlock()
-
-		return
-	}
-
-	if g.showing == nil || g.showing.id != id {
-		g.mu.Unlock()
-
-		return
-	}
-
-	window := g.showing.window
-	g.mu.Unlock()
-
-	// Outside the lock, because closing runs the hook and the hook takes it.
-	window.Close()
-}
-
-// open puts one request on screen. The caller holds the lock.
-func (g *GUI) open(req *bridge.PendingRequest) {
+// OpenPopup implements desktop.Popups: one request, in a window of its own.
+// The queue calls it with its lock held, and only when nothing else is on
+// screen and the application is not quitting — which is the whole of what kept
+// shutdown from deadlocking on a window asked for while Wails was closing them
+// (desktop.Queue's `quitting`).
+func (g *GUI) OpenPopup(req *bridge.PendingRequest) {
 	window := g.wailsApp.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "Ladulås — " + req.Request.Prompt.Title,
 		Width:            promptWidth,
@@ -205,50 +137,54 @@ func (g *GUI) open(req *bridge.PendingRequest) {
 	// answered closes, the request has left the pending set and the refusal
 	// lands on nothing, which is what makes closing that one harmless.
 	//
-	// The hook runs on Wails' event goroutine rather than on the main thread,
-	// which is what lets it open the next popup from inside itself.
+	// The queue's Closed is that refusal, and the queue moving up.
 	window.RegisterHook(events.Common.WindowClosing, func(*application.WindowEvent) {
-		g.session.Deny(req.ID, "the prompt was closed without answering")
+		g.mu.Lock()
+		delete(g.popups, req.ID)
+		g.mu.Unlock()
 
-		// The next popup is opened from a goroutine of its own rather than from
-		// here. A hook runs on the goroutine draining Wails' window events, and
-		// asking for a window from it is how shutdown deadlocks — see the
-		// `quitting` field. It costs nothing: the queue is the GUI's own state
-		// and the popup is not owed to this event.
-		go g.closed(req.ID)
+		// Closed runs on a goroutine of its own rather than here. A hook runs
+		// on the goroutine draining Wails' window events, and asking for the
+		// next window from it is how shutdown deadlocks — see the queue's
+		// `quitting`. It costs nothing: the popup is not owed to this event.
+		go g.queue.Closed(req.ID)
 	})
 
-	g.showing = &prompt{id: req.ID, window: window}
+	g.mu.Lock()
+	g.popups[req.ID] = window
+	g.mu.Unlock()
 
 	window.Show()
 	window.Focus()
 }
 
-// closed is one popup leaving the screen, and the queue moving up.
-func (g *GUI) closed(id string) {
+// ClosePopup implements desktop.Popups. Closing runs the hook above, which is
+// what tells the queue.
+func (g *GUI) ClosePopup(id string) {
+	g.mu.Lock()
+	window := g.popups[id]
+	g.mu.Unlock()
+
+	if window == nil {
+		return
+	}
+
+	window.Close()
+}
+
+// queued is a request waiting behind the popup on screen. The popup is what
+// somebody is reading, so the news goes on the tray: a queued request has no
+// window of its own to say so with.
+func (g *GUI) queued() {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 
-	if g.showing == nil || g.showing.id != id {
-		return
-	}
-
-	g.showing = nil
-
-	if len(g.waiting) == 0 || g.quitting {
-		return
-	}
-
-	next := g.waiting[0]
-	g.waiting = g.waiting[1:]
-
-	g.open(next)
+	g.blink()
 }
 
-// Announce implements bridge.Announcer: an auto-approved request still says so,
-// because a silent auto-approval is how approval fatigue turns into an
-// unnoticed compromise (§9).
-func (g *GUI) Announce(activity bridge.ActivityView) {
+// announce is an auto-approved request, which still says so, because a silent
+// auto-approval is how approval fatigue turns into an unnoticed compromise (§9).
+func (g *GUI) announce(activity bridge.ActivityView) {
 	g.mu.Lock()
 	g.blink()
 	g.mu.Unlock()
@@ -299,13 +235,29 @@ func (g *GUI) notify(activity bridge.ActivityView) {
 // which is what makes the two startable in either order at login.
 func Run(ctx context.Context, client *localapi.Client, logger *slog.Logger) error {
 	g := &GUI{
-		log: logger,
+		log:    logger,
+		popups: map[string]application.Window{},
 	}
+
+	// The session the queue denies through is the front end's, which is built
+	// with the presenter in hand; nothing is presented before Run starts the
+	// stream, by which time it is set.
+	g.queue = desktop.NewQueue(desktop.QueueOptions{
+		Popups: g,
+		Deny: func(id, reason string) {
+			g.session.Deny(id, reason)
+		},
+	})
+
+	presenter := desktop.NewPresenter(g.queue, desktop.PresenterOptions{
+		Queued:    g.queued,
+		Announced: g.announce,
+	})
 
 	front, err := frontend.New(frontend.Options{
 		Client:    client,
-		Presenter: g,
-		ID:        "desktop",
+		Presenter: presenter,
+		ID:        desktop.ApproverID,
 		Attached:  g.attached,
 		Logger:    logger,
 	})
@@ -406,7 +358,7 @@ func Run(ctx context.Context, client *localapi.Client, logger *slog.Logger) erro
 
 	// Wails' own complaint about a session with nowhere to put the icon is a
 	// D-Bus error message; this is what it means.
-	warnIfNoTrayHost(logger)
+	desktop.WarnIfNoTrayHost(logger)
 
 	watchCtx, stopWatching := context.WithCancel(ctx)
 	defer stopWatching()
@@ -423,10 +375,7 @@ func Run(ctx context.Context, client *localapi.Client, logger *slog.Logger) erro
 	go func() {
 		<-ctx.Done()
 
-		g.mu.Lock()
-		g.quitting = true
-		g.mu.Unlock()
-
+		g.queue.Quit()
 		g.wailsApp.Quit()
 	}()
 
@@ -545,10 +494,7 @@ func (g *GUI) menu() *application.Menu {
 	menu.Add("Quit").OnClick(func(*application.Context) {
 		// Said before asking, because what it stops is a window being opened
 		// while the windows are being closed.
-		g.mu.Lock()
-		g.quitting = true
-		g.mu.Unlock()
-
+		g.queue.Quit()
 		g.wailsApp.Quit()
 	})
 
@@ -574,13 +520,13 @@ func (g *GUI) setLock(seal bool) {
 // each with a webview polling the daemon in it — and none of them was "the
 // Ladulås window", which is what somebody clicking the icon is asking for.
 func (g *GUI) showMain(route string) {
-	g.mu.Lock()
-
-	if g.quitting {
-		g.mu.Unlock()
-
+	// Asked before taking the GUI's lock: the queue holds its own while it
+	// opens a popup, and that takes this one.
+	if g.queue.Quitting() {
 		return
 	}
+
+	g.mu.Lock()
 
 	// Asked for before there is an application to put it in: remember which
 	// screen and let ApplicationStarted open it.

@@ -74,6 +74,8 @@ internal/         the desktop's and the daemon's own halves, which no phone
   branding/       the app icon; icon-1024.png here is the master
   command/        the shared command tree of ladulas and ladulasd
   cpace/          the PIN exchange (CPace on ristretto255)
+  desktop/        every decision the desktop window makes, with no toolkit:
+                  popup queue, card, grant picker, tray state, one instance
   discovery/      the pairing window on the LAN: DNS-SD announce and browse
   dnssd/          brutella/dnssd v1.2.14, patched to keep to named interfaces
   frontend/       the desktop's half: a viewer host that is a socket client

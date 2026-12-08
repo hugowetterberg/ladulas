@@ -83,9 +83,9 @@ unlock it again.
 **The desktop application is a second process** (decision Z): `ladulas gui`
 is a client of the daemon, started from a `.desktop` entry rather than a
 unit, so restarting `ladulas.service` does not carry a change to it. After
-touching `internal/gui` or `internal/frontend`, kill and restart the window
-too — `pkill -f "ladulas gui"` and start it again — and say which of the two
-a symptom is in before changing anything.
+touching `internal/gui`, `internal/desktop` or `internal/frontend`, kill
+and restart the window too — `pkill -f "ladulas gui"` and start it again —
+and say which of the two a symptom is in before changing anything.
 
 **Reinstall and restart without asking.** When a change touches the daemon
 or the CLI, install it and restart the unit as part of the work — do not

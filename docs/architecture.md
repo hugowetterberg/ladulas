@@ -3793,6 +3793,16 @@ answers go back through `AnswerApproval` (§14). `internal/frontend` is the
 half that is not a window — it builds the session's options out of control
 socket calls and runs the stream — and `internal/gui` is Wails and nothing
 else, which is what lets the seam be tested on a machine with no display.
+Between them, since 2026-12-08, sits `internal/desktop`: every decision the
+window makes — the popup queue, the card and the grant picker composed from
+the bridge's views, the redraw stamps, the gate's words, the tray's state
+and the single-instance socket — with no toolkit in it, reaching the window
+through a `Screen` interface and the bridge through `frontend.API`. The
+Wails shell runs its popups through that package's queue today, and the
+Fyne shell being built to replace it (decision AA's renderer) draws all of
+it; `deps_test.go` there keeps Fyne and GL out of `ladulasd`,
+`ladulas-sign`, the untagged `ladulas`, `internal/desktop`,
+`internal/frontend` and `pkg/`.
 
 It used to be one process. The desktop application opened `store.age`,
 served the agent socket and ran the engine, which cost three things:
@@ -4013,6 +4023,18 @@ as to a phone screen that flashes past. The window is still what the request
 is answered in and closing it is still a refusal — and what is waiting is
 also listed on Home, which is where a popup that was closed by accident, or
 never seen, is answered from.
+
+The queue lived in `internal/gui` as the Wails shell's own state until
+2026-12-08, and is now `desktop.Queue` in `internal/desktop`, shared by the
+Wails shell and the Fyne one to come — a queue is exactly the thing two
+shells would come to disagree about. Its rules are the ones above plus the
+one shutdown taught: **nothing opens while the application is quitting**,
+neither the next popup in line nor one that arrives, because asking Wails
+for a window while it is closing its windows deadlocked the exit. Closing a
+popup, however it closes, ends in one `Queue.Closed`, which denies with
+"the prompt was closed without answering" and opens the next; a request
+settled elsewhere is dismissed from the line or has its popup closed, and
+leaves by the same door.
 
 **The answer is pinned, and the change is folded.** Both halves of that are
 the same complaint decision O made about the phone — a card whose buttons a

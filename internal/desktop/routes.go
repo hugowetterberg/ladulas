@@ -1,0 +1,49 @@
+package desktop
+
+import "github.com/hugowetterberg/ladulas/pkg/bridge"
+
+// Route is a screen of the application window: which one, and for the
+// screens about one thing, which thing — a request's id, a peer's
+// fingerprint, an audit entry's id.
+//
+// It is the viewer shell's `#/name/id` fragment as a value (§12, decision
+// AA). The window navigates on it rather than on a string a caller spelled
+// out, and nothing navigates on its own: a route changes because somebody
+// asked for one.
+type Route struct {
+	Name string
+	ID   string
+}
+
+// The screens, by name. They are the shell's names, so that a route written
+// down in one window means the same in the other while both exist.
+const (
+	RouteHome     = "home"
+	RouteKeys     = "keys"
+	RouteActivity = "activity"
+	RouteSettings = "settings"
+	RoutePeer     = "peer"
+	RoutePair     = "pair"
+	RouteRequest  = "request"
+)
+
+// Home is where a window opens when nobody asked for anything in particular.
+var Home = Route{Name: RouteHome}
+
+// gates are the store states that leave nothing else worth drawing (§10). A
+// locked store still has its keys, still lists its peers and can still be
+// approved for by a paired approver, so it is an ordinary screen with an
+// Unlock button on it; these three are a gate.
+var gates = map[string]bool{
+	bridge.StateSealed:     true,
+	bridge.StateNotRunning: true,
+	bridge.StateNoStore:    true,
+}
+
+// Gated says the gate replaces the pane, wherever the reader is standing. A
+// store with no key in it cannot answer for anything, and every screen would
+// be empty lists and a countdown to nothing; the sidebar stays, so that the
+// window still looks like the application it is.
+func Gated(lock bridge.LockView) bool {
+	return gates[lock.State]
+}
