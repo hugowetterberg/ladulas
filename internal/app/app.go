@@ -789,8 +789,13 @@ func (a *App) startPeer(ctx context.Context, c *core) error {
 	peerCtx, stop := context.WithCancel(ctx)
 	served := make(chan error, 1)
 
+	// The goroutine serves the node it was started for, taken here rather
+	// than read from the core when it runs: stopPeer clears c.peer under
+	// a.mu, and a read of the field from this goroutine raced that write.
+	node := c.peer
+
 	go func() {
-		err := c.peer.Serve(peerCtx)
+		err := node.Serve(peerCtx)
 		if err != nil && peerCtx.Err() == nil {
 			a.log.Error("the peer channel stopped", "error", err.Error())
 		}
