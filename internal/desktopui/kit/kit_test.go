@@ -431,7 +431,7 @@ func TestIcons(t *testing.T) {
 		kit.IconHome, kit.IconSettings, kit.IconChevronRight, kit.IconChevronDown,
 		kit.IconChevronUp, kit.IconHistory, kit.IconMore, kit.IconPlus, kit.IconMonitor,
 		kit.IconCopy, kit.IconCheck, kit.IconArrowDown, kit.IconArrowUp, kit.IconAlert,
-		kit.IconSync,
+		kit.IconSync, kit.IconKey, kit.IconLock,
 	}
 
 	for _, n := range names {

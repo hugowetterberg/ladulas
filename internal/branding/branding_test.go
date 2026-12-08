@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/hugowetterberg/ladulas/internal/branding"
+	"github.com/hugowetterberg/ladulas/internal/desktop"
 )
 
 // masterIcon is the drawing everything else is derived from, and the thing the
@@ -18,7 +19,7 @@ const masterIcon = "icon-1024.png"
 func TestTrayIconIsAPNG(t *testing.T) {
 	t.Parallel()
 
-	icon := branding.TrayIcon()
+	icon := branding.TrayIcon(desktop.RankAllWell)
 
 	if len(icon) == 0 {
 		t.Fatal("there is no tray icon embedded")
@@ -63,7 +64,7 @@ func TestTrayIconIsTheAppIcon(t *testing.T) {
 	}
 
 	want := blocks(t, master)
-	got := blocks(t, branding.TrayIcon())
+	got := blocks(t, branding.TrayIcon(desktop.RankAllWell))
 
 	for i := range want {
 		for channel := range want[i] {
@@ -136,4 +137,58 @@ func diff(a, b int) int {
 	}
 
 	return b - a
+}
+
+// TestTrayIconByRank: every rank but all-well draws the app's icon with its
+// own dot on it, and all-well is the app's icon untouched.
+func TestTrayIconByRank(t *testing.T) {
+	t.Parallel()
+
+	plain := branding.TrayIcon(desktop.RankAllWell)
+	seen := map[string]desktop.Rank{string(plain): desktop.RankAllWell}
+
+	for rank := range branding.TrayDot {
+		icon := branding.TrayIcon(rank)
+
+		if bytes.Equal(icon, plain) {
+			t.Errorf("%s draws the plain icon; its dot was not composed", rank)
+
+			continue
+		}
+
+		if other, ok := seen[string(icon)]; ok {
+			t.Errorf("%s draws the same icon as %s", rank, other)
+		}
+
+		seen[string(icon)] = rank
+
+		img, _, err := image.Decode(bytes.NewReader(icon))
+		if err != nil {
+			t.Fatalf("decode the %s icon: %v", rank, err)
+		}
+
+		// The dot's centre is the rank's colour; the opposite corner is
+		// the icon as it was.
+		size := img.Bounds().Dx()
+		r, g, b, _ := img.At(size*74/100, size*74/100).RGBA()
+		want := branding.TrayDot[rank]
+
+		if diff(int(r>>8), int(want.R)) > 2 || diff(int(g>>8), int(want.G)) > 2 ||
+			diff(int(b>>8), int(want.B)) > 2 {
+			t.Errorf("the %s dot is %d,%d,%d, want %v", rank, r>>8, g>>8, b>>8, want)
+		}
+
+		if blocks(t, icon)[0] != blocks(t, plain)[0] {
+			t.Errorf("the %s icon changed outside its corner", rank)
+		}
+	}
+
+	for _, rank := range []desktop.Rank{
+		desktop.RankSoftLocked, desktop.RankPeerBehind, desktop.RankSyncConflict,
+		desktop.RankSealed, desktop.RankApproval,
+	} {
+		if _, ok := branding.TrayDot[rank]; !ok {
+			t.Errorf("%s has no dot", rank)
+		}
+	}
 }

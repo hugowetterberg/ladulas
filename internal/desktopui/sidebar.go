@@ -1,0 +1,265 @@
+package desktopui
+
+import (
+	"crypto/sha256"
+	"image/color"
+	"math"
+	"slices"
+	"strconv"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/widget"
+
+	"github.com/hugowetterberg/ladulas/internal/desktop"
+	"github.com/hugowetterberg/ladulas/internal/desktopui/kit"
+	"github.com/hugowetterberg/ladulas/pkg/bridge"
+)
+
+// sidebar is the window's navigation, as the viewer's shell drew it: who
+// this is and what its store is doing, Home with what is waiting, Keys and
+// Activity, the paired machines and adding one, and Settings at the foot.
+// It has no text field in it, so the poll may redraw it freely. It is used
+// on the UI goroutine.
+type sidebar struct {
+	u   *UI
+	obj fyne.CanvasObject
+
+	avatar *avatar
+	name   *kit.TapLabel
+	state  *widget.Label
+
+	home, keys, activity, add, settings *kit.NavItem
+
+	machinesLabel *widget.Label
+	machines      *fyne.Container
+	// peers are the rows drawn, and drawn is what they were drawn from,
+	// so that a reading that moves nothing about them does not rebuild
+	// them.
+	peers map[string]*kit.NavItem
+	drawn []peerRow
+}
+
+// peerRow is what one machine's row shows.
+type peerRow struct {
+	Name        string
+	Fingerprint string
+	State       string
+}
+
+func newSidebar(u *UI) *sidebar {
+	n := sidebar{u: u, peers: map[string]*kit.NavItem{}}
+
+	goTo := func(name string) func() {
+		return func() {
+			u.navigate(desktop.Route{Name: name})
+		}
+	}
+
+	n.avatar = newAvatar(34)
+	n.name = kit.NewTapLabel(desktop.TrayTitle, fyne.TextStyle{Bold: true}, goTo(desktop.RouteSettings))
+	n.name.Truncation = fyne.TextTruncateEllipsis
+	n.state = kit.Muted("…")
+
+	identity := container.NewBorder(nil, nil,
+		kit.Pad(0, 0, 4, 6, n.avatar.obj), nil,
+		container.New(kit.TightVBox{}, n.name, n.state))
+
+	n.home = kit.NewNavItem(kit.IconHome, "Home", goTo(desktop.RouteHome))
+	n.keys = kit.NewNavItem(kit.IconKey, "Keys", goTo(desktop.RouteKeys))
+	n.activity = kit.NewNavItem(kit.IconHistory, "Activity", goTo(desktop.RouteActivity))
+	n.add = kit.NewNavItem(kit.IconPlus, "Add a machine", goTo(desktop.RoutePair))
+	n.settings = kit.NewNavItem(kit.IconSettings, "Settings", goTo(desktop.RouteSettings))
+
+	n.machinesLabel = kit.SectionLabel("Machines")
+	n.machinesLabel.Hide()
+	n.machines = container.NewVBox()
+
+	top := container.NewVBox(
+		identity,
+		kit.Pad(8, 0, 0, 0, n.home),
+		n.keys,
+		n.activity,
+		kit.Pad(12, 0, 0, 0, n.machinesLabel),
+		n.machines,
+		n.add,
+	)
+
+	line := kit.NewSurface(kit.ColorNameBorder, "", 0)
+	bottom := container.NewVBox(container.New(kit.Hairline{}, line), kit.Pad(6, 0, 0, 0, n.settings))
+
+	bg := kit.NewSurface(kit.ColorNameSidebar, "", 0)
+	body := container.NewBorder(nil, bottom, nil, nil, container.NewVScroll(top))
+
+	n.obj = container.NewStack(bg, kit.Pad(10, 10, 8, 8, body))
+
+	n.highlight(u.route)
+
+	return &n
+}
+
+// set draws a reading.
+func (n *sidebar) set(in bridge.InstanceView) {
+	name := in.Name
+	if name == "" {
+		name = desktop.TrayTitle
+	}
+
+	n.name.SetText(name)
+	n.avatar.set(in.Fingerprint)
+	n.state.SetText(stateWords(lockOf(in)))
+
+	n.home.SetBadge(count(len(in.Pending)))
+	// A key a paired machine handed this one waits on the Keys screen and
+	// is counted here, the way a request is counted on Home (decision S).
+	n.keys.SetBadge(count(len(in.Offers)))
+
+	n.setPeers(in.Peers)
+	n.highlight(n.u.route)
+}
+
+func (n *sidebar) setPeers(peers []bridge.PeerView) {
+	rows := make([]peerRow, 0, len(peers))
+
+	for _, peer := range peers {
+		rows = append(rows, peerRow{
+			Name:        peer.Name,
+			Fingerprint: peer.Fingerprint,
+			State:       peer.State,
+		})
+	}
+
+	if slices.Equal(rows, n.drawn) {
+		return
+	}
+
+	n.drawn = rows
+	n.peers = map[string]*kit.NavItem{}
+
+	items := make([]fyne.CanvasObject, 0, len(rows))
+
+	for _, row := range rows {
+		route := desktop.Route{Name: desktop.RoutePeer, ID: row.Fingerprint}
+
+		item := kit.NewNavItem(kit.IconMonitor, row.Name, func() {
+			n.u.navigate(route)
+		})
+		item.SetBadge(row.State)
+
+		n.peers[row.Fingerprint] = item
+		items = append(items, item)
+	}
+
+	n.machines.Objects = items
+	n.machines.Refresh()
+
+	n.machinesLabel.SetText("MACHINES · " + strconv.Itoa(len(rows)))
+	kit.ShowIf(n.machinesLabel, len(rows) > 0)
+}
+
+// highlight marks the place on screen.
+func (n *sidebar) highlight(route desktop.Route) {
+	n.home.SetSelected(route.Name == desktop.RouteHome)
+	n.keys.SetSelected(route.Name == desktop.RouteKeys)
+	n.activity.SetSelected(route.Name == desktop.RouteActivity)
+	n.add.SetSelected(route.Name == desktop.RoutePair)
+	n.settings.SetSelected(route.Name == desktop.RouteSettings)
+
+	for fingerprint, item := range n.peers {
+		item.SetSelected(route.Name == desktop.RoutePeer && route.ID == fingerprint)
+	}
+}
+
+// stateWords is the line under the instance's name.
+func stateWords(lock bridge.LockView) string {
+	switch lock.State {
+	case "":
+		return "…"
+	case bridge.StateNotRunning:
+		return "not attached"
+	default:
+		return lock.State
+	}
+}
+
+// count is a count pill's text, empty for none.
+func count(n int) string {
+	if n == 0 {
+		return ""
+	}
+
+	return strconv.Itoa(n)
+}
+
+// avatar is a machine's picture, for now a disc in a colour taken from its
+// fingerprint. The viewer drew an SVG face; whether oksvg renders that is
+// a risk left for later, and a coloured disc already does the one job the
+// picture has, which is telling two machines apart at a glance.
+type avatar struct {
+	disc *canvas.Circle
+	obj  fyne.CanvasObject
+}
+
+func newAvatar(size float32) *avatar {
+	disc := canvas.NewCircle(kit.ColorIdle)
+
+	return &avatar{
+		disc: disc,
+		obj:  container.NewCenter(container.NewGridWrap(fyne.NewSize(size, size), disc)),
+	}
+}
+
+func (a *avatar) set(fingerprint string) {
+	c := fingerprintColor(fingerprint)
+	if a.disc.FillColor == c {
+		return
+	}
+
+	a.disc.FillColor = c
+	a.disc.Refresh()
+}
+
+// fingerprintColor is a fingerprint as a colour: a hue from its hash, at a
+// saturation and brightness that read on light and dark alike. No
+// fingerprint is the idle grey.
+func fingerprintColor(fingerprint string) color.Color {
+	if fingerprint == "" {
+		return kit.ColorIdle
+	}
+
+	sum := sha256.Sum256([]byte(fingerprint))
+	hue := float64(uint16(sum[0])<<8|uint16(sum[1])) / 65536 * 360
+
+	return hsv(hue, 0.55, 0.78)
+}
+
+// hsv is a colour from hue in degrees, and saturation and value from 0 to 1.
+func hsv(hue, saturation, value float64) color.NRGBA {
+	chroma := value * saturation
+	x := chroma * (1 - math.Abs(math.Mod(hue/60, 2)-1))
+	m := value - chroma
+
+	var r, g, b float64
+
+	switch {
+	case hue < 60:
+		r, g = chroma, x
+	case hue < 120:
+		r, g = x, chroma
+	case hue < 180:
+		g, b = chroma, x
+	case hue < 240:
+		g, b = x, chroma
+	case hue < 300:
+		r, b = x, chroma
+	default:
+		r, b = chroma, x
+	}
+
+	channel := func(v float64) uint8 {
+		return uint8(math.Round((v + m) * 255))
+	}
+
+	return color.NRGBA{R: channel(r), G: channel(g), B: channel(b), A: 0xff}
+}

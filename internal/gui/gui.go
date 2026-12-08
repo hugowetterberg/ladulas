@@ -1,4 +1,4 @@
-//go:build gui
+//go:build gui && !fyne
 
 // Package gui is the desktop application (docs/architecture.md §12,
 // decision C1).
@@ -339,7 +339,7 @@ func Run(ctx context.Context, client *localapi.Client, logger *slog.Logger) erro
 
 	g.tray = g.wailsApp.SystemTray.New()
 	g.tray.SetLabel(trayWaiting)
-	g.tray.SetIcon(branding.TrayIcon())
+	g.tray.SetIcon(branding.TrayIcon(desktop.RankAllWell))
 	g.tray.SetMenu(g.menu())
 
 	// The icon on the window and in the menus is not set from here, and cannot

@@ -11,6 +11,11 @@
 //
 //	go build -tags gui ./cmd/ladulas               # GTK 4 / webkitgtk-6.0
 //	go build -tags gui,gtk3 ./cmd/ladulas          # GTK 3 / webkit2gtk-4.1
+//	go build -tags fyne ./cmd/ladulas              # the Fyne preview (GL)
+//
+// Exactly one shell is built for any set of tags: gui_fyne.go with `fyne`,
+// and gui_wails.go otherwise, which is internal/gui's Wails shell with `gui`
+// and its stub without.
 package main
 
 import (
@@ -23,7 +28,6 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/hugowetterberg/ladulas/internal/command"
-	"github.com/hugowetterberg/ladulas/internal/gui"
 	"github.com/hugowetterberg/ladulas/internal/localapi"
 	"github.com/hugowetterberg/ladulas/internal/tunnel"
 	"github.com/hugowetterberg/ladulas/internal/version"
@@ -89,7 +93,7 @@ func runGUI(ctx context.Context, cmd *cli.Command) error {
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	return gui.Run(ctx,
+	return runShell(ctx,
 		localapi.NewClient(cmd.String("control-socket")),
 		command.Logger(cmd))
 }

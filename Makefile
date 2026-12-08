@@ -60,6 +60,15 @@ gui:
 	go build -tags $(GUI_TAGS) -o $(BUILD_DIR)/ ./cmd/ladulas
 	@echo "built into $(BUILD_DIR)"
 
+# gui-fyne builds the desktop application drawn with Fyne instead of Wails: the
+# preview of what `gui` becomes (docs/planning/fyne-shell.md, phases 4–8). It
+# needs cgo and the GL, X11 and Wayland headers rather than a webkit. It is not
+# installed by `install`, which still builds the Wails one.
+.PHONY: gui-fyne
+gui-fyne:
+	go build -tags fyne -o $(BUILD_DIR)/ ./cmd/ladulas
+	@echo "built into $(BUILD_DIR)"
+
 # install puts both binaries on the PATH, the desktop one with its GUI.
 .PHONY: install
 install:

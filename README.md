@@ -76,12 +76,16 @@ internal/         the desktop's and the daemon's own halves, which no phone
   cpace/          the PIN exchange (CPace on ristretto255)
   desktop/        every decision the desktop window makes, with no toolkit:
                   popup queue, card, grant picker, tray state, one instance
+  desktopui/      the Fyne shell: window, sidebar, gate, Home, Settings and
+                  the tray, drawing what desktop/ decides (no driver; the
+                  preview built with -tags fyne)
   desktopui/kit/  Fyne widgets copied from psync: theme, splitter, layouts,
                   nav items, icons, list helpers, tabs, toast (no driver)
   discovery/      the pairing window on the LAN: DNS-SD announce and browse
   dnssd/          brutella/dnssd v1.2.14, patched to keep to named interfaces
   frontend/       the desktop's half: a viewer host that is a socket client
-  gui/            the Wails shell: tray, windows, notifications (tag: gui)
+  gui/            the Wails shell: tray, windows, notifications (tag: gui,
+                  and stepping aside for fyne)
   integration/    cross-package tests: two instances, an agent, a signer
   localapi/       the control socket: SigningService and ControlService
   logind/         suspend and session-lock triggers over D-Bus
@@ -122,6 +126,7 @@ so a phone core never carries it.
 | `make tools` | Installs `buf` |
 | `make build` | Builds every binary into a scratch directory, never the tree |
 | `make gui` | Builds `ladulas` with the desktop application (`GUI_TAGS=gui,gtk3` for GTK 3) |
+| `make gui-fyne` | Builds `ladulas` with the Fyne preview of the desktop application instead ([below](#the-fyne-preview)) |
 | `make install` | `go install`s the desktop binary, the daemon and the signer |
 | `make install-headless` | The same three with no desktop application in any of them, for a box with no display or no webkit |
 | `make install-dropin` | Points an already-installed `ladulas.service` at the `ladulasd` in `$GOPATH/bin`. `make uninstall-dropin` takes it back out |
@@ -750,6 +755,26 @@ Closing the window does not quit — the tray is the application, and `Quit` is 
 its menu. Starting it a second time does not make a second application either:
 the running one raises its window and the new process exits, which is what a
 menu entry clicked while it is already running should do.
+
+### The Fyne preview
+
+The desktop application is being redrawn in Fyne, which needs no webkit and
+no JavaScript. The preview is opt-in and **not yet the default**: `make
+gui-fyne`, or `go build -tags fyne ./cmd/ladulas`, builds a `ladulas` whose
+`gui` verb is the Fyne shell, with the same flags and the same daemon behind
+it. It needs cgo and the GL, X11 and Wayland development headers
+(`libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev` on Debian and
+Ubuntu); `make install` still installs the Wails build.
+
+What it draws so far is the window with its sidebar, the gate over a sealed
+store, Home and Settings, and the tray. **It cannot answer a request yet**:
+a request that arrives brings the window to a page that says so, and waits
+for a paired approver or its timeout. Keys, Activity, a paired machine and
+Add a machine are pages that say they are not in this build yet, and the
+command line covers each meanwhile. The tray has no label in Fyne, so its
+icon carries a coloured dot when something wants attention — red for a
+request waiting, slate for a sealed store or no daemon, amber for a locked
+one. Its application ID is `nu.wetterberg.ladulas`.
 
 ### The icon, and the menu entry
 

@@ -1,4 +1,4 @@
-//go:build !gui
+//go:build !gui && !fyne
 
 // Package gui is the desktop application. This is the build without one.
 //

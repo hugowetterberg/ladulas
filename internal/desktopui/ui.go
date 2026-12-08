@@ -1,0 +1,306 @@
+// Package desktopui is the desktop application drawn with Fyne: one main
+// window with a sidebar and a pane, the gate a sealed store puts over the
+// pane, Home and Settings, the tray, and the toasts and dialogs that go with
+// them (§12, decision AA).
+//
+// It draws and decides nothing. Every decision the window makes — the popup
+// queue, the gate's words, which buttons a store state allows, when a page is
+// repainted, what the tray says — is internal/desktop's, reached through
+// Host and desktop.Screen, so that this package lays out what it is told.
+//
+// It imports Fyne but never its GL driver (fyne.io/fyne/v2/app), so it
+// builds, lints and tests on Fyne's test driver without a display; only
+// cmd/ladulas's `fyne`-tagged file supplies a real app. While the Wails shell
+// is the default (until phase 9 of the plan) this one is built with
+// `-tags fyne`.
+package desktopui
+
+import (
+	"context"
+	"log/slog"
+	"sync"
+	"sync/atomic"
+	"unicode"
+	"unicode/utf8"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/dialog"
+	fynedesk "fyne.io/fyne/v2/driver/desktop"
+	"fyne.io/fyne/v2/widget"
+
+	"github.com/hugowetterberg/ladulas/internal/desktop"
+	"github.com/hugowetterberg/ladulas/internal/desktopui/kit"
+	"github.com/hugowetterberg/ladulas/internal/frontend"
+	"github.com/hugowetterberg/ladulas/pkg/bridge"
+)
+
+// Host is the desktop without its window: what the window reads from and
+// calls. *desktop.Desktop is the one there is; a test hands in a fake over a
+// stub bridge session.
+type Host interface {
+	// API is the bridge, typed: what every page reads and every button
+	// calls.
+	API() *frontend.API
+	// Queue is the popup queue (decision AA).
+	Queue() *desktop.Queue
+	// Tray is what the tray shows now.
+	Tray() desktop.Tray
+	// Unlock hands a passphrase to the daemon and wipes it.
+	Unlock(passphrase desktop.Passphrase) (bridge.LockView, error)
+	// Lock suspends approval here, or with seal wipes the store key.
+	Lock(seal bool) (bridge.LockView, error)
+	// Observe takes a store state the window read, so that the tray says
+	// what the window says.
+	Observe(lock bridge.LockView)
+	// Quit says the application is on its way out.
+	Quit()
+}
+
+var _ Host = (*desktop.Desktop)(nil)
+
+// UI is the main window, and the desktop.Screen the desktop draws through.
+//
+// Everything it holds about what is on screen is used on the UI goroutine;
+// what is called from elsewhere hands itself over with do.
+type UI struct {
+	App    fyne.App
+	Window fyne.Window
+
+	// Confirm asks before something that cannot be taken back, and runs
+	// yes on the UI goroutine if the answer is yes. It shows a dialog
+	// unless a test replaces it. Call it on the UI goroutine.
+	Confirm func(title, message, action string, yes func())
+
+	ctx  context.Context //nolint:containedctx // the window's lifetime
+	host Host
+	log  *slog.Logger
+
+	// do runs a function on the UI goroutine, and doWait waits for it
+	// too: fyne.Do and fyne.DoAndWait, unless a test serialises them with
+	// its own interaction. doWait is never used on the UI goroutine, and
+	// never where the loop may have stopped.
+	do, doWait func(func())
+
+	wg sync.WaitGroup
+	// stopped waits for the approval stream Start attached to end.
+	stopped func()
+
+	// desk is the tray, when the app has one.
+	desk fynedesk.App
+
+	poller   *desktop.Poller
+	toaster  *kit.Toaster
+	relayout *kit.Relayout
+
+	// pollMu orders starting and stopping the poller, and wantPoll is
+	// whether it should be running: the window is shown. The wish is an
+	// atomic so that the UI goroutine never waits on pollMu, which is held
+	// while stopping the poller waits for a reading that is handing itself
+	// to the UI goroutine.
+	pollMu   sync.Mutex
+	wantPoll atomic.Bool
+
+	// shown says the window is on screen, and is read off the UI
+	// goroutine to decide whether a result is worth a notification too.
+	shown atomic.Bool
+
+	// The rest is used on the UI goroutine.
+
+	// started says the app's loop is running, the earliest moment a
+	// window can be shown; wanted is the route somebody asked for before
+	// it was, opened the moment it is.
+	started bool
+	wanted  *desktop.Route
+
+	route desktop.Route
+	// unlocking says somebody asked for the gate over a store that does
+	// not force it: a soft lock, lifted with the passphrase.
+	unlocking bool
+
+	// snap is the last reading of the instance and read whether there
+	// has been one; painted is the stamp the page on screen was drawn
+	// from.
+	snap    desktop.Snapshot
+	read    bool
+	painted desktop.Stamp
+	// stale says the pane does not show the page for route yet.
+	stale bool
+
+	gate *gatePage
+	page fyne.CanvasObject
+
+	pane       *fyne.Container
+	message    *widget.Label
+	messageBox fyne.CanvasObject
+	nav        *sidebar
+	split      *kit.SideSplit
+
+	tray desktop.Tray
+}
+
+var _ desktop.Screen = (*UI)(nil)
+
+// New builds the main window. It shows nothing and starts nothing: Start
+// binds it to a desktop, and showing it is ShowMain's.
+func New(ctx context.Context, a fyne.App, logger *slog.Logger) *UI {
+	if logger == nil {
+		logger = slog.Default()
+	}
+
+	u := UI{
+		App:      a,
+		ctx:      ctx,
+		log:      logger,
+		do:       fyne.Do,
+		doWait:   fyne.DoAndWait,
+		relayout: kit.NewRelayout(),
+	}
+
+	u.Confirm = u.dialogConfirm
+
+	a.Settings().SetTheme(kit.Theme{Appearance: kit.SavedAppearance(a)})
+
+	u.Window = a.NewWindow(windowTitle(""))
+	u.Window.Resize(fyne.NewSize(mainWidth, mainHeight))
+	u.Window.SetCloseIntercept(u.hideWindow)
+
+	u.toaster = kit.NewToaster(u.Window, kit.WithToastDo(u.runOnUI))
+
+	u.message = widget.NewLabel("")
+	u.message.Wrapping = fyne.TextWrapWord
+	u.message.Importance = widget.DangerImportance
+	u.messageBox = kit.Pad(8, 8, kit.PageMargin, kit.PageMargin, u.message)
+	u.messageBox.Hide()
+
+	u.pane = container.NewStack()
+	u.nav = newSidebar(&u)
+
+	body := container.NewBorder(u.messageBox, nil, nil, nil, u.pane)
+	u.split = kit.NewSideSplit(a, u.nav.obj, body)
+
+	u.Window.SetContent(u.split.Object())
+
+	u.route = desktop.Home
+	u.setPane(starting())
+
+	u.relayout.Set(func() {
+		u.Go(func() {
+			u.do(u.pane.Refresh)
+		})
+	})
+
+	return &u
+}
+
+// bind gives the window the desktop it draws, and the poller that reads it.
+func (u *UI) bind(host Host) {
+	u.host = host
+	u.poller = desktop.NewPoller(0, host.API().Instance, u.deliver)
+}
+
+// runOnUI is do, late-bound, so that a test that replaces do after New
+// replaces it for the toaster too.
+func (u *UI) runOnUI(fn func()) {
+	u.do(fn)
+}
+
+// Go runs fn off the UI goroutine. Wait waits for everything started with
+// it.
+func (u *UI) Go(fn func()) {
+	u.wg.Go(fn)
+}
+
+// Wait waits until every call started with Go has finished.
+func (u *UI) Wait() {
+	u.wg.Wait()
+}
+
+// Route is the screen the window is on. Call it off the UI goroutine.
+func (u *UI) Route() desktop.Route {
+	var route desktop.Route
+
+	u.doWait(func() {
+		route = u.route
+	})
+
+	return route
+}
+
+// act runs a call off the UI goroutine, says how it went in a toast, and
+// reads the instance again either way, since a call is what moves it. done
+// is the toast for a call that worked; the error is the toast for one that
+// did not.
+//
+// A call made from the tray while the window is hidden says so in a
+// notification as well, since a toast on a hidden window says nothing.
+func (u *UI) act(done string, fn func() error) {
+	u.Go(func() {
+		say := done
+		if err := fn(); err != nil {
+			say = sentence(err.Error())
+		}
+
+		u.toast(say)
+
+		if !u.shown.Load() {
+			u.Notify("Ladulås", say)
+		}
+
+		u.pollNow()
+	})
+}
+
+// toast shows a short message at the foot of the window. Call it from any
+// goroutine.
+func (u *UI) toast(msg string) {
+	u.toaster.Show(msg, nil)
+}
+
+// pollNow reads the instance at once, outside the timer. Call it off the UI
+// goroutine.
+func (u *UI) pollNow() {
+	if u.poller == nil {
+		return
+	}
+
+	u.poller.Now()
+}
+
+// say shows an error over the pane, or clears it. Call it on the UI
+// goroutine.
+func (u *UI) say(text string) {
+	u.message.SetText(text)
+	kit.ShowIf(u.messageBox, text != "")
+}
+
+// dialogConfirm asks with a dialog on the window.
+func (u *UI) dialogConfirm(title, message, action string, yes func()) {
+	d := dialog.NewConfirm(title, message, func(ok bool) {
+		if ok {
+			yes()
+		}
+	}, u.Window)
+
+	d.SetConfirmText(action)
+	d.SetDismissText("Cancel")
+	d.Show()
+}
+
+// starting is the pane before the first reading: a blank window that turns
+// into an application a moment later is worse than one that says it is
+// starting.
+func starting() fyne.CanvasObject {
+	return kit.Pad(24, 24, kit.PageMargin, kit.PageMargin, kit.Muted("Asking the daemon…"))
+}
+
+// sentence capitalises the first letter of an error for a toast, which is
+// where an error stops being a clause and becomes something said.
+func sentence(text string) string {
+	first, size := utf8.DecodeRuneInString(text)
+	if size == 0 {
+		return text
+	}
+
+	return string(unicode.ToUpper(first)) + text[size:]
+}
