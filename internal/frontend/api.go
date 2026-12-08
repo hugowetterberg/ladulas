@@ -339,12 +339,6 @@ func (a *API) StopNearby() error {
 	return a.call(http.MethodPost, "/api/v1/pairings/nearby/stop", nil, nil)
 }
 
-// PairingQR draws a pairing code for a camera, as SVG. Nothing here caches
-// it: the code is a secret with minutes to live (§7).
-func (a *API) PairingQR(code string) ([]byte, error) {
-	return a.fetch("/api/v1/pairings/qr?" + url.Values{"code": {code}}.Encode())
-}
-
 // GenerateKey makes a key in the instance's store.
 func (a *API) GenerateKey(body bridge.GenerateKeyBody) (bridge.KeyView, error) {
 	var view bridge.KeyView

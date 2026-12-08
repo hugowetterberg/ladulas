@@ -83,7 +83,7 @@ internal/         the desktop's and the daemon's own halves, which no phone
                   nav items, icons, list helpers, tabs, toast (no driver)
   discovery/      the pairing window on the LAN: DNS-SD announce and browse
   dnssd/          brutella/dnssd v1.2.14, patched to keep to named interfaces
-  frontend/       the desktop's half: a viewer host that is a socket client
+  frontend/       the desktop's half: a bridge host that is a socket client
   integration/    cross-package tests: two instances, an agent, a signer
   localapi/       the control socket: SigningService and ControlService
   logind/         suspend and session-lock triggers over D-Bus
@@ -94,8 +94,8 @@ internal/         the desktop's and the daemon's own halves, which no phone
   tunnel/         the tunnel upgrade's tailcat server: the only importer of
                   tailcat (decision AX; tag notailcat leaves it out)
 proto/            the schema those are generated from
-viewer/           the shared HTML/JS bundle the phones host for the diff; the
-                  desktop no longer loads it (decision BB)
+viewer/           the phones' diff pane: a small HTML/JS bundle opened at
+                  /?diff=<id>, embedded by pkg/bridge (§12)
 contrib/          the systemd user units and the desktop entry
 docs/             architecture, ops, observability
 ```
@@ -130,7 +130,7 @@ so a phone core never carries it.
 | `make lint` | `golangci-lint run`, which must be clean. CI pins **v2.13.0**; a local copy that is older will pass things the release job fails |
 | `make test` | `go test ./...` |
 | `make generate` | `buf lint`, `buf generate`, `go mod tidy` — the only way protobuf is regenerated |
-| `make viewer` | The checks that keep the viewer bundle self-contained |
+| `make viewer` | The checks that keep the viewer bundle (the phones' diff pane) self-contained and closed |
 
 Two rules that are not obvious from the target list. **Protobuf is
 regenerated only through `make generate`** — the toolchain runs in Docker

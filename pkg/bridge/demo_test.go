@@ -24,9 +24,8 @@ const demoAddrEnv = "LADULAS_VIEWER_DEMO"
 //	LADULAS_VIEWER_DEMO=127.0.0.1:8791 go test ./pkg/bridge/ \
 //	    -run TestViewerDemo -v -timeout 0
 //
-// then open http://127.0.0.1:8791/?request=demo-1 for the prompt popup and
-// http://127.0.0.1:8791/ for the desktop shell — the sidebar and its screens,
-// which read the same instance JSON the fixtures below serve (decision AA).
+// then open http://127.0.0.1:8791/?diff=demo-1 for the diff pane the phones
+// push, which is all the viewer is now (§12).
 //
 // It is a test rather than a command under cmd/ so that it is compiled by
 // `go test ./...` and cannot quietly rot while nobody is looking at the viewer.
@@ -69,7 +68,7 @@ func TestViewerDemo(t *testing.T) {
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
-	t.Logf("serving the viewer on http://%s/?request=demo-1", addr)
+	t.Logf("serving the viewer on http://%s/?diff=demo-1", addr)
 
 	if err := server.ListenAndServe(); err != nil {
 		log.Print(err)

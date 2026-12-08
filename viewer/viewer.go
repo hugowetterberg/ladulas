@@ -1,13 +1,15 @@
-// Package viewer is the shared approval viewer: one HTML/JS bundle that every
-// Ladulås front end hosts in a webview (docs/architecture.md §12).
+// Package viewer is the phones' diff pane: one small HTML/JS bundle that iOS
+// and Android open in a webview at /?diff=<id> for the change a request carries,
+// while drawing the card around it natively (docs/architecture.md §12).
 //
-// iOS serves it from a WKWebView URL scheme handler and Android will from a
-// WebView asset loader. The desktop served it in Wails' webview until
-// decision BB (2026-12-08) and draws its own card in Fyne now; what of the
-// bundle the phones do not use goes in phase 10 of that change. What makes that
-// possible is that the bundle asks for nothing but its own origin: no
-// framework, no CDN, no fetch to anywhere but the bridge, and a Content
-// Security Policy that says so.
+// iOS serves it from a WKWebView URL scheme handler and Android from a WebView
+// request interceptor, both through pkg/bridge's handler. It was the shared
+// approval viewer once — every screen of the desktop as well as the phones'
+// cards — until the phones drew their cards natively (decision O) and the
+// desktop drew itself in Fyne (decision BB), and the desktop's screens were
+// deleted from it. What keeps it safe to host is that the bundle asks for
+// nothing but its own origin: no framework, no CDN, no fetch to anywhere but the
+// bridge, and a Content Security Policy that says so.
 //
 // There is no build step and nothing vendored. The bundle is the files in
 // assets/ as they are written, which means `make viewer` has nothing to compile
@@ -64,10 +66,9 @@ func FS() fs.FS {
 // Handler serves the bundle.
 //
 // Every path that is not a file in the bundle serves index.html, because the
-// viewer is one page that reads what to show from its address — a host opens
-// /?request=<id> for one request in a popup, /?diff=<id> for a pane a phone
-// pushed, and / for the desktop's application window, which takes its screen
-// from the fragment (decision AA).
+// viewer is one page that reads what to show from its address: /?diff=<id> is
+// the pane a phone pushes, and anything else gets a sentence saying there is
+// nothing to show there.
 func Handler() http.Handler {
 	files := http.FileServer(http.FS(FS()))
 

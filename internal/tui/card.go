@@ -13,8 +13,9 @@ import (
 // The card, drawn as lines.
 //
 // It is the same card the desktop draws, from the same JSON: `renderCard` here
-// and `renderCard` in viewer/assets/cards.js are two renderings of one
-// RequestView, and neither of them parses anything. That is the rule §5 sets
+// and `desktop.CardOf` in internal/desktop are two renderings of one
+// RequestView, and neither of them parses anything. (The desktop's used to be
+// `renderCard` in viewer/assets/cards.js, until decision BB.) That is the rule §5 sets
 // and the reason the parsing is in Go — a second surface answering signing
 // requests is a second chance to disagree about what a commit says, and the
 // only way not to take it is to have nothing here that could decide differently.

@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"image"
 	"image/color"
-	"net/http"
-	"strings"
 
 	"rsc.io/qr"
 )
@@ -22,9 +20,15 @@ import (
 //
 // The open question (§19, decision AE) was where the drawing comes from, and
 // the answer is a Go dependency rather than a viewer one. The bundle stays
-// dependency-free, which is a property its tests assert; the picture is drawn
-// where the code already is, by the same shape of route the avatar uses; and
-// the phone gets it for nothing, being the other host of this same handler.
+// dependency-free, which is a property its tests assert, and the picture is
+// drawn where the code already is.
+//
+// It was drawn as SVG at first, served from GET /api/v1/pairings/qr for the
+// viewer's pairing screen to put in an <img>. That screen was the desktop's,
+// and when the desktop moved to Fyne (decision BB) it took the bitmap below
+// instead; the phones scan a QR and never show one. So the route, its SVG and
+// the InvitationView field that pointed at it went with the viewer's desktop
+// screens (§12), and QRImage is the one drawing left.
 //
 // rsc.io/qr encodes at a fixed mask rather than choosing the one with the
 // lowest penalty. That is a legal QR either way — the mask is in the format
@@ -36,47 +40,8 @@ import (
 // QR flush against a dark background is one a camera will not find.
 const qrQuietZone = 4
 
-// qrSVG draws a QR for text, at one unit per module.
-//
-// It is a vector rather than a bitmap so that a window can scale it to whatever
-// space it has: a pairing code is read by a phone camera held at arm's length,
-// and a picture that is 65 pixels across is not one.
-func qrSVG(text string) (string, error) {
-	code, err := encodeQR(text)
-	if err != nil {
-		return "", err
-	}
-
-	side := code.Size + 2*qrQuietZone
-
-	var path strings.Builder
-
-	for y := range code.Size {
-		for x := range code.Size {
-			if !code.Black(x, y) {
-				continue
-			}
-
-			fmt.Fprintf(&path, "M%d %dh1v1h-1z", x+qrQuietZone, y+qrQuietZone)
-		}
-	}
-
-	var svg strings.Builder
-
-	fmt.Fprintf(&svg,
-		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" `+
-			`shape-rendering="crispEdges" role="img" `+
-			`aria-label="Pairing code">`, side, side)
-	fmt.Fprintf(&svg, `<rect width="%d" height="%d" fill="#ffffff"/>`, side, side)
-	fmt.Fprintf(&svg, `<path fill="#000000" d="%s"/>`, path.String())
-	svg.WriteString(`</svg>`)
-
-	return svg.String(), nil
-}
-
 // QRImage draws a QR for text as a bitmap, at one pixel per module with the
-// quiet zone included: the same symbol qrSVG draws, from the same encoder at
-// the same level, for a shell that draws pixels rather than markup.
+// quiet zone included.
 //
 // One pixel per module is deliberate. The window scales it up with
 // nearest-neighbour sampling to whatever space it has, which keeps every
@@ -107,7 +72,8 @@ func QRImage(text string) (*image.Gray, error) {
 	return img, nil
 }
 
-// encodeQR is the one encoding both drawings share.
+// encodeQR is the encoding, kept apart from the drawing so that a test can
+// check the picture against the symbol.
 func encodeQR(text string) (*qr.Code, error) {
 	if text == "" {
 		return nil, fmt.Errorf("bridge: nothing to draw")
@@ -123,27 +89,4 @@ func encodeQR(text string) (*qr.Code, error) {
 	}
 
 	return code, nil
-}
-
-// handlePairingQR draws a pairing code for a camera.
-//
-// Unlike the avatar route beside it, this one is emphatically not cacheable.
-// The string it draws is a secret with five minutes to live, single use and
-// attempt capped (§7) — a copy of it sitting in a cache after the window has
-// closed is the one thing a picture of it must not leave behind.
-func (s *Session) handlePairingQR(w http.ResponseWriter, r *http.Request) {
-	code := r.URL.Query().Get("code")
-
-	drawn, err := qrSVG(code)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-
-		return
-	}
-
-	w.Header().Set("Content-Type", "image/svg+xml; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(http.StatusOK)
-
-	_, _ = w.Write([]byte(drawn))
 }

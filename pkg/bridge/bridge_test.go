@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -777,9 +778,9 @@ func TestPendingList(t *testing.T) {
 		t.Errorf("pending list is %+v", views)
 	}
 
-	// The list says where to go to answer each of them. It is what makes a card
-	// somebody navigated away from reachable again, and a phone coming back to
-	// the foreground has nothing else to go on.
+	// The list names the card that answers each of them. It is what makes a
+	// card somebody navigated away from reachable again, and a phone coming
+	// back to the foreground has nothing else to go on.
 	if views[0].URL != "/?request=req-10" {
 		t.Errorf("the pending request points at %q", views[0].URL)
 	}
@@ -793,7 +794,7 @@ func TestPendingList(t *testing.T) {
 func TestBundleIsServedUnderTheContentSecurityPolicy(t *testing.T) {
 	f := newFixture(t)
 
-	for _, path := range []string{"/", "/app.js", "/?request=req-1"} {
+	for _, path := range []string{"/", "/app.js", "/?diff=req-1"} {
 		resp, err := f.server.Client().Get(f.server.URL + path)
 		if err != nil {
 			t.Fatalf("get %s: %v", path, err)
@@ -821,6 +822,91 @@ func TestBundleIsServedUnderTheContentSecurityPolicy(t *testing.T) {
 			t.Errorf("%s: served nothing", path)
 		}
 	}
+}
+
+// The diff pane, as a phone opens it: the page at /?diff=<id>, every asset it
+// names, every module those import, and the two calls the pane makes — the
+// request, and the rest of a diff that was cut short. A typo in any of them is
+// a blank screen on a phone, which nothing else here would notice.
+func TestDiffPaneResolves(t *testing.T) {
+	f := newFixture(t)
+	answers := f.decide(t, gitRequest(t, "req-diff"))
+
+	status, page := f.get(t, "/?diff=req-diff")
+	if status != http.StatusOK {
+		t.Fatalf("the page: status %d", status)
+	}
+
+	assets := regexp.MustCompile(`(?:src|href)="(/[^"]+)"`)
+	imports := regexp.MustCompile(`(?m)^import\b[^"\n]*\bfrom\s+"\./([^"]+)"`)
+
+	queue := []string{}
+
+	for _, match := range assets.FindAllStringSubmatch(string(page), -1) {
+		queue = append(queue, match[1])
+	}
+
+	if len(queue) < 2 {
+		t.Fatalf("the page names %v; it should load a stylesheet and app.js", queue)
+	}
+
+	seen := map[string]bool{}
+
+	for len(queue) > 0 {
+		path := queue[0]
+		queue = queue[1:]
+
+		if seen[path] {
+			continue
+		}
+
+		seen[path] = true
+
+		resp, err := f.server.Client().Get(f.server.URL + path)
+		if err != nil {
+			t.Fatalf("get %s: %v", path, err)
+		}
+
+		body, err := io.ReadAll(resp.Body)
+
+		_ = resp.Body.Close()
+
+		if err != nil {
+			t.Fatalf("read %s: %v", path, err)
+		}
+
+		// An unknown path falls back to the page, so a 200 alone proves
+		// nothing: a missing module would come back as HTML.
+		if resp.StatusCode != http.StatusOK || strings.Contains(string(body), "<!doctype") {
+			t.Errorf("%s does not resolve to an asset (status %d)", path, resp.StatusCode)
+
+			continue
+		}
+
+		for _, match := range imports.FindAllStringSubmatch(string(body), -1) {
+			queue = append(queue, "/"+match[1])
+		}
+	}
+
+	for _, want := range []string{"/app.css", "/app.js", "/diff.js", "/bridge.js", "/dom.js"} {
+		if !seen[want] {
+			t.Errorf("the pane never loaded %s; it loaded %v", want, seen)
+		}
+	}
+
+	// The two calls the pane makes, as bridge.js spells them.
+	status, body := f.get(t, "/api/v1/requests/req-diff")
+	if status != http.StatusOK || !strings.Contains(string(body), `"diff"`) {
+		t.Errorf("the request: status %d, %.120s", status, body)
+	}
+
+	status, _ = send(t, f.server, http.MethodPost, "/api/v1/requests/req-diff/diff", `{"path":""}`)
+	if status == http.StatusNotFound || status == http.StatusMethodNotAllowed {
+		t.Errorf("the rest of the diff is not routed: status %d", status)
+	}
+
+	f.session.Deny("req-diff", "test over")
+	<-answers
 }
 
 // A path that is not a file in the bundle serves the page, because the viewer

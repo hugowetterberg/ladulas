@@ -7,14 +7,16 @@ import (
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 )
 
-// The lock states in the viewer (§10).
+// The lock states, as the front ends see them (§10).
 //
-// The unlock dialog is a page rather than a native dialog for the same reason
-// every other prompt is: one bundle, several hosts. A desktop opens a window at
-// /?unlock=1, and the phone shells will show the same panel in their own
-// webview when M6 needs it. What is host-specific is opening the window.
+// The unlock panel was a page of the viewer once, opened by the desktop at
+// /?unlock=1, on the reasoning that every prompt was one bundle with several
+// hosts. The phones drew their own natively instead, the desktop's went to Fyne
+// with decision BB, and the page went with the viewer's desktop screens (§12).
+// What is left is this: the state and the two calls, which every front end
+// reaches through the same routes.
 
-// Lock is the host's store, as much of it as the viewer is allowed to touch.
+// Lock is the host's store, as much of it as a front end is allowed to touch.
 // Optional: a session without one shows no unlock panel and no lock buttons.
 type Lock interface {
 	// State is what the store is doing right now.

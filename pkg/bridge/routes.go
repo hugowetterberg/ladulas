@@ -67,7 +67,6 @@ var routeTable = []routeEntry{
 	{Route{http.MethodPost, "/api/v1/pairings/join"}, (*Session).handleJoin},
 	{Route{http.MethodGet, "/api/v1/pairings/nearby"}, (*Session).handleNearby},
 	{Route{http.MethodPost, "/api/v1/pairings/nearby/stop"}, (*Session).handleStopNearby},
-	{Route{http.MethodGet, "/api/v1/pairings/qr"}, (*Session).handlePairingQR},
 	{Route{http.MethodPost, "/api/v1/keys"}, (*Session).handleGenerateKey},
 	// The key is named in the body for the same reason the peer is: a
 	// fingerprint carries slashes.

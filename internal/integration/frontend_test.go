@@ -458,7 +458,7 @@ func TestADesktopStartsAPairingAndAnswersIt(t *testing.T) {
 
 	view := invite(t, window, `{"intent":"approver"}`)
 
-	if view.Code == "" || view.FullCode == "" || view.QR == "" {
+	if view.Code == "" || view.FullCode == "" {
 		t.Fatalf("the invitation is missing a way in: %+v", view)
 	}
 

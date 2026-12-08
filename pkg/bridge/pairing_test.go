@@ -201,21 +201,6 @@ func TestAnInvitationCarriesEveryWayIn(t *testing.T) {
 		t.Errorf("the intent reads %q / %q", view.Intent, view.Direction)
 	}
 
-	if view.QR == "" {
-		t.Fatal("no picture for a camera")
-	}
-
-	// And the picture is one, drawn here rather than left to a command line
-	// somebody has to know about.
-	status, drawn := send(t, server, http.MethodGet, view.QR, "")
-	if status != http.StatusOK {
-		t.Fatalf("the QR would not draw: %d %s", status, drawn)
-	}
-
-	if !strings.HasPrefix(string(drawn), "<svg") {
-		t.Errorf("the QR is not a drawing: %.40s", drawn)
-	}
-
 	if len(host.asked) != 1 || host.asked[0] != trust.IntentPeerApproves {
 		t.Errorf("the host was asked for %v", host.asked)
 	}

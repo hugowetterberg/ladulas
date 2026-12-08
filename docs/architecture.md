@@ -143,8 +143,10 @@ From the initial discussion:
 * **A rich signer binary** — `ladulas-sign` replaces `ssh-keygen` as
   `gpg.ssh.program`, so git approval prompts show the commit message, repo,
   and diff (§5).
-* **The rich viewer runs on mobile too** — one shared webview-hosted
-  viewer bundle across desktop and mobile (§12).
+* ~~**The rich viewer runs on mobile too** — one shared webview-hosted
+  viewer bundle across desktop and mobile (§12).~~ **Narrowed
+  2026-12-08**: the desktop draws itself in Fyne (decision BB), and the
+  bundle is the phones' diff pane (§12).
 * ~~**Project publishing** — requesters can proactively publish a project's
   markdown documentation to approvers, browsable from the approval UI.~~
   **Removed 2026-12-07** (§6): a project's documentation will reach an
@@ -202,9 +204,10 @@ live on its paired key holders and forwards sign requests to them.
 * **Ladulås mobile** — iOS today (a SwiftUI shell over the gomobile core),
   Android with M10. Approval prompts, key generation in hardware, remote
   signing.
-* **Shared viewer bundle** — one HTML/JS bundle, `viewer/`. On the desktop
-  it renders request cards and the commit/diff viewer; on the phone it
-  keeps the diff and the shell draws the rest (§12, decision O).
+* **The viewer bundle** — one small HTML/JS bundle, `viewer/`, that the
+  phones open for a request's diff while drawing the rest natively (§12,
+  decision O). It rendered the desktop's cards and every desktop screen
+  until decision BB.
 
 ### Process model
 
@@ -477,7 +480,7 @@ Verified mechanics (against git master, openssh-portable, and
 * **The identity list is what can sign, not what exists** (decision N).
   Keys borrowed from a paired holder are advertised only while that holder
   is reachable and still offering them. Every other surface — `ladulas
-  keys list`, the viewer — lists them whether or not the holder is there,
+  keys list`, the desktop window and the phones — lists them whether or not the holder is there,
   because a person looking for a key wants to know where it is; the agent
   protocol has no way to say "this one is unavailable", and ssh would
   spend one of the server's `MaxAuthTries` on it and fail with a sentence
@@ -557,7 +560,7 @@ local Ladulås instance directly and attaches context:
 
 The approval prompt for a commit then shows repo, branch, author, message,
 and diffstat, with drill-down to the diff on the approving device — desktop
-or phone, same viewer (§12). Fallback remains stock
+or phone, from the same parsed diff (§12). Fallback remains stock
 `ssh-keygen -Y sign -U` against the agent socket on machines where only
 `SSH_AUTH_SOCK` is configured — same keys, poorer prompt.
 
@@ -801,10 +804,14 @@ pinned TLS channel like everything else.
 beside the PIN, with the full code to copy beneath them, on the same screen
 the intent was chosen on; a headless box still prints the string and the `qrencode`
 invocation, because a terminal is not somewhere Ladulås gets to choose the
-pixels. It is one route on the bridge (`/api/v1/pairings/qr`), drawn from
-`rsc.io/qr` and rendered to SVG here, and it is the one response the bridge
-serves with `Cache-Control: no-store`: the string behind it is a secret
-with five minutes to live.
+pixels. It is drawn from `rsc.io/qr` by `bridge.QRImage`, a bitmap at one
+pixel per module that the Fyne window scales up without smoothing. Until
+2026-12-08 it was a route on the bridge (`/api/v1/pairings/qr`) rendering
+SVG for the viewer's pairing screen, served with `Cache-Control: no-store`
+because the string behind it is a secret with five minutes to live; that
+screen was the only thing that asked for it, and the route went with it
+(§12). The bitmap never leaves the process that draws it, so there is no
+cache to keep it out of.
 
 **A pairing is in two halves that keep different time** (decision M). The
 first half is the code: `trust.CodeValidity` (5 minutes), single use, five
@@ -908,8 +915,8 @@ the set costs somebody a deliberate action at the machine displaying one.
 
 The surfaces follow from all of this rather than being a separate
 decision. `ladulas pairings list|approve|reject|withdraw` on the control
-socket (§14), the same list and the same cards in the shared viewer on the
-tray and the phone (§12), and `ladulas pair` reporting that the pairing is
+socket (§14), the same list and the same cards in the desktop window and on
+the phone (§12), and `ladulas pair` reporting that the pairing is
 recorded and giving the terminal back once its own user has answered —
 because nothing is waiting on that terminal any more.
 
@@ -3781,7 +3788,8 @@ hardware key storage. Pure-Go mobile toolkits either cannot do FCM at all
 `FirebaseMessagingService`) or hang the security-critical path on a
 single-maintainer fork ecosystem (Gio + gio-plugins, pinned to old Gio
 versions, needing a forked build tool). What *is* shared everywhere is one
-level down (the core library) and one level up: the viewer.
+level down (the core library) and, until decision BB, one level up: the
+viewer, which is now only the phones' diff pane.
 
 ### The desktop application is a client — **decision Z**
 
@@ -3850,34 +3858,61 @@ send a passphrase. That is what decision L exists to prevent, and §14's
 claim that everything the GUI can do is a `ControlService` RPC is worth
 more than the diff.
 
-### The shared approval viewer
+### The viewer bundle is the phones' diff pane
 
-The rich request/context UI is **one HTML/JS bundle**: request cards and
-the commit viewer (message, author, diffstat, full diff). It also held the
-project doc browser and its markdown renderer until both went with §6 on
-2026-12-07. The desktop hosted it in
-Wails' webview until decision BB (2026-12-08) and draws its own card and
-diff in Fyne now; Android will host it in a WebView inside the Compose
-shell. The bundle is local content only — strict CSP, no network access,
-no remote resources; data arrives through a small bridge API from the Go
-core (desktop) or the shell (mobile). Native chrome — notifications,
-biometric prompts, pairing QR scanning — stays native; the webview is the
-document viewer, which is exactly what webviews are good at.
+**What it is.** `viewer/` is one small HTML/JS bundle — `index.html`,
+`app.css`, `app.js`, `diff.js`, `bridge.js` and `dom.js` — that a phone opens
+in a webview at `/?diff=<id>` to show the change a request carries, with
+everything around it drawn natively: iOS pushes it from `RequestCards.swift`,
+Android from `ViewerWebView.kt`. `pkg/bridge` embeds it and serves it beside
+the JSON API from one handler, which iOS reaches through a WKURLSchemeHandler
+and Android through `shouldInterceptRequest`, both by way of `Call`. The pane
+makes two calls: `GET /api/v1/requests/{id}` for the diff, and
+`POST /api/v1/requests/{id}/diff` for the rest of one the caps cut short
+(§5). Any other address gets a sentence saying there is nothing to show
+there. The parsing has already happened in Go, so the pane only decides what
+files, hunks and typed lines look like; a diff is a document, and rendering
+documents is what a webview is for. The bundle is local content only —
+strict CSP, no network access, no remote resources, no build step and no
+dependency — and `make viewer` asserts that, along with the closed list of
+files the bundle may hold.
 
-**On iOS the split moved** (decision O, §19). Everything that is chrome —
-the tabs, the home screen, the peer list, the banners, and the approval
-card itself — is SwiftUI, and the bundle keeps the thing that is a
-document: the diff behind a commit (and, until §6 was removed, the
-markdown a paired instance published). The bridge API did not change and
-neither did the seam; what changed is how much of the page the shell draws
-for itself. The card therefore exists twice, which is a cost, and §19 says
-what buys it.
+**What it was: the shared approval viewer.** One renderer for a request
+across every front end that had a webview. M2 put the request cards and the
+commit/diff viewer in it for Wails (decision C); it held the project doc
+browser and its markdown renderer until §6 went on 2026-12-07; and with
+decision AA it became the whole desktop application — the sidebar shell and
+every screen, pairing, the unlock panel at `/?unlock=1`, the approval popup
+at `/?request=<id>` and the sheets. The phones hosted the same files, so a
+request was drawn by the same `prompt.js` and `cards.js` wherever it was
+drawn, and §5's "parsed once, drawn the same" held by construction.
 
-**And then it moved once more, through the doc browser** (decision R,
-§19), which drew the project list, the directories and the search in
-SwiftUI and opened the bundle one document at a time. The doc browser is
-gone with §6 (2026-12-07), so what is left in the webview on a phone is
-the diff, which is the whole of what §12 ever claimed a webview was for.
+**How it shrank.** iOS took the chrome and the approval card into SwiftUI
+(decision O), keeping the diff and the published markdown in the bundle;
+decision R took the doc browser's navigation into SwiftUI as well, and was
+reversed when §6 removed the doc browser, which left the diff as the only
+page a phone opens. Then decision BB (2026-12-08) moved the desktop to Fyne,
+which draws its own card and diff, and nothing on the desktop loaded the
+bundle at all. Nearly 4,900 lines of JavaScript that only the desktop ran
+went after it — `shell.js`, `screens.js`, `pairing.js`, `lock.js`,
+`prompt.js`, `cards.js`, `ui.js`, and the panes and helpers in the files that
+stayed — with about a thousand lines of CSS, and the pairing QR's SVG route,
+which only the desktop's pairing screen asked for (decision AE). The `url`
+on `PendingView` and `PairingSummaryView` still reads `/?request=<id>`: it is
+wire format, and iOS and the Fyne window read the request id back out of it,
+but the address opens nothing any more.
+
+With no renderer shared between them, the card now exists in Fyne
+(`desktop.CardOf`), SwiftUI, Compose and the terminal, and what keeps them
+saying the same thing is the JSON they all read and decision W, not code.
+
+**What must not come back: desktop UI growing back into the bundle.** The
+webview's case on the desktop was that it was shared, and that is gone; a
+screen added to `viewer/` is code no desktop loads, shipped to every phone,
+under a Content Security Policy that is the one thing between an
+attacker-written diff and a script. A front end that needs a screen draws it
+natively. `TestBundleIsTheDiffPane` in `viewer/` keeps the file list closed,
+and widening it is a change to this section first.
 
 **And the card itself learned what to lead with** (decision W, §19). Every
 fact the core could render used to be on the approval card, in order, as
@@ -3928,10 +3963,10 @@ says" heading, and the diffstat with the way into the change.
 
 **And the host's type, and none of its zoom.** A document in a webview
 that pinches away from the navigation bar above it reads as an embedded
-website rather than a screen of the app, so the two hosted panes do not
+website rather than a screen of the app, so the hosted pane does not
 zoom — `user-scalable=no`, which WKWebView honours, and the pinch
 recogniser disabled behind it. That is only defensible because what
-pinching was for arrives another way: the panes take their type from
+pinching was for arrives another way: the pane takes its type from
 `-apple-system-body`, the system font at the reader's own Dynamic Type
 size, which WebKit resolves against the setting itself and re-resolves
 when it changes. Nothing crosses the bridge for it and there is nothing to
@@ -3946,10 +3981,10 @@ whose every other screen had turned light. So the palette is one set of
 tokens declared twice, switched on `prefers-color-scheme`, with no colour
 left as a literal anywhere else in the stylesheet — a webview inherits the
 appearance from the shell that hosts it, so the same file followed a Wails
-window and follows a SwiftUI one without either being asked. The two panes a
-native shell pushes go further and paint no background at all: the surface
-under them belongs to the screen around them, and letting it show through
-is how the two are the same colour rather than nearly.
+window and follows a SwiftUI one without either being asked. The pane a
+native shell pushes goes further and paints no background at all: the
+surface under it belongs to the screen around it, and letting it show
+through is how the two are the same colour rather than nearly.
 
 **A tap is never allowed to look like nothing.** Three separate things on
 the phone made one look that way, and all three are now closed.
@@ -4004,7 +4039,8 @@ are `internal/desktopui`'s `sidebar.go` over `desktop.Route`, each entry a
 `page_*.go`, and the card is one `cardView` composed by `desktop.CardOf` —
 the same in the popup and in the pane, because a request being answered
 under a signature must not be rendered two ways (§5). Until then they were
-the viewer's `shell.js`, `screens.js` and `prompt.js`.
+the viewer's `shell.js`, `screens.js` and `prompt.js`, deleted from the
+bundle once nothing loaded them (§12).
 
 **What it replaced, and why that had to go.** The desktop had three windows
 and no application. `Status and recent activity…` opened one long scrolling
@@ -4380,7 +4416,8 @@ decision it needs was moved into `internal/desktop` first.
 * **The shared viewer on the desktop.** The card exists in Fyne, SwiftUI,
   Compose and the terminal, and decision W is now the only contract between
   them — which is why W applies in full on the desktop, superseding its
-  "the desktop is unchanged". The bundle stays for the phones' diff.
+  "the desktop is unchanged". The bundle stays for the phones' diff, and
+  shrank to it (§12).
 * **The tray label.** Fyne's tray has none; the icon carries a dot coloured
   by `desktop.Rank` and the menu's first item says it in words.
 * **Screen-reader access.** Fyne has no AT-SPI.
@@ -4395,6 +4432,7 @@ decision it needs was moved into `internal/desktop` first.
 **What must not come back.**
 
 * A webview in the desktop, or the bridge opened in a browser.
+* Desktop screens in `viewer/`. The bundle is the phones' diff pane (§12).
 * Card composition or parsing in `internal/desktopui`. It lays out what
   `desktop.CardOf` gives it; what a commit says is decided once, in Go,
   below it (§5).
@@ -5237,7 +5275,7 @@ Added 2026-08-09:
 | L | Who opens the store | **`ladulasd` and nothing else, with no exceptions** — the CLI and the GUI reach an instance only over the control socket, `ladulas init` included. Replaces the daemon-first/store-fallback rule; no `--offline` flag. Rationale in §14 |
 | M | How long a pairing lasts | **the code expires and the pairing does not.** `trust.CodeValidity` keeps its five minutes, its single use and its five attempts (what the code is and how an attempt is counted are decision AV's, since 2026-10-14); everything after the code has been proved is a pending pairing in the encrypted store on both sides, answered locally and reconciled with the peer whenever either can reach the other. Withdrawal propagates by the side that still holds an entry asking, not by a tombstone. Rationale in §7 |
 | N | The keys paired peers offer | **remembered, in the store, public halves only.** What a holder offers is written down as it is learned — label, algorithm, fingerprint, comment, which peer, when it was last confirmed — so an unreachable holder's keys stay listed and legible instead of vanishing. A successful refresh replaces what is remembered about that peer; a holder that could not be asked leaves it alone; revoking a peer drops it. The agent socket advertises only what can sign; every surface a person reads shows the rest with its availability and its last-seen. Qualified by decision T on both halves of "what can sign": which keys their holder offers to an agent at all, and what reachable means for a holder that collects. Rationale in §10 |
-| O | Where the phone's UI is drawn | **the shell draws, the webview keeps the documents.** On iOS the chrome and the approval card are SwiftUI reading the same `/api/v1` JSON the bundle reads; the diff behind a commit and published markdown stay in the shared bundle, which is what a webview is for (the published markdown went with §6 on 2026-12-07; the diff is what is left). Accepted cost: the request card exists twice. Desktop and Android are unchanged. Deployment target rises to iOS 26 (Liquid Glass). Rationale in §12 |
+| O | Where the phone's UI is drawn | **the shell draws, the webview keeps the documents.** On iOS the chrome and the approval card are SwiftUI reading the same `/api/v1` JSON the bundle reads; the diff behind a commit and published markdown stay in the shared bundle, which is what a webview is for (the published markdown went with §6 on 2026-12-07; the diff is what is left). Accepted cost: the request card exists twice. Desktop and Android are unchanged. Deployment target rises to iOS 26 (Liquid Glass). **2026-12-08**: with the desktop in Fyne (decision BB) the bundle is only the diff pane. Rationale in §12 |
 | P | Where a TTL grant lives | **follow the key.** A grant over a key the requester holds is **delegated**: a signed, scoped, expiring artifact the requester applies itself, so "approve for an hour" works with the phone asleep. A grant over a key held in an approver's Secure Enclave cannot be delegated and is unchanged — the private half never moves, so the holder is in the loop per signature whatever anyone decided. Delegated use is **reported back** and shown grouped under the grant. Supersedes the 2026-08-08 "TTL grants live approver-side" resolution for the first case only. Which case a request is, is the door it came through — a peer asking for a decision holds the key, a peer sending the bytes does not — and *not* whether the approver holds a copy, which was the implementation until 2026-08-13 and kept every promise about a portable key both machines hold. Rationale in §9 |
 | Q | How published projects reach an approver | **Reversed 2026-12-07 (§6):** project publishing and the doc browser are removed, and a project's documentation will reach an approver through a sync replica instead. What follows is the decision as it stood. **published is a state, and an approver pulls what it looks at.** A project is marked published on the requester and nothing is sent; an approver lists projects, browses directories with pagination and a filter, searches by filename, and fetches files on demand — keeping what it has actually opened, content-addressed, so a page it has read stays readable offline. Replaces the push half of decision F. A project nobody has opened is not readable offline, which is the price of never shipping a tree. Rationale in §6 |
 
@@ -5293,8 +5331,8 @@ Added 2026-08-19:
 | AB | Whether the packages a mobile core binds are public | **they are, and nothing about them is promised.** A phone is a full Ladulås node — a keystore, an agent, an approval engine, a peer link and the viewer bundle — and not a client of one, so a `gomobile` bind surface reaches very nearly everything that is not the desktop. Seventeen packages are in `pkg/` rather than `internal/` for that reason alone, and not one of them carries a compatibility guarantee; the shell that binds them, and the version pin naming the commit it was built from, belong to the consumer, and this module depends on nothing of theirs. Rejected: building `Mobile.xcframework` here and publishing it as a versioned binary artifact, which would have kept every package `internal/`. It puts a macOS runner in the middle of this repository's release path, and it makes every change a consumer needs wait on a release of this module before anything can be built against it at all. Two things follow. Nothing here compiles the bind surface, so a change that breaks `gomobile`'s type rules is green here and fails where it is bound. And `pkg/` is a published import path, which §18 would rather it were not. **Corrected 2026-10-16:** the first of those was wrong — `gomobile` binds only the consumer's own bind surface, which reaches `pkg/` through ordinary Go, so `pkg/` has no type rules to break. What a phone does need from `pkg/` is that it compiles for the phone platforms and links nothing desktop-only unless asked, and `internal/phonebuild` checks both. Rationale in §21 |
 | AC | What a peer's "nobody to ask" counts as | **a report, not a decision: first *decision* wins.** An answer of `NO_APPROVER` from a paired peer goes where an approver that could not be reached goes — the request is denied only once every eligible approver has gone that way, and the prompts that are up stay up. It qualifies §2's "first response wins", which was flat and wrong in one case that turned out to be ordinary: a peer runs this same engine, and one with no approver of its own answers instantly because nothing was asked of anybody, so it won every race against a desktop prompt waiting on a person. An instance paired to a box like that had every signature and every SSH login denied, deterministically, with the peer's name on the refusal — pairing had removed the only way to get an answer instead of adding a second one. Narrow deliberately: only `NO_APPROVER`, only from a peer, and never an approval. A peer's timeout means somebody was asked and did not answer; a policy denial, a hard rule and a human saying no are decisions and settle the request as they always did. Rejected: excluding a peer with no approver from the eligible set up front, which is cheaper but needs the peer to keep advertising a fact that changes when somebody closes a laptop lid, and would still need this rule for the moment in between. Rationale in §9; the report is in `bugs/` |
 | AD | Who decides what a pairing is for | **the side displaying the code, once, for both sides.** `ladulas pair --listen --intent approver\|requester\|mutual` — an approver for this instance, an instance to approve for, or both — and the side that uses the code declares nothing: it is shown the sentence on its own confirmation and either agrees to that pairing or does not. Each record is that one answer and its mirror, because a peer that may ask us to approve is a peer we approve for. It replaces two independent declarations, one per side, each defaulting to "both", with nothing making them agree and neither side ever shown what the other had chosen — which is how an instance came to record "may approve for me" about a box with nobody at it and hand decision AC its veto. The intent is required rather than defaulted: guessing here is the thing being fixed. Changing what a pairing is for means removing the peer and pairing again, which is a limit and is meant to be one; `ladulas peers allow` still edits a record for somebody who knows exactly what they are doing. On the wire the joining side's direction fields are reserved rather than reused, and the answer it gets carries the intent it is agreeing to. Rationale in §7 |
-| AE | Where the pairing QR comes from | **a Go dependency, drawn by the bridge.** `rsc.io/qr` encodes and this repository renders the matrix to SVG, served on `/api/v1/pairings/qr` the way `pkg/avatar` serves a face — so the viewer bundle keeps its no-dependencies rule, which its own tests assert, and the phone gets the picture for nothing by being the other host of the same handler. It settles open question 6, which had been "the viewer takes its first dependency, or somebody writes an encoder, or `qrencode` stays the documented step" since M3, with the phone able to read a QR nothing here could draw. `qrencode` stays the documented step for a headless box, where the terminal's pixels are not Ladulås's to choose. The one response the bridge serves `no-store`: the string behind the picture is a five-minute single-use secret. Rejected: writing the encoder, which is Reed–Solomon over GF(256) plus four tables to be got exactly right, against a dependency that is 700 lines, unchanged since 2015 and read in an afternoon |
-| AF | Where a screen puts what it can start, and what it can take apart | **an icon in the pane's title bar, and a modal sheet behind it.** A screen in this window lists what is true; a form is neither a fact nor a list, and a screen that leads with one is a screen whose first line is not what somebody opened it for — the Keys pane greeted a reader with an empty text box above the keys they had come to look at, and the peer screen kept the pairing's own facts and the button that ends it below everything the peer is *for*. So: a **+** on Keys opens "make a new key", a **cog** on a machine opens the pairing and the way to end it, and both are `dialog` elements shown with `showModal`. Three things come with that and none of them is decoration. Escape closes a sheet and the window behind it is inert while one is up, neither of which this bundle has to implement. A sheet lives outside the pane, so the four-second poll cannot repaint a box somebody is typing into — which is what took the Keys screen out of the redrawn set when the form was on it, and what puts it back now the form is not (decision AA). And a sheet is thrown away when it closes, so reopening one starts again, which is the right answer for a form and would be the wrong one for a screen. The rule it sets: what a screen can *do* goes in the title bar, what a screen *is* stays in the pane, and a text field is never drawn into a screen the poll repaints. Rejected: a disclosure inside the pane, which is the same box on the same screen one click further away; and a route of its own per form, which the shell can carry — a fingerprint is base64 and the router takes everything after the first slash as the identifier, so `peer/<fp>/settings` is a peer named `<fp>/settings`. Extends decision AA; the sheets themselves are `ui.sheet` in the viewer bundle. Rationale in §12 |
+| AE | Where the pairing QR comes from | **a Go dependency, drawn by the bridge.** `rsc.io/qr` encodes and this repository renders the matrix to SVG, served on `/api/v1/pairings/qr` the way `pkg/avatar` serves a face — so the viewer bundle keeps its no-dependencies rule, which its own tests assert, and the phone gets the picture for nothing by being the other host of the same handler. It settles open question 6, which had been "the viewer takes its first dependency, or somebody writes an encoder, or `qrencode` stays the documented step" since M3, with the phone able to read a QR nothing here could draw. `qrencode` stays the documented step for a headless box, where the terminal's pixels are not Ladulås's to choose. The one response the bridge serves `no-store`: the string behind the picture is a five-minute single-use secret. **2026-12-08**: the SVG route went with the viewer's pairing screen (§12); the Fyne window draws `bridge.QRImage`'s bitmap from the same encoder. Rejected: writing the encoder, which is Reed–Solomon over GF(256) plus four tables to be got exactly right, against a dependency that is 700 lines, unchanged since 2015 and read in an afternoon |
+| AF | Where a screen puts what it can start, and what it can take apart | **an icon in the pane's title bar, and a modal sheet behind it.** A screen in this window lists what is true; a form is neither a fact nor a list, and a screen that leads with one is a screen whose first line is not what somebody opened it for — the Keys pane greeted a reader with an empty text box above the keys they had come to look at, and the peer screen kept the pairing's own facts and the button that ends it below everything the peer is *for*. So: a **+** on Keys opens "make a new key", a **cog** on a machine opens the pairing and the way to end it, and both are `dialog` elements shown with `showModal`. Three things come with that and none of them is decoration. Escape closes a sheet and the window behind it is inert while one is up, neither of which this bundle has to implement. A sheet lives outside the pane, so the four-second poll cannot repaint a box somebody is typing into — which is what took the Keys screen out of the redrawn set when the form was on it, and what puts it back now the form is not (decision AA). And a sheet is thrown away when it closes, so reopening one starts again, which is the right answer for a form and would be the wrong one for a screen. The rule it sets: what a screen can *do* goes in the title bar, what a screen *is* stays in the pane, and a text field is never drawn into a screen the poll repaints. Rejected: a disclosure inside the pane, which is the same box on the same screen one click further away; and a route of its own per form, which the shell can carry — a fingerprint is base64 and the router takes everything after the first slash as the identifier, so `peer/<fp>/settings` is a peer named `<fp>/settings`. Extends decision AA; the sheets were `ui.sheet` in the viewer bundle, and are `internal/desktopui`'s since decision BB. Rationale in §12 |
 | AG | Where a TTL grant lives when several machines hold the key | **it travels with the key, signed by it.** Decision P follows the key and has two branches; a portable key held by several instances (decision S) falls through both — the requester holds no copy so nothing is delegated, and the private half has very much moved so the hardware branch's reasoning does not apply. The promise stayed on the machine that made it and every borrowed signature woke it, which is the cost decision P exists to remove. An **endorsement** is a holder's signed statement that one named requester may borrow one named key within a scope until a time, and any other holder of that key honours it. Two signatures, each closing a hole the other does not: **the key's** (SSHSIG, namespace `endorsement@ladulas`) proves the issuer held the key, so the promise adds no authority — a holder promises only what it could do itself, and an approver holding no copy cannot write a cheque on somebody else's key; **the issuer's identity key's** says which holder, because the receiving side honours one only from a peer it would have taken a live approval from. Possession-only was rejected: a key sold with an old laptop, or shared with a colleague, would make every holder an approver for every other with nobody having decided it. The security argument is then one sentence — an endorsement can produce no outcome that a live conversation with the same approver could not have produced, and what it removes is the round trip rather than the trust decision. Three checks at the point of spending: the requester against the identity the channel authenticated and never against the message, the scope by the same `covers()` a grant uses, and the expiry against **this** instance's own `grant_ttl_options` maximum, which is a ceiling nobody else can raise. **The asymmetry is the design.** The promise travels with the requester, which is the only road that works when the issuer and the acting holder are never awake at once; the retraction never does — the requester is precisely the party with no reason to stop presenting one — so it is pushed and gossiped between holders, honoured from any holder of the key whatever the trust records say, and remembered until its target would have expired. Honouring a retraction nobody wanted costs a prompt; ignoring one that was meant costs a signature. And an endorsement is **published** to every holder this instance knows of as well as carried — not because publishing is what makes it work, but because a promise nobody was told about is one a holder will keep and cannot see, and a promise nobody can see is a promise nobody can retract; the holders that could not be told are named on the grant rather than smoothed over. Extends decision P and qualifies decision V's wording, which now has to say the promise reaches anywhere the key is held. Rationale in §9 |
 
 Added 2026-08-21:
@@ -5460,7 +5498,7 @@ wasted attempt and, with a few such keys, into a login that fails with
 "Too many authentication failures" — an error about ssh, when the truth is
 that a phone's screen is off. The agent protocol has no field for "present
 but unavailable", so it cannot tell the truth here even in principle;
-`ladulas keys list` and the viewer can, and do, with the holder's name and
+`ladulas keys list` and the windows can, and do, with the holder's name and
 a last-seen. And the case that made the complaint concrete is not the
 identity list at all: a git signature resolves a named key by blob, does
 not consult the list, and is answered — see below. So the agent keeps
@@ -5570,7 +5608,9 @@ The line is not "native is nicer". It is what each side is good at:
 What it costs, stated plainly: **the request card now exists twice.** A
 new field on `RequestView` has to be drawn in `viewer/assets/cards.js`
 and in `RequestCards.swift`, and a kind added to the engine has to be
-added to both. That is a real, recurring tax and it was accepted with
+added to both. (Since decision BB the desktop's card is
+`desktop.CardOf` and `cards.js` is gone; the tax is now paid in Fyne,
+SwiftUI, Compose and the terminal.) That is a real, recurring tax and it was accepted with
 open eyes — the alternative was one card that is wrong on the surface
 where it is answered most often. The mitigation is that the two draw the
 same JSON: neither can quietly disagree about what a request *is*, only
@@ -6108,7 +6148,7 @@ Still open, to resolve during early implementation:
 mobile core built out of this module reaches them. `tunnel` is the one a
 core links only by asking for it (decision BA). A phone is a peer and not a
 client: it opens a store, serves an approval engine, holds keys in
-hardware, dials the peer channel and renders the shared viewer bundle,
+hardware, dials the peer channel and renders the viewer bundle's diff pane,
 which is what `ladulasd` assembles, arranged for a device that sleeps. So
 "what a bound core needs" turns out to be very nearly everything that is
 not the desktop, and §18 is why the promise is still not made with it.

@@ -135,11 +135,6 @@ var apiMethods = map[string]func(a *frontend.API) error{
 	"POST /api/v1/pairings/nearby/stop": func(a *frontend.API) error {
 		return a.StopNearby()
 	},
-	"GET /api/v1/pairings/qr": func(a *frontend.API) error {
-		_, err := a.PairingQR("code")
-
-		return err
-	},
 	"POST /api/v1/keys": func(a *frontend.API) error {
 		_, err := a.GenerateKey(bridge.GenerateKeyBody{})
 

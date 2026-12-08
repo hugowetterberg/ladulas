@@ -20,7 +20,7 @@ func TestBundleIsSelfContained(t *testing.T) {
 	remote := regexp.MustCompile(`(?i)(https?:)?//[a-z0-9.-]+\.[a-z]{2,}`)
 
 	forEachFile(t, func(name, body string) {
-		if match := remote.FindString(withoutSVGNamespace(body)); match != "" {
+		if match := remote.FindString(body); match != "" {
 			t.Errorf("%s refers to a remote resource: %q", name, match)
 		}
 
@@ -99,6 +99,36 @@ func TestEveryImportResolves(t *testing.T) {
 	})
 }
 
+// The bundle is the phones' diff pane and nothing else (§12). It was every
+// screen of the desktop once, and the desktop drawing itself in Fyne (decision
+// BB) is what let those go; a file added here is a screen growing back into a
+// bundle that no desktop loads, so the list is closed and widening it is a
+// decision for §12 rather than a drive-by.
+func TestBundleIsTheDiffPane(t *testing.T) {
+	t.Parallel()
+
+	want := map[string]bool{
+		"index.html": true,
+		"app.css":    true,
+		"app.js":     true,
+		"bridge.js":  true,
+		"diff.js":    true,
+		"dom.js":     true,
+	}
+
+	forEachFile(t, func(name, _ string) {
+		if !want[name] {
+			t.Errorf("%s is in the bundle, which is only the phones' diff pane (§12)", name)
+		}
+
+		delete(want, name)
+	})
+
+	for name := range want {
+		t.Errorf("%s is missing from the bundle", name)
+	}
+}
+
 func TestPolicyDeniesByDefault(t *testing.T) {
 	t.Parallel()
 
@@ -111,19 +141,6 @@ func TestPolicyDeniesByDefault(t *testing.T) {
 		strings.Contains(viewer.ContentSecurityPolicy, "unsafe-eval") {
 		t.Errorf("the policy allows unsafe sources: %q", viewer.ContentSecurityPolicy)
 	}
-}
-
-// svgNamespace is the one URL-shaped string in the bundle that is not a
-// resource. `document.createElementNS` takes it as the name of a namespace and
-// nothing ever fetches it — there is no request to make and no host to reach —
-// but it is spelled like a link, so the check above would read the icons in
-// ui.js as a CDN. It is taken out by exact match, with its quotes, so that any
-// other URL in any other place still fails: the property being asserted is that
-// the bundle asks nothing of the network, and an XML namespace does not.
-const svgNamespace = `"http://www.w3.org/2000/svg"`
-
-func withoutSVGNamespace(body string) string {
-	return strings.ReplaceAll(body, svgNamespace, `"svg"`)
 }
 
 func forEachFile(t *testing.T, check func(name, body string)) {

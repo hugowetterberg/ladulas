@@ -1,6 +1,6 @@
-// Package bridge is the contract between the shared viewer bundle and the Go
-// core: an http.Handler serving the bundle and a small JSON API beside it
-// (docs/architecture.md §12, open question 5).
+// Package bridge is the contract between the front ends and the Go core: a
+// JSON API, and an http.Handler serving it with the phones' diff pane — the
+// viewer bundle — beside it (docs/architecture.md §12, open question 5).
 //
 // It deliberately depends on nothing platform-specific. A WKWebView hands it a
 // request from a URL scheme handler and an Android WebView from
@@ -458,7 +458,7 @@ type Options struct {
 	// and a phone, which pairs by camera, does not.
 	Nearby Nearby
 	// FetchDiff asks the requester for the rest of a diff the caps cut short
-	// (§5). Optional; without it the viewer does not offer to.
+	// (§5). Optional; without it the front ends do not offer to.
 	FetchDiff func(
 		ctx context.Context, req *approval.Request, path string,
 	) (*ladulasv1.GitDiff, error)
@@ -470,11 +470,11 @@ type Options struct {
 	// are not all of it: an entry is also the card that was in front of somebody
 	// when they decided, which is what makes an activity row worth tapping.
 	History func(limit int) ([]*ladulasv1.AuditEntry, error)
-	// Reload re-reads the store and policy, for the viewer's reload action.
+	// Reload re-reads the store and policy, for a front end's reload action.
 	// Optional.
 	Reload func() error
 	// Lock is the store's lock state and the way to change it (§10). Optional:
-	// without one the viewer shows no unlock panel.
+	// without one a front end shows no unlock panel.
 	Lock Lock
 	// Settings is the part of the policy a surface may show, and SetSignTimeout
 	// is the one part it may change (§9). Both optional and offered together:
@@ -1001,8 +1001,8 @@ func describeAnswer(answer *approval.Answer) string {
 	return "approved"
 }
 
-// Handler is the whole bridge: the viewer bundle, and the JSON API under
-// /api/v1 that it talks to.
+// Handler is the whole bridge: the JSON API under /api/v1, and the viewer
+// bundle — the phones' diff pane — beside it.
 func (s *Session) Handler() http.Handler {
 	mux := http.NewServeMux()
 
@@ -1016,8 +1016,8 @@ func (s *Session) Handler() http.Handler {
 		})
 	}
 
-	// Anything that is not the API is the bundle, including the paths the
-	// viewer's own routing uses.
+	// Anything that is not the API is the bundle, including /?diff=<id>, the
+	// one address the viewer routes on.
 	mux.Handle("/", viewer.Handler())
 
 	return mux

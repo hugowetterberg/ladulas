@@ -25,10 +25,11 @@ lint:
 test:
 	go test ./...
 
-# viewer has nothing to compile: the shared bundle in viewer/assets is plain
-# HTML, CSS and ES modules with no dependencies and no build step, embedded as
-# written. The target runs the checks that keep it that way — no remote
-# resources, no markup assignment, no inline code, every import resolving.
+# viewer has nothing to compile: the bundle in viewer/assets — the phones' diff
+# pane — is plain HTML, CSS and ES modules with no dependencies and no build
+# step, embedded as written. The target runs the checks that keep it that way —
+# no remote resources, no markup assignment, no inline code, every import
+# resolving, and no file beyond the diff pane's own.
 .PHONY: viewer
 viewer:
 	go test ./viewer/

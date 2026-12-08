@@ -3,7 +3,6 @@ package bridge
 import (
 	"fmt"
 	"net"
-	"net/url"
 	"path/filepath"
 	"strings"
 	"time"
@@ -451,10 +450,7 @@ type InvitationView struct {
 	// FullCode is the string behind the QR, and the one to paste into another
 	// window. It carries the identity key, so a side that has it pins before
 	// it connects and has nothing left to compare by hand.
-	FullCode string `json:"fullCode,omitempty"`
-	// QR is where to fetch the picture of FullCode. It is a URL rather than
-	// markup because the bundle builds every node itself and injects none.
-	QR        string   `json:"qr,omitempty"`
+	FullCode  string   `json:"fullCode,omitempty"`
 	Addresses []string `json:"addresses,omitempty"`
 	// ExpiresAt is when the code stops working, for a countdown. The pairing it
 	// opens has no clock on it at all (decision M) — this is the other half.
@@ -509,11 +505,6 @@ func invitationView(invitation Invitation) InvitationView {
 		}
 
 		view.Attempts = append(view.Attempts, entry)
-	}
-
-	if invitation.FullCode != "" {
-		view.QR = "/api/v1/pairings/qr?code=" +
-			url.QueryEscape(invitation.FullCode)
 	}
 
 	if !invitation.Expires.IsZero() {
@@ -1172,11 +1163,12 @@ type ActivityDetailView struct {
 
 // PendingView is a request still waiting for an answer.
 //
-// URL is where to go to answer it. It is here rather than left for the reader
-// to build because the reader is sometimes a shell rather than the bundle: a
-// phone coming back to the foreground asks what is still waiting and has to be
-// able to point its webview at one without knowing how the viewer spells its
-// own routes.
+// URL names the card that answers it, as /?request=<id>. It was the address
+// of the viewer's approval popup, which a host opened to answer the request;
+// that page went with the viewer's desktop screens (§12), and the field stayed
+// because it is wire format: iOS and the Fyne desktop both read the id back
+// out of it, the same way they read a pairing's. Opening it in the viewer now
+// shows nothing.
 type PendingView struct {
 	ID      string `json:"id"`
 	Kind    string `json:"kind"`
