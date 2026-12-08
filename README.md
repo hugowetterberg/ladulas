@@ -76,6 +76,8 @@ internal/         the desktop's and the daemon's own halves, which no phone
   cpace/          the PIN exchange (CPace on ristretto255)
   desktop/        every decision the desktop window makes, with no toolkit:
                   popup queue, card, grant picker, tray state, one instance
+  desktopui/kit/  Fyne widgets copied from psync: theme, splitter, layouts,
+                  nav items, icons, list helpers, tabs, toast (no driver)
   discovery/      the pairing window on the LAN: DNS-SD announce and browse
   dnssd/          brutella/dnssd v1.2.14, patched to keep to named interfaces
   frontend/       the desktop's half: a viewer host that is a socket client
