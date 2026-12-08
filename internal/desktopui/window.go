@@ -14,15 +14,14 @@ const (
 	mainHeight = 720
 )
 
-// windowTitle names the window after the instance, which is what tells two
-// of them apart in a task switcher on a box that approves for another.
-func windowTitle(name string) string {
-	if name == "" {
-		return desktop.TrayTitle
-	}
-
-	return desktop.TrayTitle + " — " + name
-}
+// mainTitle is the application window's title, exactly, whatever instance
+// it is drawing: the title is a contract with window-manager rules. A popup
+// is always "Ladulås — ‹what is asked›" (popupTitle), and README's tiling
+// rule floats the windows whose title starts that way — so an application
+// window called "Ladulås — ‹instance›", as it was at first, floated with
+// them. The instance is named inside the window, at the head of the
+// sidebar.
+const mainTitle = desktop.TrayTitle
 
 // ShowMain implements desktop.Screen: the window on a route, or brought to
 // it. There is one window (decision AA), hidden rather than destroyed when
@@ -152,7 +151,6 @@ func (u *UI) apply(snap desktop.Snapshot) {
 	u.snap = snap
 	u.read = true
 
-	u.Window.SetTitle(windowTitle(snap.Instance.Name))
 	u.nav.set(snap.Instance)
 	u.paint(false)
 }
@@ -216,12 +214,16 @@ func (u *UI) paint(force bool) {
 		force = true
 	}
 
-	if !force && !desktop.Repaint(u.route, u.painted, u.snap) {
-		return
+	if force || desktop.Repaint(u.route, u.painted, u.snap) {
+		u.setPane(u.pageFor(u.route, u.snap.Instance))
+		u.painted = u.snap.Stamp(u.route)
 	}
 
-	u.setPane(u.pageFor(u.route, u.snap.Instance))
-	u.painted = u.snap.Stamp(u.route)
+	// A request page is never repainted by the poll, but it does learn
+	// from it that the request it shows stopped waiting.
+	if u.req != nil {
+		u.req.observe(u.snap.Instance.Pending)
+	}
 }
 
 // setPane replaces what the pane shows. Call it on the UI goroutine.
@@ -233,6 +235,8 @@ func (u *UI) setPane(obj fyne.CanvasObject) {
 
 // pageFor builds the page for a route. Call it on the UI goroutine.
 func (u *UI) pageFor(route desktop.Route, in bridge.InstanceView) fyne.CanvasObject {
+	u.req = nil
+
 	switch route.Name {
 	case desktop.RouteSettings:
 		return u.settingsPage(in)
@@ -241,8 +245,11 @@ func (u *UI) pageFor(route desktop.Route, in bridge.InstanceView) fyne.CanvasObj
 			"it can reach for on a paired machine.",
 			"`ladulas keys list` shows them meanwhile.")
 	case desktop.RouteActivity:
-		return laterPage("Activity", "What was asked for lately, and what "+
-			"was decided.", "`ladulas log` shows it meanwhile.")
+		if route.ID != "" {
+			return u.decisionPage(route.ID)
+		}
+
+		return u.activityPage(in)
 	case desktop.RoutePeer:
 		return laterPage(peerName(in, route.ID), "A paired machine's facts, "+
 			"its keys and ending the pairing.", "`ladulas peers` shows it meanwhile.")
@@ -250,7 +257,9 @@ func (u *UI) pageFor(route desktop.Route, in bridge.InstanceView) fyne.CanvasObj
 		return laterPage("Add a machine", "Displaying a pairing code, joining "+
 			"one, and the machines nearby.", "`ladulas pair` does it meanwhile.")
 	case desktop.RouteRequest:
-		return requestPage(in, route.ID)
+		u.req = u.newRequestPage(route.ID)
+
+		return u.req.obj
 	default:
 		return u.homePage(in)
 	}
@@ -264,44 +273,6 @@ func lockOf(in bridge.InstanceView) bridge.LockView {
 	}
 
 	return *in.Lock
-}
-
-// OpenPopup implements desktop.Popups. The popup is phase 5's; until then
-// the request is brought up in the main window, on a page that says it is
-// waiting and where it can be answered, and a notification says it arrived.
-//
-// The queue calls it with its lock held, so it hands the work over and
-// returns.
-func (u *UI) OpenPopup(req *bridge.PendingRequest) {
-	title := "A request is waiting"
-	if req.Request != nil {
-		title = req.Request.Prompt.Title
-	}
-
-	route := desktop.Route{Name: desktop.RouteRequest, ID: req.ID}
-
-	u.do(func() {
-		u.show(route)
-	})
-
-	u.Go(func() {
-		u.Notify("Ladulås — waiting for you", title)
-	})
-}
-
-// ClosePopup implements desktop.Popups: the request left, answered somewhere
-// else or abandoned. The window leaves its page if it is on it, and the
-// queue is told, which is what moves it up.
-func (u *UI) ClosePopup(id string) {
-	u.do(func() {
-		if u.route.Name == desktop.RouteRequest && u.route.ID == id {
-			u.navigate(desktop.Home)
-		}
-	})
-
-	u.Go(func() {
-		u.host.Queue().Closed(id)
-	})
 }
 
 // Notify implements desktop.Screen: a passive system notification.

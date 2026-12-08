@@ -22,6 +22,12 @@ type Options struct {
 	// app was. Optional: without one, a later launch is not handed over.
 	Handover *Handover
 	Logger   *slog.Logger
+	// Do runs a function on the UI goroutine and waits for it: fyne.Do
+	// and fyne.DoAndWait unless set. Fyne's test driver runs both on
+	// whichever goroutine calls them, so a test that drives the shell
+	// from several passes a serialiser here, as the package's own tests
+	// do.
+	Do func(func())
 }
 
 // Run starts the desktop application and blocks until it quits.
@@ -68,6 +74,10 @@ func Start(ctx context.Context, a fyne.App, opts Options) (*UI, error) {
 
 	u := New(ctx, a, logger)
 
+	if opts.Do != nil {
+		u.do, u.doWait = opts.Do, opts.Do
+	}
+
 	d, err := desktop.New(desktop.Options{
 		Client: opts.Client,
 		Screen: u,
@@ -90,10 +100,29 @@ func Start(ctx context.Context, a fyne.App, opts Options) (*UI, error) {
 
 	// A left click on the tray shows the window without asking this
 	// package; the window coming to the front is how it finds out.
+	//
+	// It also says the application has the focus, which is what decides
+	// whether a popup arriving is announced with a notification too; any
+	// of its windows losing it says it has not.
 	a.Lifecycle().SetOnEnteredForeground(func() {
+		u.foreground.Store(true)
+
 		u.do(func() {
+			// A popup taking the focus says nothing about the main
+			// window, which the lifecycle cannot tell apart from it. So
+			// while a popup is up, only a main window already known to
+			// be shown counts; the cost is a tray click during a popup
+			// leaving the poller off until the window is next shown.
+			if u.popup != nil && !u.shown.Load() {
+				return
+			}
+
 			u.visible(true)
 		})
+	})
+
+	a.Lifecycle().SetOnExitedForeground(func() {
+		u.foreground.Store(false)
 	})
 
 	if desk, ok := a.(fynedesk.App); ok {

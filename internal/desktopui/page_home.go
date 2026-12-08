@@ -14,9 +14,9 @@ import (
 )
 
 // homePage is what is waiting, what is under way, who this is paired with,
-// and what has been promised. It is read-only but for Revoke: answering a
-// request is phase 5's, calling off a pairing and extending a grant are
-// phase 7's. The poll redraws it, so it holds no text field (decision AF).
+// and what has been promised. It is read-only but for Revoke and the rows
+// that open a waiting request: calling off a pairing and extending a grant
+// are phase 7's. The poll redraws it, so it holds no text field (decision AF).
 // Call it on the UI goroutine.
 func (u *UI) homePage(in bridge.InstanceView) fyne.CanvasObject {
 	sections := []fyne.CanvasObject{kit.Heading("Home")}
@@ -43,8 +43,8 @@ func (u *UI) homePage(in bridge.InstanceView) fyne.CanvasObject {
 }
 
 // waitingSection lists the requests waiting for an answer. A row opens the
-// request's page, which until phase 5 is a placeholder that says the request
-// is waiting and where it can be answered.
+// request's page, the popup's card answered in the pane — which is where a
+// popup closed by accident, or never seen, is answered from (decision AA).
 func (u *UI) waitingSection(pending []bridge.PendingView) fyne.CanvasObject {
 	if len(pending) == 0 {
 		return kit.Section("Waiting for you", "Nothing is waiting. A signature "+

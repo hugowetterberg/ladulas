@@ -92,6 +92,63 @@ type fakeHost struct {
 	mu       sync.Mutex
 	observed []bridge.LockView
 	quit     bool
+	windows  []*testWindow
+}
+
+// testWindow is a popup's window on the test driver, with the two things
+// the test driver's own window cannot do: be asked to stay on top, and be
+// closed the way a window manager closes one, through its close intercept.
+type testWindow struct {
+	fyne.Window
+
+	mu        sync.Mutex
+	onTop     bool
+	intercept func()
+}
+
+func (w *testWindow) RequestAlwaysOnTop() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	w.onTop = true
+}
+
+func (w *testWindow) SetCloseIntercept(callback func()) {
+	w.mu.Lock()
+	w.intercept = callback
+	w.mu.Unlock()
+
+	w.Window.SetCloseIntercept(callback)
+}
+
+// userClose is the window manager's close button.
+func (w *testWindow) userClose() {
+	w.mu.Lock()
+	intercept := w.intercept
+	w.mu.Unlock()
+
+	if intercept == nil {
+		w.Close()
+
+		return
+	}
+
+	intercept()
+}
+
+func (w *testWindow) alwaysOnTop() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	return w.onTop
+}
+
+// popups are the popup windows made so far, oldest first.
+func (h *fakeHost) popups() []*testWindow {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	return slices.Clone(h.windows)
 }
 
 func (h *fakeHost) API() *frontend.API {
@@ -186,6 +243,17 @@ func newUI(t *testing.T, opts bridge.Options) (*UI, *fakeHost, func(func())) {
 	u.started = true
 
 	h := &fakeHost{}
+
+	u.newWindow = func(title string) fyne.Window {
+		w := &testWindow{Window: a.NewWindow(title)}
+
+		h.mu.Lock()
+		h.windows = append(h.windows, w)
+		h.mu.Unlock()
+
+		return w
+	}
+
 	h.queue = desktop.NewQueue(desktop.QueueOptions{
 		Popups: u,
 		Deny: func(id, reason string) {
@@ -298,8 +366,19 @@ func button(o fyne.CanvasObject, text string) *widget.Button {
 	var found *widget.Button
 
 	walk(o, func(o fyne.CanvasObject) {
-		if b, ok := o.(*widget.Button); ok && b.Text == text && found == nil {
-			found = b
+		if found != nil {
+			return
+		}
+
+		switch b := o.(type) {
+		case *widget.Button:
+			if b.Text == text {
+				found = b
+			}
+		case *answerButton:
+			if b.Text == text {
+				found = &b.Button
+			}
 		}
 	})
 
@@ -495,20 +574,18 @@ func TestSidebar(t *testing.T) {
 		t.Errorf("the machines are headed %q", label)
 	}
 
-	// The request opened the window on its page, which until phase 5 is a
-	// placeholder that names it.
-	if route := u.Route(); route.Name != desktop.RouteRequest || route.ID != "pair-1" {
-		t.Errorf("the request left the window on %+v", route)
+	// The request opened a popup of its own and left the main window where
+	// it was: nothing navigates on its own (decision AA).
+	if route := u.Route(); route != desktop.Home {
+		t.Errorf("the request moved the main window to %+v", route)
 	}
 
-	if !u.shown.Load() {
-		t.Error("the request did not show the window")
+	popups := h.popups()
+	if len(popups) != 1 || popups[0].Title() != "Ladulås — Pairing request" {
+		t.Fatalf("the popups are %v", popups)
 	}
 
-	page := read(onUI, func() string { return texts(u.page) })
-	if !strings.Contains(page, notYet) {
-		t.Errorf("the request page is not the placeholder:\n%s", page)
-	}
+	h.session.Deny("pair-1", "the test is over")
 }
 
 // TestUnchangedStampKeepsThePage: a reading that changes nothing a page

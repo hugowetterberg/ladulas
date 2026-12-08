@@ -1,7 +1,8 @@
 // Package desktopui is the desktop application drawn with Fyne: one main
 // window with a sidebar and a pane, the gate a sealed store puts over the
-// pane, Home and Settings, the tray, and the toasts and dialogs that go with
-// them (§12, decision AA).
+// pane, Home, Activity and Settings, a popup per request with its card, its
+// diff and its grant picker, the tray, and the toasts and dialogs that go
+// with them (§12, decision AA).
 //
 // It draws and decides nothing. Every decision the window makes — the popup
 // queue, the gate's words, which buttons a store state allows, when a page is
@@ -104,6 +105,13 @@ type UI struct {
 	// shown says the window is on screen, and is read off the UI
 	// goroutine to decide whether a result is worth a notification too.
 	shown atomic.Bool
+	// foreground says one of the application's windows has the focus,
+	// which decides whether a popup arriving is announced as well.
+	foreground atomic.Bool
+
+	// newWindow makes a popup's window: the app's NewWindow, unless a test
+	// hands in windows of its own.
+	newWindow func(title string) fyne.Window
 
 	// The rest is used on the UI goroutine.
 
@@ -137,6 +145,11 @@ type UI struct {
 	split      *kit.SideSplit
 
 	tray desktop.Tray
+
+	// popup is the request window on screen (decision AA), and req the
+	// request page in the pane, when the window is on one.
+	popup *popup
+	req   *requestPage
 }
 
 var _ desktop.Screen = (*UI)(nil)
@@ -158,10 +171,11 @@ func New(ctx context.Context, a fyne.App, logger *slog.Logger) *UI {
 	}
 
 	u.Confirm = u.dialogConfirm
+	u.newWindow = a.NewWindow
 
 	a.Settings().SetTheme(kit.Theme{Appearance: kit.SavedAppearance(a)})
 
-	u.Window = a.NewWindow(windowTitle(""))
+	u.Window = a.NewWindow(mainTitle)
 	u.Window.Resize(fyne.NewSize(mainWidth, mainHeight))
 	u.Window.SetCloseIntercept(u.hideWindow)
 

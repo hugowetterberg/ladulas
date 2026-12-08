@@ -767,14 +767,28 @@ it. It needs cgo and the GL, X11 and Wayland development headers
 Ubuntu); `make install` still installs the Wails build.
 
 What it draws so far is the window with its sidebar, the gate over a sealed
-store, Home and Settings, and the tray. **It cannot answer a request yet**:
-a request that arrives brings the window to a page that says so, and waits
-for a paired approver or its timeout. Keys, Activity, a paired machine and
-Add a machine are pages that say they are not in this build yet, and the
-command line covers each meanwhile. The tray has no label in Fyne, so its
-icon carries a coloured dot when something wants attention — red for a
-request waiting, slate for a sealed store or no daemon, amber for a locked
-one. Its application ID is `nu.wetterberg.ladulas`.
+store, Home, Activity and Settings, and the tray — and **it answers
+requests**. A request opens a popup of its own, `Ladulås — ‹what is
+asked›`, 700×680, asked to stay above the other windows (which X11 honours
+and Wayland has no protocol for), with the rest queued behind it. The card
+leads with the four facts decision W names and keeps the rest behind an (i);
+the answer is pinned to its foot, with Approve focused (Deny on a grant-only
+request), Enter pressing the focused button and Escape or closing the window
+denying. "Approve for a while" picks a reach and a length bounded by the
+offer. A diff lists its files shut, opens one at a time a few hundred lines
+at a go, fetches what the caps cut, and has a Copy button per file, since
+the diff text cannot be selected. A waiting row on Home opens the same card
+in the window, and Activity opens a past decision with what was decided and
+what the log recorded. Keys, a paired machine and Add a machine are pages
+that say they are not in this build yet, and the command line covers each
+meanwhile. The tray has no label in Fyne, so its icon carries a coloured dot
+when something wants attention — red for a request waiting, slate for a
+sealed store or no daemon, amber for a locked one. The application window is
+titled exactly `Ladulås`, which is the half of the tiling rule below that
+carries over; the `class="ladulas"` half does not, since GLFW names an X11
+window's `WM_CLASS` after its title unless told otherwise. Its application
+ID is `nu.wetterberg.ladulas`, which is every window's `app_id` on Wayland,
+where GLFW runs natively when the session is Wayland.
 
 ### The icon, and the menu entry
 
