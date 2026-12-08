@@ -10,7 +10,9 @@
 // here instead is the window: a bridge.Session whose every answer is a call and
 // whose prompts arrive on a stream.
 //
-// It is deliberately not in internal/gui. Nothing here knows what a window is,
+// It is deliberately not in the toolkit's package (internal/desktopui, and
+// internal/gui under Wails before decision BB). Nothing here knows what a
+// window is,
 // which is what makes it testable without a display and what would let a second
 // shell — a different toolkit, a terminal — be written against the same seam.
 // The host supplies a bridge.Presenter and nothing else.

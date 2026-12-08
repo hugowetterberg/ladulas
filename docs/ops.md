@@ -55,7 +55,7 @@ this, and `ladulas status` says so in one line.
 | Role | Configuration | Runs |
 |---|---|---|
 | Desktop instance | `contrib/ladulas.service`. `LADULAS_UNLOCK=ask-password`, suspend and session-lock triggers on | One per logged-in account, `~/go/bin/ladulasd` |
-| Desktop application | `contrib/ladulas.desktop`, started at login by the session's autostart and attached to the daemon over the control socket. Not a unit | Zero or one per session, `~/go/bin/ladulas gui` |
+| Desktop application | `contrib/nu.wetterberg.ladulas.desktop`, started at login by the session's autostart and attached to the daemon over the control socket. Not a unit | Zero or one per session, `~/go/bin/ladulas gui` |
 | Headless instance | `contrib/ladulas.service` with `LADULAS_CONSOLE=off`; approvals come from a paired peer | One per account on the box |
 | Relay | `~/.local/bin/ladulas-relay` under a user unit bound to guppy's tailnet address, APNs key through systemd `LoadCredential=` | Exactly one |
 
@@ -778,17 +778,20 @@ A daemon belonging to another account is invisible on purpose.
 ### The desktop window says "Nothing is running", or no prompt appears on screen
 
 The desktop application is a client of the daemon (decision Z), so there are
-two processes and either can be missing. The tray label is the first
-signal — "Ladulås" means attached, "Ladulås — not attached" means it is
-retrying every two seconds and no prompt is going to appear there.
+two processes and either can be missing. The tray is the first signal: a
+slate dot on the icon is a sealed store or no daemon, and the first item of
+its menu says which — "Ladulås — not attached" means it is retrying every
+two seconds and no prompt is going to appear there. (Under Wails that was the
+tray's label; Fyne's tray has none, decision BB.)
 
 **Action:** `systemctl --user status ladulas` for the daemon, and
 `pgrep -af "ladulas gui"` for the window. Starting the daemon is enough; the
 front end attaches on its own without being restarted. If both are running
-and the label still says not attached, they are looking at different
+and the tray still says not attached, they are looking at different
 sockets — the unit sets `LADULAS_SOCK` explicitly and a desktop session
 started from a menu entry does not, so `ladulas status` and the unit's
-environment are what to compare.
+environment are what to compare. Settings in the window says the same in
+words.
 
 A prompt that appears nowhere at all, with the daemon up and the window
 attached, is the ordinary sealed store: nothing can sign, and the window shows
@@ -829,7 +832,7 @@ that away: opening the approval stream picks up whatever is still open.
 1. `ladulas status` — a **sealed** store raises no requests at all, and the
    terminal and the window both say so on their own screens now. Nothing to
    fix but the passphrase.
-2. The header, or the tray label: `attached` versus `not attached`. A front
+2. The header, the tray menu's first item, or Settings: `attached` versus `not attached`. A front
    end that is not attached is not an approver, and it retries every two
    seconds.
 3. **`locked`** rather than sealed, which is the case that looks most like
@@ -905,35 +908,35 @@ happened.
 
 ### The desktop application is running and does nothing at all
 
-The tray icon is there, `pgrep -af "ladulas gui"` finds the process, the label
-says `Ladulås` — and every item on the menu does nothing, no window opens, and
-no approval prompt appears again for as long as it runs. Signing does not fail
-loudly: each request sits until the requester's timeout, so what a person sees
-is `git commit` hanging and then giving up, with a desktop application that
-looks like it is running. Choosing `Quit` does nothing either, which is the
-quickest way to tell this apart from anything else.
+The tray icon is there, `pgrep -af "ladulas gui"` finds the process — and every
+item on the menu does nothing, no window opens, and no approval prompt appears
+again for as long as it runs. Signing does not fail loudly: each request sits
+until the requester's timeout, so what a person sees is `git commit` hanging
+and then giving up, with a desktop application that looks like it is running.
+Choosing `Quit` does nothing either, which is the quickest way to tell this
+apart from anything else.
 
-**Two different causes have produced exactly this**, and both are fixed;
-if it happens again, tell them apart before doing anything else.
+**The cause that is still possible is a UI loop that cannot run.** Fyne's GL
+driver locks the goroutine that imported it to the main OS thread, and its loop
+has to run there: `desktopui.Run` is called from `runShell` on the goroutine
+`main` started, and anything that moves it — a `go` statement, a CLI library
+that runs actions elsewhere — leaves the first main-thread call waiting for a
+loop that is not running (§12). The other way to stop it is the UI goroutine
+waiting on something that is waiting on it: `fyne.DoAndWait` called from the
+UI goroutine, or a lock the UI goroutine takes while a poll reading that holds
+it hands itself back to the UI goroutine. The shell's tests found the second
+as a hang; production's asynchronous `fyne.Do` hides it. **Look at what `Run`
+is called from, and at any new lock the UI goroutine takes.**
 
-*The loop on the wrong goroutine.* Wails compares every main-thread dispatch
-against the thread its own `init` locked, so a GTK loop started from any other
-goroutine deadlocks the first time a main-thread callback makes another
-main-thread call — which is what `App.cleanup` does, and both closing the last
-window and choosing Quit go through it (§12, decision AA). `application.Run`
-is called from `gui.Run` itself now, and `DisableQuitOnLastWindowClosed` is set
-besides. **Look at what `Run` is called from.**
-
-*A second copy of the application.* Two GApplications with the same id make the
-second a remote instance: its `activate` never fires, so it can never create a
-window, while its tray icon appears and its menu does nothing. Starting the
-menu entry while one was already running was enough. It is prevented now — a
-second launch raises the first one's window and exits — but an *old* binary
-started alongside a new one still does it, and the giveaway is in the log:
-
-```
-Gtk-CRITICAL **: gtk_window_present: assertion 'GTK_IS_WINDOW (window)' failed
-```
+Under Wails, until 2026-12-08 (decision BB), two causes produced exactly this,
+and both are history: the GTK loop run off the main goroutine, which deadlocked
+the first time `App.cleanup` dispatched from the main thread — closing the
+last window and choosing Quit both went through it — and a second copy of
+the application, which GApplication made a *remote* instance whose `activate`
+never fired, with `Gtk-CRITICAL **: gtk_window_present: assertion
+'GTK_IS_WINDOW (window)' failed` in its log. Fyne has no GApplication; a
+second launch finds the first one's socket in `$XDG_RUNTIME_DIR/ladulas/`,
+asks it to show its window and exits.
 
 **Action:** `ps -eo pid,args | grep "ladulas gui"` — and grep for the absolute
 path as well as the bare name, because a `.desktop` entry runs
@@ -946,6 +949,47 @@ it, and a request that was waiting on it is refused rather than left. Then
 compare what is running against the tree, the way the section below says: this
 is exactly the class of symptom that looks like a bug in the feature and is a
 build from before it.
+
+### `ladulas gui` will not build, or exits at once
+
+The desktop application is Fyne on GL (decision BB), so it needs cgo and the
+GL, X11 and Wayland headers to build and their libraries to run. Three
+different messages, three different things missing:
+
+* **At build time**, a cgo error naming a header — `GL/gl.h`, `X11/Xlib.h`,
+  `X11/Xcursor/Xcursor.h`, `wayland-client.h`, `xkbcommon/xkbcommon.h` — is a
+  development package missing. `make install` installs `ladulasd` and
+  `ladulas-sign` first, so those are in place; only `ladulas` failed. README's
+  build section lists the packages for Arch and for Debian and Ubuntu, and
+  `make install-headless` is the answer on a box that should not have them.
+* **At start**, `error while loading shared libraries: libGL.so.1` (or
+  `libX11.so.6`) is the runtime library missing on a machine the binary was
+  copied to. The Arch package depends on them; a hand-copied binary does not.
+* **`this build has no desktop GUI`** is a `ladulas` built without `-tags
+  gui` — `make install-headless`, the `ladulas-headless-bin` package, or a
+  plain `go install`. Every other verb works.
+
+A machine with GL libraries and no working driver — a VM, a container — still
+runs it on mesa's software renderer, slowly.
+
+### A popup opens behind other windows, or does not stay on top
+
+On Wayland that is the protocol, not a fault. A Wayland client cannot ask to
+stay above other windows — xdg-shell has no such request — and GNOME refuses
+to let a window take the focus unless the user just did something in it, so a
+popup for a signature that arrives while somebody is typing elsewhere opens
+behind, or opens without the focus. On X11 the popup asks for
+`_NET_WM_STATE_ABOVE` itself and a window manager honours it.
+
+What carries a request there is everything else: the tray's red dot, a
+notification when the application is not focused, and Home's list of what is
+waiting, which answers the same request. Nothing is lost by a popup nobody
+saw; it waits as long as the requester does.
+
+**Action:** on a compositor that has window rules — Hyprland, sway, river —
+float, pin and centre the prompts by their `app_id`, `nu.wetterberg.ladulas`,
+and their title, `Ladulås — …`; README's "On a tiling window manager" has the
+rules. On GNOME there is no rule to write; the notification is the signal.
 
 ### The desktop application starts but no tray icon appears
 
@@ -962,8 +1006,11 @@ own an SNI watcher. `busctl --user list | grep -i statusnotifier` says which —
 an `org.kde.StatusNotifierWatcher` or `org.x.StatusNotifierWatcher` that is
 present rather than `(activatable)` is a session that can show the icon.
 
-**What is lost is the menu and the attached/not-attached label, and nothing
-else.** Approval prompts are windows, and windows do not need a tray, so the
+The tray is the same StatusNotifierItem under Fyne as it was under Wails, so
+the message is the same library's.
+
+**What is lost is the menu and the coloured dot that says whether the window is
+attached, and nothing else.** Approval prompts are windows, and windows do not need a tray, so the
 machine goes on signing. `ladulas status`, `ladulas unlock` and `ladulas lock`
 are the same verbs the menu would have called.
 

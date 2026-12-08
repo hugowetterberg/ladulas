@@ -17,13 +17,18 @@ Comment=Approve SSH signatures and git commits
 # inactive with no error, and the first anybody knew of it was a prompt that
 # did not appear.
 Exec=/usr/bin/ladulas gui
-# The window's icon, and the one in a launcher's menu. It is a name in the icon
-# theme rather than a path, and it is the only way a GTK 4 application has of
-# having one: GTK 4 removed the per-window icon APIs, so nothing the program does
-# at runtime can set it and this entry is what draws it. The name has to match
-# what the process puts in WM_CLASS — LinuxOptions.ProgramName, also `ladulas` —
-# or a window manager has no way to tell that this entry describes that window.
+# The icon in a launcher's menu and a dock, a name in the icon theme rather than
+# a path. The windows set their own from the same drawing (branding.AppIcon), so
+# this is no longer the only thing that gives them one, as it was under GTK 4
+# (decision BB).
 Icon=ladulas
+# The file is named after the application's ID, nu.wetterberg.ladulas, and so is
+# this: a Wayland compositor finds a window's entry — its icon and its name in a
+# dock — by matching the window's app_id to the file name, and some docks match
+# it against StartupWMClass instead. On X11 Fyne sets WM_CLASS to the window's
+# title rather than the ID, so there the match is on the title, which is why
+# README's tiling rules match the title.
+StartupWMClass=nu.wetterberg.ladulas
 Terminal=false
 # Exactly one Main Category and one Additional Category, which is the shape the
 # menu spec asks for and the only shape desktop-file-validate is silent about.

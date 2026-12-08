@@ -36,7 +36,7 @@ type Options struct {
 // that goroutine to the main OS thread when it is imported, and its loop
 // must run there; run it anywhere else and the first call that has to be
 // made on the main thread waits for a loop that is not running on it — the
-// same class of hang ops.md describes for Wails.
+// class of hang that froze the Wails shell's Quit (§12).
 //
 // The context ending is a signal, and quits the app the way the tray's
 // Quit does.

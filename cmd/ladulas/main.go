@@ -7,15 +7,13 @@
 // terminal on a machine that has no desktop. With no arguments at all it prints
 // the usage and nothing runs.
 //
-// The desktop application needs a build with the GUI in it:
+// The desktop application needs a build with the GUI in it, which is Fyne and
+// needs cgo and the GL, X11 and Wayland headers (decision BB):
 //
-//	go build -tags gui ./cmd/ladulas               # GTK 4 / webkitgtk-6.0
-//	go build -tags gui,gtk3 ./cmd/ladulas          # GTK 3 / webkit2gtk-4.1
-//	go build -tags fyne ./cmd/ladulas              # the Fyne preview (GL)
+//	go build -tags gui ./cmd/ladulas
 //
-// Exactly one shell is built for any set of tags: gui_fyne.go with `fyne`,
-// and gui_wails.go otherwise, which is internal/gui's Wails shell with `gui`
-// and its stub without.
+// Exactly one shell is built for any set of tags: gui.go with `gui`, and
+// gui_stub.go, which refuses, without it.
 package main
 
 import (

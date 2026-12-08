@@ -11,9 +11,7 @@
 //
 // It imports Fyne but never its GL driver (fyne.io/fyne/v2/app), so it
 // builds, lints and tests on Fyne's test driver without a display; only
-// cmd/ladulas's `fyne`-tagged file supplies a real app. While the Wails shell
-// is the default (until phase 9 of the plan) this one is built with
-// `-tags fyne`.
+// cmd/ladulas's `gui`-tagged file supplies a real app (decision BB).
 package desktopui
 
 import (
@@ -30,6 +28,7 @@ import (
 	fynedesk "fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/widget"
 
+	"github.com/hugowetterberg/ladulas/internal/branding"
 	"github.com/hugowetterberg/ladulas/internal/desktop"
 	"github.com/hugowetterberg/ladulas/internal/desktopui/kit"
 	"github.com/hugowetterberg/ladulas/internal/frontend"
@@ -178,6 +177,7 @@ func New(ctx context.Context, a fyne.App, logger *slog.Logger) *UI {
 	u.newWindow = a.NewWindow
 
 	a.Settings().SetTheme(kit.Theme{Appearance: kit.SavedAppearance(a)})
+	a.SetIcon(fyne.NewStaticResource("ladulas.png", branding.AppIcon()))
 
 	u.Window = a.NewWindow(mainTitle)
 	u.Window.Resize(fyne.NewSize(mainWidth, mainHeight))

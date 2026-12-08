@@ -1,4 +1,4 @@
-//go:build fyne
+//go:build gui
 
 package main
 
@@ -17,8 +17,11 @@ import (
 // StartupWMClass all use it. It matches the Android package.
 const appID = "nu.wetterberg.ladulas"
 
-// runShell is the Fyne shell, the preview built with `-tags fyne`. This is
-// the only file in the module that imports Fyne's GL driver.
+// runShell is the desktop application, drawn with Fyne (decision BB). This is
+// the only file in the module that imports Fyne's GL driver, and the only one
+// behind the `gui` tag: internal/desktop and internal/desktopui carry no tag,
+// so `go test ./...` and the linter cover the whole UI and only this file
+// needs cgo and the GL headers.
 //
 // It runs on the goroutine main started, and has to: the driver locks that
 // goroutine to the main OS thread when it is imported, and its loop must run

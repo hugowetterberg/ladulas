@@ -2,10 +2,12 @@
 // core: an http.Handler serving the bundle and a small JSON API beside it
 // (docs/architecture.md §12, open question 5).
 //
-// It deliberately depends on nothing platform-specific. The desktop hands this
-// handler to Wails as its asset handler; a WKWebView hands it a request from a
-// URL scheme handler and an Android WebView from shouldInterceptRequest, both
-// through Call below. One contract, and the hosts differ only in how a method,
+// It deliberately depends on nothing platform-specific. A WKWebView hands it a
+// request from a URL scheme handler and an Android WebView from
+// shouldInterceptRequest, both through Call below; the desktop's Go shells
+// reach the same routes in-process through frontend.API (decision AK), and
+// until decision BB the desktop handed this handler to Wails as its asset
+// handler. One contract, and the hosts differ only in how a method,
 // a path and a body reach it — which is the whole of what a webview can do
 // anyway.
 //
@@ -614,8 +616,8 @@ func (s *Session) instance() (string, string) {
 
 // SetPresenter installs, or replaces, the host.
 //
-// The desktop has no use for it: Wails is built around the session and the
-// session around Wails in one call. A phone shell is the other order — the
+// The desktop builds its session with the presenter in its options and has no
+// use for it. A phone shell is the other order — the
 // webview that draws the prompt is loaded from this very handler, so the host
 // cannot exist until the session does (§12). A session with no host answers
 // nothing, which is the right behaviour for a core whose UI has not started.

@@ -76,16 +76,14 @@ internal/         the desktop's and the daemon's own halves, which no phone
   cpace/          the PIN exchange (CPace on ristretto255)
   desktop/        every decision the desktop window makes, with no toolkit:
                   popup queue, card, grant picker, tray state, one instance
-  desktopui/      the Fyne shell: window, sidebar, gate, Home, Settings and
-                  the tray, drawing what desktop/ decides (no driver; the
-                  preview built with -tags fyne)
+  desktopui/      the desktop application, drawn with Fyne: window, sidebar,
+                  gate, every page, popups, sheets and the tray, drawing
+                  what desktop/ decides (no GL driver, no tag)
   desktopui/kit/  Fyne widgets copied from psync: theme, splitter, layouts,
                   nav items, icons, list helpers, tabs, toast (no driver)
   discovery/      the pairing window on the LAN: DNS-SD announce and browse
   dnssd/          brutella/dnssd v1.2.14, patched to keep to named interfaces
   frontend/       the desktop's half: a viewer host that is a socket client
-  gui/            the Wails shell: tray, windows, notifications (tag: gui,
-                  and stepping aside for fyne)
   integration/    cross-package tests: two instances, an agent, a signer
   localapi/       the control socket: SigningService and ControlService
   logind/         suspend and session-lock triggers over D-Bus
@@ -96,8 +94,8 @@ internal/         the desktop's and the daemon's own halves, which no phone
   tunnel/         the tunnel upgrade's tailcat server: the only importer of
                   tailcat (decision AX; tag notailcat leaves it out)
 proto/            the schema those are generated from
-viewer/           the shared HTML/JS bundle: cards, diff, markdown, and the
-                  desktop shell (sidebar and screens; decision AA)
+viewer/           the shared HTML/JS bundle the phones host for the diff; the
+                  desktop no longer loads it (decision BB)
 contrib/          the systemd user units and the desktop entry
 docs/             architecture, ops, observability
 ```
@@ -125,10 +123,9 @@ so a phone core never carries it.
 | `make` | `generate lint test` — what CI runs |
 | `make tools` | Installs `buf` |
 | `make build` | Builds every binary into a scratch directory, never the tree |
-| `make gui` | Builds `ladulas` with the desktop application (`GUI_TAGS=gui,gtk3` for GTK 3) |
-| `make gui-fyne` | Builds `ladulas` with the Fyne preview of the desktop application instead ([below](#the-fyne-preview)) |
-| `make install` | `go install`s the desktop binary, the daemon and the signer |
-| `make install-headless` | The same three with no desktop application in any of them, for a box with no display or no webkit |
+| `make gui` | Builds `ladulas` with the desktop application (`-tags gui`: Fyne, cgo and the GL headers) |
+| `make install` | `go install`s the daemon, the signer and then the desktop binary, in that order |
+| `make install-headless` | The same three with no desktop application in any of them, for a box with no display or no GL headers |
 | `make install-dropin` | Points an already-installed `ladulas.service` at the `ladulasd` in `$GOPATH/bin`. `make uninstall-dropin` takes it back out |
 | `make lint` | `golangci-lint run`, which must be clean. CI pins **v2.13.0**; a local copy that is older will pass things the release job fails |
 | `make test` | `go test ./...` |
@@ -193,11 +190,17 @@ it is unset but that it is set to somebody else's agent: GnuPG's
 writes last wins, and the symptom is a key list from the wrong agent rather
 than an error. `ladulas doctor` names which agent has it.
 
-On a box with no display, or with a webkit that `GUI_TAGS` does not match,
-use **`make install-headless`** instead of `make install` — the package
-table under [Installing a release](#installing-a-release) says which webkit
-each build wants. It installs the same three commands and only `ladulas
-gui` refuses to run.
+The desktop application is Fyne (decision BB), and building it needs cgo
+and the GL, X11 and Wayland headers: on Arch `mesa`, `libx11`,
+`libxcursor`, `libxrandr`, `libxinerama`, `libxi`, `libxxf86vm`, `wayland`
+and `libxkbcommon`; on Debian and Ubuntu `gcc pkg-config libgl1-mesa-dev
+xorg-dev libwayland-dev libxkbcommon-dev`. Nothing else needs them — the
+window's own code in `internal/desktop` and `internal/desktopui` carries no
+tag and tests on Fyne's test driver with no display, so `make test` covers
+it anywhere. `make install` installs `ladulasd` and `ladulas-sign` before
+`ladulas`, so a machine missing the headers still gets the daemon and the
+signer. On a box with no display, use **`make install-headless`** instead:
+it installs the same three commands and only `ladulas gui` refuses to run.
 
 Without the unit, `ladulasd run` in a terminal does the same thing and
 approves at the terminal. With a piece missing: no `ladulas-sign` and git
@@ -536,7 +539,7 @@ git push origin v1.2.3
 ```
 
 `.github/workflows/release.yml` then tests, lints, checks that the desktop
-application still compiles under both GTK tag sets, builds linux/amd64 and linux/arm64, and
+application still compiles with `-tags gui`, builds linux/amd64 and linux/arm64, and
 commits the Arch packaging into
 [`ladulas-aur`](https://github.com/hugowetterberg/ladulas-aur) as one commit.
 `ladulas version` in any of the binaries says what a build is; a build made
@@ -564,50 +567,58 @@ Re-running the workflow over the same tag is the fix once both exist —
 packaging step is a no-op when it is already current, so nothing is
 double-committed.
 
-Three Arch packages come out of it, all installing the same four binaries, all
+Two Arch packages come out of it, both installing the same four binaries, both
 owning `/usr/bin/ladulas` because that one binary is both the desktop
-application and the management CLI (§12, §14), and therefore all
+application and the management CLI (§12, §14), and therefore
 **conflicting with each other**:
 
 | Package | Built | The desktop application |
 |---|---|---|
-| `ladulas` | From source by `makepkg` | GTK 4 and `webkitgtk-6.0` — Wails' default |
-| `ladulas-gtk3` | From source by `makepkg` | GTK 3 and `webkit2gtk-4.1` |
+| `ladulas` | From source by `makepkg` | Fyne, on GL: `libgl`, the X11 set, `wayland` and `libxkbcommon` |
 | `ladulas-headless-bin` | Prebuilt, downloaded | **None.** CGO off, no dependencies at all, and no desktop entry |
 
-The GTK packages are built on the installing machine rather than shipped as
-binaries on purpose: a webview cross-compiled on a CI runner links whatever webkit
-soname that distribution shipped, which is how a package installs cleanly and
-then refuses to start. Compiling against the machine's own libraries is the
-answer and costs only Go, because the generated protobuf is committed — no
-`buf`, no Docker.
+There were three until 2026-12-08. The desktop application was Wails, which
+links GTK and a webkit, and the webkit comes in two generations, so `ladulas`
+was GTK 4 with `webkitgtk-6.0` and `ladulas-gtk3` was GTK 3 with
+`webkit2gtk-4.1`. Fyne needs neither (decision BB), so there is one desktop
+package. `ladulas` conflicts with `ladulas-gtk3`, which is what makes
+installing it offer to remove the old one; goreleaser has no field for
+Arch's `replaces`, so nothing moves anybody across on its own, and the AUR
+package is merged into `ladulas` instead.
+
+The GUI package is built on the installing machine rather than shipped as a
+binary. Under Wails that was forced: a webview cross-compiled on a CI runner
+links whatever webkit soname that distribution shipped, which is how a package
+installs cleanly and then refuses to start. GL, X11 and Wayland keep stable
+sonames, so a prebuilt Fyne package is plausible now; arm64 would need a cgo
+cross-compiler, and nobody has set one up. Compiling on the machine costs Go
+and a C compiler, because the generated protobuf is committed — no `buf`, no
+Docker.
 
 The prebuilt package was `ladulas-bin` up to and including v0.0.1, and the
 rename is not cosmetic. `-bin` on the AUR means *the same package, already
-compiled*, and this one was not that — it was the only one of the three with no
-window in it. Said alone, the suffix advertised how the package was built when
-the thing that actually differs is what you get, so somebody reaching for
-`ladulas-bin` to skip a compile got a package with no `ladulas gui` in it and
-nothing in the name to warn them. `headless` is that warning; `-bin` is still
-there and still true, now qualifying `headless` rather than standing for the
-whole difference. It is also not removable — goreleaser appends `-bin` to any
-`aurs` name that lacks it, with no setting to disable that.
+compiled*, and this one was not that — it was the only one with no window in
+it. Said alone, the suffix advertised how the package was built when the thing
+that actually differs is what you get, so somebody reaching for `ladulas-bin`
+to skip a compile got a package with no `ladulas gui` in it and nothing in the
+name to warn them. `headless` is that warning; `-bin` is still there and still
+true, now qualifying `headless` rather than standing for the whole difference.
+It is also not removable — goreleaser appends `-bin` to any `aurs` name that
+lacks it, with no setting to disable that.
 
 Making `-bin` mean what it looked like it meant — a prebuilt package *with* the
-GTK 4 window, so it and `ladulas` install the same thing — is the
-cross-compiled webview two paragraphs up, and it fails later and worse than a
-misleading name: pacman's dependency check passes, the package installs, and
-the failure waits for the first `ladulas gui`. It needs the release job to
-build inside an Arch container so the sonames are Arch's, which does not exist
-yet.
+window, so it and `ladulas` install the same thing — is not the way a prebuilt
+GUI arrives either. Under Wails it was the cross-compiled webview above, which
+passes pacman's dependency check and fails at the first `ladulas gui`. Under
+Fyne it would be a package of its own, under its own name.
 
-All three are `makepkg -si` and nothing else: the release assets are reachable
+Both are `makepkg -si` and nothing else: the release assets are reachable
 over plain HTTPS, which is all a `PKGBUILD` needs. The licence is **MIT**, in
 [`LICENSE`](LICENSE), which every package names and installs.
 
 What is still left before any of this can go to the AUR is in that repository's
 [README](https://github.com/hugowetterberg/ladulas-aur#becoming-a-real-aur-repository):
-three AUR remotes, an account with a key on it, and a `.SRCINFO` worth reading
+two AUR remotes, an account with a key on it, and a `.SRCINFO` worth reading
 before the first push.
 
 ### The units, and the desktop entry
@@ -622,7 +633,9 @@ systemctl --user enable --now ladulas-relay    # the optional wake-up relay
 
 **The same unit runs on a desktop.** The desktop application is not a unit and
 not an instance: it is a client of the daemon over the control socket
-(decision Z), so it is started by `contrib/ladulas.desktop` — installed both
+(decision Z), so it is started by `contrib/nu.wetterberg.ladulas.desktop` —
+named after the application's ID, which is what a Wayland compositor matches a
+window's `app_id` against — installed both
 into `/usr/share/applications`, where it is a menu entry, and into
 `/etc/xdg/autostart`, where a session starts it at login. Either order works,
 and neither can take the other down.
@@ -640,14 +653,14 @@ substitution. `contrib/ladulas.service` names `%h/go/bin/ladulasd`, which is
 right for `make install` and wrong for a package, so `package()` rewrites it to
 `/usr/bin`.
 
-**A package also has to install the icon.** `contrib/ladulas.desktop` says
+**A package also has to install the icon.** The desktop entry says
 `Icon=ladulas`, which is a name in the icon theme rather than a path, so
 `package()` needs the sizes under
 `/usr/share/icons/hicolor/<size>x<size>/apps/ladulas.png`, scaled from
 `internal/branding/icon-1024.png` the way
-`make install-desktop` does it for `$HOME`. Without them the entry has no icon
-and the window has none either — see "The icon, and the menu entry" below for
-why that file is the only mechanism there is.
+`make install-desktop` does it for `$HOME`. Without them the menu entry and a
+dock have no icon; the windows set their own (see "The icon, and the menu
+entry" below).
 
 **Refreshing the caches those feed is pacman's job, and the packages leave it
 alone.** `update-desktop-database.hook` fires on
@@ -655,9 +668,10 @@ alone.** `update-desktop-database.hook` fires on
 `usr/share/icons/*/`, both after the transaction and on install, upgrade and
 remove alike, so the entry and the icon are live without an `install=`
 scriptlet. Those hooks come from `desktop-file-utils` and
-`gtk-update-icon-cache`, which are hard dependencies of both `gtk3` and `gtk4`
-— so a machine that can install either GTK package has them, and a scriptlet
-running the same two commands would only rebuild both caches a second time.
+`gtk-update-icon-cache`, which arrived as dependencies of GTK while the package
+depended on it; without GTK they are not guaranteed, but a desktop that draws
+menus from `.desktop` files has them, and a scriptlet running the same two
+commands would only rebuild both caches a second time.
 `make install-desktop` does run them, because it writes under `$HOME` where no
 hook is watching. `ladulas-headless-bin` installs neither file and so needs
 neither refresh.
@@ -665,7 +679,10 @@ neither refresh.
 ## The desktop application
 
 `ladulas gui` puts a tray icon on the bar and nothing else on screen. Two kinds
-of window come out of it (decision AA).
+of window come out of it (decision AA). It is drawn with
+[Fyne](https://fyne.io), in Go, with no webview and no JavaScript (decision
+BB); until 2026-12-08 it was a Wails application around the shared HTML
+viewer.
 
 **One application window**, opened by clicking the tray icon or its `Open
 Ladulås` item, and reused: asking for it again brings back the one that is open.
@@ -676,7 +693,7 @@ machines and the promises still running; Settings is this instance's own
 fingerprint, where its files are, how long a signing request waits, and the
 lock, seal and reload verbs. A sealed store shows the passphrase panel in place
 of the screens, and the window opens itself once when it attaches to an
-instance that is sealed.
+instance that is sealed. The window is titled exactly `Ladulås`.
 
 **What a screen can do is an icon in its title bar** (decision AF), and a sheet
 opens behind it: **+** on Keys makes a key, and the **cog** on a paired machine
@@ -744,98 +761,70 @@ about what happened stays on the sheet, since a bind that fell back to the old
 addresses looks like a success from the state alone. Whether the store opens
 from the keychain at login (decision I) is a card beside it.
 
-**A popup per request**, small, centred and above the others, the way 1Password
-and OpenSnitch ask. Only one is on screen at a time: the rest queue, and the
-closing of the one in front starts the next, so a burst of signatures is never a
-stack of overlapping always-on-top windows. Closing a popup without answering is
-a refusal. What is waiting is also listed on Home, which is where a popup that
-was closed by accident is answered from.
+**A popup per request**, titled `Ladulås — ‹what is asked›`, 700×680, the way
+1Password and OpenSnitch ask. Only one is on screen at a time: the rest queue,
+and the closing of the one in front starts the next, so a burst of signatures is
+never a stack of overlapping always-on-top windows. It asks to stay above the
+other windows, which X11 honours; Wayland has no protocol for a client to ask
+that, so there it is the compositor's to do (see
+[On a tiling window manager](#on-a-tiling-window-manager)), and the popup
+takes the focus where the compositor lets it and sends a notification when
+the application is not focused. What is waiting is also listed on Home, which
+is where a popup that was closed or never seen is answered from.
+
+The card leads with the four facts decision W names — what is asked, on what,
+by which program on which machine, with which key — and keeps the rest behind
+an (i). The answer is pinned to its foot, with Approve focused (Deny on a
+grant-only request), Enter pressing the focused button, and Escape or closing
+the window denying. "Approve for a while" picks a reach and a length bounded by
+the offer. A diff lists its files shut, opens one at a time a few hundred lines
+at a go, fetches what the caps cut, and has a Copy button per file, since the
+diff text cannot be selected.
+
+**The tray has no label**, so its icon carries a coloured dot when something
+wants attention — red for a request waiting, slate for a sealed store or no
+daemon, amber for a locked one — and the first item of its menu says it in
+words. The tray is a StatusNotifierItem: GNOME needs the AppIndicator
+extension, and a bar whose tray is XEmbed shows nothing (ops.md has the
+warning it logs). Prompts are windows and work without it.
+
+**Every form is in a sheet** over the window rather than on a page, so the
+four-second poll never empties a field, and everything that cannot be undone —
+handing a key over, removing one, ending a pairing, taking a promise back —
+asks twice, the first press turning the button into the sentence it would
+carry out.
 
 Closing the window does not quit — the tray is the application, and `Quit` is on
 its menu. Starting it a second time does not make a second application either:
 the running one raises its window and the new process exits, which is what a
 menu entry clicked while it is already running should do.
 
-### The Fyne preview
+### What it gave up
 
-The desktop application is being redrawn in Fyne, which needs no webkit and
-no JavaScript. The preview is opt-in and **not yet the default**: `make
-gui-fyne`, or `go build -tags fyne ./cmd/ladulas`, builds a `ladulas` whose
-`gui` verb is the Fyne shell, with the same flags and the same daemon behind
-it. It needs cgo and the GL, X11 and Wayland development headers
-(`libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev` on Debian and
-Ubuntu); `make install` still installs the Wails build.
+The Wails window drew everything with the shared HTML viewer the phones host,
+and a few things came with the webview that Fyne does not have (decision BB):
 
-What it draws so far is the window with its sidebar, the gate over a sealed
-store, Home, Activity and Settings, and the tray — and **it answers
-requests**. A request opens a popup of its own, `Ladulås — ‹what is
-asked›`, 700×680, asked to stay above the other windows (which X11 honours
-and Wayland has no protocol for), with the rest queued behind it. The card
-leads with the four facts decision W names and keeps the rest behind an (i);
-the answer is pinned to its foot, with Approve focused (Deny on a grant-only
-request), Enter pressing the focused button and Escape or closing the window
-denying. "Approve for a while" picks a reach and a length bounded by the
-offer. A diff lists its files shut, opens one at a time a few hundred lines
-at a go, fetches what the caps cut, and has a Copy button per file, since
-the diff text cannot be selected. A waiting row on Home opens the same card
-in the window, and Activity opens a past decision with what was decided and
-what the log recorded. **It adds a machine** too: Add a machine asks what
-the pairing is for, then shows the PIN in two large groups beside the QR,
-the full code in a box with a Copy button, the older ten-character code,
-where this machine is announced and reachable, the expiry and every failed
-attempt — and, when the attempts are spent, a new PIN for the same pairing.
-The other side of the same page joins one: the machines on this network
-showing a PIN, polled every two seconds while the page is up, with
-duplicate names marked and never chosen between, or a PIN with an address,
-or a full code. Leaving the page takes the code off display.
-
-**It has every screen the Wails application has.** Keys lists the keys
-handed to this instance, the store's keys with their pills, the keys
-programs parked in the agent, the promises other holders made about these
-keys and the ones taken back, and the keys paired machines lend. The **+**
-in its title bar makes a key, and a key's cog opens a sheet with its public
-line and a Copy button, the agent switch, the on/off switch, handing it to a
-paired machine (which asks for the store passphrase) and removing it. A
-paired machine's page has its card, what not being connected means for one
-that dials in, and the keys it lends; its cog has the facts, the name, which
-keys it may use, and ending the pairing. Home answers key offers, calls off
-a pairing under way and extends a grant; Settings has unlocking at login,
-where the peer channel listens, the tunnel switch with the daemon's two
-sentences beside it, and how long a signing request waits. Every form is in
-a sheet over the window rather than on a page, so the four-second poll never
-empties a field, and everything that cannot be undone — handing a key over,
-removing one, ending a pairing, taking a promise back — asks twice, the
-first press turning the button into the sentence it would carry out.
-
-What still differs from the Wails window: a machine's picture is a disc in a
-colour taken from its fingerprint, not the drawn face; the diff's text
-cannot be selected, only copied a file at a time; nothing reads it to a
-screen reader; times on a row are the daemon's wall clock rather than a
-count that ticks ("Tue 10:00" where the viewer said "3 min ago"); Escape
-closes a sheet only while no field in it has the focus, since a focused
-field takes the key first; and a refusal from a button on a page, such as
-calling a pairing off, is a toast at the foot of the window rather than a
-line over the pane.
-
-The tray has no label in Fyne, so its icon carries a coloured dot
-when something wants attention — red for a request waiting, slate for a
-sealed store or no daemon, amber for a locked one. The application window is
-titled exactly `Ladulås`, which is the half of the tiling rule below that
-carries over; the `class="ladulas"` half does not, since GLFW names an X11
-window's `WM_CLASS` after its title unless told otherwise. Its application
-ID is `nu.wetterberg.ladulas`, which is every window's `app_id` on Wayland,
-where GLFW runs natively when the session is Wayland.
+* **No screen reader.** Fyne has no AT-SPI, so nothing reads the window aloud.
+* **The diff's text cannot be selected**, only copied a file at a time.
+* **No tray label**: the dot on the icon says it instead.
+* **On top only on X11.** Wayland leaves it to the compositor.
+* A machine's picture is a disc in a colour taken from its fingerprint, not
+  the drawn face; times on a row are the daemon's wall clock ("Tue 10:00")
+  rather than a count that ticks; Escape closes a sheet only while no field
+  in it has the focus; and a refusal from a button on a page is a toast at the
+  foot of the window rather than a line over the pane.
 
 ### The icon, and the menu entry
 
 `internal/branding/icon-1024.png` is the master — the one drawing anybody makes
-by hand — and it reaches the desktop by two different routes, because GTK 4 has
-only one of them.
+by hand — and it reaches the desktop as bytes in the program and as files in the
+icon theme.
 
-The **tray** icon is bytes: `internal/branding` embeds a downscale of the master
-and the tray is handed it at startup. `make icons` regenerates that copy after
-the app icon changes, and the package's test fails until it is run, which is what
-makes keeping a copy safe.
+The **program's** copy is `internal/branding`'s embedded downscale: the tray is
+handed it with a dot drawn over it per state, and the windows and notifications
+are given it plain through Fyne's `App.SetIcon`. `make icons` regenerates that
+copy after the app icon changes, and the package's test fails until it is run,
+which is what makes keeping a copy safe.
 
 `internal/branding/icon-1024.png` is the master, because the Linux packages need
 the drawing whatever else is ever built from it. The test in that package catches
@@ -843,13 +832,13 @@ a stale `tray-128.png`, since both are in this repository; **a copy of the maste
 kept anywhere else is compared by nothing here**, and going out of date silently
 is what such a copy does.
 
-The **window** icon, and the one a launcher shows, cannot be set from the
-program at all: GTK 4 removed every API that takes an icon as bytes, and Wails'
-own backend says so where its `setIcon` used to do something. What draws it is
-the desktop entry's `Icon=ladulas`, resolved against the icon theme — so it
-needs the icon installed under that name, and it needs the process's `WM_CLASS`
-to match the entry's name for a window manager to connect the two
-(`LinuxOptions.ProgramName`, also `ladulas`).
+The **menu entry's** icon, and the one a dock shows, is the desktop entry's
+`Icon=ladulas`, resolved against the icon theme, so it needs the icon installed
+under that name. The entry is `nu.wetterberg.ladulas.desktop` with
+`StartupWMClass=nu.wetterberg.ladulas`, which is how a Wayland compositor
+connects it to the windows, whose `app_id` is the application's ID. Under
+Wails this file was the window's only icon too: GTK 4 has no API that takes
+an icon as bytes.
 
 For a tree installed with `make install` rather than from a package:
 
@@ -866,20 +855,34 @@ somebody's login is a decision.
 ### On a tiling window manager
 
 The popup is an ordinary window as far as the window manager is concerned, so i3
-and its relatives tile it. **There is no window role to match on**:
-`WM_WINDOW_ROLE` was a GTK 3 property, GTK 4 dropped `gtk_window_set_role`
-entirely, and Wails exposes nothing else that would set it — nor a per-window
-`WM_CLASS`, which comes from the process name and so is `ladulas` for every
-window it opens. What tells the two apart is the title: a popup is always
+and its relatives tile it, and on Wayland nothing keeps it on top unless the
+compositor does. **A Wayland client cannot ask to stay on top** — xdg-shell has
+no request for it — so floating, pinning and centring the prompts is a rule in
+the compositor's configuration, not something the program can do. On X11 the
+popup asks for `_NET_WM_STATE_ABOVE` itself, and a tiling window manager still
+tiles it.
+
+What tells the two kinds of window apart is the title: a popup is always
 `Ladulås — <what is being asked>` and the application window is exactly
-`Ladulås`. In i3:
+`Ladulås`. **There is no window role and no useful class on X11**: Fyne sets no
+class hint, so GLFW names each window's `WM_CLASS` after its title. So i3
+matches on the title alone:
 
 ```
-for_window [class="ladulas" title="^Ladulås — "] floating enable
+for_window [title="^Ladulås — "] floating enable
 ```
 
-That floats the prompts at the size they ask for and leaves the application
-window tiled.
+On Wayland every window's `app_id` is `nu.wetterberg.ladulas`, so the rule can
+match both. In Hyprland, floating the application and floating, pinning and
+centring the prompts:
+
+```lua
+hl.window_rule({ name = "float-ladulas", match = { class = "^nu\\.wetterberg\\.ladulas$" }, float = true })
+hl.window_rule({ name = "ladulas-approval", match = { class = "^nu\\.wetterberg\\.ladulas$", title = "^Ladulås — " }, float = true, pin = true, center = true })
+```
+
+That floats the prompts at the size they ask for. The i3 rule leaves the
+application window tiled; the Hyprland one floats it too.
 
 ## The relay
 
@@ -917,7 +920,7 @@ APNS_KEY_FILE=AuthKey_XXXX.p8 APNS_KEY_ID=… APNS_TEAM_ID=… \
 
 Both name what they start. `ladulasd` alone is the daemon,
 because a unit starts it with nothing to pass; `ladulas` alone prints the
-usage and starts nothing, which is why `contrib/ladulas.desktop` runs
+usage and starts nothing, which is why the desktop entry runs
 `ladulas gui` (decision Y). The verb is `gui` and not `tray` because the
 tray icon is one of the things it draws.
 

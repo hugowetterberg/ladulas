@@ -1,6 +1,7 @@
 // The bridge is the only thing the viewer talks to, and it is always the page's
-// own origin: on the desktop that is Wails serving an in-process handler, on
-// iOS a WKWebView scheme handler and on Android a WebView asset loader, each
+// own origin: on iOS a WKWebView scheme handler and on Android a WebView asset
+// loader (on the desktop, Wails serving an in-process handler until decision
+// BB), each
 // handing the same method, path and body to the same Go code. The viewer does
 // not know or care which — that is what makes one bundle serve every host.
 

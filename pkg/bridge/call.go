@@ -16,11 +16,12 @@ import (
 // can be given a way to intercept the loads it makes — WKURLSchemeHandler on
 // iOS, WebViewClient.shouldInterceptRequest on Android — and what an intercept
 // hands over is a method, a path and a body. So that is the whole contract, and
-// the desktop's Wails asset handler, iOS and Android are three deliveries of it
-// rather than three APIs.
+// iOS and Android are two deliveries of it rather than two APIs — three while
+// the desktop's Wails asset handler served the same handler, until decision
+// BB.
 //
-// The desktop does not use this: Wails serves the http.Handler directly, which
-// is the same thing with the plumbing already written. gomobile bindings for
+// The desktop's Go shells use it through frontend.API, in-process (decision
+// AK). gomobile bindings for
 // mobile hosts wrap Call, since neither []byte-in-[]byte-out nor a Go
 // http.Handler crosses that boundary on its own.
 func Call(handler http.Handler, req *CallRequest) *CallResponse {

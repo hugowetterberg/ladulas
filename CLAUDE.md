@@ -32,8 +32,8 @@ heading.
 is the whole point of it, a laptop approving for a headless box approving
 for a phone. So a paragraph here that says "this machine" is a paragraph
 that is wrong on every machine but one, and it will be read on all of
-them. Unit paths, drop-ins, which package is installed, which webkit is
-present, which host the relay is on: **none of that goes in this file.**
+them. Unit paths, drop-ins, which package is installed, which GL headers
+are present, which host the relay is on: **none of that goes in this file.**
 It goes in `CLAUDE.local.md`, which is untracked, is loaded after this file
 on the box it is written on, and is the right place for "the daemon here
 runs from …". Facts about a deployment that outlive one machine's setup
@@ -65,13 +65,15 @@ compare mtimes against the process start time before believing a symptom.
 is not installed where the unit looks" are indistinguishable from outside.
 
 **Which build command is right depends on the box.** `make install`
-defaults to `GUI_TAGS=gui`, which is Wails' GTK 4 and wants
-`webkitgtk-6.0`; a GTK 3 box needs `make GUI_TAGS=gui,gtk3 install` and a
-headless one wants `make install-headless`. Getting it wrong is not a
-partial install — `make install` builds `ladulas` first, so a missing
-webkit fails in `pkg-config` and installs **nothing**, including
-`ladulasd`, which needs no GUI and would have built fine. README's
-[packages table](README.md) is which is which.
+builds `ladulas` with `-tags gui`, which is the Fyne application (decision
+BB) and needs cgo and the GL, X11 and Wayland headers; a headless box wants
+`make install-headless`. `make install` installs `ladulasd` and
+`ladulas-sign` before `ladulas`, so a box missing the GL headers fails on
+the last step with the daemon and the signer already installed — and no
+new `ladulas`, which is not a working install either. Until decision BB it
+built `ladulas` first, so a missing webkit installed nothing at all.
+README's [build section](README.md#build-and-development) lists the
+headers per distribution.
 
 **Where a package owns the unit**, `ExecStart` names `/usr/bin/ladulasd`
 and installing into `$GOPATH/bin` changes nothing that runs.
@@ -83,8 +85,8 @@ unlock it again.
 **The desktop application is a second process** (decision Z): `ladulas gui`
 is a client of the daemon, started from a `.desktop` entry rather than a
 unit, so restarting `ladulas.service` does not carry a change to it. After
-touching `internal/gui`, `internal/desktop` or `internal/frontend`, kill
-and restart the window too — `pkill -f "ladulas gui"` and start it again —
+touching `internal/desktop`, `internal/desktopui` or `internal/frontend`,
+kill and restart the window too — `pkill -f "ladulas gui"` and start it again —
 and say which of the two a symptom is in before changing anything.
 
 **Reinstall and restart without asking.** When a change touches the daemon

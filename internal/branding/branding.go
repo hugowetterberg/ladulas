@@ -13,10 +13,9 @@
 // Swift one anyway. Any copy of it kept outside this repository is compared by
 // nothing here (§21).
 //
-// It is its own package rather than part of internal/gui because that one is
-// behind `-tags gui`: the check that the embedded tray icon still matches the
-// master should run in `go test ./...` on any machine, including the ones with
-// no GTK on them.
+// It is its own package rather than part of the desktop application because
+// the check that the embedded icon still matches the master should run in `go
+// test ./...` on any machine, including the ones with no display.
 package branding
 
 import (
@@ -44,6 +43,22 @@ import (
 //
 //go:embed tray-128.png
 var trayPNG []byte
+
+// AppIcon is the application's icon, as PNG bytes: the embedded downscale
+// with no dot, which is what Fyne's App.SetIcon is given for the windows and
+// the notifications.
+//
+// Under Wails this could not exist. GTK 4 has no API that takes an icon as
+// bytes, so the desktop entry's Icon= resolved against the icon theme was the
+// whole mechanism, and a tree run without `make install-desktop` had windows
+// with no icon at all (decision BB). The entry still names the theme icon for
+// the menu; the windows no longer depend on it.
+func AppIcon() []byte {
+	out := make([]byte, len(trayPNG))
+	copy(out, trayPNG)
+
+	return out
+}
 
 // TrayIcon is the tray icon for a rank, as PNG bytes, for a host that wants
 // pixels.

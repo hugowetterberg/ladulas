@@ -1,8 +1,10 @@
 // Package viewer is the shared approval viewer: one HTML/JS bundle that every
 // Ladulås front end hosts in a webview (docs/architecture.md §12).
 //
-// The desktop serves it in Wails' webview; iOS will serve it from a WKWebView
-// URL scheme handler and Android from a WebView asset loader. What makes that
+// iOS serves it from a WKWebView URL scheme handler and Android will from a
+// WebView asset loader. The desktop served it in Wails' webview until
+// decision BB (2026-12-08) and draws its own card in Fyne now; what of the
+// bundle the phones do not use goes in phase 10 of that change. What makes that
 // possible is that the bundle asks for nothing but its own origin: no
 // framework, no CDN, no fetch to anywhere but the bridge, and a Content
 // Security Policy that says so.

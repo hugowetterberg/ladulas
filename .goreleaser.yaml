@@ -10,23 +10,34 @@
 # What comes out, for linux/amd64 and linux/arm64:
 #
 #   * an archive of the four binaries, the units and the documents;
-#   * a source archive, which is what the two GTK packages build from;
-#   * three PKGBUILDs, written into ../ladulas-aur by the release workflow.
+#   * a source archive, which is what the GUI package builds from;
+#   * two PKGBUILDs, written into ../ladulas-aur by the release workflow.
 #
-# The three packages all own /usr/bin/ladulas, because that one binary is both
+# The two packages both own /usr/bin/ladulas, because that one binary is both
 # the desktop application and the management CLI (§12, §14). They therefore
-# conflict, and the split is by which desktop application is in them:
+# conflict, and the split is by whether the desktop application is in it:
 #
-#   ladulas               built here, GTK 4 / webkitgtk-6.0 — Wails' default
-#   ladulas-gtk3          built here, GTK 3 / webkit2gtk-4.1
+#   ladulas               built here, the Fyne application (GL, X11, Wayland)
 #   ladulas-headless-bin  prebuilt, no GUI: the daemon, the CLI, the signer
 #
-# The GUI packages are built from source rather than shipped as binaries on
-# purpose. A window cross-compiled on a CI runner links whatever webkit soname
-# that distribution shipped, and shipping that to Arch is how a package
-# installs cleanly and then will not start. makepkg compiling against the
-# machine's own libraries is the answer, and it is cheap here: pkg/protocol is
-# committed, so a source build needs Go and nothing else — no buf, no Docker.
+# There were three until decision BB (2026-12-08). The desktop application was
+# Wails, which links GTK and a webkit, and the webkit came in two generations —
+# GTK 4 with webkitgtk-6.0 and GTK 3 with webkit2gtk-4.1 — so `ladulas` built
+# the first and `ladulas-gtk3` the second, three packages conflicting over one
+# binary. Fyne draws with GL and links no GTK and no webkit, so there is one
+# GUI package; `ladulas` conflicts with `ladulas-gtk3` (below) and the AUR
+# package is merged into it. Do not bring a toolkit split back as a package
+# split.
+#
+# The GUI package is built from source rather than shipped as a binary. Under
+# Wails that was forced: a window cross-compiled on a CI runner links whatever
+# webkit soname that distribution shipped, and shipping that to Arch is how a
+# package installs cleanly and then will not start. With Fyne it is a choice
+# kept for now — libGL, libX11 and libwayland have stable sonames, so a
+# prebuilt GUI package is plausible, but arm64 would need a cross-cgo
+# toolchain and nobody has built one. makepkg compiling against the machine's
+# own libraries stays cheap: pkg/protocol is committed, so a source build
+# needs Go and a C compiler and nothing else — no buf, no Docker.
 #
 # The prebuilt one was called ladulas-bin until the tag after v0.0.1, and the
 # name was the problem: `-bin` is an Arch convention meaning *the same package,
@@ -44,12 +55,11 @@
 #
 # What must not come back is the shape that reading suggests: a prebuilt
 # package that *does* have the GUI in it, so that -bin and the base package
-# install the same thing. That is the cross-compiled webview above — it would
-# link the runner's libwebkitgtk-6.0 soname, install cleanly on Arch through
-# pacman's dependency check, and fail at the first `ladulas gui`, which is a
-# failure that surfaces after the release rather than during it. Making it
-# safe means building in an Arch container so the sonames match, and that is a
-# build chain nobody has built yet — not a flag on this file.
+# install the same thing. Under Wails that was the cross-compiled webview above
+# — it would link the runner's libwebkitgtk-6.0 soname, install cleanly on Arch
+# through pacman's dependency check, and fail at the first `ladulas gui`. Fyne
+# makes a prebuilt GUI package possible, but it would be a *separate* package
+# with its own name, not -headless-bin growing a window.
 version: 2
 
 project_name: ladulas
@@ -104,9 +114,9 @@ archives:
       - README.md
       - docs/*.md
       - contrib/*.service
-      - contrib/ladulas.desktop
+      - contrib/nu.wetterberg.ladulas.desktop
 
-# The source archive is what the two GTK packages hand to makepkg. It is a
+# The source archive is what the GUI package hands to makepkg. It is a
 # `git archive` of the tag, so it holds the committed protobuf and the viewer
 # bundle and needs no code generation to build.
 source:
@@ -138,7 +148,7 @@ changelog:
 
 release:
   # These assets are reachable over plain HTTPS by anybody, which is the whole
-  # requirement the three PKGBUILDs below place on a release: makepkg fetches a
+  # requirement the two PKGBUILDs below place on a release: makepkg fetches a
   # source by URL with curl and has no credential to offer.
   draft: false
   prerelease: auto
@@ -164,11 +174,11 @@ release:
   # overwriting is how that goes unnoticed.
   replace_existing_artifacts: true
 
-# goreleaser rejects unknown top-level keys, so the fields the three packages
+# goreleaser rejects unknown top-level keys, so the fields the two packages
 # share are anchored where they first appear rather than in a block of their
-# own. What is deliberately *not* shared is provides and conflicts: all three
-# own /usr/bin/ladulas, so each has to conflict with the other two by name, and
-# the source-built `ladulas` must not claim to provide itself.
+# own. What is deliberately *not* shared is provides and conflicts: both own
+# /usr/bin/ladulas, so each has to conflict with the other by name, and the
+# source-built `ladulas` must not claim to provide itself.
 aurs:
   - name: ladulas-headless-bin
     ids: [linux]
@@ -184,11 +194,10 @@ aurs:
       - "git: commit context in the signing prompt — the branch and the diff"
       - "openssh: ssh-keygen, which ladulas-sign falls back to for anything it does not sign"
       - "tailscale: reaching a peer or the wake-up relay over a tailnet"
-    # The workflow makes one commit into ../ladulas-aur for all three packages
-    # rather than letting three pipes each clone, commit and push to the same
+    # The workflow makes one commit into ../ladulas-aur for both packages
+    # rather than letting each pipe clone, commit and push to the same
     # repository — which is a race, and a "fetch first" rejection halfway
-    # through a release is a release that published two thirds of its
-    # packaging.
+    # through a release is a release that published half of its packaging.
     skip_upload: &skip_upload true
     git_url: &git_url "ssh://git@github.com/hugowetterberg/ladulas-aur.git"
     directory: ladulas-headless-bin
@@ -204,6 +213,8 @@ aurs:
       - ladulas-relay
     conflicts:
       - ladulas
+      # ladulas-gtk3 is not built any more (decision BB), and is named for the
+      # reason ladulas-bin is below.
       - ladulas-gtk3
       # ladulas-bin is not built any more, but naming it is what makes the
       # rename an upgrade instead of an error. Arch's mechanism for a renamed
@@ -247,16 +258,20 @@ aur_sources:
     git_url: *git_url
     directory: ladulas
     commit_msg_template: "ladulas {{ .Version }}"
-    description: &gui-description >-
+    description: >-
       SSH agent and git signing with distributed approval, with the desktop
-      application: one window, a tray icon, and a popup per request
+      application drawn with Fyne: one window, a tray icon, and a popup per
+      request
     # No `ladulas` here: this package is ladulas.
     provides:
       - ladulasd
       - ladulas-sign
       - ladulas-relay
-    makedepends: &gui-makedepends
+    makedepends:
       - go
+      # cgo, for Fyne's GL driver. base-devel has it, but saying so costs
+      # nothing and a chroot build without it fails in the linker.
+      - gcc
       # For the icon sizes in package() below. The alternative is committing a
       # PNG per size, which is nine copies of one picture to keep in step.
       - imagemagick
@@ -266,9 +281,29 @@ aur_sources:
       - ladulas-headless-bin
       - ladulas-gtk3
       - ladulas-bin
+    # ladulas-gtk3 was the same application on GTK 3 until decision BB took
+    # the toolkit out from under it. Arch's word for that is `replaces`, and
+    # goreleaser has no field for it — not on aurs, as ladulas-bin found, and
+    # not on aur_sources either (2.14: "field replaces not found in type
+    # config.AURSource"). So it is a package conflict, which is what makes
+    # installing this one prompt to remove ladulas-gtk3 rather than fail on
+    # /usr/bin/ladulas as a file conflict. Nothing moves anybody across on its
+    # own: AUR helpers do not act on `replaces` for AUR packages anyway, and
+    # what does is a merge request on the AUR folding ladulas-gtk3 into this
+    # package once a release has shipped it. Drop the line once that is done.
+    # What Fyne's GL driver opens at run time: GLFW, which it compiles in,
+    # loads libGL and either the X11 set or libwayland and libxkbcommon,
+    # whichever the session is. No GTK and no webkit (decision BB).
     depends:
-      - gtk4
-      - webkitgtk-6.0
+      - libgl
+      - libx11
+      - libxcursor
+      - libxrandr
+      - libxinerama
+      - libxi
+      - libxxf86vm
+      - wayland
+      - libxkbcommon
     prepare: |-
       cd "${srcdir}/ladulas"
       go mod download
@@ -287,14 +322,13 @@ aur_sources:
       _ldflags="-linkmode=external -buildid=''"
       _ldflags+=" -X github.com/hugowetterberg/ladulas/internal/version.Version=${pkgver//_/-}"
 
-      # Only ladulas carries the GUI tag; the daemon, the signer and the relay
-      # have no GUI in them and never did. The `gui` tag alone is Wails' default,
-      # which is GTK 4 and webkitgtk-6.0.
+      # Only ladulas carries the GUI tag, which is the Fyne application; the
+      # daemon, the signer and the relay have no GUI in them and never did.
       go build -tags gui -ldflags "${_ldflags}" -o ladulas ./cmd/ladulas
       go build -ldflags "${_ldflags}" -o ladulasd ./cmd/ladulasd
       go build -ldflags "${_ldflags}" -o ladulas-sign ./cmd/ladulas-sign
       go build -ldflags "${_ldflags}" -o ladulas-relay ./cmd/ladulas-relay
-    package: &gui-package |-
+    package: |-
       cd "${srcdir}/ladulas"
       install -Dm755 ./ladulas "${pkgdir}/usr/bin/ladulas"
       install -Dm755 ./ladulasd "${pkgdir}/usr/bin/ladulasd"
@@ -316,24 +350,27 @@ aur_sources:
       # usr/share/applications/*.desktop and gtk-update-icon-cache.hook on
       # usr/share/icons/*/, both PostTransaction, on install, upgrade and
       # remove alike — so the menu entry and the icon below are picked up
-      # without an install= scriptlet. That is not luck: the hooks come from
-      # desktop-file-utils and gtk-update-icon-cache, and both are hard
-      # dependencies of the gtk3 and gtk4 in depends, so a machine that can
-      # install this package is a machine that has them. A scriptlet doing the
-      # same two commands would rebuild both caches a second time per
-      # transaction and is what an AUR reviewer asks to have removed.
+      # without an install= scriptlet on any machine that has them. The hooks
+      # come from desktop-file-utils and gtk-update-icon-cache, which used to
+      # arrive as dependencies of the gtk4 this package depended on; without
+      # GTK (decision BB) they are not guaranteed, and a desktop that draws
+      # menus from .desktop files has them anyway. A scriptlet doing the same
+      # two commands would rebuild both caches a second time per transaction
+      # and is what an AUR reviewer asks to have removed.
       #
       # /etc/xdg/autostart needs no refresh at all: a session reads that
       # directory at login rather than a cache built from it.
-      install -Dm644 contrib/ladulas.desktop \
-        "${pkgdir}/usr/share/applications/ladulas.desktop"
-      install -Dm644 contrib/ladulas.desktop \
-        "${pkgdir}/etc/xdg/autostart/ladulas.desktop"
+      #
+      # The file is named after the application's ID, which is what a Wayland
+      # compositor matches a window's app_id against (decision BB).
+      install -Dm644 contrib/nu.wetterberg.ladulas.desktop \
+        "${pkgdir}/usr/share/applications/nu.wetterberg.ladulas.desktop"
+      install -Dm644 contrib/nu.wetterberg.ladulas.desktop \
+        "${pkgdir}/etc/xdg/autostart/nu.wetterberg.ladulas.desktop"
 
-      # The icon, without which both of those entries have none — and so does
-      # the window. GTK 4 removed every API that takes an icon as bytes, so the
-      # entry's `Icon=ladulas` resolved against the icon theme is the whole
-      # mechanism there is (decision AA), and the theme has to be given the file.
+      # The icon, without which both of those entries have none. The windows
+      # carry their own (branding.AppIcon); under GTK 4, which has no API that
+      # takes an icon as bytes, this theme icon was the window's only one.
       # It is generated here from the picture the phone app is built from, which
       # is the only drawing of it in the tree: one master, every size derived,
       # nothing to keep in step. Same set as `make install-desktop` writes into
@@ -352,52 +389,3 @@ aur_sources:
       for doc in docs/*.md; do
         install -Dm644 "${doc}" "${pkgdir}/usr/share/doc/${pkgname}/${doc}"
       done
-
-  - name: ladulas-gtk3
-    homepage: *homepage
-    license: *license
-    maintainers: *maintainers
-    optdepends: *optdepends
-    skip_upload: *skip_upload
-    git_url: *git_url
-    directory: ladulas-gtk3
-    commit_msg_template: "ladulas-gtk3 {{ .Version }}"
-    description: *gui-description
-    makedepends: *gui-makedepends
-    provides:
-      - ladulas
-      - ladulasd
-      - ladulas-sign
-      - ladulas-relay
-    conflicts:
-      - ladulas
-      - ladulas-headless-bin
-      - ladulas-bin
-    depends:
-      - gtk3
-      - webkit2gtk-4.1
-    prepare: |-
-      cd "${srcdir}/ladulas"
-      go mod download
-    build: |-
-      cd "${srcdir}/ladulas"
-      export CGO_CPPFLAGS="${CPPFLAGS}"
-      export CGO_CFLAGS="${CFLAGS}"
-      export CGO_CXXFLAGS="${CXXFLAGS}"
-      export CGO_LDFLAGS="${LDFLAGS}"
-      export GOFLAGS="-buildmode=pie -trimpath -mod=readonly -modcacherw"
-
-      # ${pkgver} with the underscore turned back into a hyphen: pacman forbids
-      # `-` in a pkgver, so a tag of v1.0.0-rc.1 arrives here as 1.0.0_rc.1 and
-      # stamping that in would have `ladulas version` name a tag that does not
-      # exist. A release tag has nothing to substitute and is unaffected.
-      _ldflags="-linkmode=external -buildid=''"
-      _ldflags+=" -X github.com/hugowetterberg/ladulas/internal/version.Version=${pkgver//_/-}"
-
-      # The gtk3 tag is what selects GTK 3 and webkit2gtk-4.1 over Wails' GTK 4
-      # default; everything else here is the same build as the ladulas package.
-      go build -tags gui,gtk3 -ldflags "${_ldflags}" -o ladulas ./cmd/ladulas
-      go build -ldflags "${_ldflags}" -o ladulasd ./cmd/ladulasd
-      go build -ldflags "${_ldflags}" -o ladulas-sign ./cmd/ladulas-sign
-      go build -ldflags "${_ldflags}" -o ladulas-relay ./cmd/ladulas-relay
-    package: *gui-package

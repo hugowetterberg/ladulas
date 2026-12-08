@@ -6,8 +6,8 @@
 // the single-instance socket. What it does not hold is a pixel: the window
 // is reached through Screen, so that a toolkit draws what it is told and
 // decides nothing, and everything here is testable without a display. The
-// Wails shell uses the queue today; the Fyne shell is being built on the
-// rest.
+// Fyne shell in internal/desktopui is the toolkit that draws it (decision
+// BB).
 //
 // It talks to the instance the way every Go shell does, through the bridge's
 // own handler (frontend.API) rather than into the session, so that every

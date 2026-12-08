@@ -187,7 +187,7 @@ live on its paired key holders and forwards sign requests to them.
   `ladulas gui` is the desktop application — the tray icon, the queued
   prompt popups and one application window with a sidebar in it
   (decision AA) — and needs a build that has a GUI in it
-  (`-tags gui`, Wails v3); it holds no keys, serves no agent and draws
+  (`-tags gui`, Fyne since decision BB); it holds no keys, serves no agent and draws
   what the daemon tells it over the control socket. `ladulas agent` is the
   one verb that still *is* an instance: the same daemon with a terminal
   for a prompt, for a box with no systemd. Every other verb is a thin
@@ -3791,18 +3791,18 @@ holds the store, the agent socket, the approval engine and the peer
 channel. Prompts reach the screen over `ControlService.WatchApprovals` and
 answers go back through `AnswerApproval` (§14). `internal/frontend` is the
 half that is not a window — it builds the session's options out of control
-socket calls and runs the stream — and `internal/gui` is Wails and nothing
-else, which is what lets the seam be tested on a machine with no display.
-Between them, since 2026-12-08, sits `internal/desktop`: every decision the
-window makes — the popup queue, the card and the grant picker composed from
-the bridge's views, the redraw stamps, the gate's words, the tray's state
-and the single-instance socket — with no toolkit in it, reaching the window
-through a `Screen` interface and the bridge through `frontend.API`. The
-Wails shell runs its popups through that package's queue today, and the
-Fyne shell being built to replace it (decision AA's renderer) draws all of
-it; `deps_test.go` there keeps Fyne and GL out of `ladulasd`,
+socket calls and runs the stream — and `internal/desktopui` is Fyne and
+nothing else (decision BB), which is what lets the seam be tested on a
+machine with no display. Between them sits `internal/desktop`: every
+decision the window makes — the popup queue, the card and the grant picker
+composed from the bridge's views, the redraw stamps, the gate's words, the
+tray's state and the single-instance socket — with no toolkit in it,
+reaching the window through a `Screen` interface and the bridge through
+`frontend.API`. `deps_test.go` there keeps Fyne and GL out of `ladulasd`,
 `ladulas-sign`, the untagged `ladulas`, `internal/desktop`,
-`internal/frontend` and `pkg/`.
+`internal/frontend` and `pkg/`. Until 2026-12-08 the toolkit half was
+`internal/gui`, a Wails shell hosting the shared viewer (below), and the
+two halves were the same seam drawn in HTML.
 
 It used to be one process. The desktop application opened `store.age`,
 served the agent socket and ran the engine, which cost three things:
@@ -3855,8 +3855,9 @@ more than the diff.
 The rich request/context UI is **one HTML/JS bundle**: request cards and
 the commit viewer (message, author, diffstat, full diff). It also held the
 project doc browser and its markdown renderer until both went with §6 on
-2026-12-07. Desktop hosts it in
-Wails' webview; Android will host it in a WebView inside the Compose
+2026-12-07. The desktop hosted it in
+Wails' webview until decision BB (2026-12-08) and draws its own card and
+diff in Fyne now; Android will host it in a WebView inside the Compose
 shell. The bundle is local content only — strict CSP, no network access,
 no remote resources; data arrives through a small bridge API from the Go
 core (desktop) or the shell (mobile). Native chrome — notifications,
@@ -3905,8 +3906,13 @@ wanting to read it — each is the answer to a question asked afterwards
 ("which key was that", "was that host in known_hosts", "what ran it"), and
 a prompt that could not answer those would be asking for trust it had not
 earned (§5). The rendered detail list is now drawn only for a kind with no
-card of its own, which is what it always was for. Desktop is unchanged: a
-window has the room, and the same JSON draws both.
+card of its own, which is what it always was for. Desktop was unchanged at
+first — a window has the room, and the same JSON drew both — and that is
+**superseded by decision BB** (2026-12-08): the Fyne window leads with the
+same four facts and puts the rest behind the same (i), so W applies in full
+on every card there is, the desktop's, the phones' and the terminal's. With
+no shared renderer between them any more, W is the contract that keeps them
+saying the same thing.
 
 The commit card is the same treatment applied to the one screen that had
 the most to say. Its subject was drawn three times — on the summary card,
@@ -3939,8 +3945,8 @@ phone that is not: a light navigation bar above a black page, in an app
 whose every other screen had turned light. So the palette is one set of
 tokens declared twice, switched on `prefers-color-scheme`, with no colour
 left as a literal anywhere else in the stylesheet — a webview inherits the
-appearance from the shell that hosts it, so the same file follows a Wails
-window and a SwiftUI one without either being asked. The two panes a
+appearance from the shell that hosts it, so the same file followed a Wails
+window and follows a SwiftUI one without either being asked. The two panes a
 native shell pushes go further and paint no background at all: the surface
 under them belongs to the screen around them, and letting it show through
 is how the two are the same colour rather than nearly.
@@ -3993,10 +3999,12 @@ the sidebar, one entry each with its own face and its own state dot, and
 "This phone" becomes Settings at the bottom of it. Home, Keys and Activity
 are the phone's tabs (Documents was a fourth until §6 was removed), over
 the same `/api/v1/instance` JSON, and a peer's entry opens the screen
-`PeerDetailView` draws. `viewer/assets/shell.js` is the sidebar and the
-routing, `screens.js` is one function per entry, and the prompt card is
-`prompt.js` — shared with the popup, because a request being answered
-under a signature must not be rendered two ways (§5).
+`PeerDetailView` draws. In Fyne (decision BB) the sidebar and the routing
+are `internal/desktopui`'s `sidebar.go` over `desktop.Route`, each entry a
+`page_*.go`, and the card is one `cardView` composed by `desktop.CardOf` —
+the same in the popup and in the pane, because a request being answered
+under a signature must not be rendered two ways (§5). Until then they were
+the viewer's `shell.js`, `screens.js` and `prompt.js`.
 
 **What it replaced, and why that had to go.** The desktop had three windows
 and no application. `Status and recent activity…` opened one long scrolling
@@ -4017,7 +4025,8 @@ request in it. Only one is on screen at a time — the rest wait, and the
 closing of the one in front is what starts the next, so the answer to a
 signature is never a stack of overlapping windows to be clicked through in
 whatever order they happen to be layered. A queued request announces itself
-on the tray label and nowhere else; nothing navigates on its own, which is
+on the tray and nowhere else — the label under Wails, the red dot on the icon
+and the menu's first item under Fyne, which has no label; nothing navigates on its own, which is
 M6's rule (§12) and applies to a window that steals focus at least as much
 as to a phone screen that flashes past. The window is still what the request
 is answered in and closing it is still a refusal — and what is waiting is
@@ -4025,9 +4034,9 @@ also listed on Home, which is where a popup that was closed by accident, or
 never seen, is answered from.
 
 The queue lived in `internal/gui` as the Wails shell's own state until
-2026-12-08, and is now `desktop.Queue` in `internal/desktop`, shared by the
-Wails shell and the Fyne one to come — a queue is exactly the thing two
-shells would come to disagree about. Its rules are the ones above plus the
+2026-12-08, and is now `desktop.Queue` in `internal/desktop`, moved there
+while both shells existed — a queue is exactly the thing two shells would
+come to disagree about — and the Fyne shell's alone since decision BB. Its rules are the ones above plus the
 one shutdown taught: **nothing opens while the application is quitting**,
 neither the next popup in line nor one that arrives, because asking Wails
 for a window while it is closing its windows deadlocked the exit. Closing a
@@ -4040,10 +4049,11 @@ leaves by the same door.
 the same complaint decision O made about the phone — a card whose buttons a
 thumb reaches by scrolling — arriving on the desktop, where the card is
 exactly as long as the commit it is showing. The approve, the deny and the
-reach buttons sit in a footer stuck to the bottom of whatever is scrolling
-the card, so answering never requires reading to the end first; sticky
-rather than fixed, because `prompt.js` is drawn in two different scrolling
-things and the footer belongs to the card in both. And every file in a diff
+reach buttons sit in a footer pinned below whatever is scrolling the card,
+so answering never requires reading to the end first; in Fyne that is the
+card's scroll in the centre of a border layout with the footer at its foot,
+the same in the popup and the pane (in the viewer it was sticky rather than
+fixed, because `prompt.js` was drawn in two different scrolling things). And every file in a diff
 is collapsed, without exception. A file under forty lines used to open
 itself on the reasoning that folding a three-line change helps nobody, and
 the cost of that was a card whose length depended on the shape of the
@@ -4061,24 +4071,27 @@ footer that eats the card it is pinned to — it is still the last thing
 above the choices, which is the order that decision asked for.
 
 **One window means one of it, and one application.** Two things had to be
-said for that to hold, and both were bugs first. A window may not be asked
-for before Wails has started: on GTK 4 the widget is created when the
-application's `activate` signal fires, so a window created earlier is a
-handle whose GTK window does not exist — every call on it is a `GTK-CRITICAL`
-on stderr and nothing on screen, and the handle is indistinguishable from a
-working one afterwards. That was not a startup race but the ordinary state of
-a desktop here: a sealed store asks for the window the moment the front end
-attaches (decision I), which is usually before Wails is up. So a request that
-arrives too early is remembered and honoured on `ApplicationStarted`.
+said for that to hold, and both were bugs first, under Wails. A window may
+not be asked for before the toolkit has started: on GTK 4 the widget was
+created when the application's `activate` signal fired, so a window created
+earlier was a handle whose GTK window did not exist — every call on it a
+`GTK-CRITICAL` on stderr and nothing on screen. That was the ordinary state
+of a desktop, not a race: a sealed store asks for the window the moment the
+front end attaches (decision I), which was usually before Wails was up. In
+Fyne every widget change goes through `fyne.Do`, whose queue in the GL
+driver is unbounded and is drained once the loop runs, so a window asked for
+before `Run` is shown when the loop starts rather than lost; what must still
+never happen is `fyne.DoAndWait` from the UI goroutine, or the UI goroutine
+waiting on a lock held across a poll reading that hands itself back to it.
 
 And the application is a single instance, because a second one is worse than
-a duplicate. Two GApplications with the same id make the second a *remote*
-instance: its `activate` never fires, so it can never create a window at all,
-while its tray icon registers fine and its menu items do nothing — the same
-silence as the deadlock above, from starting the menu entry while one was
-already running. It also registers a second approver on the control socket, so
-prompts arrive twice. A second launch now hands over: the running instance
-raises its window and the new process exits.
+a duplicate: it registers a second approver on the control socket, so prompts
+arrive twice. Under Wails it was worse still — two GApplications with the same
+id made the second a *remote* instance whose `activate` never fired, a tray
+icon whose menu did nothing. Since decision BB the claim is the desktop's own
+(`desktop.Claim`), a unix socket in `$XDG_RUNTIME_DIR/ladulas/` taken before
+the toolkit starts: a second launch finds it, asks the first to show Home, and
+exits.
 
 **Two things the window can start rather than only watch**, since
 2026-08-19: adding a machine, and making a key. Both were command lines and
@@ -4144,7 +4157,7 @@ anything (§7).
 
 *Make a key* is a name, a comment and a button behind the **+** in the Keys
 screen's title bar (decision AF), and generation only: importing one is a
-file to pick and a passphrase to type into a webview, and `ladulas keys
+file to pick and a passphrase to type into a window, and `ladulas keys
 import` is where both belong. It was a card on the screen, above the keys,
 for one milestone, and that cost the Keys screen its place in the set the
 poll may redraw — a name is typed a character at a time, any decision
@@ -4290,38 +4303,108 @@ own — a request card, one decision out of the log — are not repainted by the
 poll at all, because throwing away what somebody is reading to show them the
 same thing again is the same bug wearing a hat.
 
-**The GTK loop runs on the goroutine that started the process, and two hangs
-came of it not doing so.** Wails locks the goroutine that imported it to the
-main OS thread — package `application`'s own `init` calls
-`runtime.LockOSThread` — and remembers that thread. Every main-thread dispatch
-checks against it, and `InvokeSync` made *from* the main thread runs its
-function inline rather than queueing it, which is what makes it safe for one
-main-thread callback to call another. Run the loop on any other goroutine and
-that check is false forever: a nested dispatch queues a task and then waits
-for a loop that is already inside the dispatch, and nothing runs again. Two
-paths reach it, and both were live. **Closing the last window**: Wails
-destroys the window on the main thread and, if it was the last, quits from
-inside the same call — `unregisterWindow` → `linuxApp.destroy` →
-`App.cleanup`, which dispatches. **Quit**: `App.Quit` *is*
-`InvokeSync(impl.destroy)`, which reaches the same `cleanup` the same way, so
-choosing Quit from the tray froze the application instead of ending it.
+**The UI loop runs on the goroutine that started the process.** Fyne's GL
+driver locks the goroutine that imports it to the main OS thread, and its
+loop must run there; `desktopui.Run` is called from `runShell` on the
+goroutine `main` handed to `runGUI`, and nothing between them may move it —
+urfave/cli runs an action on the goroutine it was called from, which is why
+this holds. Run it anywhere else and the first call that has to be made on
+the main thread waits for a loop that is not running on it. Closing the
+window hides it rather than quitting: the tray is the application, and
+quitting is what the tray's Quit is for, which tells the queue first so
+that nothing opens while the windows are closing.
 
-What either one looks like is nothing, which is the part worth remembering:
-the process stays alive, the front end stays attached, the tray icon stays on
-the bar, and every item on its menu does nothing at all. No window can open,
-so **no approval can ever be shown again** — every request from then on waits
-out its timeout unanswered, which is a failure closed rather than open, and
-silent either way. It was reported as "it hangs if I close its window" and
-then as Quit freezing.
+The rule is older than Fyne, and was learned under Wails as two hangs.
+Wails locked the goroutine that imported it to the main OS thread — package
+`application`'s own `init` called `runtime.LockOSThread` — and remembered
+that thread. Every main-thread dispatch checked against it, and `InvokeSync`
+made *from* the main thread ran its function inline rather than queueing it.
+With the loop on any other goroutine that check was false forever: a nested
+dispatch queued a task and then waited for a loop that was already inside the
+dispatch, and nothing ran again. **Closing the last window** reached it —
+`unregisterWindow` → `linuxApp.destroy` → `App.cleanup`, which dispatched —
+and so did **Quit**, since `App.Quit` *was* `InvokeSync(impl.destroy)`. What
+either looked like was nothing: the process alive, the front end attached,
+the tray icon on the bar, every item on its menu doing nothing, and **no
+approval ever shown again** — every request waiting out its timeout, a
+failure closed rather than open and silent either way. It was reported as
+"it hangs if I close its window" and then as Quit freezing. **Do not move
+the loop off main's goroutine**, whatever the toolkit; ops.md has the
+failure mode with the way to recognise it.
 
-So `application.Run` is called on the goroutine `main` handed to `runGUI`,
-and the two things that used to be a `select` beside it — the run error and
-the signal context — are a goroutine each.
-`DisableQuitOnLastWindowClosed` is set on both platforms as well, and that is
-a separate statement that is true on its own: a tray application has no
-business quitting when its last window closes, because the tray is the
-application. Quitting is what the Quit item is for. ops.md has both as a
-failure mode with the way to recognise them.
+### The desktop is drawn with Fyne — **decision BB**
+
+*Added 2026-12-08. Reverses decision C.*
+
+The desktop application is Fyne, in Go, with no webview and no JavaScript.
+`-tags gui` builds it, and `cmd/ladulas/gui.go` is the only file behind
+that tag and the only one that imports Fyne's GL driver;
+`internal/desktop` (every decision, no toolkit) and `internal/desktopui`
+(the drawing, no driver) carry no tag, so `go test ./...` and the linter
+cover the whole UI on Fyne's test driver with no display and no cgo. The
+`gtk3` tag, `internal/gui`, the Wails dependency and the `ladulas-gtk3`
+package are gone. The application ID is `nu.wetterberg.ladulas`, matching
+the Android package: the Wayland `app_id`, Fyne's preferences directory,
+the desktop entry's file name and `StartupWMClass`.
+
+**What C1 bought.** One renderer for the card and the diff across the
+desktop and the phones' webviews, so a request was drawn by the same
+`prompt.js` on every screen that had a webview. A tray with a label and a
+left click. Always-on-top popups. CSS layout, and text selection and
+AT-SPI for free.
+
+**What it cost, in practice.** A beta pin (v3.0.0-beta.5) for the life of
+the project. Two main-thread hangs, closing the last window and Quit, each a
+live process with a tray icon whose menu did nothing and no approval ever
+shown again (above). `GTK-CRITICAL` handles from a window asked for before
+`activate`, which was the ordinary state on a sealed store. A second launch
+that GApplication made a *remote* instance, with a tray and no windows. GTK
+4 with no API that takes an icon as bytes and no window role, so the
+window's icon was the desktop entry and a tiling rule had only the title.
+Three conflicting Arch packages for two webkit generations, and no prebuilt
+GUI package, since a cross-compiled webview links the runner's webkit
+soname. `make install` installing nothing on a box missing the webkit,
+because it built `ladulas` first. About 5,200 lines of JavaScript drawn
+only on the desktop — the shell, the screens, pairing, the lock panel, the
+prompt and the cards. And code behind the `gui` tag that `go test` and the
+linter never compiled, which once let a missing import reach a release.
+
+**Why it is reversed**, in Hugo's words about psync's Fyne app: "It's pure
+Go, no JS toolchain, and it felt more like an application than a webpage."
+The seam decision Z left made it cheap: the Fyne shell is a third Go shell
+on `frontend.API`, the way the terminal is (decision AK), and every
+decision it needs was moved into `internal/desktop` first.
+
+**What is lost.**
+
+* **The shared viewer on the desktop.** The card exists in Fyne, SwiftUI,
+  Compose and the terminal, and decision W is now the only contract between
+  them — which is why W applies in full on the desktop, superseding its
+  "the desktop is unchanged". The bundle stays for the phones' diff.
+* **The tray label.** Fyne's tray has none; the icon carries a dot coloured
+  by `desktop.Rank` and the menu's first item says it in words.
+* **Screen-reader access.** Fyne has no AT-SPI.
+* **Text selection in the diff.** `widget.TextGrid` cannot select; each
+  file has a Copy button that copies all its rows as a unified diff.
+* **Always on top on Wayland.** A popup asks for it before it is shown,
+  which is `_NET_WM_STATE_ABOVE` on X11. Wayland's xdg-shell has no such
+  request, so there it is a compositor rule (README has Hyprland's), and
+  focus, a notification when the application is not in front, and Home's
+  waiting list carry the request instead. Not lost on X11.
+
+**What must not come back.**
+
+* A webview in the desktop, or the bridge opened in a browser.
+* Card composition or parsing in `internal/desktopui`. It lays out what
+  `desktop.CardOf` gives it; what a commit says is decided once, in Go,
+  below it (§5).
+* Fyne or cgo in `ladulasd`, the untagged `ladulas`, `internal/desktop` or
+  `pkg/`. `internal/desktop/deps_test.go` checks it.
+* The Fyne loop run off main's goroutine (above).
+* A second approver per launch: the single-instance claim comes before the
+  toolkit starts.
+* A text field in a page the poll redraws. Forms are sheets.
+* A toolkit split as a package split, as `ladulas-gtk3` was.
 
 ### The terminal is a third shell — **decision AK**
 
@@ -4459,7 +4542,14 @@ stores secrets but does not give hardware-resident *signing keys* or
 biometric-gated key use, which §10 requires — and it has no WebView story
 for the shared viewer.
 
-### Decision C — desktop (**resolved: C1**)
+### Decision C — desktop (**resolved: C1; reversed by BB, 2026-12-08**)
+
+C1 held from 2026-08 to 2026-12-08, when decision BB (above) moved the
+desktop to C2. What follows is the comparison as it was made, kept because
+it was right about what each option offered and wrong about what mattered:
+the webview's advantage was the shared viewer, and the phones ended up
+drawing their own cards anyway (decisions O and W), leaving the desktop as
+the one screen that needed a webview for it.
 
 **C1 — Wails v3 (recommended, matches your stated preference).** Beta as
 of 2026-08 (beta.0 Aug 2, beta.5 Aug 7); desktop API declared stable.
@@ -4486,7 +4576,7 @@ M6 built it, and the shape decision B1 predicted held. The binding
 surface is one `Core` object, three interfaces the shell implements —
 the Secure Enclave, the Keychain, and the thing that puts a request on
 screen — and JSON in `[]byte` for everything structured. The webview is
-served by the same `http.Handler` the desktop hands Wails: a
+served by the same `http.Handler` the desktop handed Wails until decision BB: a
 `WKURLSchemeHandler` takes the method, the path and the body off a load
 and hands them to the Go bridge, which is the seam M2 built and the test
 that asserts the two produce the same bytes is what keeps it one bundle.
@@ -4534,8 +4624,9 @@ and it is open.
 
 * **Linux desktop**: primary dev target, and the only one anything has been
   run on. Unix socket agent, Secret Service keyring, and a desktop
-  application via Wails behind the `gui` build tag — a client of the
-  daemon, started by a `.desktop` entry rather than a unit (decision Z).
+  application drawn with Fyne behind the `gui` build tag (decision BB;
+  Wails until 2026-12-08) — a client of the daemon, started by a
+  `.desktop` entry rather than a unit (decision Z).
 * **Headless Linux**: `ladulasd`, under a systemd user unit
   (`contrib/ladulas.service`). Starts sealed — unlocked via
   `systemd-ask-password` at service start, `ladulas unlock` over the
@@ -4865,7 +4956,7 @@ that word is **`gui`**: it draws a tray icon, but it also draws the
 prompt, the status pane and the menus, and a verb named after one widget
 read as though `ladulas tray` put an icon somewhere while something else
 did the work. `gui` is what the build tag, the package and the make
-target have always called it. `ladulas gui` is what `contrib/ladulas.desktop`
+target have always called it. `ladulas gui` is what the desktop entry
 runs, and no future default command is worth sparing a launcher an
 argument.
 
@@ -5129,7 +5220,7 @@ and only linked by the two server binaries.
 |---|----------|------------|
 | A | Peer channel | **TLS 1.3 pinned-SPKI TOFU** (over Noise_XX, SSH transport) |
 | B | Mobile stack | **gomobile bind + Kotlin/Compose shell**, shared webview viewer (over Gio + gio-plugins) |
-| C | Desktop stack | **Wails v3** — Fyne v2.8 remains the fallback if the beta misbehaves |
+| C | Desktop stack | **Reversed by BB (2026-12-08).** Was: **Wails v3** — Fyne v2.8 remains the fallback if the beta misbehaves |
 | D | RPC layer | **connect-go** (over hand-rolled framing) |
 | E | 1Password key migration | **support import and fresh keys; recommend rotation** |
 | F | Project publication model | **Reversed 2026-12-07 (§6)**, with publishing itself. Was: **snapshot + live refresh**, superseded in part by Q and AP |
@@ -5169,7 +5260,7 @@ Added 2026-08-13:
 | # | Decision | Resolution |
 |---|----------|------------|
 | V | How far a timed approval reaches, and how long it runs | **two questions, and the approver answers both.** The prompt offers the two reaches, worded as the promise they would make — the session the request came from (decision U), or the machine it came from — and then a length on a clock, bounded by the longest length the policy offers. The four fixed lengths remain as suggestions worth one tap and are no longer the whole of what may be agreed to. An answer that says nothing about reach means the session, which is the narrower. The machine-wide promise is a scope with the session taken out of it, which is the shape a promise made where there was no session to name has always had — so nothing on the wire changed, a delegate running older code applies one correctly, and no stored grant changes meaning. A length past the bound is refused rather than approved without its promise, and the request stays waiting. Rejected: four more ready-made buttons for the wider promise, which on a phone is eight paragraphs of hyphenated text where the decision should be; and an unbounded picker, which would let anything that can reach the bridge mint a promise of its own length. The console approver keeps the four lengths and the session. Rationale in §9 |
-| W | What an approval card leads with | **the four facts a person can check: what is being asked, on what, by which program on which machine, and with which key.** The kind-specific card under it carries verdicts rather than the material they were reached from — "a host this machine has connected to before", "not bound to this host" — and everything else moves behind an (i) on the summary card: fingerprints, host keys, digests, algorithms, pids, session numbers, the process chain, and a commit's tree, parents, extra headers, committer and remote URL. Nothing is dropped, because each of those is the answer to a question asked after the fact; putting them back on the card is not the fix for wanting to read them. The generic rendered detail list is drawn only for a kind with no card of its own, having been drawn under every card and repeating it fact for fact. On the commit card the same rule removes a subject drawn three times: the card carries the message body, split off in Go so that no renderer decides where a subject ends, and a commit that is only a subject shows no message block at all. Extends decisions O and R, and the (i) is the same idiom R gave the doc browser. Desktop is unchanged. Rationale in §12 |
+| W | What an approval card leads with | **the four facts a person can check: what is being asked, on what, by which program on which machine, and with which key.** The kind-specific card under it carries verdicts rather than the material they were reached from — "a host this machine has connected to before", "not bound to this host" — and everything else moves behind an (i) on the summary card: fingerprints, host keys, digests, algorithms, pids, session numbers, the process chain, and a commit's tree, parents, extra headers, committer and remote URL. Nothing is dropped, because each of those is the answer to a question asked after the fact; putting them back on the card is not the fix for wanting to read them. The generic rendered detail list is drawn only for a kind with no card of its own, having been drawn under every card and repeating it fact for fact. On the commit card the same rule removes a subject drawn three times: the card carries the message body, split off in Go so that no renderer decides where a subject ends, and a commit that is only a subject shows no message block at all. Extends decisions O and R, and the (i) is the same idiom R gave the doc browser. Desktop is unchanged — **superseded by BB (2026-12-08)**: W applies in full on the desktop. Rationale in §12 |
 
 Added 2026-08-14:
 
@@ -5181,7 +5272,7 @@ Added 2026-08-15:
 
 | # | Decision | Resolution |
 |---|----------|------------|
-| Y | What `ladulas` with no arguments does | **prints the usage, and starts nothing.** It used to run a default command chosen by a build tag — the desktop application where the GUI was compiled in, the terminal agent where it was not — so the same command line did different things on two machines, and the three Arch packages ship both builds under the one name. The binary is the management CLI as much as it is the desktop application, so the reflex of typing a command's name to see what it does took over the agent socket instead of answering. `ladulas gui` and `ladulas agent` each say which one is wanted, and `contrib/ladulas.desktop` runs the former, so nothing that starts a program by itself loses anything. The verb is `gui` and not `tray`, renamed with the decision: the tray icon is one of the things the desktop application draws, alongside the prompt window, the status pane and the menus, and `gui` is what the build tag, the package and the make target already call it. `ladulasd` keeps its `run` default, where a unit is the only caller and there is one thing to start. Does not replace the refusal of positional arguments introduced with it: `NoArguments` still stands, because a default command remains where the parser sends what it could not match, and the root action gives an unknown verb the usage and a non-zero exit rather than the library's "No help topic for". Rationale in §14 |
+| Y | What `ladulas` with no arguments does | **prints the usage, and starts nothing.** It used to run a default command chosen by a build tag — the desktop application where the GUI was compiled in, the terminal agent where it was not — so the same command line did different things on two machines, and the three Arch packages ship both builds under the one name. The binary is the management CLI as much as it is the desktop application, so the reflex of typing a command's name to see what it does took over the agent socket instead of answering. `ladulas gui` and `ladulas agent` each say which one is wanted, and the desktop entry runs the former, so nothing that starts a program by itself loses anything. The verb is `gui` and not `tray`, renamed with the decision: the tray icon is one of the things the desktop application draws, alongside the prompt window, the status pane and the menus, and `gui` is what the build tag, the package and the make target already call it. `ladulasd` keeps its `run` default, where a unit is the only caller and there is one thing to start. Does not replace the refusal of positional arguments introduced with it: `NoArguments` still stands, because a default command remains where the parser sends what it could not match, and the root action gives an unknown verb the usage and a non-zero exit rather than the library's "No help topic for". Rationale in §14 |
 
 Added 2026-08-15:
 
@@ -5274,6 +5365,12 @@ Added 2026-10-16:
 | # | Decision | Resolution |
 |---|----------|------------|
 | BA | Whether a phone may carry tailcat, and as what | **yes, as a client only, from a public package it opts into.** The tunnel engine moved from `internal/tunnel` to `pkg/tunnel`, and `internal/tunnel` keeps only the daemon's factory, which needs `internal/app`. A `tunnel.Options` with a client key and no server key or pre-shared key builds a client-only tunnel: `Start` answers with no address and no error, `Listen` and `StartPairing` refuse with `ErrClientOnly`, and `Raise` works as it always did, because a client needs nothing but its own key. `pkg/peer` takes an address-less start as client-only: no listener, no allowlist, and an offer that carries the version and the client key and no server address, which a peer already knew how to read — it admits the key, has nothing to dial, and the phone raises clients to its server. So "phones never listen" holds at the tunnel too: a phone runs no tailcat server, and never displays a code another machine joins through one. **What it reverses** is the belief that keeping tailcat out of `pkg/` was a `gomobile` binding requirement; it was a choice about what a phone links without asking, and it still holds for every other package under `pkg/`, which `internal/phonebuild` checks (§21). Every package under `pkg/`, `tunnel` included, cross-compiles for android/arm64, android/amd64 and ios/arm64. Not established here: tailcat's memory and battery cost on a device, and what iOS suspension does to a raised client — the apps' to find out. *Extended the same day, from what the iOS app needed:* `Node.DropTunnelClients` closes every raised client, the links' and the dialers', keeping the tunnel and the offers, for a phone around each suspension (iOS cuts the sockets under a client silently), where replacing the tunnel had withdrawn and re-made the offer every time; `SetTunnel` now drops the links' raised clients too, which it had left holding clients raised by the tunnel it closed; a desktop describes a phone's held call by the path it came in on (`PeerIdentity.Tunnelled`), where it had called every held call `direct`; and a tunnel that did not pick a region this run — a client-only one, or a server with a persisted region — fetches the configured DERP map in the background for the region rule, which had refused a relay the map names but the rule cannot pass alone, such as a self-hosted derper on a port other than 443. Rationale in §8 |
+
+Added 2026-12-08:
+
+| # | Decision | Resolution |
+|---|----------|------------|
+| BB | What draws the desktop application | **Fyne, in Go: no webview, no JavaScript.** Reverses C; W applies in full on the desktop. Loses the shared viewer there, the tray label, screen-reader access and on-top on Wayland. Rationale in §12 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the

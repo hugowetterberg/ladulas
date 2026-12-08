@@ -840,7 +840,7 @@ func TestUnknownPathServesThePage(t *testing.T) {
 }
 
 // The same handler has to answer identically whether it is reached over HTTP —
-// as Wails does — or through Call, which is what a WKWebView scheme handler or
+// as Wails did, and a test client does — or through Call, which is what a WKWebView scheme handler or
 // an Android shouldInterceptRequest has to use. That equivalence is the whole
 // of open question 5.
 func TestCallMatchesTheHTTPServer(t *testing.T) {

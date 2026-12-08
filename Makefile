@@ -42,10 +42,13 @@ viewer:
 docs:
 	go test ./docs/
 
-# GUI_TAGS selects the desktop build. Wails v3 defaults to GTK 4 and
-# webkitgtk-6.0; on a system with GTK 3 and webkit2gtk-4.1 add Wails' gtk3 tag:
-#
-#	make GUI_TAGS=gui,gtk3 gui
+# GUI_TAGS selects the desktop build. `gui` is the Fyne application (decision
+# BB), which needs cgo and the GL, X11 and Wayland headers — on Arch mesa,
+# libx11, libxcursor, libxrandr, libxinerama, libxi, libxxf86vm, wayland and
+# libxkbcommon; on Debian and Ubuntu gcc, pkg-config, libgl1-mesa-dev,
+# xorg-dev, libwayland-dev and libxkbcommon-dev. There is no second toolkit to
+# choose between any more; the variable stays so a build can add a tag of its
+# own.
 GUI_TAGS ?= gui
 
 # build compiles everything to a scratch directory; no binaries in the tree.
@@ -60,32 +63,29 @@ gui:
 	go build -tags $(GUI_TAGS) -o $(BUILD_DIR)/ ./cmd/ladulas
 	@echo "built into $(BUILD_DIR)"
 
-# gui-fyne builds the desktop application drawn with Fyne instead of Wails: the
-# preview of what `gui` becomes (docs/planning/fyne-shell.md, phases 4–8). It
-# needs cgo and the GL, X11 and Wayland headers rather than a webkit. It is not
-# installed by `install`, which still builds the Wails one.
-.PHONY: gui-fyne
-gui-fyne:
-	go build -tags fyne -o $(BUILD_DIR)/ ./cmd/ladulas
-	@echo "built into $(BUILD_DIR)"
-
-# install puts both binaries on the PATH, the desktop one with its GUI.
+# install puts the three commands on the PATH, `ladulas` with the desktop
+# application in it.
+#
+# The daemon and the signer go first, and that order is the point: they have no
+# GUI in them and need no cgo, so a machine missing the GL headers fails on the
+# last line with `ladulasd` and `ladulas-sign` already installed, rather than on
+# the first with nothing installed at all — which is what `install` did while
+# `ladulas` came first and a missing webkit failed in pkg-config.
 .PHONY: install
 install:
-	go install -tags $(GUI_TAGS) ./cmd/ladulas
 	go install ./cmd/ladulasd
 	go install ./cmd/ladulas-sign
+	go install -tags $(GUI_TAGS) ./cmd/ladulas
 
 # install-headless installs the same three commands with no desktop application
-# in any of them, for a box that has no display or no webkit.
+# in any of them, for a box that has no display, or no GL headers and no wish
+# to install them.
 #
-# It exists because `install` is not partially usable without one: it builds
-# `ladulas` first, so on a machine missing the webkit that $(GUI_TAGS) selects
-# the target fails in pkg-config and installs *nothing* — including `ladulasd`,
-# which has no GUI in it and would have built fine. Reaching for
-# `GUI_TAGS=gui,gtk3` is the answer when the machine has GTK 3; this is the
-# answer when it should not build a window at all. The `ladulas` it installs
-# still runs every other verb; only `ladulas gui` refuses.
+# `install` on such a box now gets as far as `ladulasd` and `ladulas-sign` and
+# then fails on `ladulas`, which leaves the machine with no `ladulas` on the
+# PATH at all; this is the answer when it should not build a window. The
+# `ladulas` it installs still runs every other verb; only `ladulas gui`
+# refuses.
 #
 # `ladulas-relay` is not here, the same as in `install` — it is a separate
 # service that runs on one host, not part of a workstation install.
@@ -141,10 +141,6 @@ uninstall-dropin:
 	systemctl --user daemon-reload
 	@echo "ladulas.service runs its unit's own ExecStart again; restart it to pick that up"
 
-.PHONY: test-gui
-test-gui:
-	go test -tags $(GUI_TAGS) ./internal/gui/
-
 # ICON_MASTER is the one picture that is drawn by hand. Everything else — the
 # tray icon, the theme sizes below — is generated from it or copied from it.
 ICON_MASTER ?= internal/branding/icon-1024.png
@@ -162,13 +158,16 @@ icons:
 # needs no root, and it does not touch the login session — that is
 # install-autostart below, deliberately separate.
 #
-# The icon has to be installed for the *window* to have one at all: GTK 4 has no
-# API that takes an icon as bytes, so the desktop entry's Icon= is the whole
-# mechanism (see internal/gui/gui.go). Exec is rewritten to the installed binary,
-# since contrib/ladulas.desktop names /usr/bin for the packages.
+# The entry is installed under the application's ID, nu.wetterberg.ladulas,
+# because that is what a Wayland compositor matches a window's app_id against
+# to find its icon and its name (decision BB). The windows carry their own icon
+# (branding.AppIcon), so the theme sizes are for the menu and the launcher.
+# Exec is rewritten to the installed binary, since contrib/$(DESKTOP_ENTRY)
+# names /usr/bin for the packages.
 XDG_DATA ?= $(HOME)/.local/share
 AUTOSTART ?= $(HOME)/.config/autostart
 ICON_SIZES = 16 22 24 32 48 64 128 256 512
+DESKTOP_ENTRY = nu.wetterberg.ladulas.desktop
 
 .PHONY: install-desktop
 install-desktop:
@@ -178,8 +177,11 @@ install-desktop:
 			$(XDG_DATA)/icons/hicolor/$${size}x$${size}/apps/ladulas.png; \
 	done
 	mkdir -p $(XDG_DATA)/applications
-	sed 's|^Exec=.*|Exec=$(GOBIN)/ladulas gui|' contrib/ladulas.desktop \
-		> $(XDG_DATA)/applications/ladulas.desktop
+	sed 's|^Exec=.*|Exec=$(GOBIN)/ladulas gui|' contrib/$(DESKTOP_ENTRY) \
+		> $(XDG_DATA)/applications/$(DESKTOP_ENTRY)
+	@# The entry's name before the Fyne shell; a second entry would be a
+	@# second menu item.
+	rm -f $(XDG_DATA)/applications/ladulas.desktop
 	-gtk-update-icon-cache -q -t -f $(XDG_DATA)/icons/hicolor 2>/dev/null || true
 	-update-desktop-database -q $(XDG_DATA)/applications 2>/dev/null || true
 	@echo "installed the menu entry and the icon"
@@ -191,12 +193,13 @@ install-desktop:
 .PHONY: install-autostart
 install-autostart: install-desktop
 	mkdir -p $(AUTOSTART)
-	cp $(XDG_DATA)/applications/ladulas.desktop $(AUTOSTART)/ladulas.desktop
+	cp $(XDG_DATA)/applications/$(DESKTOP_ENTRY) $(AUTOSTART)/$(DESKTOP_ENTRY)
+	rm -f $(AUTOSTART)/ladulas.desktop
 	@echo "the desktop application will start at login"
 
 .PHONY: uninstall-autostart
 uninstall-autostart:
-	rm -f $(AUTOSTART)/ladulas.desktop
+	rm -f $(AUTOSTART)/$(DESKTOP_ENTRY) $(AUTOSTART)/ladulas.desktop
 	@echo "the desktop application will not start at login"
 
 # install-env points the session's SSH_AUTH_SOCK at this agent, so that ssh,
