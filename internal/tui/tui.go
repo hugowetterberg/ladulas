@@ -19,11 +19,8 @@ package tui
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"fmt"
 	"log/slog"
-	"net/http"
 	"os"
 	"time"
 
@@ -65,7 +62,10 @@ func Run(ctx context.Context, client *localapi.Client, logger *slog.Logger) erro
 	}
 
 	session := front.Session()
-	api := &api{handler: session.Handler()}
+	// The terminal goes through the same handler the webview does rather than
+	// reaching into the session (frontend.API), so that both surfaces answer
+	// through one code path.
+	api := frontend.NewAPI(session.Handler())
 
 	program = tea.NewProgram(
 		newModel(api, client.SocketPath()),
@@ -108,7 +108,7 @@ func Run(ctx context.Context, client *localapi.Client, logger *slog.Logger) erro
 // somewhere else.
 type presenter struct {
 	program *tea.Program
-	api     *api
+	api     *frontend.API
 	log     *slog.Logger
 }
 
@@ -122,7 +122,7 @@ func (p *presenter) Present(req *bridge.PendingRequest) {
 	since := req.Since
 
 	go func() {
-		view, err := p.api.request(id)
+		view, err := p.api.Request(id)
 		if err != nil {
 			// The request is still waiting and this terminal simply cannot
 			// draw it, so it is reported rather than swallowed: a card that
@@ -152,86 +152,6 @@ func (p *presenter) Announce(activity bridge.ActivityView) {
 	p.program.Send(announceMsg{activity: activity})
 }
 
-// api is the bridge as a client sees it: a method, a path and a body, which is
-// the whole contract (bridge.Call).
-//
-// The terminal goes through the same handler the webview does rather than
-// reaching into the session, so that both surfaces answer through one code
-// path — the bound on a promise, the audit entry naming what was on screen, and
-// the refusal of a request that has since been settled are all on the far side
-// of it.
-type api struct {
-	handler http.Handler
-}
-
-func (a *api) request(id string) (bridge.RequestView, error) {
-	var view bridge.RequestView
-
-	err := a.call(http.MethodGet, "/api/v1/requests/"+id, nil, &view)
-	if err != nil {
-		return bridge.RequestView{}, err
-	}
-
-	return view, nil
-}
-
-// answerBody is what the bridge reads back: the decision, and the promise that
-// goes with it when one was made.
-type answerBody struct {
-	Decision     string `json:"decision"`
-	GrantSeconds int64  `json:"grantSeconds"`
-	GrantScope   string `json:"grantScope"`
-}
-
-func (a *api) answer(id string, body answerBody) error {
-	return a.call(http.MethodPost, "/api/v1/requests/"+id+"/answer", body, nil)
-}
-
-// diff asks the requester for the rest of a diff the caps cut short (§5). An
-// empty path means the whole of it, which is what the one key that asks for it
-// wants.
-func (a *api) diff(id string) (bridge.DiffView, error) {
-	var view bridge.DiffView
-
-	body := struct {
-		Path string `json:"path"`
-	}{}
-
-	if err := a.call(
-		http.MethodPost, "/api/v1/requests/"+id+"/diff", body, &view); err != nil {
-		return bridge.DiffView{}, err
-	}
-
-	return view, nil
-}
-
-// unlock hands the passphrase to the daemon, which is the only process that
-// can do anything with it.
-//
-// The bytes are the caller's to wipe and the encoded body is wiped here: this
-// is a screen somebody types a passphrase into, and the difference between a
-// buffer that is cleared and one that is merely dropped is the difference
-// between a core file that is embarrassing and one that is a key.
-func (a *api) unlock(passphrase []byte) (bridge.LockView, error) {
-	encoded, err := json.Marshal(struct {
-		Passphrase []byte `json:"passphrase"`
-	}{Passphrase: passphrase})
-	if err != nil {
-		return bridge.LockView{}, fmt.Errorf("encode the passphrase: %w", err)
-	}
-
-	defer wipe(encoded)
-
-	var view bridge.LockView
-
-	if err := a.callRaw(
-		http.MethodPost, "/api/v1/lock/unlock", encoded, &view); err != nil {
-		return bridge.LockView{}, err
-	}
-
-	return view, nil
-}
-
 // wipe clears a buffer that held key material. It is not a guarantee — Go moves
 // memory and the daemon has its own copy — but it takes the obvious copy out of
 // this process's heap, which is the same thing keystore.Wipe does on the other
@@ -240,79 +160,6 @@ func wipe(b []byte) {
 	for i := range b {
 		b[i] = 0
 	}
-}
-
-func (a *api) lock() (bridge.LockView, error) {
-	var view bridge.LockView
-
-	if err := a.call(http.MethodGet, "/api/v1/lock", nil, &view); err != nil {
-		return bridge.LockView{}, err
-	}
-
-	return view, nil
-}
-
-func (a *api) settings() (bridge.SettingsView, error) {
-	var view bridge.SettingsView
-
-	if err := a.call(http.MethodGet, "/api/v1/settings", nil, &view); err != nil {
-		return bridge.SettingsView{}, err
-	}
-
-	return view, nil
-}
-
-// call runs one request through the handler and reads the answer, turning the
-// bridge's `{"error": …}` into an ordinary Go error.
-func (a *api) call(method, path string, body, into any) error {
-	var encoded []byte
-
-	if body != nil {
-		marshalled, err := json.Marshal(body)
-		if err != nil {
-			return fmt.Errorf("encode the request: %w", err)
-		}
-
-		encoded = marshalled
-	}
-
-	return a.callRaw(method, path, encoded, into)
-}
-
-// callRaw is the same with the body already encoded, for the one caller that
-// has to be able to clear the buffer afterwards.
-func (a *api) callRaw(method, path string, body []byte, into any) error {
-	req := &bridge.CallRequest{Method: method, Path: path}
-
-	if body != nil {
-		req.Body = body
-		req.ContentType = "application/json"
-	}
-
-	resp := bridge.Call(a.handler, req)
-
-	if resp.Status < 200 || resp.Status > 299 {
-		var failure struct {
-			Error string `json:"error"`
-		}
-
-		if err := json.Unmarshal(resp.Body, &failure); err == nil &&
-			failure.Error != "" {
-			return errors.New(failure.Error)
-		}
-
-		return fmt.Errorf("the instance answered %d", resp.Status)
-	}
-
-	if into == nil {
-		return nil
-	}
-
-	if err := json.Unmarshal(resp.Body, into); err != nil {
-		return fmt.Errorf("read the answer: %w", err)
-	}
-
-	return nil
 }
 
 // IsTerminal says whether there is a terminal to draw on, so the command can

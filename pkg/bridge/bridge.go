@@ -40,6 +40,12 @@ const maxRecent = 50
 // ErrNoSuchRequest is returned when answering something that is not waiting.
 var ErrNoSuchRequest = errors.New("bridge: no such pending request")
 
+// NotWaiting is what the API says, with a 404, about a request that has been
+// settled or withdrawn since it was put on screen. A typed client turns it
+// back into ErrNoSuchRequest, so a shell can tell an answer that lost a race
+// from one that failed.
+const NotWaiting = "this request is no longer waiting"
+
 // ErrNoSuchGrant is what a host wraps when the identifier is the problem, as
 // opposed to the machine holding the grant being unreachable. The two are
 // different answers: one means nothing needed to happen, the other means
@@ -998,54 +1004,15 @@ func describeAnswer(answer *approval.Answer) string {
 func (s *Session) Handler() http.Handler {
 	mux := http.NewServeMux()
 
-	mux.HandleFunc("GET /api/v1/instance", s.handleInstance)
-	mux.HandleFunc("POST /api/v1/reload", s.handleReload)
-	mux.HandleFunc("GET /api/v1/settings", s.handleSettings)
-	mux.HandleFunc("POST /api/v1/settings/sign-timeout", s.handleSetSignTimeout)
-	mux.HandleFunc("GET /api/v1/settings/listen", s.handleListen)
-	mux.HandleFunc("POST /api/v1/settings/listen", s.handleSetListen)
-	mux.HandleFunc("POST /api/v1/settings/tunnel", s.handleSetTunnel)
-	mux.HandleFunc("POST /api/v1/settings/unlock-at-login",
-		s.handleSetUnlockAtLogin)
-	mux.HandleFunc("GET /api/v1/lock", s.handleLockState)
-	mux.HandleFunc("POST /api/v1/lock/unlock", s.handleUnlock)
-	mux.HandleFunc("POST /api/v1/lock/lock", s.handleLock)
-	mux.HandleFunc("GET /api/v1/requests", s.handleRequests)
-	mux.HandleFunc("GET /api/v1/requests/{id}", s.handleRequest)
-	mux.HandleFunc("POST /api/v1/requests/{id}/answer", s.handleAnswer)
-	mux.HandleFunc("POST /api/v1/requests/{id}/diff", s.handleRequestDiff)
-	mux.HandleFunc("GET /api/v1/activity/{id}", s.handleActivity)
-	// The peer is named in the body rather than in the path: a fingerprint
-	// carries slashes, and a path segment that has to be escaped to hold one is
-	// a trap for whichever host forgets to.
-	mux.HandleFunc("POST /api/v1/peers/revoke", s.handleRevokePeer)
-	mux.HandleFunc("POST /api/v1/peers/rename", s.handleRenamePeer)
-	mux.HandleFunc("POST /api/v1/peers/keys", s.handleSetPeerKeys)
-	mux.HandleFunc("GET /api/v1/pairings/invitation", s.handleInvitation)
-	mux.HandleFunc("POST /api/v1/pairings/invite", s.handleInvite)
-	mux.HandleFunc("POST /api/v1/pairings/stop", s.handleStopInviting)
-	mux.HandleFunc("POST /api/v1/pairings/join", s.handleJoin)
-	mux.HandleFunc("GET /api/v1/pairings/nearby", s.handleNearby)
-	mux.HandleFunc("POST /api/v1/pairings/nearby/stop", s.handleStopNearby)
-	mux.HandleFunc("GET /api/v1/pairings/qr", s.handlePairingQR)
-	mux.HandleFunc("POST /api/v1/keys", s.handleGenerateKey)
-	// The key is named in the body for the same reason the peer is: a
-	// fingerprint carries slashes.
-	mux.HandleFunc("POST /api/v1/keys/remove", s.handleRemoveKey)
-	mux.HandleFunc("POST /api/v1/keys/agent", s.handleSetKeyAgentUse)
-	mux.HandleFunc("POST /api/v1/keys/enabled", s.handleSetKeyEnabled)
-	mux.HandleFunc("POST /api/v1/keys/send", s.handleSendKey)
-	mux.HandleFunc("POST /api/v1/keys/forget", s.handleForgetLocalKey)
-	mux.HandleFunc("POST /api/v1/keys/offers/{id}/answer", s.handleAnswerKeyOffer)
-	mux.HandleFunc("POST /api/v1/endorsements/retract", s.handleRetractEndorsement)
-	// {session} is last of the /pairings/ routes by convention rather than by
-	// necessity — ServeMux prefers the more specific pattern — but a reader
-	// checking that "invite" cannot be read as a session id should not have to
-	// know that.
-	mux.HandleFunc("POST /api/v1/pairings/{session}/withdraw", s.handleWithdraw)
-	mux.HandleFunc("POST /api/v1/grants/{id}/revoke", s.handleRevokeGrant)
-	mux.HandleFunc("POST /api/v1/grants/{id}/extend", s.handleExtendGrant)
-	mux.HandleFunc("GET /api/v1/avatar", s.handleAvatar)
+	for _, entry := range routeTable {
+		handle := entry.handle
+
+		mux.HandleFunc(entry.route.String(), func(
+			w http.ResponseWriter, r *http.Request,
+		) {
+			handle(s, w, r)
+		})
+	}
 
 	// Anything that is not the API is the bundle, including the paths the
 	// viewer's own routing uses.
@@ -1083,7 +1050,7 @@ func pendingView(item *PendingRequest) PendingView {
 func (s *Session) handleRequest(w http.ResponseWriter, r *http.Request) {
 	pending := s.lookup(r.PathValue("id"))
 	if pending == nil {
-		writeError(w, http.StatusNotFound, "this request is no longer waiting")
+		writeError(w, http.StatusNotFound, NotWaiting)
 
 		return
 	}
@@ -1103,14 +1070,12 @@ func (s *Session) handleRequestDiff(w http.ResponseWriter, r *http.Request) {
 
 	pending := s.lookup(r.PathValue("id"))
 	if pending == nil {
-		writeError(w, http.StatusNotFound, "this request is no longer waiting")
+		writeError(w, http.StatusNotFound, NotWaiting)
 
 		return
 	}
 
-	var body struct {
-		Path string `json:"path"`
-	}
+	var body DiffBody
 
 	if r.Body != nil {
 		// An empty body means the whole diff, which is what the button at the
@@ -1128,18 +1093,8 @@ func (s *Session) handleRequestDiff(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, diffView(diff))
 }
 
-// answerBody is what a surface sends back: the decision, and the promise that
-// goes with it when there is one.
-type answerBody struct {
-	Decision     string `json:"decision"`
-	GrantSeconds int64  `json:"grantSeconds"`
-	// GrantScope is how far the promise reaches: "session" (the default, and
-	// the narrower) or "machine" (decision V).
-	GrantScope string `json:"grantScope"`
-}
-
 func (s *Session) handleAnswer(w http.ResponseWriter, r *http.Request) {
-	var body answerBody
+	var body AnswerBody
 
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
 		writeError(w, http.StatusBadRequest, "the answer could not be read")
@@ -1151,7 +1106,7 @@ func (s *Session) handleAnswer(w http.ResponseWriter, r *http.Request) {
 
 	pending := s.lookup(id)
 	if pending == nil {
-		writeError(w, http.StatusNotFound, "this request is no longer waiting")
+		writeError(w, http.StatusNotFound, NotWaiting)
 
 		return
 	}
@@ -1189,7 +1144,7 @@ func (s *Session) handleAnswer(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := s.Answer(id, answer); err != nil {
-		writeError(w, http.StatusNotFound, "this request is no longer waiting")
+		writeError(w, http.StatusNotFound, NotWaiting)
 
 		return
 	}
@@ -1212,7 +1167,7 @@ const minGrantTTL = time.Minute
 // promise of its own length. What changed is that the bound is a maximum
 // instead of a list.
 func grantAsked(
-	req *approval.Request, body answerBody,
+	req *approval.Request, body AnswerBody,
 ) (time.Duration, approval.GrantReach, error) {
 	var reach approval.GrantReach
 
@@ -1419,9 +1374,7 @@ func (s *Session) handleSetSignTimeout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var body struct {
-		Seconds *int64 `json:"seconds"`
-	}
+	var body SignTimeoutBody
 
 	if err := json.NewDecoder(
 		http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
@@ -1485,11 +1438,7 @@ func (s *Session) handleSetListen(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var body struct {
-		Spec        string `json:"spec"`
-		AllowPublic bool   `json:"allowPublic"`
-		Clear       bool   `json:"clear"`
-	}
+	var body ListenBody
 
 	if err := json.NewDecoder(
 		http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
@@ -1538,9 +1487,7 @@ func (s *Session) handleSetTunnel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var body struct {
-		Enabled *bool `json:"enabled"`
-	}
+	var body TunnelBody
 
 	if err := json.NewDecoder(
 		http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
@@ -1576,9 +1523,7 @@ func (s *Session) handleSetUnlockAtLogin(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	var body struct {
-		Enrol *bool `json:"enrol"`
-	}
+	var body UnlockAtLoginBody
 
 	if err := json.NewDecoder(
 		http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
@@ -1624,9 +1569,7 @@ func (s *Session) handleRevokePeer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var body struct {
-		Peer string `json:"peer"`
-	}
+	var body PeerBody
 
 	if err := json.NewDecoder(
 		http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
@@ -1658,10 +1601,7 @@ func (s *Session) handleRenamePeer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var body struct {
-		Peer string `json:"peer"`
-		Name string `json:"name"`
-	}
+	var body RenamePeerBody
 
 	if err := json.NewDecoder(
 		http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
@@ -1710,11 +1650,7 @@ func (s *Session) handleSetPeerKeys(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var body struct {
-		Peer    string   `json:"peer"`
-		AllKeys *bool    `json:"allKeys"`
-		Keys    []string `json:"keys"`
-	}
+	var body PeerKeysBody
 
 	if err := json.NewDecoder(
 		http.MaxBytesReader(w, r.Body, 64*1024)).Decode(&body); err != nil {
@@ -1779,9 +1715,7 @@ func (s *Session) handleInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var body struct {
-		Intent string `json:"intent"`
-	}
+	var body InviteBody
 
 	if err := json.NewDecoder(
 		http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
@@ -1827,13 +1761,7 @@ func (s *Session) handleJoin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var body struct {
-		Code    string `json:"code"`
-		Address string `json:"address"`
-		// Nearby is an entry from the list, instead of an address
-		// (decision AW).
-		Nearby string `json:"nearby"`
-	}
+	var body JoinBody
 
 	if err := json.NewDecoder(
 		http.MaxBytesReader(w, r.Body, 16384)).Decode(&body); err != nil {
@@ -1944,10 +1872,7 @@ func (s *Session) handleGenerateKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var body struct {
-		Label   string `json:"label"`
-		Comment string `json:"comment"`
-	}
+	var body GenerateKeyBody
 
 	if err := json.NewDecoder(
 		http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
@@ -1981,9 +1906,7 @@ func (s *Session) handleRemoveKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var body struct {
-		Key string `json:"key"`
-	}
+	var body KeyBody
 
 	if err := json.NewDecoder(
 		http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
@@ -2020,9 +1943,7 @@ func (s *Session) handleForgetLocalKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var body struct {
-		Key string `json:"key"`
-	}
+	var body KeyBody
 
 	if err := json.NewDecoder(
 		http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
@@ -2062,10 +1983,7 @@ func (s *Session) handleSetKeyAgentUse(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var body struct {
-		Key      string `json:"key"`
-		AgentUse *bool  `json:"agentUse"`
-	}
+	var body KeyAgentUseBody
 
 	if err := json.NewDecoder(
 		http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
@@ -2111,10 +2029,7 @@ func (s *Session) handleSetKeyEnabled(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var body struct {
-		Key     string `json:"key"`
-		Enabled *bool  `json:"enabled"`
-	}
+	var body KeyEnabledBody
 
 	if err := json.NewDecoder(
 		http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
@@ -2173,11 +2088,7 @@ func (s *Session) handleSendKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var body struct {
-		Key        string `json:"key"`
-		Peer       string `json:"peer"`
-		Passphrase []byte `json:"passphrase"`
-	}
+	var body SendKeyBody
 
 	if err := json.NewDecoder(
 		http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
@@ -2237,10 +2148,7 @@ func (s *Session) handleAnswerKeyOffer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var body struct {
-		Accept bool   `json:"accept"`
-		Label  string `json:"label"`
-	}
+	var body KeyOfferAnswerBody
 
 	if err := json.NewDecoder(
 		http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
@@ -2279,11 +2187,7 @@ func (s *Session) handleRetractEndorsement(
 		return
 	}
 
-	var body struct {
-		ID     string `json:"id"`
-		Key    string `json:"key"`
-		Reason string `json:"reason"`
-	}
+	var body RetractEndorsementBody
 
 	if err := json.NewDecoder(
 		http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
@@ -2300,9 +2204,9 @@ func (s *Session) handleRetractEndorsement(
 		return
 	}
 
-	writeJSON(w, http.StatusOK, map[string]any{
-		"told":      told,
-		"unreached": unreached,
+	writeJSON(w, http.StatusOK, RetractedView{
+		Told:      told,
+		Unreached: unreached,
 	})
 }
 
@@ -2376,9 +2280,7 @@ func (s *Session) handleExtendGrant(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var body struct {
-		Seconds int64 `json:"seconds"`
-	}
+	var body ExtendGrantBody
 
 	if err := json.NewDecoder(
 		http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {

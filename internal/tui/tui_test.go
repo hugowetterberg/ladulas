@@ -10,6 +10,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/hugowetterberg/ladulas/internal/frontend"
 	"github.com/hugowetterberg/ladulas/pkg/bridge"
 )
 
@@ -27,7 +28,7 @@ type stub struct {
 	mu sync.Mutex
 
 	view    bridge.RequestView
-	answers []answerBody
+	answers []bridge.AnswerBody
 	refuse  string
 	full    bridge.DiffView
 	lock    string
@@ -58,7 +59,7 @@ func (s *stub) handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/requests/{id}/answer", func(
 		w http.ResponseWriter, r *http.Request,
 	) {
-		var body answerBody
+		var body bridge.AnswerBody
 
 		_ = json.NewDecoder(r.Body).Decode(&body)
 
@@ -142,11 +143,11 @@ func (s *stub) handler() http.Handler {
 	return mux
 }
 
-func (s *stub) sent() []answerBody {
+func (s *stub) sent() []bridge.AnswerBody {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	return append([]answerBody(nil), s.answers...)
+	return append([]bridge.AnswerBody(nil), s.answers...)
 }
 
 // gitView is an ordinary commit signature: the thing this program exists for.
@@ -216,7 +217,7 @@ func fixture(t *testing.T) (*model, *stub) {
 	t.Helper()
 
 	host := &stub{view: gitView()}
-	m := newModel(&api{handler: host.handler()}, "/run/user/1000/ladulas/control.sock")
+	m := newModel(frontend.NewAPI(host.handler()), "/run/user/1000/ladulas/control.sock")
 
 	m.width = 100
 	m.height = 40
@@ -350,7 +351,7 @@ func twoFiles(t *testing.T) (*model, *stub) {
 	t.Helper()
 
 	host := &stub{view: twoFileView()}
-	m := newModel(&api{handler: host.handler()}, "sock")
+	m := newModel(frontend.NewAPI(host.handler()), "sock")
 
 	m.width = 110
 	m.height = 40
@@ -542,7 +543,7 @@ func TestTheChangeCanStillBeAnsweredByLetter(t *testing.T) {
 // strip.
 func TestChoosingBetweenWaitingRequests(t *testing.T) {
 	host := &stub{view: gitView()}
-	m := newModel(&api{handler: host.handler()}, "sock")
+	m := newModel(frontend.NewAPI(host.handler()), "sock")
 
 	m.width = 100
 	m.height = 40
@@ -749,7 +750,7 @@ func TestQuittingWithSomethingWaitingAsksFirst(t *testing.T) {
 // indistinguishable from one that has stopped working.
 func TestNothingWaitingSaysWhatWillHappen(t *testing.T) {
 	host := &stub{view: gitView()}
-	m := newModel(&api{handler: host.handler()}, "/run/user/1000/ladulas/control.sock")
+	m := newModel(frontend.NewAPI(host.handler()), "/run/user/1000/ladulas/control.sock")
 
 	m.width = 100
 	m.height = 40
@@ -809,7 +810,7 @@ func TestTheRestOfADiffCanBeFetched(t *testing.T) {
 // on the machine is refused is the wrong answer twice over (§10).
 func TestASealedInstanceSaysSoRatherThanSayingNothingIsWaiting(t *testing.T) {
 	host := &stub{view: gitView(), lock: bridge.StateSealed}
-	m := newModel(&api{handler: host.handler()}, "/run/user/1000/ladulas/control.sock")
+	m := newModel(frontend.NewAPI(host.handler()), "/run/user/1000/ladulas/control.sock")
 
 	m.width = 100
 	m.height = 40
@@ -841,7 +842,7 @@ func TestASealedInstanceSaysSoRatherThanSayingNothingIsWaiting(t *testing.T) {
 // the screen that says the store is sealed has to be the screen that opens it.
 func TestTheStoreCanBeUnlockedFromHere(t *testing.T) {
 	host := &stub{view: gitView(), lock: bridge.StateSealed}
-	m := newModel(&api{handler: host.handler()}, "/run/user/1000/ladulas/control.sock")
+	m := newModel(frontend.NewAPI(host.handler()), "/run/user/1000/ladulas/control.sock")
 
 	m.width = 100
 	m.height = 40
@@ -903,7 +904,7 @@ func TestAWrongPassphraseSaysSoAndKeepsTheField(t *testing.T) {
 		lock:  bridge.StateSealed,
 		wrong: "that is not the passphrase for this store",
 	}
-	m := newModel(&api{handler: host.handler()}, "/run/user/1000/ladulas/control.sock")
+	m := newModel(frontend.NewAPI(host.handler()), "/run/user/1000/ladulas/control.sock")
 
 	m.width = 100
 	m.height = 40
@@ -933,7 +934,7 @@ func TestAWrongPassphraseSaysSoAndKeepsTheField(t *testing.T) {
 // the one number somebody uses to decide whether to hurry.
 func TestTheWaitingClockIsTheRequestsOwn(t *testing.T) {
 	host := &stub{view: gitView()}
-	m := newModel(&api{handler: host.handler()}, "/run/user/1000/ladulas/control.sock")
+	m := newModel(frontend.NewAPI(host.handler()), "/run/user/1000/ladulas/control.sock")
 
 	m.width = 100
 	m.height = 40

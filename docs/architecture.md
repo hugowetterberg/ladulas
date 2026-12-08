@@ -4322,6 +4322,20 @@ scope is. A second surface answering signing requests is a second chance to
 disagree about what a commit says, and the only way not to take it is to
 have nothing there that could disagree.
 
+**A Go shell calls the bridge through `frontend.API`.** It is the one typed
+client every Go shell uses: one method per route in `bridge.Routes`, each a
+`bridge.Call` into the session's own handler — in-process, no socket, JSON
+at the rate a person reads a screen — taking and returning the bridge's
+exported body and view types. An answer to a request somebody else has
+already settled comes back as an error matching `bridge.ErrNoSuchRequest`,
+so a shell can tell a lost race from a failure without matching a sentence.
+The terminal carried a private copy of this client until the second Go shell
+was planned; one copy is what keeps the two from drifting apart in what
+they send. `Handler()` registers from the same table `Routes()` reports, and
+`internal/frontend`'s test holds the client to that list exactly, so a route
+added to the bridge without a method fails the build's tests rather than
+sending a shell back to a map.
+
 **It is not the console approver, and the distinction is the one pkg/approval
 already wrote down.** `ConsoleHandler` lives inside the daemon, prompts on the
 daemon's own stdin, and is what `ladulasd run` gives a box started

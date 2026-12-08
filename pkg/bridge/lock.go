@@ -121,9 +121,7 @@ func (s *Session) handleUnlock(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var body struct {
-		Passphrase []byte `json:"passphrase"`
-	}
+	var body UnlockBody
 
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
 		writeError(w, http.StatusBadRequest, "the passphrase could not be read")
@@ -152,9 +150,7 @@ func (s *Session) handleLock(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var body struct {
-		Seal bool `json:"seal"`
-	}
+	var body LockBody
 
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
 		writeError(w, http.StatusBadRequest, "the request could not be read")

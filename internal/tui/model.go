@@ -8,6 +8,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/hugowetterberg/ladulas/internal/frontend"
 	"github.com/hugowetterberg/ladulas/pkg/bridge"
 )
 
@@ -115,7 +116,7 @@ type grantForm struct {
 }
 
 type model struct {
-	api    *api
+	api    *frontend.API
 	socket string
 	st     *styles
 
@@ -148,7 +149,7 @@ type model struct {
 	ticks int
 }
 
-func newModel(api *api, socket string) *model {
+func newModel(api *frontend.API, socket string) *model {
 	return &model{
 		api:      api,
 		socket:   socket,
@@ -182,11 +183,11 @@ func (m *model) stateCmd() tea.Cmd {
 	return func() tea.Msg {
 		var msg stateMsg
 
-		if view, err := m.api.settings(); err == nil {
+		if view, err := m.api.Settings(); err == nil {
 			msg.settings = &view
 		}
 
-		if view, err := m.api.lock(); err == nil {
+		if view, err := m.api.LockState(); err == nil {
 			msg.lock = &view
 		}
 
@@ -615,7 +616,7 @@ func (m *model) submitPassphrase() tea.Cmd {
 	m.status = ""
 
 	return func() tea.Msg {
-		view, err := m.api.unlock(passphrase)
+		view, err := m.api.Unlock(passphrase)
 
 		wipe(passphrase)
 
@@ -762,9 +763,9 @@ func (m *model) itemKey(item *card, key string) (tea.Model, tea.Cmd) {
 	// means this only here — on the screen whose whole content is the four facts
 	// a decision rests on. In the change itself it closes the change.
 	case "enter", "a":
-		return m, m.answer(item, answerBody{Decision: "approve"})
+		return m, m.answer(item, bridge.AnswerBody{Decision: "approve"})
 	case "d":
-		return m, m.answer(item, answerBody{Decision: "deny"})
+		return m, m.answer(item, bridge.AnswerBody{Decision: "deny"})
 	case "w":
 		m.openGrant(item)
 	}
@@ -826,9 +827,9 @@ func (m *model) diffKey(key string) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 
-		return m, m.answer(item, answerBody{Decision: "approve"})
+		return m, m.answer(item, bridge.AnswerBody{Decision: "approve"})
 	case "d":
-		return m, m.answer(item, answerBody{Decision: "deny"})
+		return m, m.answer(item, bridge.AnswerBody{Decision: "deny"})
 	case "w":
 		m.openGrant(item)
 	case "?":
@@ -1066,7 +1067,7 @@ func (m *model) grantKey(key string) (tea.Model, tea.Cmd) {
 			scope = "machine"
 		}
 
-		return m, m.answer(item, answerBody{
+		return m, m.answer(item, bridge.AnswerBody{
 			Decision:     "approve",
 			GrantSeconds: form.seconds,
 			GrantScope:   scope,
@@ -1126,7 +1127,7 @@ const minGrantSeconds = 60
 
 // answer sends a decision. The card stays where it is until the daemon takes it
 // away, which is what makes an answer that lost a race visible.
-func (m *model) answer(item *card, body answerBody) tea.Cmd {
+func (m *model) answer(item *card, body bridge.AnswerBody) tea.Cmd {
 	if item.answering {
 		return nil
 	}
@@ -1138,7 +1139,7 @@ func (m *model) answer(item *card, body answerBody) tea.Cmd {
 	id := item.id
 
 	return func() tea.Msg {
-		err := m.api.answer(id, body)
+		err := m.api.Answer(id, body)
 
 		return answeredMsg{
 			id:       id,
@@ -1170,7 +1171,7 @@ func (m *model) fetchDiff(item *card) tea.Cmd {
 	id := item.id
 
 	return func() tea.Msg {
-		view, err := m.api.diff(id)
+		view, err := m.api.Diff(id, bridge.DiffBody{})
 
 		return diffMsg{id: id, diff: view, err: err}
 	}
