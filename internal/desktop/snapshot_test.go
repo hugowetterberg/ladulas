@@ -93,6 +93,40 @@ func TestStampNeverRepaintsTheScreensThatOwnTheirData(t *testing.T) {
 	}
 }
 
+// TestStampCoversTheSheetsCards: the settings cards and the parked keys
+// repaint their screens when they move.
+func TestStampCoversTheSheetsCards(t *testing.T) {
+	keys := desktop.Route{Name: desktop.RouteKeys}
+	settings := desktop.Route{Name: desktop.RouteSettings}
+	before := desktop.Snapshot{Instance: instance()}
+
+	parked := instance()
+	parked.LocalKeys = []bridge.LocalKeyView{{Fingerprint: "SHA256:parked"}}
+
+	if !desktop.Repaint(keys, before.Stamp(keys), desktop.Snapshot{Instance: parked}) {
+		t.Error("Keys did not repaint for a parked key")
+	}
+
+	for name, change := range map[string]func(*bridge.InstanceView){
+		"listen": func(in *bridge.InstanceView) {
+			in.Listen = &bridge.ListenView{Spec: "auto"}
+		},
+		"tunnel": func(in *bridge.InstanceView) {
+			in.Tunnel = &bridge.TunnelView{Enabled: true}
+		},
+		"unlock at login": func(in *bridge.InstanceView) {
+			in.UnlockAtLogin = &bridge.UnlockAtLoginView{Enrolled: true}
+		},
+	} {
+		moved := instance()
+		change(&moved)
+
+		if !desktop.Repaint(settings, before.Stamp(settings), desktop.Snapshot{Instance: moved}) {
+			t.Errorf("Settings did not repaint for %s", name)
+		}
+	}
+}
+
 func TestSnapshotEqualComparesErrors(t *testing.T) {
 	a := desktop.Snapshot{Err: errors.New("broken")}
 	b := desktop.Snapshot{Err: errors.New("broken")}

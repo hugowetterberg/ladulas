@@ -13,10 +13,12 @@ import (
 )
 
 // settingsPage is who this is, what its store is doing and the buttons that
-// change that, where things are, and Reload. The sheets that change the
-// policy — the sign timeout, where the peer channel listens, the tunnel,
-// unlocking at login — are phase 8's. The poll redraws it, so it holds no
-// text field (decision AF). Call it on the UI goroutine.
+// change that, whether it unlocks at login, where the peer channel listens
+// and whether it may tunnel, where things are, how long a signing request
+// waits, and Reload — the settings a window may change (decision AS). Each is
+// drawn only on a host that offers it. The poll redraws it, so it holds no
+// text field (decision AF): the listen setting and the signing budget are
+// changed in sheets. Call it on the UI goroutine.
 func (u *UI) settingsPage(in bridge.InstanceView) fyne.CanvasObject {
 	lock := lockOf(in)
 
@@ -28,8 +30,26 @@ func (u *UI) settingsPage(in bridge.InstanceView) fyne.CanvasObject {
 		u.storeSection(lock),
 	}
 
+	if in.UnlockAtLogin != nil {
+		sections = append(sections, u.unlockAtLoginCard(*in.UnlockAtLogin))
+	}
+
+	if in.Listen != nil {
+		sections = append(sections, heading(desktop.PeerChannelHeading),
+			u.listenCard(*in.Listen))
+
+		if in.Tunnel != nil {
+			sections = append(sections, u.tunnelCard(*in.Tunnel))
+		}
+	}
+
 	if len(in.Locations) > 0 {
 		sections = append(sections, locationsSection(in.Locations))
+	}
+
+	if in.Settings != nil {
+		sections = append(sections, heading(desktop.ApprovalsHeading),
+			u.signTimeoutCard(*in.Settings))
 	}
 
 	sections = append(sections, u.daemonSection())
@@ -169,4 +189,233 @@ func selectable(l *widget.Label) *widget.Label {
 	l.Selectable = true
 
 	return l
+}
+
+// unlockAtLoginCard is whether the store opens from the platform keychain at
+// login (decision I). The note says what enrolling costs before the button
+// is pressed: anybody logged in as this user then has an unsealed store. The
+// reading the call starts is what draws the new state.
+func (u *UI) unlockAtLoginCard(view bridge.UnlockAtLoginView) fyne.CanvasObject {
+	var c *toggleCard
+
+	c = newToggleCard(desktop.UnlockAtLoginOf(view), func() {
+		c.busy()
+
+		body := desktop.UnlockAtLoginBody(view)
+
+		u.Go(func() {
+			_, err := u.host.API().SetUnlockAtLogin(body)
+			if err != nil {
+				u.do(func() {
+					c.fail(err)
+				})
+			}
+
+			u.pollNow()
+		})
+	})
+
+	return c.obj
+}
+
+// tunnelCard is the tunnel upgrade's switch (decision AX), with the daemon's
+// two sentences beside it rather than behind anything: turning it on is a
+// public exposure, and the DERP operator learns who pairs with whom and when.
+func (u *UI) tunnelCard(view bridge.TunnelView) fyne.CanvasObject {
+	var c *toggleCard
+
+	c = newToggleCard(desktop.TunnelOf(view), func() {
+		c.busy()
+
+		body := desktop.TunnelBody(view)
+
+		u.Go(func() {
+			_, err := u.host.API().SetTunnel(body)
+			if err != nil {
+				u.do(func() {
+					c.fail(err)
+				})
+			}
+
+			u.pollNow()
+		})
+	})
+
+	if !desktop.TunnelSwitchable(view) {
+		c.button.Disable()
+	}
+
+	return c.obj
+}
+
+// listenCard is where the peer channel listens (§8): what is bound, what a
+// peer is told to dial, and every address the automatic policy passed over
+// with why — the half that answers "why can't my other machine reach this
+// one".
+func (u *UI) listenCard(view bridge.ListenView) fyne.CanvasObject {
+	title := kit.Bold(desktop.ListenTitle(view))
+	title.Wrapping = fyne.TextWrapWord
+
+	parts := []fyne.CanvasObject{title, note(view.SourceNote), factGrid(desktop.ListenFacts(view))}
+
+	if len(view.Skipped) > 0 {
+		parts = append(parts, note(desktop.PassedOverHeading))
+
+		for _, skipped := range view.Skipped {
+			parts = append(parts, container.New(kit.TightVBox{},
+				kit.Mono(skipped.Address), note(desktop.PassedOver(skipped))))
+		}
+	}
+
+	change := widget.NewButton(desktop.ListenChange, func() {
+		u.openListenSheet(view)
+	})
+
+	return panel(append(parts, buttons(change))...)
+}
+
+// openListenSheet is the form: the automatic policy, off, or addresses typed
+// in, and forgetting a stored setting. The change takes effect at once, and
+// the daemon's own sentence is the result and stays on screen, since a bind
+// that fell back to the previous addresses is a success as far as the state
+// can tell.
+func (u *UI) openListenSheet(view bridge.ListenView) {
+	u.openSheet(desktop.ListenSheetTitle, func(*sheet) []fyne.CanvasObject {
+		addresses, addressesField := textField(desktop.ListenAddresses,
+			desktop.ListenPlaceholder, desktop.ListenTyped(view))
+		public := widget.NewCheck(desktop.ListenPublic, nil)
+		public.SetChecked(view.AllowPublic)
+
+		said := newSaid()
+
+		auto := widget.NewButton(desktop.ListenAuto, nil)
+		off := widget.NewButton(desktop.ListenOff, nil)
+		set := widget.NewButton(desktop.ListenSet, nil)
+		set.Importance = widget.HighImportance
+		clear := widget.NewButton(desktop.ListenClear, nil)
+
+		all := []*widget.Button{auto, off, set, clear}
+
+		apply := func(body bridge.ListenBody) {
+			for _, b := range all {
+				b.Disable()
+			}
+
+			setSaid(said, "")
+
+			u.Go(func() {
+				change, err := u.host.API().SetListen(body)
+
+				u.do(func() {
+					for _, b := range all {
+						b.Enable()
+					}
+
+					if err != nil {
+						setSaid(said, sentence(err.Error()))
+
+						return
+					}
+
+					setSaid(said, desktop.ListenSaid(change))
+				})
+
+				u.pollNow()
+			})
+		}
+
+		auto.OnTapped = func() {
+			apply(desktop.ListenAutoBody)
+		}
+		off.OnTapped = func() {
+			apply(desktop.ListenOffBody)
+		}
+		clear.OnTapped = func() {
+			apply(desktop.ListenClearBody)
+		}
+		set.OnTapped = func() {
+			body, ok := desktop.ListenSpecBody(addresses.Text, public.Checked)
+			if !ok {
+				setSaid(said, desktop.ListenNeedsSpec)
+				u.focus(addresses)
+
+				return
+			}
+
+			apply(body)
+		}
+
+		u.focusLater(addresses)
+
+		return []fyne.CanvasObject{
+			note(desktop.ListenSheetNote),
+			buttons(auto, off),
+			addressesField,
+			public,
+			buttons(set),
+			heading(desktop.ListenStored),
+			note(desktop.ListenStoredNote(view)),
+			buttons(clear),
+			said,
+		}
+	})
+}
+
+// signTimeoutCard is how long somebody has to answer a signing request
+// (decision AJ), as a fact with a button: the clock is in a sheet, where the
+// poll cannot reach it.
+func (u *UI) signTimeoutCard(settings bridge.SettingsView) fyne.CanvasObject {
+	title := kit.Bold(desktop.SignTimeoutTitle(settings))
+
+	change := widget.NewButton(desktop.SignTimeoutChange, func() {
+		u.openSignTimeoutSheet(settings)
+	})
+
+	parts := []fyne.CanvasObject{title, note(desktop.SignTimeoutNote), buttons(change)}
+
+	if kept := desktop.KeptIn(settings); kept != "" {
+		parts = append(parts, note(kept))
+	}
+
+	return panel(parts...)
+}
+
+// openSignTimeoutSheet asks for the length on a clock, the way a promise is
+// asked for — the two are the same question about the same kind of thing.
+func (u *UI) openSignTimeoutSheet(settings bridge.SettingsView) {
+	clock := desktop.NewSignTimeoutClock(settings)
+
+	u.openSheet(desktop.SignTimeoutSheet, func(s *sheet) []fyne.CanvasObject {
+		said := newSaid()
+
+		var picker *clockPicker
+
+		picker = newClockPicker(desktop.SignTimeoutClock, clock, func() {
+			picker.busy(true)
+			setSaid(said, "")
+
+			body := desktop.SignTimeoutBody(clock)
+
+			u.Go(func() {
+				_, err := u.host.API().SetSignTimeout(body)
+
+				u.do(func() {
+					if err != nil {
+						picker.busy(false)
+						setSaid(said, sentence(err.Error()))
+
+						return
+					}
+
+					s.close()
+				})
+
+				u.pollNow()
+			})
+		})
+
+		return []fyne.CanvasObject{
+			picker.obj, note(desktop.SignTimeoutSheetNote), buttons(picker.confirm), said,
+		}
+	})
 }

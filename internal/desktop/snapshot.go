@@ -80,14 +80,23 @@ func (s Snapshot) Stamp(route Route) Stamp {
 			in.Pending,
 		}
 	case RouteKeys:
+		// The viewer's list left the parked keys out, so a key a program
+		// parked did not appear until something else moved; the Fyne Keys
+		// screen draws them, so they are here.
 		stamp.drawn = []any{
-			in.Borrowed, in.Endorsements, in.Keys, in.Offers, in.Retractions,
+			in.Borrowed, in.Endorsements, in.Keys, in.LocalKeys, in.Offers,
+			in.Retractions,
 		}
 	case RouteActivity:
 		stamp.drawn = []any{in.Recent}
 	case RouteSettings:
+		// Listen, Tunnel and UnlockAtLogin are the cards behind phase 8's
+		// sheets. The viewer's stamp lacked them and got away with it
+		// because its sheets forced a repaint on closing; here the poll is
+		// what carries a switch's new state back to its card.
 		stamp.drawn = []any{
-			in.Fingerprint, in.Locations, in.Lock, in.Name, in.Settings,
+			in.Fingerprint, in.Listen, in.Locations, in.Lock, in.Name,
+			in.Settings, in.Tunnel, in.UnlockAtLogin,
 		}
 	default:
 		stamp.drawn = in
@@ -98,10 +107,12 @@ func (s Snapshot) Stamp(route Route) Stamp {
 
 // Live says the poll may repaint the screen at route under the reader.
 //
-// The rest own data they went and fetched — a machine's page, a request
-// card, one decision out of the log, a pairing somebody is halfway through
-// setting up — and redrawing those would throw away what somebody is looking
-// at to show them the same thing again. No screen in this set may hold a
+// The rest own data they went and fetched — a request card, one decision out
+// of the log, a pairing somebody is halfway through setting up — and
+// redrawing those would throw away what somebody is looking at to show them
+// the same thing again. A machine's page is among them as it was in the
+// viewer; it is drawn from the instance, and its own sheet repaints it after
+// changing the pairing. No screen in this set may hold a
 // text field (decision AF).
 func Live(route Route) bool {
 	switch route.Name {

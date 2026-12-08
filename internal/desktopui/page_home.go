@@ -14,17 +14,24 @@ import (
 )
 
 // homePage is what is waiting, what is under way, who this is paired with,
-// and what has been promised. It is read-only but for Revoke and the rows
-// that open a waiting request: calling off a pairing and extending a grant
-// are phase 7's. The poll redraws it, so it holds no text field (decision AF).
-// Call it on the UI goroutine.
+// and what has been promised. The poll redraws it, so it holds no text field
+// (decision AF): extending a grant is a sheet, and the rest of what it does
+// is buttons. Call it on the UI goroutine.
 func (u *UI) homePage(in bridge.InstanceView) fyne.CanvasObject {
 	sections := []fyne.CanvasObject{kit.Heading("Home")}
 
 	sections = append(sections, u.waitingSection(in.Pending))
 
+	// A key a paired machine has handed this one is waiting for somebody
+	// here too, and it is the half of a handover this end alone can finish
+	// (decision S). It is not in the section above because that one is
+	// approval requests, each with a card and a popup of its own.
+	if len(in.Offers) > 0 {
+		sections = append(sections, u.offersSection(desktop.HomeOffersHeading, "", in.Offers))
+	}
+
 	if len(in.Pairings) > 0 {
-		sections = append(sections, pairingsSection(in.Pairings))
+		sections = append(sections, u.pairingsSection(in.Pairings))
 	}
 
 	sections = append(sections,
@@ -71,10 +78,11 @@ func (u *UI) waitingSection(pending []bridge.PendingView) fyne.CanvasObject {
 	return kit.Section(titled("Waiting for you", len(pending)), "", rows...)
 }
 
-// pairingsSection lists the pairings this side has answered and the other
-// side has not, which have no card and never will: without a row here
-// there would be no way to see one (§7). Calling one off is phase 7's.
-func pairingsSection(pairings []bridge.PairingSummaryView) fyne.CanvasObject {
+// pairingsSection lists the pairings under way, the ones this side has
+// answered and the other side has not among them, which have no card and
+// never will: without a row here there would be no way to see one, let alone
+// call it off (§7).
+func (u *UI) pairingsSection(pairings []bridge.PairingSummaryView) fyne.CanvasObject {
 	rows := make([]fyne.CanvasObject, 0, len(pairings))
 
 	for _, item := range pairings {
@@ -91,12 +99,48 @@ func pairingsSection(pairings []bridge.PairingSummaryView) fyne.CanvasObject {
 		fingerprint := kit.Mono(item.Fingerprint)
 		fingerprint.Importance = widget.LowImportance
 
+		var right []fyne.CanvasObject
+
+		if id := desktop.PairingRequestID(item); id != "" {
+			route := desktop.Route{Name: desktop.RouteRequest, ID: id}
+
+			right = append(right, widget.NewButton(desktop.Answer, func() {
+				u.navigate(route)
+			}))
+		}
+
+		right = append(right, u.callOffButton(item.Session))
+
 		rows = append(rows, container.New(kit.TightVBox{},
-			kit.Row([]fyne.CanvasObject{kit.Bold(name), kit.Muted(state)}),
+			kit.Row([]fyne.CanvasObject{kit.Bold(name), kit.Muted(state)}, right...),
 			fingerprint))
 	}
 
 	return kit.Section(titled("Pairings under way", len(pairings)), "", rows...)
+}
+
+// callOffButton withdraws a pairing under way. One press, as in the viewer:
+// nothing has been written down on either side yet, and the other machine
+// can be asked again.
+func (u *UI) callOffButton(session string) *widget.Button {
+	var b *widget.Button
+
+	b = widget.NewButton(desktop.CallOff, func() {
+		b.Disable()
+
+		u.Go(func() {
+			err := u.host.API().Withdraw(session)
+			if err != nil {
+				u.do(b.Enable)
+				u.toast(sentence(err.Error()))
+			}
+
+			u.pollNow()
+		})
+	})
+	b.Importance = widget.DangerImportance
+
+	return b
 }
 
 // peersSection lists the paired machines, each opening its page, and the way
@@ -175,23 +219,98 @@ func (u *UI) grantRow(grant bridge.GrantSummaryView) fyne.CanvasObject {
 	if grant.RevokePending {
 		right = append(right, kit.NewPill("pending revoke"))
 	} else {
-		right = append(right, u.revokeButton(grant))
+		right = append(right, widget.NewButton(desktop.ExtendButton, func() {
+			u.openExtendSheet(grant)
+		}), u.revokeButton(grant))
 	}
 
-	row := kit.Row([]fyne.CanvasObject{kit.Bold(grant.Description), kit.Muted(expires)}, right...)
-
-	if !grant.RevokePending {
-		return row
+	parts := []fyne.CanvasObject{
+		kit.Row([]fyne.CanvasObject{kit.Bold(grant.Description), kit.Muted(expires)}, right...),
 	}
 
-	holder := grant.Delegate
-	if holder == "" {
-		holder = "The machine holding it"
+	if grant.RevokePending {
+		holder := grant.Delegate
+		if holder == "" {
+			holder = "The machine holding it"
+		}
+
+		parts = append(parts, kit.Wrapped(holder+
+			" has not been reached, so it is still signing. It stops the moment "+
+			"this instance gets through."))
 	}
 
-	return container.New(kit.TightVBox{}, row, kit.Wrapped(holder+
-		" has not been reached, so it is still signing. It stops the moment "+
-		"this instance gets through."))
+	covered := desktop.CoveredOf(grant)
+
+	switch {
+	case covered.Title != "":
+		parts = append(parts, newFold(covered.Title, nil, func() fyne.CanvasObject {
+			lines := make([]fyne.CanvasObject, 0, len(covered.Lines)+1)
+
+			for _, line := range covered.Lines {
+				lines = append(lines, kit.Muted(line))
+			}
+
+			if covered.Note != "" {
+				lines = append(lines, note(covered.Note))
+			}
+
+			return container.New(kit.TightVBox{}, lines...)
+		}).obj)
+	case covered.Note != "":
+		parts = append(parts, note(covered.Note))
+	}
+
+	if len(parts) == 1 {
+		return parts[0]
+	}
+
+	return container.New(kit.TightVBox{}, parts...)
+}
+
+// openExtendSheet puts more time on a promise, counted from now (decision
+// V). A delegated promise has to reach its holder for the new time to count,
+// and one that could not be delivered did not happen: the error is said and
+// the sheet stays open on it, since closing would say the extension took.
+func (u *UI) openExtendSheet(grant bridge.GrantSummaryView) {
+	clock := desktop.NewExtendClock(u.snap.Instance.Settings)
+
+	u.openSheet(desktop.ExtendTitle, func(s *sheet) []fyne.CanvasObject {
+		said := newSaid()
+
+		var picker *clockPicker
+
+		picker = newClockPicker(desktop.ExtendClockLabel, clock, func() {
+			picker.busy(true)
+			setSaid(said, "")
+
+			body := bridge.ExtendGrantBody{Seconds: clock.Seconds()}
+
+			u.Go(func() {
+				err := u.host.API().ExtendGrant(grant.ID, body)
+
+				u.do(func() {
+					if err != nil {
+						picker.busy(false)
+						setSaid(said, sentence(err.Error()))
+
+						return
+					}
+
+					s.close()
+				})
+
+				u.pollNow()
+			})
+		})
+
+		parts := []fyne.CanvasObject{note(desktop.ExtendNote(grant)), picker.obj}
+
+		if delegated := desktop.ExtendDelegatedNote(grant); delegated != "" {
+			parts = append(parts, note(delegated))
+		}
+
+		return append(parts, buttons(picker.confirm), said)
+	})
 }
 
 // revokeButton takes a grant back, after asking: a promise ended is one
@@ -222,10 +341,23 @@ func delegationsSection(items []bridge.DelegationSummaryView) fyne.CanvasObject 
 	rows := make([]fyne.CanvasObject, 0, len(items))
 
 	for _, item := range items {
-		rows = append(rows, kit.Row([]fyne.CanvasObject{
+		var right []fyne.CanvasObject
+		if item.UseCount > 0 {
+			right = append(right, kit.NewPill(strconv.Itoa(item.UseCount)))
+		}
+
+		row := kit.Row([]fyne.CanvasObject{
 			kit.Bold(item.Description),
 			kit.Muted(item.Expires + " · from " + item.Approver),
-		}))
+		}, right...)
+
+		// A machine that has been out of touch owes an account rather than
+		// having done anything wrong, and the row says which it is.
+		if unreported := desktop.Unreported(item); unreported != "" {
+			row = container.New(kit.TightVBox{}, row, note(unreported))
+		}
+
+		rows = append(rows, row)
 	}
 
 	return kit.Section(titled("Given to this instance", len(items)), "", rows...)

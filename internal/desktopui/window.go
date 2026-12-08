@@ -247,9 +247,7 @@ func (u *UI) pageFor(route desktop.Route, in bridge.InstanceView) fyne.CanvasObj
 	case desktop.RouteSettings:
 		return u.settingsPage(in)
 	case desktop.RouteKeys:
-		return laterPage("Keys", "The keys this instance holds and the ones "+
-			"it can reach for on a paired machine.",
-			"`ladulas keys list` shows them meanwhile.")
+		return u.keysPage(in)
 	case desktop.RouteActivity:
 		if route.ID != "" {
 			return u.decisionPage(route.ID)
@@ -257,8 +255,7 @@ func (u *UI) pageFor(route desktop.Route, in bridge.InstanceView) fyne.CanvasObj
 
 		return u.activityPage(in)
 	case desktop.RoutePeer:
-		return laterPage(peerName(in, route.ID), "A paired machine's facts, "+
-			"its keys and ending the pairing.", "`ladulas peers` shows it meanwhile.")
+		return u.peerPage(in, route.ID)
 	case desktop.RoutePair:
 		// Asked for again while it is up — the sidebar pressed twice — it
 		// stays: building it again would take the code off display and

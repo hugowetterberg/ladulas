@@ -152,6 +152,8 @@ type UI struct {
 	req   *requestPage
 	// pair is Add a machine, while the pane shows it.
 	pair *pairPage
+	// sheet is the sheet up over the window, if one is (decision AF).
+	sheet *sheet
 }
 
 var _ desktop.Screen = (*UI)(nil)

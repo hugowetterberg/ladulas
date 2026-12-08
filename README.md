@@ -787,9 +787,37 @@ attempt — and, when the attempts are spent, a new PIN for the same pairing.
 The other side of the same page joins one: the machines on this network
 showing a PIN, polled every two seconds while the page is up, with
 duplicate names marked and never chosen between, or a PIN with an address,
-or a full code. Leaving the page takes the code off display. Keys and a
-paired machine are pages that say they are not in this build yet, and the
-command line covers each meanwhile. The tray has no label in Fyne, so its icon carries a coloured dot
+or a full code. Leaving the page takes the code off display.
+
+**It has every screen the Wails application has.** Keys lists the keys
+handed to this instance, the store's keys with their pills, the keys
+programs parked in the agent, the promises other holders made about these
+keys and the ones taken back, and the keys paired machines lend. The **+**
+in its title bar makes a key, and a key's cog opens a sheet with its public
+line and a Copy button, the agent switch, the on/off switch, handing it to a
+paired machine (which asks for the store passphrase) and removing it. A
+paired machine's page has its card, what not being connected means for one
+that dials in, and the keys it lends; its cog has the facts, the name, which
+keys it may use, and ending the pairing. Home answers key offers, calls off
+a pairing under way and extends a grant; Settings has unlocking at login,
+where the peer channel listens, the tunnel switch with the daemon's two
+sentences beside it, and how long a signing request waits. Every form is in
+a sheet over the window rather than on a page, so the four-second poll never
+empties a field, and everything that cannot be undone — handing a key over,
+removing one, ending a pairing, taking a promise back — asks twice, the
+first press turning the button into the sentence it would carry out.
+
+What still differs from the Wails window: a machine's picture is a disc in a
+colour taken from its fingerprint, not the drawn face; the diff's text
+cannot be selected, only copied a file at a time; nothing reads it to a
+screen reader; times on a row are the daemon's wall clock rather than a
+count that ticks ("Tue 10:00" where the viewer said "3 min ago"); Escape
+closes a sheet only while no field in it has the focus, since a focused
+field takes the key first; and a refusal from a button on a page, such as
+calling a pairing off, is a toast at the foot of the window rather than a
+line over the pane.
+
+The tray has no label in Fyne, so its icon carries a coloured dot
 when something wants attention — red for a request waiting, slate for a
 sealed store or no daemon, amber for a locked one. The application window is
 titled exactly `Ladulås`, which is the half of the tiling rule below that
