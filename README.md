@@ -224,6 +224,9 @@ window, the phone or whoever else can answer.
 
 `enter` and `a` approve once, `w` opens the promise, `d` denies, and `?` lists
 the rest. It needs a terminal to draw on and says so if it is given a pipe.
+On a tool or secrets request `A` shows the rule that would allow requests
+like it, and a second `A` saves the rule and approves this one (see
+[tool rules](#tools-and-secrets-the-rules-a-screen-writes)).
 
 **The change is three screens.** The card is the facts and the list of files;
 `f` opens that list, where typing narrows it to the file you are looking for;
@@ -519,13 +522,36 @@ that was handed to another machine is re-signed and delivered before the
 record here moves; if that machine cannot be reached, nothing is extended
 and the command says so.
 
+### Tools and secrets: the rules a screen writes
+
+A program on the machine — docat's holder today — can ask the daemon about
+something that is not a signature: a tool an agent wants run, or an env
+file's secrets an agent wants resolved (`RequestDecision` on the control
+socket, architecture §9, decision BC). The card goes to every screen a
+signing request goes to, the paired phone included, and every fact on it is
+marked as the asking program's word.
+
+Those requests have rules of their own in `~/.config/ladulas/tools.json`,
+which is docat's `rules.json` with one setting beside the list, and which —
+unlike `policy.json` — the screens write: the desktop application's **Rules**
+page and its rule sheet, which checks the rule against the request in front of
+you as you type, and `A` in `ladulas tui`. A phone answers a request once and
+writes no rule. Deny wins over allow; a rule whose glob does not compile
+denies until it is fixed.
+
+**Away.** While no desktop application or `ladulas tui` is attached, or the
+desk is soft-locked, rules that allow and read-only auto-approval stop
+answering and every tool request goes to a person — in practice the phone.
+`ladulas status` and the tray say so.
+
 ### Resetting
 
 Everything an instance is lives in three places:
 `~/.local/share/ladulas/` (store, audit log),
-`~/.config/ladulas/policy.json`, and `$XDG_RUNTIME_DIR/ladulas/` (the
-sockets). Stop the unit, remove the first two, and the next `ladulas init`
-is a new instance with a new identity — every peer will see a stranger.
+`~/.config/ladulas/` (`policy.json`, `tools.json`), and
+`$XDG_RUNTIME_DIR/ladulas/` (the sockets). Stop the unit, remove the first
+two, and the next `ladulas init` is a new instance with a new identity —
+every peer will see a stranger.
 
 ## Installing a release
 

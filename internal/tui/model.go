@@ -41,6 +41,12 @@ type (
 		lock bridge.LockView
 		err  error
 	}
+	ruleMsg struct {
+		id    string
+		rules frontend.ToolRules
+		saved bool
+		err   error
+	}
 	troubleMsg  struct{ text string }
 	announceMsg struct{ activity bridge.ActivityView }
 	tickMsg     time.Time
@@ -83,8 +89,11 @@ type card struct {
 	width int
 
 	answering bool
-	note      string
-	noteErr   bool
+	// proposed is the rule `A` would save, once it has been shown: the
+	// second press saves it (decision BC).
+	proposed *frontend.ToolRule
+	note     string
+	noteErr  bool
 
 	grant  grantForm
 	picker filePicker
@@ -116,7 +125,10 @@ type grantForm struct {
 }
 
 type model struct {
-	api    *frontend.API
+	api *frontend.API
+	// rules writes tool rules (decision BC), straight to the control socket:
+	// the bridge, which a phone serves too, has no route for it.
+	rules  ruleWriter
 	socket string
 	st     *styles
 
@@ -252,6 +264,9 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case answeredMsg:
 		return m, m.settled(msg)
+
+	case ruleMsg:
+		return m, m.ruled(msg)
 
 	case diffMsg:
 		m.replaceDiff(msg)
@@ -768,9 +783,98 @@ func (m *model) itemKey(item *card, key string) (tea.Model, tea.Cmd) {
 		return m, m.answer(item, bridge.AnswerBody{Decision: "deny"})
 	case "w":
 		m.openGrant(item)
+	case "A":
+		return m, m.allowAlways(item)
 	}
 
 	return m, nil
+}
+
+// ruleWriter is what the terminal needs of the tool rules; the front end is
+// one.
+type ruleWriter interface {
+	ToolRules(requestID string, candidate *frontend.ToolRule) (frontend.ToolRules, error)
+	SaveToolRule(rule frontend.ToolRule) (frontend.ToolRules, error)
+}
+
+// allowAlways is `A` on a tool request (decision BC): the first press shows
+// the rule proposed from the request, generalised the way docat's `a`
+// generalised it, and the second saves it and approves the request. Two
+// presses because a rule answers every request like this one from then on,
+// with nobody asked, and that is worth reading before it is made. A rule
+// with a different shape is written in the desktop application's sheet.
+func (m *model) allowAlways(item *card) tea.Cmd {
+	if !isToolKind(item.view.Kind) || m.rules == nil || item.answering {
+		return nil
+	}
+
+	id := item.id
+
+	if item.proposed == nil {
+		return func() tea.Msg {
+			rules, err := m.rules.ToolRules(id, nil)
+
+			return ruleMsg{id: id, rules: rules, err: err}
+		}
+	}
+
+	rule := *item.proposed
+
+	return func() tea.Msg {
+		rules, err := m.rules.SaveToolRule(rule)
+
+		return ruleMsg{id: id, rules: rules, saved: true, err: err}
+	}
+}
+
+func (m *model) ruled(msg ruleMsg) tea.Cmd {
+	item := m.card(msg.id)
+	if item == nil {
+		return nil
+	}
+
+	if msg.err != nil {
+		item.proposed = nil
+		item.note = sentenceOf(msg.err.Error())
+		item.noteErr = true
+
+		return nil
+	}
+
+	if !msg.saved {
+		if msg.rules.Proposed == nil {
+			item.note = "No rule could be proposed for this request."
+			item.noteErr = true
+
+			return nil
+		}
+
+		item.proposed = msg.rules.Proposed
+		item.note = fmt.Sprintf("Press A again to save rule %s, allowing %s from now on "+
+			"while somebody is at this machine, and approve this request.",
+			item.proposed.ID, item.proposed.Match)
+		item.noteErr = false
+
+		return nil
+	}
+
+	name := item.proposed.ID
+	item.proposed = nil
+	m.say("Rule " + name + " saved.")
+
+	return m.answer(item, bridge.AnswerBody{Decision: "approve"})
+}
+
+func isToolKind(kind string) bool {
+	return kind == "tool-use" || kind == "secret-resolution"
+}
+
+func sentenceOf(text string) string {
+	if text == "" {
+		return text
+	}
+
+	return strings.ToUpper(text[:1]) + text[1:] + "."
 }
 
 // diffKey is one file's change on screen: somewhere to read, and one key to

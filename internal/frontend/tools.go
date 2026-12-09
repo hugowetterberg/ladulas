@@ -1,0 +1,176 @@
+package frontend
+
+import (
+	"fmt"
+	"time"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
+)
+
+// The tool rules (decision BC), as the desktop application and the terminal
+// reach them.
+//
+// These go straight to the control socket rather than through the bridge, on
+// purpose. pkg/bridge is the phone's surface as much as the desktop's, and a
+// rule route in it would be a route the phone's core serves; leaving it out is
+// what makes "the phone never writes a rule" a fact about the code rather than
+// a check somebody has to keep.
+
+// ToolRule is one tool rule, with its match as the JSON a rules file holds.
+type ToolRule struct {
+	ID      string
+	Match   string
+	Class   string
+	Effect  string
+	Reason  string
+	Expires *time.Time
+}
+
+// ToolRules is the rule list and, when a request was named, how the rules
+// and a candidate rule fare against it.
+type ToolRules struct {
+	Rules               []ToolRule
+	ReadOnlyAutoApprove bool
+	Path                string
+
+	// Matched is the ids of the rules that match the named request.
+	Matched []string
+	// Proposed is the rule "always allow this" would save.
+	Proposed *ToolRule
+	// CandidateMatches says the candidate matches the named request, and
+	// CandidateProblem why it is not a usable rule, when it is not.
+	CandidateMatches bool
+	CandidateProblem string
+}
+
+// ToolRules lists the rules. With a request id it also checks them against
+// that request, and with a candidate it checks the candidate too: the live
+// check a rule editor draws beside the rule being written.
+func (f *Frontend) ToolRules(requestID string, candidate *ToolRule) (ToolRules, error) {
+	ctx, cancel := call()
+	defer cancel()
+
+	req := &ladulasv1.ToolRulesRequest{RequestId: requestID}
+	if candidate != nil {
+		req.Candidate = toolRuleToWire(*candidate)
+	}
+
+	resp, err := f.client.ToolRules(ctx, connect.NewRequest(req))
+	if err != nil {
+		return ToolRules{}, fmt.Errorf("read the tool rules: %w", err)
+	}
+
+	return toolRulesOf(resp.Msg), nil
+}
+
+// SaveToolRule adds a rule or replaces the one with its id.
+func (f *Frontend) SaveToolRule(rule ToolRule) (ToolRules, error) {
+	ctx, cancel := call()
+	defer cancel()
+
+	resp, err := f.client.SaveToolRule(ctx, connect.NewRequest(
+		&ladulasv1.SaveToolRuleRequest{Rule: toolRuleToWire(rule)}))
+	if err != nil {
+		return ToolRules{}, fmt.Errorf("save the rule: %w", err)
+	}
+
+	return toolRulesOf(resp.Msg), nil
+}
+
+// DeleteToolRule removes a rule.
+func (f *Frontend) DeleteToolRule(id string) (ToolRules, error) {
+	ctx, cancel := call()
+	defer cancel()
+
+	resp, err := f.client.DeleteToolRule(ctx, connect.NewRequest(
+		&ladulasv1.DeleteToolRuleRequest{Id: id}))
+	if err != nil {
+		return ToolRules{}, fmt.Errorf("delete the rule: %w", err)
+	}
+
+	return toolRulesOf(resp.Msg), nil
+}
+
+// SetReadOnlyAutoApprove turns read-only auto-approval on or off.
+func (f *Frontend) SetReadOnlyAutoApprove(enabled bool) (ToolRules, error) {
+	ctx, cancel := call()
+	defer cancel()
+
+	resp, err := f.client.SetReadOnlyAutoApprove(ctx, connect.NewRequest(
+		&ladulasv1.SetReadOnlyAutoApproveRequest{Enabled: enabled}))
+	if err != nil {
+		return ToolRules{}, fmt.Errorf("set read-only auto-approval: %w", err)
+	}
+
+	return toolRulesOf(resp.Msg), nil
+}
+
+func toolRulesOf(msg *ladulasv1.ToolRulesResponse) ToolRules {
+	out := ToolRules{
+		ReadOnlyAutoApprove: msg.GetReadOnlyAutoApprove(),
+		Path:                msg.GetPath(),
+		Matched:             msg.GetMatched(),
+		CandidateMatches:    msg.GetCandidateMatches(),
+		CandidateProblem:    msg.GetCandidateProblem(),
+	}
+
+	for _, rule := range msg.GetRules() {
+		out.Rules = append(out.Rules, toolRuleOf(rule))
+	}
+
+	if proposed := msg.GetProposed(); proposed != nil {
+		rule := toolRuleOf(proposed)
+		out.Proposed = &rule
+	}
+
+	return out
+}
+
+func toolRuleOf(wire *ladulasv1.ToolRule) ToolRule {
+	rule := ToolRule{
+		ID:     wire.GetId(),
+		Match:  wire.GetMatchJson(),
+		Class:  wire.GetClass(),
+		Effect: wire.GetEffect(),
+		Reason: wire.GetReason(),
+	}
+
+	if expires := wire.GetExpires(); expires != nil {
+		at := expires.AsTime()
+		rule.Expires = &at
+	}
+
+	return rule
+}
+
+func toolRuleToWire(rule ToolRule) *ladulasv1.ToolRule {
+	wire := &ladulasv1.ToolRule{
+		Id:        rule.ID,
+		MatchJson: rule.Match,
+		Class:     rule.Class,
+		Effect:    rule.Effect,
+		Reason:    rule.Reason,
+	}
+
+	if rule.Expires != nil {
+		wire.Expires = timestamppb.New(*rule.Expires)
+	}
+
+	return wire
+}
+
+// away is what the daemon says about whether anybody is here (decision BC).
+// A front end that is drawing this is attached, so it reads false unless the
+// desk is soft-locked; an instance that cannot be asked counts as away, since
+// nothing it cannot be asked about is answering either.
+func (f *Frontend) away() bool {
+	status, err := f.status()
+	if err != nil {
+		return true
+	}
+
+	return status.GetAway()
+}

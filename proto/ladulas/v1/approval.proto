@@ -33,6 +33,14 @@ enum RequestKind {
   REQUEST_KIND_KEY_LIST = 5;
   // A pairing or trust change. Always prompts (§9 hard rules). M3.
   REQUEST_KIND_PAIRING = 6;
+  // A program on this machine asks whether to run a tool on an agent's
+  // behalf: an MCP tool call or a published command (decision BC). Nothing is
+  // signed; the answer is the whole of what is asked for, and the program that
+  // asked runs the tool or does not.
+  REQUEST_KIND_TOOL_USE = 7;
+  // A program on this machine asks whether to resolve an env file's secret
+  // references and hand the values to an agent's command (decision BC).
+  REQUEST_KIND_SECRET_RESOLUTION = 8;
 }
 
 // KeyRef identifies an SSH key by its public half. The fingerprint is the
@@ -406,6 +414,81 @@ message PairingAttempt {
   string outcome = 3;
 }
 
+// AgentContext is who a tool-use or secret-resolution request is for: the
+// agent machine and session it came from, and the program on this machine
+// that relayed it (decision BC).
+//
+// Every field is the relaying program's word, and most of it is the agent
+// machine's word relayed again — the machine the request exists to be
+// suspicious of. A card draws all of it as asserted.
+message AgentContext {
+  // The agent machine, by the name the relaying program knows it by.
+  string machine = 1;
+  // The agent's session on that machine: an MCP session, a run.
+  string session = 2;
+  // The program on this machine that asked, e.g. "docat".
+  string client = 3;
+}
+
+// ToolUseRequest is an agent asking to run something with this machine's
+// credentials: an MCP tool call through a published server, or a published
+// command (decision BC). It is built by the program that will run it, from its
+// own copy of what it is about to run, never from display text the agent sent.
+message ToolUseRequest {
+  AgentContext agent = 1;
+  // The published MCP server, for a tool call.
+  string server = 2;
+  // The JSON-RPC method, for a tool call: usually "tools/call".
+  string method = 3;
+  // The tool, for a tools/call.
+  string tool = 4;
+  // The tool call's arguments object as JSON, capped by the relaying program.
+  string arguments_json = 5;
+  // The published command, for a command run.
+  string command = 6;
+  // The command's arguments, not including the command itself.
+  repeated string argv = 7;
+  // Where the command runs, on this machine.
+  string cwd = 8;
+  // The relaying program's own rule that described the request, if one did,
+  // and where that rule came from. It decided nothing, or the request would
+  // not be here.
+  string matched_rule = 9;
+  string matched_rule_origin = 10;
+  // Whether the relaying program classified the request read-only.
+  bool read_only = 11;
+  // Set when arguments_json or argv was cut short to fit.
+  bool truncated = 12;
+}
+
+// SecretVariable is one variable of an env file, by name, with the
+// references its value is built from. Never a value.
+message SecretVariable {
+  string name = 1;
+  repeated string refs = 2;
+}
+
+// SecretResolutionRequest is an agent asking for an env file's secret
+// references to be resolved for a command it runs (decision BC). An approval
+// hands the agent live credentials, which is why it is a kind of its own and
+// why no rule about running the command decides it.
+message SecretResolutionRequest {
+  AgentContext agent = 1;
+  // The env file, as the path the agent gave.
+  string env_file = 2;
+  // The secret references the file contains. A rule has to cover all of them.
+  repeated string refs = 3;
+  // The variables the file sets, in file order.
+  repeated SecretVariable variables = 4;
+  // The command the values are for, and its arguments, and where it runs on
+  // the agent machine.
+  string command = 5;
+  repeated string argv = 6;
+  string cwd = 7;
+  string matched_rule = 8;
+  string matched_rule_origin = 9;
+}
+
 // KeyListRequest is a peer asking which keys it may use. M3.
 message KeyListRequest {
   string purpose = 1;
@@ -489,6 +572,8 @@ message ApprovalRequest {
     OpaqueSignRequest opaque_sign = 22;
     PairingRequest pairing = 23;
     KeyListRequest key_list = 24;
+    ToolUseRequest tool_use = 25;
+    SecretResolutionRequest secret_resolution = 26;
   }
 }
 

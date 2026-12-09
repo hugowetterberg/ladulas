@@ -646,6 +646,8 @@ func (m *model) helpRows() []string {
 		{"", "reading a change, where enter closes the change"},
 		{"w", "approve for a while: a promise with a reach and a length"},
 		{"d", "deny it"},
+		{"A", "a tool request: show the rule that would allow requests like"},
+		{"", "it, and again to save it and approve this one"},
 		{"", ""},
 		{"j / k, ↑ / ↓", "scroll the card"},
 		{"space / b", "a page at a time"},

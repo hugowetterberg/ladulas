@@ -29,6 +29,7 @@ import (
 
 	"github.com/hugowetterberg/ladulas/internal/discovery"
 	"github.com/hugowetterberg/ladulas/internal/localapi"
+	"github.com/hugowetterberg/ladulas/internal/toolrules"
 	"github.com/hugowetterberg/ladulas/pkg/agent"
 	"github.com/hugowetterberg/ladulas/pkg/approval"
 	"github.com/hugowetterberg/ladulas/pkg/keystore"
@@ -126,6 +127,12 @@ func (c Config) PolicyPath() string {
 	return filepath.Join(c.ConfigDir, "policy.json")
 }
 
+// ToolRulesPath is where the tool rules live (decision BC), beside the
+// policy.
+func (c Config) ToolRulesPath() string {
+	return filepath.Join(c.ConfigDir, toolrules.FileName)
+}
+
 // AuditPath is where the audit log lives.
 func (c Config) AuditPath() string {
 	return filepath.Join(c.DataDir, "audit.jsonl")
@@ -202,6 +209,12 @@ type App struct {
 	// the store — held in memory, dropped with the seal, written nowhere — and
 	// the seal is what empties it rather than what creates it.
 	Parked *agent.LocalKeys
+
+	// Tools is the rules for tool-use and secret-resolution requests
+	// (decision BC). Like the policy it is configuration rather than store
+	// contents, so it outlives a seal; unlike the policy, the front ends
+	// write it.
+	Tools *toolrules.Store
 
 	log *slog.Logger
 
@@ -392,9 +405,16 @@ func build(cfg Config) (*App, error) {
 		state = ladulasv1.LockState_LOCK_STATE_UNINITIALIZED
 	}
 
+	tools, err := toolrules.Open(cfg.ToolRulesPath())
+	if err != nil {
+		cfg.Logger.Error("the tool rules could not be read; every tool request will ask",
+			"path", cfg.ToolRulesPath(), "error", err.Error())
+	}
+
 	instance := &App{
 		Config: cfg,
 		Audit:  auditLog,
+		Tools:  tools,
 		log:    cfg.Logger,
 		ready:  make(chan struct{}),
 		state:  state,
@@ -476,6 +496,8 @@ func (a *App) buildCore(vault *keystore.Vault) (*core, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	engine.SetToolRules(a.Tools)
 
 	a.removeRetiredDirs(cfg.DataDir)
 
@@ -847,6 +869,10 @@ func (a *App) Reload() error {
 	}
 
 	current.engine.SetPolicy(policy)
+
+	if err := a.Tools.Reload(); err != nil {
+		return err
+	}
 
 	// A trust record that changed on disk means a link to start or to stop, so
 	// telling the daemon to re-read does what it looks like it does.

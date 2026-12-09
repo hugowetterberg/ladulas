@@ -473,6 +473,10 @@ type Options struct {
 	// Reload re-reads the store and policy, for a front end's reload action.
 	// Optional.
 	Reload func() error
+	// Away reports whether nobody is at the instance, so that tool rules that
+	// allow are not answering (decision BC). Optional: a host that holds no
+	// tool rules, a phone, leaves it out and is never drawn as away.
+	Away func() bool
 	// Lock is the store's lock state and the way to change it (§10). Optional:
 	// without one a front end shows no unlock panel.
 	Lock Lock
@@ -1216,6 +1220,10 @@ func (s *Session) handleInstance(w http.ResponseWriter, _ *http.Request) {
 	if s.opts.Lock != nil {
 		state := s.opts.Lock.State()
 		view.Lock = &state
+	}
+
+	if s.opts.Away != nil {
+		view.Away = s.opts.Away()
 	}
 
 	if s.opts.Settings != nil {

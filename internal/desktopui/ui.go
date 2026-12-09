@@ -42,6 +42,8 @@ type Host interface {
 	// API is the bridge, typed: what every page reads and every button
 	// calls.
 	API() *frontend.API
+	// Rules is the tool rules (decision BC).
+	Rules() desktop.Rules
 	// Queue is the popup queue (decision AA).
 	Queue() *desktop.Queue
 	// Tray is what the tray shows now.
@@ -52,7 +54,7 @@ type Host interface {
 	Lock(seal bool) (bridge.LockView, error)
 	// Observe takes a store state the window read, so that the tray says
 	// what the window says.
-	Observe(lock bridge.LockView)
+	Observe(lock bridge.LockView, away bool)
 	// Quit says the application is on its way out.
 	Quit()
 }

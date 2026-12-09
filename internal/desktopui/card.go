@@ -91,6 +91,18 @@ func newCardView(u *UI, card desktop.Card, opts cardOptions) *cardView {
 		parts = append(parts, kit.SectionLabel("Changes"), v.diff.obj)
 	}
 
+	// A tool request is remembered as a rule, never as a timed promise
+	// (decision BC), and the rule is written here, with the request in
+	// front of whoever writes it. Only while it is waiting: the live check
+	// needs the request.
+	if opts.fetch && desktop.IsToolKind(card.Kind) {
+		id := card.ID
+
+		parts = append(parts, container.NewHBox(kit.Hyperlink(desktop.WriteRuleLabel, func() {
+			u.openRuleSheet(id, nil)
+		})))
+	}
+
 	if len(card.Info) > 0 {
 		sections := card.Info
 

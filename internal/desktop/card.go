@@ -242,6 +242,8 @@ func CardOf(view bridge.RequestView) Card {
 		opaqueCard(&card, view)
 	case "pairing":
 		pairingCard(&card, view)
+	case "tool-use", "secret-resolution":
+		toolCard(&card, view)
 	default:
 		// The rendered details, for a kind with no card of its own. Every
 		// kind that has one draws these facts better, and drew them twice
@@ -800,5 +802,71 @@ func FilePath(file bridge.DiffFileView) string {
 		return file.OldPath
 	default:
 		return "(unnamed)"
+	}
+}
+
+// toolCard is a tool-use or secret-resolution request (decision BC).
+//
+// Decision W's four facts, with the one difference these kinds make: the
+// program that asked is a relay on this machine, docat today, and who the
+// request is for is an agent on another machine that nothing has proved is
+// anybody. So "by which program on which machine" names the agent machine and
+// the relay together, marked as the relay's word, and the requester's own
+// process goes behind the (i) with the rest of the origin. There is no key.
+//
+// The rows are the rendered details, every one a claim: nothing on such a
+// request can be checked against anything, which a card beside the signing
+// cards has to say on its face rather than borrow their credibility.
+func toolCard(card *Card, view bridge.RequestView) {
+	agent := view.Agent
+	if agent == nil {
+		agent = &bridge.AgentView{}
+	}
+
+	relay := agent.Client
+	if relay == "" {
+		relay = "a program on this machine"
+	}
+
+	marker := "Reported by " + relay + ". Nothing here can check it."
+
+	if agent.Machine != "" {
+		card.Lead.Machine = agent.Machine
+		card.Lead.Program = "an agent"
+		card.Lead.ProgramClaim = marker
+
+		if agent.Session != "" {
+			card.Lead.Program = "agent session " + agent.Session
+		}
+	}
+
+	if agent.Secrets {
+		card.Verdicts = append(card.Verdicts, Verdict{
+			OK:   false,
+			Text: "Approving hands over the secret values themselves",
+			Detail: "What the agent machine gets is the resolved environment " +
+				"for its command, not the output of a command run here.",
+		})
+	}
+
+	card.Notes = append(card.Notes,
+		"Everything below is "+relay+"'s account of what the agent asked for. "+
+			"Approving answers this request once; a standing answer is a rule, "+
+			"written on this machine.")
+
+	for _, detail := range view.Details {
+		// The relay's own process is the requester, which originInfo puts
+		// behind the (i); in the rows it would read as the asker.
+		switch detail.Label {
+		case "Program", "Asked by", "Started by":
+			continue
+		}
+
+		card.Facts = appendFact(card.Facts, Fact{
+			Label: detail.Label,
+			Value: detail.Value,
+			Mono:  detail.Label == "Arguments" || detail.Label == "Command",
+			Claim: claimIf(detail.Asserted, marker),
+		})
 	}
 }

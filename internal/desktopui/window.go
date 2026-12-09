@@ -126,7 +126,7 @@ func (u *UI) syncPoller() {
 // redraws the tray, which comes back to the UI goroutine by itself.
 func (u *UI) deliver(snap desktop.Snapshot) {
 	if snap.Err == nil && snap.Instance.Lock != nil && u.host != nil {
-		u.host.Observe(*snap.Instance.Lock)
+		u.host.Observe(*snap.Instance.Lock, snap.Instance.Away)
 	}
 
 	u.do(func() {
@@ -254,6 +254,8 @@ func (u *UI) pageFor(route desktop.Route, in bridge.InstanceView) fyne.CanvasObj
 		}
 
 		return u.activityPage(in)
+	case desktop.RouteRules:
+		return u.rulesPage(in)
 	case desktop.RoutePeer:
 		return u.peerPage(in, route.ID)
 	case desktop.RoutePair:

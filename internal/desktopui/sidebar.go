@@ -31,7 +31,7 @@ type sidebar struct {
 	name   *kit.TapLabel
 	state  *widget.Label
 
-	home, keys, activity, add, settings *kit.NavItem
+	home, keys, activity, rules, add, settings *kit.NavItem
 
 	machinesLabel *widget.Label
 	machines      *fyne.Container
@@ -70,6 +70,7 @@ func newSidebar(u *UI) *sidebar {
 	n.home = kit.NewNavItem(kit.IconHome, "Home", goTo(desktop.RouteHome))
 	n.keys = kit.NewNavItem(kit.IconKey, "Keys", goTo(desktop.RouteKeys))
 	n.activity = kit.NewNavItem(kit.IconHistory, "Activity", goTo(desktop.RouteActivity))
+	n.rules = kit.NewNavItem(kit.IconCheck, desktop.RulesTitle, goTo(desktop.RouteRules))
 	n.add = kit.NewNavItem(kit.IconPlus, "Add a machine", goTo(desktop.RoutePair))
 	n.settings = kit.NewNavItem(kit.IconSettings, "Settings", goTo(desktop.RouteSettings))
 
@@ -82,6 +83,7 @@ func newSidebar(u *UI) *sidebar {
 		kit.Pad(8, 0, 0, 0, n.home),
 		n.keys,
 		n.activity,
+		n.rules,
 		kit.Pad(12, 0, 0, 0, n.machinesLabel),
 		n.machines,
 		n.add,
@@ -164,6 +166,7 @@ func (n *sidebar) highlight(route desktop.Route) {
 	n.home.SetSelected(route.Name == desktop.RouteHome)
 	n.keys.SetSelected(route.Name == desktop.RouteKeys)
 	n.activity.SetSelected(route.Name == desktop.RouteActivity)
+	n.rules.SetSelected(route.Name == desktop.RouteRules)
 	n.add.SetSelected(route.Name == desktop.RoutePair)
 	n.settings.SetSelected(route.Name == desktop.RouteSettings)
 

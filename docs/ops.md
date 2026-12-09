@@ -220,7 +220,8 @@ rotation that works while the phone is in a drawer.
 |---|---|---|
 | The encrypted store | `~/.local/share/ladulas/store.age` | Keys, identity key, trust records, pending pairings, grants, wake-up routes, borrowed-key cache, and the tunnel setting, keys, persisted DERP region and each peer's tunnel offer |
 | The audit log | `~/.local/share/ladulas/audit.jsonl` | Every request, decision, signature and transfer. Outlives the store's key deliberately |
-| The policy | `~/.config/ladulas/policy.json` | Auto-approve, deny and prompt rules. Re-read on SIGHUP and on `Reload` |
+| The policy | `~/.config/ladulas/policy.json` | Auto-approve, deny and prompt rules for signing. Re-read on SIGHUP and on `Reload` |
+| The tool rules | `~/.config/ladulas/tools.json` | Rules for tool-use and secret-resolution requests, and read-only auto-approval (decision BC). Written by the daemon for the desktop and the terminal; re-read on `Reload` |
 | Relay registrations | `%S/ladulas-relay/devices.json` | Device tokens by opaque instance id. The whole of the relay's state |
 
 A data directory from before 2026-12-07 may also hold `projects/` and
@@ -1031,6 +1032,25 @@ it again. The desktop application is a second process running from the same
 directory, so a change to it needs the window restarted as well — the
 daemon's restart does not carry it, and an attached front end from the old
 build reattaches to the new daemon perfectly happily.
+
+### A rule allows a tool request and it asks anyway
+
+The engine is **away**: no desktop application or `ladulas tui` is
+attached, or the desk is soft-locked (decision BC). While away, rules that
+allow and read-only auto-approval do not answer, and the card says which
+rule would have. `ladulas status` reports it. Attach a front end, or unlock
+the soft lock, and the rules answer again. This is the design, not a fault:
+a daemon is always up, and a rule that runs a tool with nobody at the desk
+is what away mode exists to stop.
+
+### Every tool request is denied with "a tool rule is broken"
+
+A rule in `~/.config/ladulas/tools.json` has a glob that does not compile.
+A broken rule denies rather than being skipped (decision BC). Fix or delete
+it — the Rules page shows the list — and the next request is evaluated
+again. A `tools.json` that does not parse at all is logged at start-up as
+"the tool rules could not be read", and until it is fixed and reloaded the
+daemon holds no tool rules, so every tool request asks.
 
 ## What to watch, in order
 

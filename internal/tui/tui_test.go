@@ -956,3 +956,68 @@ func TestTheWaitingClockIsTheRequestsOwn(t *testing.T) {
 		t.Errorf("the card says it has been waiting %s", waited)
 	}
 }
+
+// fakeRules is the tool rules as the front end hands them over.
+type fakeRules struct {
+	saved []frontend.ToolRule
+}
+
+func (r *fakeRules) ToolRules(string, *frontend.ToolRule) (frontend.ToolRules, error) {
+	return frontend.ToolRules{Proposed: &frontend.ToolRule{
+		ID: "gh-pr-view", Effect: "allow", Match: `{"command":"gh","argv":["pr","view","*"]}`,
+	}}, nil
+}
+
+func (r *fakeRules) SaveToolRule(rule frontend.ToolRule) (frontend.ToolRules, error) {
+	r.saved = append(r.saved, rule)
+
+	return frontend.ToolRules{}, nil
+}
+
+// `A` on a tool request shows the rule first, and only the second press saves
+// it and approves the request (decision BC).
+func TestAllowAlwaysShowsTheRuleBeforeSavingIt(t *testing.T) {
+	host := &stub{view: bridge.RequestView{
+		ID: "req-1", Kind: "tool-use", Title: "Run gh", Subject: "pr view 12",
+		Details: []bridge.DetailView{{Label: "Agent machine", Value: "guppy", Asserted: true}},
+	}}
+	m := newModel(frontend.NewAPI(host.handler()), "/run/user/1000/ladulas/control.sock")
+	rules := &fakeRules{}
+	m.rules = rules
+	m.width, m.height, m.attached = 100, 40, true
+
+	m.present(presentMsg{id: "req-1", since: time.Now(), view: host.view})
+
+	press(t, m, "A")
+
+	if len(rules.saved) != 0 || len(host.sent()) != 0 {
+		t.Fatal("the first press saved or answered")
+	}
+
+	if !strings.Contains(m.current().note, "gh-pr-view") {
+		t.Fatalf("the card does not show the rule: %q", m.current().note)
+	}
+
+	press(t, m, "A")
+
+	if len(rules.saved) != 1 || rules.saved[0].ID != "gh-pr-view" {
+		t.Fatalf("saved %+v", rules.saved)
+	}
+
+	if sent := host.sent(); len(sent) != 1 || sent[0].Decision != "approve" {
+		t.Fatalf("the request was answered %+v", sent)
+	}
+}
+
+// `A` means nothing on a signature: a signature is never remembered as a rule.
+func TestAllowAlwaysIsNotOfferedForASignature(t *testing.T) {
+	m, host := fixture(t)
+	rules := &fakeRules{}
+	m.rules = rules
+
+	press(t, m, "A", "A")
+
+	if len(rules.saved) != 0 || len(host.sent()) != 0 {
+		t.Fatal("a signing request was answered by a rule key")
+	}
+}

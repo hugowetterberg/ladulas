@@ -48,6 +48,24 @@ type RequestView struct {
 	Sshsig  *SshsigView  `json:"sshsig,omitempty"`
 	Opaque  *OpaqueView  `json:"opaque,omitempty"`
 	Pairing *PairingView `json:"pairing,omitempty"`
+
+	// Agent is who a tool-use or secret-resolution request is for (decision
+	// BC). The rest of such a request is drawn from Details: a surface with no
+	// card of its own for the kind draws those, every row asserted, and a
+	// phone that has never heard of the kind does exactly that.
+	Agent *AgentView `json:"agent,omitempty"`
+}
+
+// AgentView is the agent machine and session a tool-use or secret-resolution
+// request is for, and the program on this machine that relayed it. All of it
+// is that program's word.
+type AgentView struct {
+	Machine string `json:"machine,omitempty"`
+	Session string `json:"session,omitempty"`
+	Client  string `json:"client,omitempty"`
+	// Secrets says an approval hands over secret values rather than running
+	// something.
+	Secrets bool `json:"secrets,omitempty"`
 }
 
 // DetailView is a labelled line for the kinds that have no card of their own.
@@ -744,6 +762,10 @@ type InstanceView struct {
 	Retractions  []RetractionSummaryView  `json:"retractions,omitempty"`
 	// Lock is the store's state, when the host manages one (§10).
 	Lock *LockView `json:"lock,omitempty"`
+	// Away is on while no front end is attached at the instance, or its desk
+	// is soft-locked: tool rules that allow are not answering, and every tool
+	// request goes to a person (decision BC).
+	Away bool `json:"away,omitempty"`
 	// Settings is the part of the policy a surface may show and change, when
 	// the host offers one (§9).
 	Settings *SettingsView `json:"settings,omitempty"`
@@ -1270,6 +1292,10 @@ func kindName(kind ladulasv1.RequestKind) string {
 		return "key-list"
 	case ladulasv1.RequestKind_REQUEST_KIND_PAIRING:
 		return "pairing"
+	case ladulasv1.RequestKind_REQUEST_KIND_TOOL_USE:
+		return "tool-use"
+	case ladulasv1.RequestKind_REQUEST_KIND_SECRET_RESOLUTION:
+		return "secret-resolution"
 	case ladulasv1.RequestKind_REQUEST_KIND_UNSPECIFIED:
 		return "unknown"
 	default:
@@ -1438,6 +1464,23 @@ func programName(process *ladulasv1.ClientProcess) string {
 
 func attachOperation(view *RequestView, msg *ladulasv1.ApprovalRequest) {
 	switch {
+	case msg.GetToolUse() != nil:
+		agent := msg.GetToolUse().GetAgent()
+
+		view.Agent = &AgentView{
+			Machine: agent.GetMachine(),
+			Session: agent.GetSession(),
+			Client:  agent.GetClient(),
+		}
+	case msg.GetSecretResolution() != nil:
+		agent := msg.GetSecretResolution().GetAgent()
+
+		view.Agent = &AgentView{
+			Machine: agent.GetMachine(),
+			Session: agent.GetSession(),
+			Client:  agent.GetClient(),
+			Secrets: true,
+		}
 	case msg.GetSshAuth() != nil:
 		view.SSHAuth = sshAuthView(msg.GetSshAuth(), msg.GetGrantOnly())
 	case msg.GetSshsig() != nil:

@@ -227,6 +227,9 @@ type Engine struct {
 	// softLocked suspends local approval authority (§10). Set through
 	// SuspendLocalPrompts.
 	softLocked bool
+	// toolRules decide the tool kinds (decision BC). Set through
+	// SetToolRules; nil asks a person about every one.
+	toolRules ToolRules
 
 	// flights are the requests out with approvers, by request id, so that an
 	// approver arriving late can be given the ones still waiting (decision AL).
@@ -573,6 +576,12 @@ func (e *Engine) decide(
 				"nor an SSHSIG signature"), nil
 	}
 
+	// The tool kinds have rules of their own and never reach the signing
+	// policy or its grants (decision BC).
+	if IsToolKind(msg.GetKind()) {
+		return e.decideTool(ctx, req, policy)
+	}
+
 	// A request whose context describes a different commit from the one it would
 	// sign is the compromised-requester attack of §15, caught here rather than
 	// left for a human to spot in a prompt that is lying to them. It runs on a
@@ -768,6 +777,14 @@ func grantable(kind ladulasv1.RequestKind) bool {
 	switch kind {
 	case ladulasv1.RequestKind_REQUEST_KIND_PAIRING,
 		ladulasv1.RequestKind_REQUEST_KIND_KEY_LIST:
+		return false
+	// A tool or a resolution is remembered as a rule, written where the rule
+	// that matched can be seen next to the request, never as a timed promise
+	// made from a prompt: a grant scope is strict equality, and the only
+	// fields a tool request has that survive that are the machine and the
+	// command — "every gh from that machine for eight hours" (decision BC).
+	case ladulasv1.RequestKind_REQUEST_KIND_TOOL_USE,
+		ladulasv1.RequestKind_REQUEST_KIND_SECRET_RESOLUTION:
 		return false
 	case ladulasv1.RequestKind_REQUEST_KIND_UNSPECIFIED,
 		ladulasv1.RequestKind_REQUEST_KIND_SSH_AUTH,

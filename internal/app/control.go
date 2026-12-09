@@ -95,6 +95,12 @@ func (s *controlService) Status(
 	// zero because the seal dropped them (decision AU).
 	resp.LocalKeys = int32(len(s.app.Parked.List())) //nolint:gosec // capped at DefaultLocalKeyLimit
 
+	// Away while sealed too: nothing answers then, a person or a rule.
+	resp.Away = true
+	if engine := s.app.Engine(); engine != nil {
+		resp.Away = engine.Away()
+	}
+
 	vault := s.app.Vault()
 	if vault == nil {
 		// A sealed instance knows its own name from the directory it was

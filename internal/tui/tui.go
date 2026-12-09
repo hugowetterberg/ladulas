@@ -67,8 +67,11 @@ func Run(ctx context.Context, client *localapi.Client, logger *slog.Logger) erro
 	// through one code path.
 	api := frontend.NewAPI(session.Handler())
 
+	m := newModel(api, client.SocketPath())
+	m.rules = front
+
 	program = tea.NewProgram(
-		newModel(api, client.SocketPath()),
+		m,
 		tea.WithContext(ctx),
 		// The alternate screen, because this is a program somebody leaves
 		// running in a window: it should give the scrollback back untouched

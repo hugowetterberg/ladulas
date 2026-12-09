@@ -1,0 +1,287 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"github.com/hugowetterberg/ladulas/internal/localapi"
+	"github.com/hugowetterberg/ladulas/internal/toolrules"
+	"github.com/hugowetterberg/ladulas/pkg/identity"
+	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
+)
+
+// Tool-use and secret-resolution requests on the control socket (decision
+// BC): asking for a decision, and the rules that answer them.
+
+// maxDecisionTimeout bounds how long a caller may ask the engine to wait,
+// which is the longest a surface may set the signing budget to.
+const maxDecisionTimeout = 24 * time.Hour
+
+// RequestDecision submits a tool-use or secret-resolution request to the
+// engine and waits for the answer.
+//
+// The requester is this machine and the process at the socket, as for a
+// signing request: the agent machine the request is about is a field of the
+// operation, drawn as that program's word, and never the requester, because
+// nothing has proved it is anybody.
+func (s *controlService) RequestDecision(
+	ctx context.Context, req *connect.Request[ladulasv1.RequestDecisionRequest],
+) (*connect.Response[ladulasv1.RequestDecisionResponse], error) {
+	if _, err := s.vault(); err != nil {
+		return nil, err
+	}
+
+	msg := &ladulasv1.ApprovalRequest{
+		RequestId: identity.NewRequestID(),
+		CreatedAt: timestamppb.Now(),
+	}
+
+	switch op := req.Msg.GetOperation().(type) {
+	case *ladulasv1.RequestDecisionRequest_ToolUse:
+		msg.Kind = ladulasv1.RequestKind_REQUEST_KIND_TOOL_USE
+		msg.Operation = &ladulasv1.ApprovalRequest_ToolUse{ToolUse: op.ToolUse}
+	case *ladulasv1.RequestDecisionRequest_SecretResolution:
+		msg.Kind = ladulasv1.RequestKind_REQUEST_KIND_SECRET_RESOLUTION
+		msg.Operation = &ladulasv1.ApprovalRequest_SecretResolution{
+			SecretResolution: op.SecretResolution,
+		}
+	default:
+		return nil, connect.NewError(connect.CodeInvalidArgument,
+			errors.New("a decision request names a tool use or a secret resolution"))
+	}
+
+	if timeout := req.Msg.GetTimeout(); timeout != nil {
+		d := timeout.AsDuration()
+		if d < 0 || d > maxDecisionTimeout {
+			return nil, connect.NewError(connect.CodeInvalidArgument,
+				fmt.Errorf("a timeout is between zero and %s", maxDecisionTimeout))
+		}
+
+		if d > 0 {
+			msg.Timeout = timeout
+		}
+	}
+
+	requester := s.app.requesterInfo()
+	requester.Local = true
+	requester.Process = localapi.PeerFrom(ctx)
+	msg.Requester = requester
+
+	resp, signed, err := s.app.Engine().SubmitSigned(ctx, msg)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal,
+			fmt.Errorf("approval: %w", err))
+	}
+
+	return connect.NewResponse(&ladulasv1.RequestDecisionResponse{
+		Decision:  resp.GetDecision(),
+		Source:    resp.GetSource(),
+		Reason:    resp.GetReason(),
+		Approver:  resp.GetApprover(),
+		Signed:    signed,
+		RequestId: msg.GetRequestId(),
+	}), nil
+}
+
+// ToolRules lists the tool rules, and checks them and a candidate against a
+// request that is waiting, which is what a rule editor draws beside the rule
+// being written.
+func (s *controlService) ToolRules(
+	_ context.Context, req *connect.Request[ladulasv1.ToolRulesRequest],
+) (*connect.Response[ladulasv1.ToolRulesResponse], error) {
+	out := s.toolRulesResponse()
+
+	id := req.Msg.GetRequestId()
+	if id == "" {
+		return connect.NewResponse(out), nil
+	}
+
+	var waiting *ladulasv1.ApprovalRequest
+
+	for _, entry := range s.app.watched.waiting(id) {
+		waiting = entry.req.Msg
+	}
+
+	if waiting == nil {
+		return nil, connect.NewError(connect.CodeNotFound,
+			errors.New("that request is no longer waiting"))
+	}
+
+	subject, ok := toolrules.FromApproval(waiting)
+	if !ok {
+		return nil, connect.NewError(connect.CodeInvalidArgument,
+			errors.New("tool rules are about tool and secrets requests only"))
+	}
+
+	now := time.Now()
+
+	class, err := s.app.Tools.Ruleset().Evaluate(subject, now)
+	if err != nil {
+		out.CandidateProblem = err.Error()
+	}
+
+	out.Matched = class.Matched
+	out.Proposed = ruleToWire(toolrules.ProposeAllow(subject,
+		toolrules.WithProposedID(s.app.Tools.Ruleset().UniqueID(toolrules.ProposeID(subject)))))
+
+	if candidate := req.Msg.GetCandidate(); candidate != nil {
+		out.CandidateMatches, out.CandidateProblem = checkCandidate(candidate, subject)
+	}
+
+	return connect.NewResponse(out), nil
+}
+
+// checkCandidate says whether a rule somebody is writing matches the request
+// in front of them, or why it is not a usable rule. The problem is an answer
+// for the editor rather than a failed call: a half-written rule is the normal
+// state of one being written.
+func checkCandidate(
+	candidate *ladulasv1.ToolRule, subject toolrules.Request,
+) (bool, string) {
+	rule, err := ruleFromWire(candidate)
+	if err != nil {
+		return false, err.Error()
+	}
+
+	if err := rule.Validate(); err != nil {
+		return false, err.Error()
+	}
+
+	if err := rule.Match.ValidatePatterns(); err != nil {
+		return false, err.Error()
+	}
+
+	matches, err := rule.Match.Matches(subject)
+	if err != nil {
+		return false, err.Error()
+	}
+
+	return matches, ""
+}
+
+// SaveToolRule adds a tool rule or replaces the one with its id.
+func (s *controlService) SaveToolRule(
+	_ context.Context, req *connect.Request[ladulasv1.SaveToolRuleRequest],
+) (*connect.Response[ladulasv1.ToolRulesResponse], error) {
+	rule, err := ruleFromWire(req.Msg.GetRule())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+
+	if err := s.app.Tools.Save(rule, time.Now()); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+
+	s.app.lifecycle(fmt.Sprintf("tool rule %s saved (%s)", rule.ID, ruleEffect(rule)))
+
+	return connect.NewResponse(s.toolRulesResponse()), nil
+}
+
+// DeleteToolRule removes a tool rule.
+func (s *controlService) DeleteToolRule(
+	_ context.Context, req *connect.Request[ladulasv1.DeleteToolRuleRequest],
+) (*connect.Response[ladulasv1.ToolRulesResponse], error) {
+	if err := s.app.Tools.Delete(req.Msg.GetId(), time.Now()); err != nil {
+		return nil, connect.NewError(connect.CodeNotFound, err)
+	}
+
+	s.app.lifecycle("tool rule " + req.Msg.GetId() + " deleted")
+
+	return connect.NewResponse(s.toolRulesResponse()), nil
+}
+
+// SetReadOnlyAutoApprove turns read-only auto-approval on or off.
+func (s *controlService) SetReadOnlyAutoApprove(
+	_ context.Context, req *connect.Request[ladulasv1.SetReadOnlyAutoApproveRequest],
+) (*connect.Response[ladulasv1.ToolRulesResponse], error) {
+	enabled := req.Msg.GetEnabled()
+
+	if err := s.app.Tools.SetReadOnlyAutoApprove(enabled); err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+
+	state := "off"
+	if enabled {
+		state = "on"
+	}
+
+	s.app.lifecycle("read-only auto-approval turned " + state)
+
+	return connect.NewResponse(s.toolRulesResponse()), nil
+}
+
+func (s *controlService) toolRulesResponse() *ladulasv1.ToolRulesResponse {
+	out := &ladulasv1.ToolRulesResponse{
+		ReadOnlyAutoApprove: s.app.Tools.ReadOnlyAutoApprove(),
+		Path:                s.app.Tools.Path(),
+	}
+
+	for _, rule := range s.app.Tools.Rules() {
+		out.Rules = append(out.Rules, ruleToWire(rule))
+	}
+
+	return out
+}
+
+func ruleEffect(rule toolrules.Rule) string {
+	if rule.Effect != "" {
+		return string(rule.Effect)
+	}
+
+	return string(rule.Class)
+}
+
+func ruleToWire(rule toolrules.Rule) *ladulasv1.ToolRule {
+	match, err := json.Marshal(rule.Match)
+	if err != nil {
+		// A match is strings, lists of strings and a map of them; it has no
+		// value json cannot encode.
+		match = []byte("{}")
+	}
+
+	out := &ladulasv1.ToolRule{
+		Id:        rule.ID,
+		MatchJson: string(match),
+		Class:     string(rule.Class),
+		Effect:    string(rule.Effect),
+		Reason:    rule.Reason,
+	}
+
+	if rule.Expires != nil {
+		out.Expires = timestamppb.New(*rule.Expires)
+	}
+
+	return out
+}
+
+func ruleFromWire(wire *ladulasv1.ToolRule) (toolrules.Rule, error) {
+	if wire == nil {
+		return toolrules.Rule{}, errors.New("no rule")
+	}
+
+	rule := toolrules.Rule{
+		ID:     wire.GetId(),
+		Class:  toolrules.Class(wire.GetClass()),
+		Effect: toolrules.Effect(wire.GetEffect()),
+		Reason: wire.GetReason(),
+	}
+
+	if match := wire.GetMatchJson(); match != "" {
+		if err := json.Unmarshal([]byte(match), &rule.Match); err != nil {
+			return toolrules.Rule{}, fmt.Errorf("read the rule's match: %w", err)
+		}
+	}
+
+	if expires := wire.GetExpires(); expires != nil {
+		at := expires.AsTime()
+		rule.Expires = &at
+	}
+
+	return rule, nil
+}

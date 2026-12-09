@@ -2278,7 +2278,11 @@ diff is a clock that cannot be trusted for the one thing it is for.
 decides what is approved without asking anybody, so a settings screen that
 could write rules would put an auto-approve rule one mis-click from every
 process running as this user. A number that decides how long somebody has
-to answer cannot approve anything by itself. Adding a second setting here
+to answer cannot approve anything by itself. (*Qualified 2026-12-09 by
+decision BC, below:* tool and secrets requests have rules of their own in
+`tools.json`, which the desktop and the terminal do write. This paragraph
+still holds for everything the signing policy decides, and nothing a
+screen writes reaches a signature.) Adding a second setting here
 is deliberate work, and that is the point. The bounds are on the surfaces
 rather than on the document: a hand-edited `policy.json` stays unbounded,
 because somebody editing the file has said what they mean. The other
@@ -2730,6 +2734,96 @@ back to the card that was answered, drawn by the renderer that drew it at
 the time, with the decision and the log's own recorded prompt beside it —
 rather than a summary written after the fact, which is what a record of
 what somebody was told must not be.
+
+### Tools and secrets: the second kind of rule — **decision BC**
+
+*Added 2026-12-09, step 2 of merging docat, ttrun and psync into
+Ladulås.* The engine decides two kinds of request that are not
+signatures: `REQUEST_KIND_TOOL_USE`, an agent asking for a tool to be
+run with this machine's credentials (an MCP tool call through a
+published server, or a published command), and
+`REQUEST_KIND_SECRET_RESOLUTION`, an agent asking for an env file's
+secret references to be resolved and handed to its command. Nothing is
+signed. The answer is the whole of what is asked for, and the program
+that asked runs the tool, or resolves the secrets, or does not.
+
+**How a request comes in.** `ControlService.RequestDecision`, on the
+uid-checked control socket: `SignPayload` with the key, the payload and
+the signature taken out. The caller is a program on this machine —
+docat's holder today, `ladulas-broker` once credentials move in — and
+needs no credential beyond reaching the socket, which is the uid check
+every call there rests on (§14). The requester is this machine and the
+process at the socket; the agent machine the request is about is a field
+of the operation (`AgentContext`), the relaying program's word, and is
+never the requester, because nothing has proved it is anybody. A daemon
+too old to know the call answers `Unimplemented`, which is the version
+check. Cancelling the call withdraws the card from every screen, which is
+how a caller racing its own prompt takes this one down.
+
+**Hard rules of their own.** One whose operation does not say what it
+would run is denied. A tool or secrets request that arrived over the peer
+channel goes to a person and never to a rule: that is the holder asking a
+paired phone (or another trusted machine) to decide, the holder's own
+rules have already had their say, and this machine's rules are about what
+it runs with its own credentials. Neither kind is
+`grantable`: a grant scope is strict equality, and the only fields a tool
+request has that survive that are the machine and the command — "every
+`gh` from that machine for eight hours", made from a prompt on a phone.
+Standing permission is a rule.
+
+**Rules are per kind, and so is who may write them.** The signing policy
+and its grants are never consulted for these kinds, and these kinds'
+rules are never consulted for a signature. They are docat's rule engine,
+ported into `internal/toolrules` with its semantics intact: a rule is a
+match — globs over command, server and tool, argv token by token with
+`**` for the rest and an excludes list, `where` over the request's own
+JSON, env file and references — and either a class or an effect; deny
+wins over allow regardless of order; an expired rule is skipped; a glob
+that does not compile fails the evaluation and denies, because guessing
+which way a broken rule would have decided is not the engine's to do; a
+match naming a command line but no env file reaches command runs only,
+so a rule about running a command cannot decide whether its secrets are
+handed over. Two departures: a secret resolution is never read-only,
+whatever a class rule says, since what an approval hands over is the
+values; and docat's chat kind did not come. The rules live in
+`tools.json` beside `policy.json` — docat's `rules.json` with one setting
+beside the list, so one file reads as the other — and read-only
+auto-approval is that setting, off by default.
+
+**Unlike the signing policy, these rules are written from a front end**:
+the desktop application's Rules page and rule sheet, which checks the
+rule being written against the request in front of you as it is typed,
+and `A` on a tool card in `ladulas tui`, which shows the proposed rule
+and saves it on a second press. Never from a phone. The rule RPCs are on
+the control socket and nowhere else — not the peer channel, and not
+`pkg/bridge`, which a phone serves — so a phone can approve a request
+once and cannot write a rule, which is the right asymmetry for a pocket.
+The argument above (decision AJ) against a screen that writes rules is about
+signatures and stands for them: a rule that approves a signature unseen
+is what this project exists to prevent, and a rule that approves
+`kubectl get pods` is what docat existed to provide.
+
+**Away.** docat's holder was "up" only while its terminal was open, so a
+closed terminal stopped every rule; a daemon is always up, and a rule
+that allows would run with nobody at the desk. So **the engine is away
+whenever no local front end is attached** — no desktop application and
+no `ladulas tui`, the `LocalPrompt` handlers `WatchApprovals` registers —
+**or the desk is soft-locked**, which is decision J's own claim that
+nobody is here. While away, allow rules and read-only auto-approval do
+not answer, and the card says which rule would have; every request goes
+to a person, which in practice is a phone. Deny rules keep answering:
+refusing needs nobody's attention. A phone answering from a pocket is not
+being at the machine. `Status` reports it (`away`), and the tray says it
+as a menu line linking to the rules rather than as an icon of its own,
+since with the window attached it is only ever on behind a soft lock.
+
+**What the card says.** Every row but the relaying program's name is
+asserted, and a desktop card names the agent machine and session in
+decision W's "by which program on which machine", marked as the relay's
+word, with the relay's own process behind the (i). A secret resolution
+carries a warning that approving hands over the values themselves. The
+phones draw these kinds through their generic details arm, which is what
+it is for.
 
 ## 10. Keys and key storage
 
@@ -4863,6 +4957,11 @@ rather than from inside the daemon, so four things joined the surface:
   policy is a config file rather than store contents — and somebody who
   cannot sign yet is exactly the person asking how long the next request
   will wait.
+* `RequestDecision`, `ToolRules`, `SaveToolRule`, `DeleteToolRule` and
+  `SetReadOnlyAutoApprove` (§9, decision BC): a local program asking about
+  a tool or a secret resolution, and the rules that answer those — the
+  only rules a screen writes, and only for those two kinds. `Status`
+  grew `away`.
 
 The audit log stays a plain file read even from the front end, which is
 the same exception it has always been, made once for the same reason.
@@ -5409,6 +5508,12 @@ Added 2026-12-08:
 | # | Decision | Resolution |
 |---|----------|------------|
 | BB | What draws the desktop application | **Fyne, in Go: no webview, no JavaScript.** Reverses C; W applies in full on the desktop. Loses the shared viewer there, the tray label, screen-reader access and on-top on Wayland. Rationale in §12 |
+
+Added 2026-12-09:
+
+| # | Decision | Resolution |
+|---|----------|------------|
+| BC | Requests that are not signatures | **Tool-use and secret-resolution kinds, asked over `RequestDecision`, decided by rules of their own.** docat's rule engine, written from the desktop and the terminal and never from a phone; no grants; away mode suspends allow rules whenever no front end is attached. Rationale in §9 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the

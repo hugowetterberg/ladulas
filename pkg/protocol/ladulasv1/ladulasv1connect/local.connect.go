@@ -174,6 +174,21 @@ const (
 	// ControlServiceSetSignTimeoutProcedure is the fully-qualified name of the ControlService's
 	// SetSignTimeout RPC.
 	ControlServiceSetSignTimeoutProcedure = "/ladulas.v1.ControlService/SetSignTimeout"
+	// ControlServiceRequestDecisionProcedure is the fully-qualified name of the ControlService's
+	// RequestDecision RPC.
+	ControlServiceRequestDecisionProcedure = "/ladulas.v1.ControlService/RequestDecision"
+	// ControlServiceToolRulesProcedure is the fully-qualified name of the ControlService's ToolRules
+	// RPC.
+	ControlServiceToolRulesProcedure = "/ladulas.v1.ControlService/ToolRules"
+	// ControlServiceSaveToolRuleProcedure is the fully-qualified name of the ControlService's
+	// SaveToolRule RPC.
+	ControlServiceSaveToolRuleProcedure = "/ladulas.v1.ControlService/SaveToolRule"
+	// ControlServiceDeleteToolRuleProcedure is the fully-qualified name of the ControlService's
+	// DeleteToolRule RPC.
+	ControlServiceDeleteToolRuleProcedure = "/ladulas.v1.ControlService/DeleteToolRule"
+	// ControlServiceSetReadOnlyAutoApproveProcedure is the fully-qualified name of the ControlService's
+	// SetReadOnlyAutoApprove RPC.
+	ControlServiceSetReadOnlyAutoApproveProcedure = "/ladulas.v1.ControlService/SetReadOnlyAutoApprove"
 )
 
 // SigningServiceClient is a client for the ladulas.v1.SigningService service.
@@ -537,6 +552,33 @@ type ControlServiceClient interface {
 	// request arrives, and moving it under somebody would make the clock on their
 	// screen a lie.
 	SetSignTimeout(context.Context, *connect.Request[ladulasv1.SetSignTimeoutRequest]) (*connect.Response[ladulasv1.SettingsResponse], error)
+	// RequestDecision asks the approval engine about something that is not a
+	// signature: a tool an agent wants run, or secrets an agent wants resolved
+	// (decision BC). It is SignPayload with the key, the payload and the
+	// signature taken out, and the answer is all there is.
+	//
+	// The caller is a program on this machine — docat's holder today, the
+	// broker later — and needs no credential beyond reaching the socket, which
+	// is the uid check every call here rests on. The request reaches every
+	// approver a local request reaches, the paired phone included. Cancelling
+	// the call withdraws it from every screen, which is how a caller that is
+	// racing its own prompt takes this one down when its own answers first.
+	//
+	// A daemon too old to know this call answers Unimplemented, which is the
+	// version check: a caller treats it as Ladulås being unavailable.
+	RequestDecision(context.Context, *connect.Request[ladulasv1.RequestDecisionRequest]) (*connect.Response[ladulasv1.RequestDecisionResponse], error)
+	// ToolRules is the rule list for tool-use and secret-resolution requests
+	// (decision BC), with the read-only setting. Unlike the signing policy these
+	// rules are written from a front end: the desktop application and the
+	// terminal. Never from a phone: there is no route to these calls on the
+	// peer channel or in the bridge a phone serves.
+	ToolRules(context.Context, *connect.Request[ladulasv1.ToolRulesRequest]) (*connect.Response[ladulasv1.ToolRulesResponse], error)
+	// SaveToolRule adds a rule, or replaces the one with the same id.
+	SaveToolRule(context.Context, *connect.Request[ladulasv1.SaveToolRuleRequest]) (*connect.Response[ladulasv1.ToolRulesResponse], error)
+	// DeleteToolRule removes a rule by id.
+	DeleteToolRule(context.Context, *connect.Request[ladulasv1.DeleteToolRuleRequest]) (*connect.Response[ladulasv1.ToolRulesResponse], error)
+	// SetReadOnlyAutoApprove turns read-only auto-approval on or off.
+	SetReadOnlyAutoApprove(context.Context, *connect.Request[ladulasv1.SetReadOnlyAutoApproveRequest]) (*connect.Response[ladulasv1.ToolRulesResponse], error)
 }
 
 // NewControlServiceClient constructs a client for the ladulas.v1.ControlService service. By
@@ -826,57 +868,92 @@ func NewControlServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(controlServiceMethods.ByName("SetSignTimeout")),
 			connect.WithClientOptions(opts...),
 		),
+		requestDecision: connect.NewClient[ladulasv1.RequestDecisionRequest, ladulasv1.RequestDecisionResponse](
+			httpClient,
+			baseURL+ControlServiceRequestDecisionProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("RequestDecision")),
+			connect.WithClientOptions(opts...),
+		),
+		toolRules: connect.NewClient[ladulasv1.ToolRulesRequest, ladulasv1.ToolRulesResponse](
+			httpClient,
+			baseURL+ControlServiceToolRulesProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("ToolRules")),
+			connect.WithClientOptions(opts...),
+		),
+		saveToolRule: connect.NewClient[ladulasv1.SaveToolRuleRequest, ladulasv1.ToolRulesResponse](
+			httpClient,
+			baseURL+ControlServiceSaveToolRuleProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("SaveToolRule")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteToolRule: connect.NewClient[ladulasv1.DeleteToolRuleRequest, ladulasv1.ToolRulesResponse](
+			httpClient,
+			baseURL+ControlServiceDeleteToolRuleProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("DeleteToolRule")),
+			connect.WithClientOptions(opts...),
+		),
+		setReadOnlyAutoApprove: connect.NewClient[ladulasv1.SetReadOnlyAutoApproveRequest, ladulasv1.ToolRulesResponse](
+			httpClient,
+			baseURL+ControlServiceSetReadOnlyAutoApproveProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("SetReadOnlyAutoApprove")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // controlServiceClient implements ControlServiceClient.
 type controlServiceClient struct {
-	status               *connect.Client[ladulasv1.StatusRequest, ladulasv1.StatusResponse]
-	initialize           *connect.Client[ladulasv1.InitializeRequest, ladulasv1.InitializeResponse]
-	unlock               *connect.Client[ladulasv1.UnlockRequest, ladulasv1.UnlockResponse]
-	lock                 *connect.Client[ladulasv1.LockRequest, ladulasv1.LockResponse]
-	awaitState           *connect.Client[ladulasv1.AwaitStateRequest, ladulasv1.AwaitStateResponse]
-	keyringStatus        *connect.Client[ladulasv1.KeyringStatusRequest, ladulasv1.KeyringStatusResponse]
-	setUnlockAtLogin     *connect.Client[ladulasv1.SetUnlockAtLoginRequest, ladulasv1.SetUnlockAtLoginResponse]
-	peerListen           *connect.Client[ladulasv1.PeerListenRequest, ladulasv1.PeerListenResponse]
-	setPeerListen        *connect.Client[ladulasv1.SetPeerListenRequest, ladulasv1.SetPeerListenResponse]
-	tunnel               *connect.Client[ladulasv1.TunnelRequest, ladulasv1.TunnelResponse]
-	setTunnel            *connect.Client[ladulasv1.SetTunnelRequest, ladulasv1.TunnelResponse]
-	listStoredKeys       *connect.Client[ladulasv1.ListStoredKeysRequest, ladulasv1.ListStoredKeysResponse]
-	generateKey          *connect.Client[ladulasv1.GenerateKeyRequest, ladulasv1.GenerateKeyResponse]
-	importKey            *connect.Client[ladulasv1.ImportKeyRequest, ladulasv1.ImportKeyResponse]
-	removeKey            *connect.Client[ladulasv1.RemoveKeyRequest, ladulasv1.RemoveKeyResponse]
-	setKeyEnabled        *connect.Client[ladulasv1.SetKeyEnabledRequest, ladulasv1.SetKeyEnabledResponse]
-	setKeyAgentUse       *connect.Client[ladulasv1.SetKeyAgentUseRequest, ladulasv1.SetKeyAgentUseResponse]
-	sendKey              *connect.Client[ladulasv1.SendKeyRequest, ladulasv1.SendKeyResponse]
-	listKeyOffers        *connect.Client[ladulasv1.ListKeyOffersRequest, ladulasv1.ListKeyOffersResponse]
-	answerKeyOffer       *connect.Client[ladulasv1.AnswerKeyOfferRequest, ladulasv1.AnswerKeyOfferResponse]
-	listLocalKeys        *connect.Client[ladulasv1.ListLocalKeysRequest, ladulasv1.ListLocalKeysResponse]
-	forgetLocalKey       *connect.Client[ladulasv1.ForgetLocalKeyRequest, ladulasv1.ForgetLocalKeyResponse]
-	promoteLocalKey      *connect.Client[ladulasv1.PromoteLocalKeyRequest, ladulasv1.PromoteLocalKeyResponse]
-	listGrants           *connect.Client[ladulasv1.ListGrantsRequest, ladulasv1.ListGrantsResponse]
-	revokeGrant          *connect.Client[ladulasv1.RevokeGrantRequest, ladulasv1.RevokeGrantResponse]
-	extendGrant          *connect.Client[ladulasv1.ExtendGrantRequest, ladulasv1.ExtendGrantResponse]
-	requestGrant         *connect.Client[ladulasv1.RequestGrantRequest, ladulasv1.RequestGrantResponse]
-	listDelegations      *connect.Client[ladulasv1.ListDelegationsRequest, ladulasv1.ListDelegationsResponse]
-	listEndorsements     *connect.Client[ladulasv1.ListEndorsementsRequest, ladulasv1.ListEndorsementsResponse]
-	retractEndorsement   *connect.Client[ladulasv1.RetractEndorsementRequest, ladulasv1.RetractEndorsementResponse]
-	beginPairing         *connect.Client[ladulasv1.BeginPairingRequest, ladulasv1.PairingProgress]
-	pairWithPeer         *connect.Client[ladulasv1.PairWithPeerRequest, ladulasv1.PairingProgress]
-	browsePairings       *connect.Client[ladulasv1.BrowsePairingsRequest, ladulasv1.NearbyPairings]
-	answerPairing        *connect.Client[ladulasv1.AnswerPairingRequest, ladulasv1.AnswerPairingResponse]
-	listPendingPairings  *connect.Client[ladulasv1.ListPendingPairingsRequest, ladulasv1.ListPendingPairingsResponse]
-	answerPendingPairing *connect.Client[ladulasv1.AnswerPendingPairingRequest, ladulasv1.AnswerPendingPairingResponse]
-	withdrawPairing      *connect.Client[ladulasv1.WithdrawPairingRequest, ladulasv1.WithdrawPairingResponse]
-	setPeerDirections    *connect.Client[ladulasv1.SetPeerDirectionsRequest, ladulasv1.SetPeerDirectionsResponse]
-	renamePeer           *connect.Client[ladulasv1.RenamePeerRequest, ladulasv1.RenamePeerResponse]
-	revokePeer           *connect.Client[ladulasv1.RevokePeerRequest, ladulasv1.RevokePeerResponse]
-	watchApprovals       *connect.Client[ladulasv1.WatchApprovalsRequest, ladulasv1.ApprovalPrompt]
-	answerApproval       *connect.Client[ladulasv1.AnswerApprovalRequest, ladulasv1.AnswerApprovalResponse]
-	fetchRequestDiff     *connect.Client[ladulasv1.FetchRequestDiffRequest, ladulasv1.FetchRequestDiffResponse]
-	reload               *connect.Client[ladulasv1.ReloadRequest, ladulasv1.ReloadResponse]
-	settings             *connect.Client[ladulasv1.SettingsRequest, ladulasv1.SettingsResponse]
-	setSignTimeout       *connect.Client[ladulasv1.SetSignTimeoutRequest, ladulasv1.SettingsResponse]
+	status                 *connect.Client[ladulasv1.StatusRequest, ladulasv1.StatusResponse]
+	initialize             *connect.Client[ladulasv1.InitializeRequest, ladulasv1.InitializeResponse]
+	unlock                 *connect.Client[ladulasv1.UnlockRequest, ladulasv1.UnlockResponse]
+	lock                   *connect.Client[ladulasv1.LockRequest, ladulasv1.LockResponse]
+	awaitState             *connect.Client[ladulasv1.AwaitStateRequest, ladulasv1.AwaitStateResponse]
+	keyringStatus          *connect.Client[ladulasv1.KeyringStatusRequest, ladulasv1.KeyringStatusResponse]
+	setUnlockAtLogin       *connect.Client[ladulasv1.SetUnlockAtLoginRequest, ladulasv1.SetUnlockAtLoginResponse]
+	peerListen             *connect.Client[ladulasv1.PeerListenRequest, ladulasv1.PeerListenResponse]
+	setPeerListen          *connect.Client[ladulasv1.SetPeerListenRequest, ladulasv1.SetPeerListenResponse]
+	tunnel                 *connect.Client[ladulasv1.TunnelRequest, ladulasv1.TunnelResponse]
+	setTunnel              *connect.Client[ladulasv1.SetTunnelRequest, ladulasv1.TunnelResponse]
+	listStoredKeys         *connect.Client[ladulasv1.ListStoredKeysRequest, ladulasv1.ListStoredKeysResponse]
+	generateKey            *connect.Client[ladulasv1.GenerateKeyRequest, ladulasv1.GenerateKeyResponse]
+	importKey              *connect.Client[ladulasv1.ImportKeyRequest, ladulasv1.ImportKeyResponse]
+	removeKey              *connect.Client[ladulasv1.RemoveKeyRequest, ladulasv1.RemoveKeyResponse]
+	setKeyEnabled          *connect.Client[ladulasv1.SetKeyEnabledRequest, ladulasv1.SetKeyEnabledResponse]
+	setKeyAgentUse         *connect.Client[ladulasv1.SetKeyAgentUseRequest, ladulasv1.SetKeyAgentUseResponse]
+	sendKey                *connect.Client[ladulasv1.SendKeyRequest, ladulasv1.SendKeyResponse]
+	listKeyOffers          *connect.Client[ladulasv1.ListKeyOffersRequest, ladulasv1.ListKeyOffersResponse]
+	answerKeyOffer         *connect.Client[ladulasv1.AnswerKeyOfferRequest, ladulasv1.AnswerKeyOfferResponse]
+	listLocalKeys          *connect.Client[ladulasv1.ListLocalKeysRequest, ladulasv1.ListLocalKeysResponse]
+	forgetLocalKey         *connect.Client[ladulasv1.ForgetLocalKeyRequest, ladulasv1.ForgetLocalKeyResponse]
+	promoteLocalKey        *connect.Client[ladulasv1.PromoteLocalKeyRequest, ladulasv1.PromoteLocalKeyResponse]
+	listGrants             *connect.Client[ladulasv1.ListGrantsRequest, ladulasv1.ListGrantsResponse]
+	revokeGrant            *connect.Client[ladulasv1.RevokeGrantRequest, ladulasv1.RevokeGrantResponse]
+	extendGrant            *connect.Client[ladulasv1.ExtendGrantRequest, ladulasv1.ExtendGrantResponse]
+	requestGrant           *connect.Client[ladulasv1.RequestGrantRequest, ladulasv1.RequestGrantResponse]
+	listDelegations        *connect.Client[ladulasv1.ListDelegationsRequest, ladulasv1.ListDelegationsResponse]
+	listEndorsements       *connect.Client[ladulasv1.ListEndorsementsRequest, ladulasv1.ListEndorsementsResponse]
+	retractEndorsement     *connect.Client[ladulasv1.RetractEndorsementRequest, ladulasv1.RetractEndorsementResponse]
+	beginPairing           *connect.Client[ladulasv1.BeginPairingRequest, ladulasv1.PairingProgress]
+	pairWithPeer           *connect.Client[ladulasv1.PairWithPeerRequest, ladulasv1.PairingProgress]
+	browsePairings         *connect.Client[ladulasv1.BrowsePairingsRequest, ladulasv1.NearbyPairings]
+	answerPairing          *connect.Client[ladulasv1.AnswerPairingRequest, ladulasv1.AnswerPairingResponse]
+	listPendingPairings    *connect.Client[ladulasv1.ListPendingPairingsRequest, ladulasv1.ListPendingPairingsResponse]
+	answerPendingPairing   *connect.Client[ladulasv1.AnswerPendingPairingRequest, ladulasv1.AnswerPendingPairingResponse]
+	withdrawPairing        *connect.Client[ladulasv1.WithdrawPairingRequest, ladulasv1.WithdrawPairingResponse]
+	setPeerDirections      *connect.Client[ladulasv1.SetPeerDirectionsRequest, ladulasv1.SetPeerDirectionsResponse]
+	renamePeer             *connect.Client[ladulasv1.RenamePeerRequest, ladulasv1.RenamePeerResponse]
+	revokePeer             *connect.Client[ladulasv1.RevokePeerRequest, ladulasv1.RevokePeerResponse]
+	watchApprovals         *connect.Client[ladulasv1.WatchApprovalsRequest, ladulasv1.ApprovalPrompt]
+	answerApproval         *connect.Client[ladulasv1.AnswerApprovalRequest, ladulasv1.AnswerApprovalResponse]
+	fetchRequestDiff       *connect.Client[ladulasv1.FetchRequestDiffRequest, ladulasv1.FetchRequestDiffResponse]
+	reload                 *connect.Client[ladulasv1.ReloadRequest, ladulasv1.ReloadResponse]
+	settings               *connect.Client[ladulasv1.SettingsRequest, ladulasv1.SettingsResponse]
+	setSignTimeout         *connect.Client[ladulasv1.SetSignTimeoutRequest, ladulasv1.SettingsResponse]
+	requestDecision        *connect.Client[ladulasv1.RequestDecisionRequest, ladulasv1.RequestDecisionResponse]
+	toolRules              *connect.Client[ladulasv1.ToolRulesRequest, ladulasv1.ToolRulesResponse]
+	saveToolRule           *connect.Client[ladulasv1.SaveToolRuleRequest, ladulasv1.ToolRulesResponse]
+	deleteToolRule         *connect.Client[ladulasv1.DeleteToolRuleRequest, ladulasv1.ToolRulesResponse]
+	setReadOnlyAutoApprove *connect.Client[ladulasv1.SetReadOnlyAutoApproveRequest, ladulasv1.ToolRulesResponse]
 }
 
 // Status calls ladulas.v1.ControlService.Status.
@@ -1107,6 +1184,31 @@ func (c *controlServiceClient) Settings(ctx context.Context, req *connect.Reques
 // SetSignTimeout calls ladulas.v1.ControlService.SetSignTimeout.
 func (c *controlServiceClient) SetSignTimeout(ctx context.Context, req *connect.Request[ladulasv1.SetSignTimeoutRequest]) (*connect.Response[ladulasv1.SettingsResponse], error) {
 	return c.setSignTimeout.CallUnary(ctx, req)
+}
+
+// RequestDecision calls ladulas.v1.ControlService.RequestDecision.
+func (c *controlServiceClient) RequestDecision(ctx context.Context, req *connect.Request[ladulasv1.RequestDecisionRequest]) (*connect.Response[ladulasv1.RequestDecisionResponse], error) {
+	return c.requestDecision.CallUnary(ctx, req)
+}
+
+// ToolRules calls ladulas.v1.ControlService.ToolRules.
+func (c *controlServiceClient) ToolRules(ctx context.Context, req *connect.Request[ladulasv1.ToolRulesRequest]) (*connect.Response[ladulasv1.ToolRulesResponse], error) {
+	return c.toolRules.CallUnary(ctx, req)
+}
+
+// SaveToolRule calls ladulas.v1.ControlService.SaveToolRule.
+func (c *controlServiceClient) SaveToolRule(ctx context.Context, req *connect.Request[ladulasv1.SaveToolRuleRequest]) (*connect.Response[ladulasv1.ToolRulesResponse], error) {
+	return c.saveToolRule.CallUnary(ctx, req)
+}
+
+// DeleteToolRule calls ladulas.v1.ControlService.DeleteToolRule.
+func (c *controlServiceClient) DeleteToolRule(ctx context.Context, req *connect.Request[ladulasv1.DeleteToolRuleRequest]) (*connect.Response[ladulasv1.ToolRulesResponse], error) {
+	return c.deleteToolRule.CallUnary(ctx, req)
+}
+
+// SetReadOnlyAutoApprove calls ladulas.v1.ControlService.SetReadOnlyAutoApprove.
+func (c *controlServiceClient) SetReadOnlyAutoApprove(ctx context.Context, req *connect.Request[ladulasv1.SetReadOnlyAutoApproveRequest]) (*connect.Response[ladulasv1.ToolRulesResponse], error) {
+	return c.setReadOnlyAutoApprove.CallUnary(ctx, req)
 }
 
 // ControlServiceHandler is an implementation of the ladulas.v1.ControlService service.
@@ -1384,6 +1486,33 @@ type ControlServiceHandler interface {
 	// request arrives, and moving it under somebody would make the clock on their
 	// screen a lie.
 	SetSignTimeout(context.Context, *connect.Request[ladulasv1.SetSignTimeoutRequest]) (*connect.Response[ladulasv1.SettingsResponse], error)
+	// RequestDecision asks the approval engine about something that is not a
+	// signature: a tool an agent wants run, or secrets an agent wants resolved
+	// (decision BC). It is SignPayload with the key, the payload and the
+	// signature taken out, and the answer is all there is.
+	//
+	// The caller is a program on this machine — docat's holder today, the
+	// broker later — and needs no credential beyond reaching the socket, which
+	// is the uid check every call here rests on. The request reaches every
+	// approver a local request reaches, the paired phone included. Cancelling
+	// the call withdraws it from every screen, which is how a caller that is
+	// racing its own prompt takes this one down when its own answers first.
+	//
+	// A daemon too old to know this call answers Unimplemented, which is the
+	// version check: a caller treats it as Ladulås being unavailable.
+	RequestDecision(context.Context, *connect.Request[ladulasv1.RequestDecisionRequest]) (*connect.Response[ladulasv1.RequestDecisionResponse], error)
+	// ToolRules is the rule list for tool-use and secret-resolution requests
+	// (decision BC), with the read-only setting. Unlike the signing policy these
+	// rules are written from a front end: the desktop application and the
+	// terminal. Never from a phone: there is no route to these calls on the
+	// peer channel or in the bridge a phone serves.
+	ToolRules(context.Context, *connect.Request[ladulasv1.ToolRulesRequest]) (*connect.Response[ladulasv1.ToolRulesResponse], error)
+	// SaveToolRule adds a rule, or replaces the one with the same id.
+	SaveToolRule(context.Context, *connect.Request[ladulasv1.SaveToolRuleRequest]) (*connect.Response[ladulasv1.ToolRulesResponse], error)
+	// DeleteToolRule removes a rule by id.
+	DeleteToolRule(context.Context, *connect.Request[ladulasv1.DeleteToolRuleRequest]) (*connect.Response[ladulasv1.ToolRulesResponse], error)
+	// SetReadOnlyAutoApprove turns read-only auto-approval on or off.
+	SetReadOnlyAutoApprove(context.Context, *connect.Request[ladulasv1.SetReadOnlyAutoApproveRequest]) (*connect.Response[ladulasv1.ToolRulesResponse], error)
 }
 
 // NewControlServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -1669,6 +1798,36 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 		connect.WithSchema(controlServiceMethods.ByName("SetSignTimeout")),
 		connect.WithHandlerOptions(opts...),
 	)
+	controlServiceRequestDecisionHandler := connect.NewUnaryHandler(
+		ControlServiceRequestDecisionProcedure,
+		svc.RequestDecision,
+		connect.WithSchema(controlServiceMethods.ByName("RequestDecision")),
+		connect.WithHandlerOptions(opts...),
+	)
+	controlServiceToolRulesHandler := connect.NewUnaryHandler(
+		ControlServiceToolRulesProcedure,
+		svc.ToolRules,
+		connect.WithSchema(controlServiceMethods.ByName("ToolRules")),
+		connect.WithHandlerOptions(opts...),
+	)
+	controlServiceSaveToolRuleHandler := connect.NewUnaryHandler(
+		ControlServiceSaveToolRuleProcedure,
+		svc.SaveToolRule,
+		connect.WithSchema(controlServiceMethods.ByName("SaveToolRule")),
+		connect.WithHandlerOptions(opts...),
+	)
+	controlServiceDeleteToolRuleHandler := connect.NewUnaryHandler(
+		ControlServiceDeleteToolRuleProcedure,
+		svc.DeleteToolRule,
+		connect.WithSchema(controlServiceMethods.ByName("DeleteToolRule")),
+		connect.WithHandlerOptions(opts...),
+	)
+	controlServiceSetReadOnlyAutoApproveHandler := connect.NewUnaryHandler(
+		ControlServiceSetReadOnlyAutoApproveProcedure,
+		svc.SetReadOnlyAutoApprove,
+		connect.WithSchema(controlServiceMethods.ByName("SetReadOnlyAutoApprove")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/ladulas.v1.ControlService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ControlServiceStatusProcedure:
@@ -1763,6 +1922,16 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 			controlServiceSettingsHandler.ServeHTTP(w, r)
 		case ControlServiceSetSignTimeoutProcedure:
 			controlServiceSetSignTimeoutHandler.ServeHTTP(w, r)
+		case ControlServiceRequestDecisionProcedure:
+			controlServiceRequestDecisionHandler.ServeHTTP(w, r)
+		case ControlServiceToolRulesProcedure:
+			controlServiceToolRulesHandler.ServeHTTP(w, r)
+		case ControlServiceSaveToolRuleProcedure:
+			controlServiceSaveToolRuleHandler.ServeHTTP(w, r)
+		case ControlServiceDeleteToolRuleProcedure:
+			controlServiceDeleteToolRuleHandler.ServeHTTP(w, r)
+		case ControlServiceSetReadOnlyAutoApproveProcedure:
+			controlServiceSetReadOnlyAutoApproveHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -1954,4 +2123,24 @@ func (UnimplementedControlServiceHandler) Settings(context.Context, *connect.Req
 
 func (UnimplementedControlServiceHandler) SetSignTimeout(context.Context, *connect.Request[ladulasv1.SetSignTimeoutRequest]) (*connect.Response[ladulasv1.SettingsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.SetSignTimeout is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) RequestDecision(context.Context, *connect.Request[ladulasv1.RequestDecisionRequest]) (*connect.Response[ladulasv1.RequestDecisionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.RequestDecision is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) ToolRules(context.Context, *connect.Request[ladulasv1.ToolRulesRequest]) (*connect.Response[ladulasv1.ToolRulesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.ToolRules is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) SaveToolRule(context.Context, *connect.Request[ladulasv1.SaveToolRuleRequest]) (*connect.Response[ladulasv1.ToolRulesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.SaveToolRule is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) DeleteToolRule(context.Context, *connect.Request[ladulasv1.DeleteToolRuleRequest]) (*connect.Response[ladulasv1.ToolRulesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.DeleteToolRule is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) SetReadOnlyAutoApprove(context.Context, *connect.Request[ladulasv1.SetReadOnlyAutoApproveRequest]) (*connect.Response[ladulasv1.ToolRulesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.SetReadOnlyAutoApprove is not implemented"))
 }

@@ -86,6 +86,18 @@ func RenderPrompt(req *ladulasv1.ApprovalRequest) Prompt {
 		p.Subject = req.GetPairing().GetPeerName()
 	case ladulasv1.RequestKind_REQUEST_KIND_KEY_LIST:
 		p.Title = "Key listing request"
+	case ladulasv1.RequestKind_REQUEST_KIND_TOOL_USE:
+		p.Title = "Tool request"
+
+		if req.GetToolUse() != nil {
+			renderToolUse(&p, req)
+		}
+	case ladulasv1.RequestKind_REQUEST_KIND_SECRET_RESOLUTION:
+		p.Title = "Secrets request"
+
+		if req.GetSecretResolution() != nil {
+			renderSecretResolution(&p, req)
+		}
 	case ladulasv1.RequestKind_REQUEST_KIND_UNSPECIFIED:
 		p.Title = "Unclassified request"
 	}

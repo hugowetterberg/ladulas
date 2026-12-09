@@ -22,6 +22,7 @@ const (
 	RouteKeys     = "keys"
 	RouteActivity = "activity"
 	RouteSettings = "settings"
+	RouteRules    = "rules"
 	RoutePeer     = "peer"
 	RoutePair     = "pair"
 	RouteRequest  = "request"

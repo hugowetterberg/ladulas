@@ -52,6 +52,14 @@ const (
 	RequestKind_REQUEST_KIND_KEY_LIST RequestKind = 5
 	// A pairing or trust change. Always prompts (§9 hard rules). M3.
 	RequestKind_REQUEST_KIND_PAIRING RequestKind = 6
+	// A program on this machine asks whether to run a tool on an agent's
+	// behalf: an MCP tool call or a published command (decision BC). Nothing is
+	// signed; the answer is the whole of what is asked for, and the program that
+	// asked runs the tool or does not.
+	RequestKind_REQUEST_KIND_TOOL_USE RequestKind = 7
+	// A program on this machine asks whether to resolve an env file's secret
+	// references and hand the values to an agent's command (decision BC).
+	RequestKind_REQUEST_KIND_SECRET_RESOLUTION RequestKind = 8
 )
 
 // Enum value maps for RequestKind.
@@ -64,15 +72,19 @@ var (
 		4: "REQUEST_KIND_OPAQUE_SIGN",
 		5: "REQUEST_KIND_KEY_LIST",
 		6: "REQUEST_KIND_PAIRING",
+		7: "REQUEST_KIND_TOOL_USE",
+		8: "REQUEST_KIND_SECRET_RESOLUTION",
 	}
 	RequestKind_value = map[string]int32{
-		"REQUEST_KIND_UNSPECIFIED": 0,
-		"REQUEST_KIND_SSH_AUTH":    1,
-		"REQUEST_KIND_GIT_SIGN":    2,
-		"REQUEST_KIND_SSHSIG":      3,
-		"REQUEST_KIND_OPAQUE_SIGN": 4,
-		"REQUEST_KIND_KEY_LIST":    5,
-		"REQUEST_KIND_PAIRING":     6,
+		"REQUEST_KIND_UNSPECIFIED":       0,
+		"REQUEST_KIND_SSH_AUTH":          1,
+		"REQUEST_KIND_GIT_SIGN":          2,
+		"REQUEST_KIND_SSHSIG":            3,
+		"REQUEST_KIND_OPAQUE_SIGN":       4,
+		"REQUEST_KIND_KEY_LIST":          5,
+		"REQUEST_KIND_PAIRING":           6,
+		"REQUEST_KIND_TOOL_USE":          7,
+		"REQUEST_KIND_SECRET_RESOLUTION": 8,
 	}
 )
 
@@ -2094,6 +2106,395 @@ func (x *PairingAttempt) GetOutcome() string {
 	return ""
 }
 
+// AgentContext is who a tool-use or secret-resolution request is for: the
+// agent machine and session it came from, and the program on this machine
+// that relayed it (decision BC).
+//
+// Every field is the relaying program's word, and most of it is the agent
+// machine's word relayed again — the machine the request exists to be
+// suspicious of. A card draws all of it as asserted.
+type AgentContext struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The agent machine, by the name the relaying program knows it by.
+	Machine string `protobuf:"bytes,1,opt,name=machine,proto3" json:"machine,omitempty"`
+	// The agent's session on that machine: an MCP session, a run.
+	Session string `protobuf:"bytes,2,opt,name=session,proto3" json:"session,omitempty"`
+	// The program on this machine that asked, e.g. "docat".
+	Client        string `protobuf:"bytes,3,opt,name=client,proto3" json:"client,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AgentContext) Reset() {
+	*x = AgentContext{}
+	mi := &file_ladulas_v1_approval_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AgentContext) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AgentContext) ProtoMessage() {}
+
+func (x *AgentContext) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_v1_approval_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AgentContext.ProtoReflect.Descriptor instead.
+func (*AgentContext) Descriptor() ([]byte, []int) {
+	return file_ladulas_v1_approval_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *AgentContext) GetMachine() string {
+	if x != nil {
+		return x.Machine
+	}
+	return ""
+}
+
+func (x *AgentContext) GetSession() string {
+	if x != nil {
+		return x.Session
+	}
+	return ""
+}
+
+func (x *AgentContext) GetClient() string {
+	if x != nil {
+		return x.Client
+	}
+	return ""
+}
+
+// ToolUseRequest is an agent asking to run something with this machine's
+// credentials: an MCP tool call through a published server, or a published
+// command (decision BC). It is built by the program that will run it, from its
+// own copy of what it is about to run, never from display text the agent sent.
+type ToolUseRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Agent *AgentContext          `protobuf:"bytes,1,opt,name=agent,proto3" json:"agent,omitempty"`
+	// The published MCP server, for a tool call.
+	Server string `protobuf:"bytes,2,opt,name=server,proto3" json:"server,omitempty"`
+	// The JSON-RPC method, for a tool call: usually "tools/call".
+	Method string `protobuf:"bytes,3,opt,name=method,proto3" json:"method,omitempty"`
+	// The tool, for a tools/call.
+	Tool string `protobuf:"bytes,4,opt,name=tool,proto3" json:"tool,omitempty"`
+	// The tool call's arguments object as JSON, capped by the relaying program.
+	ArgumentsJson string `protobuf:"bytes,5,opt,name=arguments_json,json=argumentsJson,proto3" json:"arguments_json,omitempty"`
+	// The published command, for a command run.
+	Command string `protobuf:"bytes,6,opt,name=command,proto3" json:"command,omitempty"`
+	// The command's arguments, not including the command itself.
+	Argv []string `protobuf:"bytes,7,rep,name=argv,proto3" json:"argv,omitempty"`
+	// Where the command runs, on this machine.
+	Cwd string `protobuf:"bytes,8,opt,name=cwd,proto3" json:"cwd,omitempty"`
+	// The relaying program's own rule that described the request, if one did,
+	// and where that rule came from. It decided nothing, or the request would
+	// not be here.
+	MatchedRule       string `protobuf:"bytes,9,opt,name=matched_rule,json=matchedRule,proto3" json:"matched_rule,omitempty"`
+	MatchedRuleOrigin string `protobuf:"bytes,10,opt,name=matched_rule_origin,json=matchedRuleOrigin,proto3" json:"matched_rule_origin,omitempty"`
+	// Whether the relaying program classified the request read-only.
+	ReadOnly bool `protobuf:"varint,11,opt,name=read_only,json=readOnly,proto3" json:"read_only,omitempty"`
+	// Set when arguments_json or argv was cut short to fit.
+	Truncated     bool `protobuf:"varint,12,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ToolUseRequest) Reset() {
+	*x = ToolUseRequest{}
+	mi := &file_ladulas_v1_approval_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ToolUseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ToolUseRequest) ProtoMessage() {}
+
+func (x *ToolUseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_v1_approval_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ToolUseRequest.ProtoReflect.Descriptor instead.
+func (*ToolUseRequest) Descriptor() ([]byte, []int) {
+	return file_ladulas_v1_approval_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *ToolUseRequest) GetAgent() *AgentContext {
+	if x != nil {
+		return x.Agent
+	}
+	return nil
+}
+
+func (x *ToolUseRequest) GetServer() string {
+	if x != nil {
+		return x.Server
+	}
+	return ""
+}
+
+func (x *ToolUseRequest) GetMethod() string {
+	if x != nil {
+		return x.Method
+	}
+	return ""
+}
+
+func (x *ToolUseRequest) GetTool() string {
+	if x != nil {
+		return x.Tool
+	}
+	return ""
+}
+
+func (x *ToolUseRequest) GetArgumentsJson() string {
+	if x != nil {
+		return x.ArgumentsJson
+	}
+	return ""
+}
+
+func (x *ToolUseRequest) GetCommand() string {
+	if x != nil {
+		return x.Command
+	}
+	return ""
+}
+
+func (x *ToolUseRequest) GetArgv() []string {
+	if x != nil {
+		return x.Argv
+	}
+	return nil
+}
+
+func (x *ToolUseRequest) GetCwd() string {
+	if x != nil {
+		return x.Cwd
+	}
+	return ""
+}
+
+func (x *ToolUseRequest) GetMatchedRule() string {
+	if x != nil {
+		return x.MatchedRule
+	}
+	return ""
+}
+
+func (x *ToolUseRequest) GetMatchedRuleOrigin() string {
+	if x != nil {
+		return x.MatchedRuleOrigin
+	}
+	return ""
+}
+
+func (x *ToolUseRequest) GetReadOnly() bool {
+	if x != nil {
+		return x.ReadOnly
+	}
+	return false
+}
+
+func (x *ToolUseRequest) GetTruncated() bool {
+	if x != nil {
+		return x.Truncated
+	}
+	return false
+}
+
+// SecretVariable is one variable of an env file, by name, with the
+// references its value is built from. Never a value.
+type SecretVariable struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Refs          []string               `protobuf:"bytes,2,rep,name=refs,proto3" json:"refs,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SecretVariable) Reset() {
+	*x = SecretVariable{}
+	mi := &file_ladulas_v1_approval_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SecretVariable) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SecretVariable) ProtoMessage() {}
+
+func (x *SecretVariable) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_v1_approval_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SecretVariable.ProtoReflect.Descriptor instead.
+func (*SecretVariable) Descriptor() ([]byte, []int) {
+	return file_ladulas_v1_approval_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *SecretVariable) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *SecretVariable) GetRefs() []string {
+	if x != nil {
+		return x.Refs
+	}
+	return nil
+}
+
+// SecretResolutionRequest is an agent asking for an env file's secret
+// references to be resolved for a command it runs (decision BC). An approval
+// hands the agent live credentials, which is why it is a kind of its own and
+// why no rule about running the command decides it.
+type SecretResolutionRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Agent *AgentContext          `protobuf:"bytes,1,opt,name=agent,proto3" json:"agent,omitempty"`
+	// The env file, as the path the agent gave.
+	EnvFile string `protobuf:"bytes,2,opt,name=env_file,json=envFile,proto3" json:"env_file,omitempty"`
+	// The secret references the file contains. A rule has to cover all of them.
+	Refs []string `protobuf:"bytes,3,rep,name=refs,proto3" json:"refs,omitempty"`
+	// The variables the file sets, in file order.
+	Variables []*SecretVariable `protobuf:"bytes,4,rep,name=variables,proto3" json:"variables,omitempty"`
+	// The command the values are for, and its arguments, and where it runs on
+	// the agent machine.
+	Command           string   `protobuf:"bytes,5,opt,name=command,proto3" json:"command,omitempty"`
+	Argv              []string `protobuf:"bytes,6,rep,name=argv,proto3" json:"argv,omitempty"`
+	Cwd               string   `protobuf:"bytes,7,opt,name=cwd,proto3" json:"cwd,omitempty"`
+	MatchedRule       string   `protobuf:"bytes,8,opt,name=matched_rule,json=matchedRule,proto3" json:"matched_rule,omitempty"`
+	MatchedRuleOrigin string   `protobuf:"bytes,9,opt,name=matched_rule_origin,json=matchedRuleOrigin,proto3" json:"matched_rule_origin,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *SecretResolutionRequest) Reset() {
+	*x = SecretResolutionRequest{}
+	mi := &file_ladulas_v1_approval_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SecretResolutionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SecretResolutionRequest) ProtoMessage() {}
+
+func (x *SecretResolutionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_v1_approval_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SecretResolutionRequest.ProtoReflect.Descriptor instead.
+func (*SecretResolutionRequest) Descriptor() ([]byte, []int) {
+	return file_ladulas_v1_approval_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *SecretResolutionRequest) GetAgent() *AgentContext {
+	if x != nil {
+		return x.Agent
+	}
+	return nil
+}
+
+func (x *SecretResolutionRequest) GetEnvFile() string {
+	if x != nil {
+		return x.EnvFile
+	}
+	return ""
+}
+
+func (x *SecretResolutionRequest) GetRefs() []string {
+	if x != nil {
+		return x.Refs
+	}
+	return nil
+}
+
+func (x *SecretResolutionRequest) GetVariables() []*SecretVariable {
+	if x != nil {
+		return x.Variables
+	}
+	return nil
+}
+
+func (x *SecretResolutionRequest) GetCommand() string {
+	if x != nil {
+		return x.Command
+	}
+	return ""
+}
+
+func (x *SecretResolutionRequest) GetArgv() []string {
+	if x != nil {
+		return x.Argv
+	}
+	return nil
+}
+
+func (x *SecretResolutionRequest) GetCwd() string {
+	if x != nil {
+		return x.Cwd
+	}
+	return ""
+}
+
+func (x *SecretResolutionRequest) GetMatchedRule() string {
+	if x != nil {
+		return x.MatchedRule
+	}
+	return ""
+}
+
+func (x *SecretResolutionRequest) GetMatchedRuleOrigin() string {
+	if x != nil {
+		return x.MatchedRuleOrigin
+	}
+	return ""
+}
+
 // KeyListRequest is a peer asking which keys it may use. M3.
 type KeyListRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -2104,7 +2505,7 @@ type KeyListRequest struct {
 
 func (x *KeyListRequest) Reset() {
 	*x = KeyListRequest{}
-	mi := &file_ladulas_v1_approval_proto_msgTypes[19]
+	mi := &file_ladulas_v1_approval_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2116,7 +2517,7 @@ func (x *KeyListRequest) String() string {
 func (*KeyListRequest) ProtoMessage() {}
 
 func (x *KeyListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_approval_proto_msgTypes[19]
+	mi := &file_ladulas_v1_approval_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2129,7 +2530,7 @@ func (x *KeyListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KeyListRequest.ProtoReflect.Descriptor instead.
 func (*KeyListRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_approval_proto_rawDescGZIP(), []int{19}
+	return file_ladulas_v1_approval_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *KeyListRequest) GetPurpose() string {
@@ -2167,7 +2568,7 @@ type LocalKey struct {
 
 func (x *LocalKey) Reset() {
 	*x = LocalKey{}
-	mi := &file_ladulas_v1_approval_proto_msgTypes[20]
+	mi := &file_ladulas_v1_approval_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2179,7 +2580,7 @@ func (x *LocalKey) String() string {
 func (*LocalKey) ProtoMessage() {}
 
 func (x *LocalKey) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_approval_proto_msgTypes[20]
+	mi := &file_ladulas_v1_approval_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2192,7 +2593,7 @@ func (x *LocalKey) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LocalKey.ProtoReflect.Descriptor instead.
 func (*LocalKey) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_approval_proto_rawDescGZIP(), []int{20}
+	return file_ladulas_v1_approval_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *LocalKey) GetAddedBy() *ClientProcess {
@@ -2276,6 +2677,8 @@ type ApprovalRequest struct {
 	//	*ApprovalRequest_OpaqueSign
 	//	*ApprovalRequest_Pairing
 	//	*ApprovalRequest_KeyList
+	//	*ApprovalRequest_ToolUse
+	//	*ApprovalRequest_SecretResolution
 	Operation     isApprovalRequest_Operation `protobuf_oneof:"operation"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2283,7 +2686,7 @@ type ApprovalRequest struct {
 
 func (x *ApprovalRequest) Reset() {
 	*x = ApprovalRequest{}
-	mi := &file_ladulas_v1_approval_proto_msgTypes[21]
+	mi := &file_ladulas_v1_approval_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2295,7 +2698,7 @@ func (x *ApprovalRequest) String() string {
 func (*ApprovalRequest) ProtoMessage() {}
 
 func (x *ApprovalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_approval_proto_msgTypes[21]
+	mi := &file_ladulas_v1_approval_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2308,7 +2711,7 @@ func (x *ApprovalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApprovalRequest.ProtoReflect.Descriptor instead.
 func (*ApprovalRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_approval_proto_rawDescGZIP(), []int{21}
+	return file_ladulas_v1_approval_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ApprovalRequest) GetRequestId() string {
@@ -2447,6 +2850,24 @@ func (x *ApprovalRequest) GetKeyList() *KeyListRequest {
 	return nil
 }
 
+func (x *ApprovalRequest) GetToolUse() *ToolUseRequest {
+	if x != nil {
+		if x, ok := x.Operation.(*ApprovalRequest_ToolUse); ok {
+			return x.ToolUse
+		}
+	}
+	return nil
+}
+
+func (x *ApprovalRequest) GetSecretResolution() *SecretResolutionRequest {
+	if x != nil {
+		if x, ok := x.Operation.(*ApprovalRequest_SecretResolution); ok {
+			return x.SecretResolution
+		}
+	}
+	return nil
+}
+
 type isApprovalRequest_Operation interface {
 	isApprovalRequest_Operation()
 }
@@ -2471,6 +2892,14 @@ type ApprovalRequest_KeyList struct {
 	KeyList *KeyListRequest `protobuf:"bytes,24,opt,name=key_list,json=keyList,proto3,oneof"`
 }
 
+type ApprovalRequest_ToolUse struct {
+	ToolUse *ToolUseRequest `protobuf:"bytes,25,opt,name=tool_use,json=toolUse,proto3,oneof"`
+}
+
+type ApprovalRequest_SecretResolution struct {
+	SecretResolution *SecretResolutionRequest `protobuf:"bytes,26,opt,name=secret_resolution,json=secretResolution,proto3,oneof"`
+}
+
 func (*ApprovalRequest_SshAuth) isApprovalRequest_Operation() {}
 
 func (*ApprovalRequest_Sshsig) isApprovalRequest_Operation() {}
@@ -2480,6 +2909,10 @@ func (*ApprovalRequest_OpaqueSign) isApprovalRequest_Operation() {}
 func (*ApprovalRequest_Pairing) isApprovalRequest_Operation() {}
 
 func (*ApprovalRequest_KeyList) isApprovalRequest_Operation() {}
+
+func (*ApprovalRequest_ToolUse) isApprovalRequest_Operation() {}
+
+func (*ApprovalRequest_SecretResolution) isApprovalRequest_Operation() {}
 
 // GrantScope bounds a TTL grant. Empty fields mean "any".
 //
@@ -2524,7 +2957,7 @@ type GrantScope struct {
 
 func (x *GrantScope) Reset() {
 	*x = GrantScope{}
-	mi := &file_ladulas_v1_approval_proto_msgTypes[22]
+	mi := &file_ladulas_v1_approval_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2536,7 +2969,7 @@ func (x *GrantScope) String() string {
 func (*GrantScope) ProtoMessage() {}
 
 func (x *GrantScope) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_approval_proto_msgTypes[22]
+	mi := &file_ladulas_v1_approval_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2549,7 +2982,7 @@ func (x *GrantScope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GrantScope.ProtoReflect.Descriptor instead.
 func (*GrantScope) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_approval_proto_rawDescGZIP(), []int{22}
+	return file_ladulas_v1_approval_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *GrantScope) GetKeyFingerprint() string {
@@ -2679,7 +3112,7 @@ type Grant struct {
 
 func (x *Grant) Reset() {
 	*x = Grant{}
-	mi := &file_ladulas_v1_approval_proto_msgTypes[23]
+	mi := &file_ladulas_v1_approval_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2691,7 +3124,7 @@ func (x *Grant) String() string {
 func (*Grant) ProtoMessage() {}
 
 func (x *Grant) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_approval_proto_msgTypes[23]
+	mi := &file_ladulas_v1_approval_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2704,7 +3137,7 @@ func (x *Grant) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Grant.ProtoReflect.Descriptor instead.
 func (*Grant) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_approval_proto_rawDescGZIP(), []int{23}
+	return file_ladulas_v1_approval_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *Grant) GetGrantId() string {
@@ -2852,7 +3285,7 @@ type GrantUse struct {
 
 func (x *GrantUse) Reset() {
 	*x = GrantUse{}
-	mi := &file_ladulas_v1_approval_proto_msgTypes[24]
+	mi := &file_ladulas_v1_approval_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2864,7 +3297,7 @@ func (x *GrantUse) String() string {
 func (*GrantUse) ProtoMessage() {}
 
 func (x *GrantUse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_approval_proto_msgTypes[24]
+	mi := &file_ladulas_v1_approval_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2877,7 +3310,7 @@ func (x *GrantUse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GrantUse.ProtoReflect.Descriptor instead.
 func (*GrantUse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_approval_proto_rawDescGZIP(), []int{24}
+	return file_ladulas_v1_approval_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *GrantUse) GetGrantId() string {
@@ -2949,7 +3382,7 @@ type Delegation struct {
 
 func (x *Delegation) Reset() {
 	*x = Delegation{}
-	mi := &file_ladulas_v1_approval_proto_msgTypes[25]
+	mi := &file_ladulas_v1_approval_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2961,7 +3394,7 @@ func (x *Delegation) String() string {
 func (*Delegation) ProtoMessage() {}
 
 func (x *Delegation) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_approval_proto_msgTypes[25]
+	mi := &file_ladulas_v1_approval_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2974,7 +3407,7 @@ func (x *Delegation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Delegation.ProtoReflect.Descriptor instead.
 func (*Delegation) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_approval_proto_rawDescGZIP(), []int{25}
+	return file_ladulas_v1_approval_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *Delegation) GetDelegationId() string {
@@ -3060,7 +3493,7 @@ type SignedDelegation struct {
 
 func (x *SignedDelegation) Reset() {
 	*x = SignedDelegation{}
-	mi := &file_ladulas_v1_approval_proto_msgTypes[26]
+	mi := &file_ladulas_v1_approval_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3072,7 +3505,7 @@ func (x *SignedDelegation) String() string {
 func (*SignedDelegation) ProtoMessage() {}
 
 func (x *SignedDelegation) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_approval_proto_msgTypes[26]
+	mi := &file_ladulas_v1_approval_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3085,7 +3518,7 @@ func (x *SignedDelegation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignedDelegation.ProtoReflect.Descriptor instead.
 func (*SignedDelegation) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_approval_proto_rawDescGZIP(), []int{26}
+	return file_ladulas_v1_approval_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *SignedDelegation) GetDelegation() []byte {
@@ -3135,7 +3568,7 @@ type ApproverInfo struct {
 
 func (x *ApproverInfo) Reset() {
 	*x = ApproverInfo{}
-	mi := &file_ladulas_v1_approval_proto_msgTypes[27]
+	mi := &file_ladulas_v1_approval_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3147,7 +3580,7 @@ func (x *ApproverInfo) String() string {
 func (*ApproverInfo) ProtoMessage() {}
 
 func (x *ApproverInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_approval_proto_msgTypes[27]
+	mi := &file_ladulas_v1_approval_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3160,7 +3593,7 @@ func (x *ApproverInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApproverInfo.ProtoReflect.Descriptor instead.
 func (*ApproverInfo) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_approval_proto_rawDescGZIP(), []int{27}
+	return file_ladulas_v1_approval_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ApproverInfo) GetInstanceId() string {
@@ -3219,7 +3652,7 @@ type ApprovalResponse struct {
 
 func (x *ApprovalResponse) Reset() {
 	*x = ApprovalResponse{}
-	mi := &file_ladulas_v1_approval_proto_msgTypes[28]
+	mi := &file_ladulas_v1_approval_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3231,7 +3664,7 @@ func (x *ApprovalResponse) String() string {
 func (*ApprovalResponse) ProtoMessage() {}
 
 func (x *ApprovalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_approval_proto_msgTypes[28]
+	mi := &file_ladulas_v1_approval_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3244,7 +3677,7 @@ func (x *ApprovalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApprovalResponse.ProtoReflect.Descriptor instead.
 func (*ApprovalResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_approval_proto_rawDescGZIP(), []int{28}
+	return file_ladulas_v1_approval_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ApprovalResponse) GetRequestId() string {
@@ -3349,7 +3782,7 @@ type SignedApproval struct {
 
 func (x *SignedApproval) Reset() {
 	*x = SignedApproval{}
-	mi := &file_ladulas_v1_approval_proto_msgTypes[29]
+	mi := &file_ladulas_v1_approval_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3361,7 +3794,7 @@ func (x *SignedApproval) String() string {
 func (*SignedApproval) ProtoMessage() {}
 
 func (x *SignedApproval) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_approval_proto_msgTypes[29]
+	mi := &file_ladulas_v1_approval_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3374,7 +3807,7 @@ func (x *SignedApproval) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignedApproval.ProtoReflect.Descriptor instead.
 func (*SignedApproval) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_approval_proto_rawDescGZIP(), []int{29}
+	return file_ladulas_v1_approval_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *SignedApproval) GetResponse() []byte {
@@ -3460,7 +3893,7 @@ type Endorsement struct {
 
 func (x *Endorsement) Reset() {
 	*x = Endorsement{}
-	mi := &file_ladulas_v1_approval_proto_msgTypes[30]
+	mi := &file_ladulas_v1_approval_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3472,7 +3905,7 @@ func (x *Endorsement) String() string {
 func (*Endorsement) ProtoMessage() {}
 
 func (x *Endorsement) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_approval_proto_msgTypes[30]
+	mi := &file_ladulas_v1_approval_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3485,7 +3918,7 @@ func (x *Endorsement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Endorsement.ProtoReflect.Descriptor instead.
 func (*Endorsement) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_approval_proto_rawDescGZIP(), []int{30}
+	return file_ladulas_v1_approval_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *Endorsement) GetEndorsementId() string {
@@ -3606,7 +4039,7 @@ type SignedEndorsement struct {
 
 func (x *SignedEndorsement) Reset() {
 	*x = SignedEndorsement{}
-	mi := &file_ladulas_v1_approval_proto_msgTypes[31]
+	mi := &file_ladulas_v1_approval_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3618,7 +4051,7 @@ func (x *SignedEndorsement) String() string {
 func (*SignedEndorsement) ProtoMessage() {}
 
 func (x *SignedEndorsement) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_approval_proto_msgTypes[31]
+	mi := &file_ladulas_v1_approval_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3631,7 +4064,7 @@ func (x *SignedEndorsement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignedEndorsement.ProtoReflect.Descriptor instead.
 func (*SignedEndorsement) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_approval_proto_rawDescGZIP(), []int{31}
+	return file_ladulas_v1_approval_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *SignedEndorsement) GetEndorsement() []byte {
@@ -3711,7 +4144,7 @@ type Retraction struct {
 
 func (x *Retraction) Reset() {
 	*x = Retraction{}
-	mi := &file_ladulas_v1_approval_proto_msgTypes[32]
+	mi := &file_ladulas_v1_approval_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3723,7 +4156,7 @@ func (x *Retraction) String() string {
 func (*Retraction) ProtoMessage() {}
 
 func (x *Retraction) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_approval_proto_msgTypes[32]
+	mi := &file_ladulas_v1_approval_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3736,7 +4169,7 @@ func (x *Retraction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Retraction.ProtoReflect.Descriptor instead.
 func (*Retraction) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_approval_proto_rawDescGZIP(), []int{32}
+	return file_ladulas_v1_approval_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *Retraction) GetRetractionId() string {
@@ -3827,7 +4260,7 @@ type SignedRetraction struct {
 
 func (x *SignedRetraction) Reset() {
 	*x = SignedRetraction{}
-	mi := &file_ladulas_v1_approval_proto_msgTypes[33]
+	mi := &file_ladulas_v1_approval_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3839,7 +4272,7 @@ func (x *SignedRetraction) String() string {
 func (*SignedRetraction) ProtoMessage() {}
 
 func (x *SignedRetraction) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_approval_proto_msgTypes[33]
+	mi := &file_ladulas_v1_approval_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3852,7 +4285,7 @@ func (x *SignedRetraction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignedRetraction.ProtoReflect.Descriptor instead.
 func (*SignedRetraction) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_approval_proto_rawDescGZIP(), []int{33}
+	return file_ladulas_v1_approval_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *SignedRetraction) GetRetraction() []byte {
@@ -4071,7 +4504,38 @@ const file_ladulas_v1_approval_proto_rawDesc = "" +
 	"\x0ePairingAttempt\x12\x16\n" +
 	"\x06source\x18\x01 \x01(\tR\x06source\x12*\n" +
 	"\x02at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12\x18\n" +
-	"\aoutcome\x18\x03 \x01(\tR\aoutcome\"*\n" +
+	"\aoutcome\x18\x03 \x01(\tR\aoutcome\"Z\n" +
+	"\fAgentContext\x12\x18\n" +
+	"\amachine\x18\x01 \x01(\tR\amachine\x12\x18\n" +
+	"\asession\x18\x02 \x01(\tR\asession\x12\x16\n" +
+	"\x06client\x18\x03 \x01(\tR\x06client\"\xf9\x02\n" +
+	"\x0eToolUseRequest\x12.\n" +
+	"\x05agent\x18\x01 \x01(\v2\x18.ladulas.v1.AgentContextR\x05agent\x12\x16\n" +
+	"\x06server\x18\x02 \x01(\tR\x06server\x12\x16\n" +
+	"\x06method\x18\x03 \x01(\tR\x06method\x12\x12\n" +
+	"\x04tool\x18\x04 \x01(\tR\x04tool\x12%\n" +
+	"\x0earguments_json\x18\x05 \x01(\tR\rargumentsJson\x12\x18\n" +
+	"\acommand\x18\x06 \x01(\tR\acommand\x12\x12\n" +
+	"\x04argv\x18\a \x03(\tR\x04argv\x12\x10\n" +
+	"\x03cwd\x18\b \x01(\tR\x03cwd\x12!\n" +
+	"\fmatched_rule\x18\t \x01(\tR\vmatchedRule\x12.\n" +
+	"\x13matched_rule_origin\x18\n" +
+	" \x01(\tR\x11matchedRuleOrigin\x12\x1b\n" +
+	"\tread_only\x18\v \x01(\bR\breadOnly\x12\x1c\n" +
+	"\ttruncated\x18\f \x01(\bR\ttruncated\"8\n" +
+	"\x0eSecretVariable\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
+	"\x04refs\x18\x02 \x03(\tR\x04refs\"\xc5\x02\n" +
+	"\x17SecretResolutionRequest\x12.\n" +
+	"\x05agent\x18\x01 \x01(\v2\x18.ladulas.v1.AgentContextR\x05agent\x12\x19\n" +
+	"\benv_file\x18\x02 \x01(\tR\aenvFile\x12\x12\n" +
+	"\x04refs\x18\x03 \x03(\tR\x04refs\x128\n" +
+	"\tvariables\x18\x04 \x03(\v2\x1a.ladulas.v1.SecretVariableR\tvariables\x12\x18\n" +
+	"\acommand\x18\x05 \x01(\tR\acommand\x12\x12\n" +
+	"\x04argv\x18\x06 \x03(\tR\x04argv\x12\x10\n" +
+	"\x03cwd\x18\a \x01(\tR\x03cwd\x12!\n" +
+	"\fmatched_rule\x18\b \x01(\tR\vmatchedRule\x12.\n" +
+	"\x13matched_rule_origin\x18\t \x01(\tR\x11matchedRuleOrigin\"*\n" +
 	"\x0eKeyListRequest\x12\x18\n" +
 	"\apurpose\x18\x01 \x01(\tR\apurpose\"\xcc\x01\n" +
 	"\bLocalKey\x124\n" +
@@ -4079,7 +4543,7 @@ const file_ladulas_v1_approval_proto_rawDesc = "" +
 	"\badded_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\aaddedAt\x129\n" +
 	"\n" +
 	"expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12\x18\n" +
-	"\aconfirm\x18\x04 \x01(\bR\aconfirm\"\xf8\x06\n" +
+	"\aconfirm\x18\x04 \x01(\bR\aconfirm\"\x85\b\n" +
 	"\x0fApprovalRequest\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x129\n" +
@@ -4102,7 +4566,9 @@ const file_ladulas_v1_approval_proto_rawDesc = "" +
 	"\vopaque_sign\x18\x16 \x01(\v2\x1d.ladulas.v1.OpaqueSignRequestH\x00R\n" +
 	"opaqueSign\x126\n" +
 	"\apairing\x18\x17 \x01(\v2\x1a.ladulas.v1.PairingRequestH\x00R\apairing\x127\n" +
-	"\bkey_list\x18\x18 \x01(\v2\x1a.ladulas.v1.KeyListRequestH\x00R\akeyListB\v\n" +
+	"\bkey_list\x18\x18 \x01(\v2\x1a.ladulas.v1.KeyListRequestH\x00R\akeyList\x127\n" +
+	"\btool_use\x18\x19 \x01(\v2\x1a.ladulas.v1.ToolUseRequestH\x00R\atoolUse\x12R\n" +
+	"\x11secret_resolution\x18\x1a \x01(\v2#.ladulas.v1.SecretResolutionRequestH\x00R\x10secretResolutionB\v\n" +
 	"\toperation\"\xcc\x02\n" +
 	"\n" +
 	"GrantScope\x12'\n" +
@@ -4241,7 +4707,7 @@ const file_ladulas_v1_approval_proto_rawDesc = "" +
 	"\x12issuer_fingerprint\x18\x03 \x01(\tR\x11issuerFingerprint\x12/\n" +
 	"\x13signature_algorithm\x18\x04 \x01(\tR\x12signatureAlgorithm\x12\x1c\n" +
 	"\tsignature\x18\x05 \x01(\fR\tsignature\x12#\n" +
-	"\rkey_signature\x18\x06 \x01(\fR\fkeySignature*\xcd\x01\n" +
+	"\rkey_signature\x18\x06 \x01(\fR\fkeySignature*\x8c\x02\n" +
 	"\vRequestKind\x12\x1c\n" +
 	"\x18REQUEST_KIND_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15REQUEST_KIND_SSH_AUTH\x10\x01\x12\x19\n" +
@@ -4249,7 +4715,9 @@ const file_ladulas_v1_approval_proto_rawDesc = "" +
 	"\x13REQUEST_KIND_SSHSIG\x10\x03\x12\x1c\n" +
 	"\x18REQUEST_KIND_OPAQUE_SIGN\x10\x04\x12\x19\n" +
 	"\x15REQUEST_KIND_KEY_LIST\x10\x05\x12\x18\n" +
-	"\x14REQUEST_KIND_PAIRING\x10\x06*\xb0\x01\n" +
+	"\x14REQUEST_KIND_PAIRING\x10\x06\x12\x19\n" +
+	"\x15REQUEST_KIND_TOOL_USE\x10\a\x12\"\n" +
+	"\x1eREQUEST_KIND_SECRET_RESOLUTION\x10\b*\xb0\x01\n" +
 	"\x0fGitDiffLineKind\x12\"\n" +
 	"\x1eGIT_DIFF_LINE_KIND_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aGIT_DIFF_LINE_KIND_CONTEXT\x10\x01\x12\x1c\n" +
@@ -4284,49 +4752,53 @@ func file_ladulas_v1_approval_proto_rawDescGZIP() []byte {
 }
 
 var file_ladulas_v1_approval_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_ladulas_v1_approval_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
+var file_ladulas_v1_approval_proto_msgTypes = make([]protoimpl.MessageInfo, 39)
 var file_ladulas_v1_approval_proto_goTypes = []any{
-	(RequestKind)(0),              // 0: ladulas.v1.RequestKind
-	(GitDiffLineKind)(0),          // 1: ladulas.v1.GitDiffLineKind
-	(Decision)(0),                 // 2: ladulas.v1.Decision
-	(DecisionSource)(0),           // 3: ladulas.v1.DecisionSource
-	(*KeyRef)(nil),                // 4: ladulas.v1.KeyRef
-	(*HostKey)(nil),               // 5: ladulas.v1.HostKey
-	(*SessionBinding)(nil),        // 6: ladulas.v1.SessionBinding
-	(*ClientProcess)(nil),         // 7: ladulas.v1.ClientProcess
-	(*ProcessAncestor)(nil),       // 8: ladulas.v1.ProcessAncestor
-	(*RequesterInfo)(nil),         // 9: ladulas.v1.RequesterInfo
-	(*SshAuthRequest)(nil),        // 10: ladulas.v1.SshAuthRequest
-	(*GitIdentity)(nil),           // 11: ladulas.v1.GitIdentity
-	(*GitHeader)(nil),             // 12: ladulas.v1.GitHeader
-	(*GitObject)(nil),             // 13: ladulas.v1.GitObject
-	(*GitDiffLine)(nil),           // 14: ladulas.v1.GitDiffLine
-	(*GitDiffHunk)(nil),           // 15: ladulas.v1.GitDiffHunk
-	(*GitDiffFile)(nil),           // 16: ladulas.v1.GitDiffFile
-	(*GitDiff)(nil),               // 17: ladulas.v1.GitDiff
-	(*GitContext)(nil),            // 18: ladulas.v1.GitContext
-	(*SshsigRequest)(nil),         // 19: ladulas.v1.SshsigRequest
-	(*OpaqueSignRequest)(nil),     // 20: ladulas.v1.OpaqueSignRequest
-	(*PairingRequest)(nil),        // 21: ladulas.v1.PairingRequest
-	(*PairingAttempt)(nil),        // 22: ladulas.v1.PairingAttempt
-	(*KeyListRequest)(nil),        // 23: ladulas.v1.KeyListRequest
-	(*LocalKey)(nil),              // 24: ladulas.v1.LocalKey
-	(*ApprovalRequest)(nil),       // 25: ladulas.v1.ApprovalRequest
-	(*GrantScope)(nil),            // 26: ladulas.v1.GrantScope
-	(*Grant)(nil),                 // 27: ladulas.v1.Grant
-	(*GrantUse)(nil),              // 28: ladulas.v1.GrantUse
-	(*Delegation)(nil),            // 29: ladulas.v1.Delegation
-	(*SignedDelegation)(nil),      // 30: ladulas.v1.SignedDelegation
-	(*ApproverInfo)(nil),          // 31: ladulas.v1.ApproverInfo
-	(*ApprovalResponse)(nil),      // 32: ladulas.v1.ApprovalResponse
-	(*SignedApproval)(nil),        // 33: ladulas.v1.SignedApproval
-	(*Endorsement)(nil),           // 34: ladulas.v1.Endorsement
-	(*SignedEndorsement)(nil),     // 35: ladulas.v1.SignedEndorsement
-	(*Retraction)(nil),            // 36: ladulas.v1.Retraction
-	(*SignedRetraction)(nil),      // 37: ladulas.v1.SignedRetraction
-	nil,                           // 38: ladulas.v1.PairingRequest.AttributesEntry
-	(*timestamppb.Timestamp)(nil), // 39: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),   // 40: google.protobuf.Duration
+	(RequestKind)(0),                // 0: ladulas.v1.RequestKind
+	(GitDiffLineKind)(0),            // 1: ladulas.v1.GitDiffLineKind
+	(Decision)(0),                   // 2: ladulas.v1.Decision
+	(DecisionSource)(0),             // 3: ladulas.v1.DecisionSource
+	(*KeyRef)(nil),                  // 4: ladulas.v1.KeyRef
+	(*HostKey)(nil),                 // 5: ladulas.v1.HostKey
+	(*SessionBinding)(nil),          // 6: ladulas.v1.SessionBinding
+	(*ClientProcess)(nil),           // 7: ladulas.v1.ClientProcess
+	(*ProcessAncestor)(nil),         // 8: ladulas.v1.ProcessAncestor
+	(*RequesterInfo)(nil),           // 9: ladulas.v1.RequesterInfo
+	(*SshAuthRequest)(nil),          // 10: ladulas.v1.SshAuthRequest
+	(*GitIdentity)(nil),             // 11: ladulas.v1.GitIdentity
+	(*GitHeader)(nil),               // 12: ladulas.v1.GitHeader
+	(*GitObject)(nil),               // 13: ladulas.v1.GitObject
+	(*GitDiffLine)(nil),             // 14: ladulas.v1.GitDiffLine
+	(*GitDiffHunk)(nil),             // 15: ladulas.v1.GitDiffHunk
+	(*GitDiffFile)(nil),             // 16: ladulas.v1.GitDiffFile
+	(*GitDiff)(nil),                 // 17: ladulas.v1.GitDiff
+	(*GitContext)(nil),              // 18: ladulas.v1.GitContext
+	(*SshsigRequest)(nil),           // 19: ladulas.v1.SshsigRequest
+	(*OpaqueSignRequest)(nil),       // 20: ladulas.v1.OpaqueSignRequest
+	(*PairingRequest)(nil),          // 21: ladulas.v1.PairingRequest
+	(*PairingAttempt)(nil),          // 22: ladulas.v1.PairingAttempt
+	(*AgentContext)(nil),            // 23: ladulas.v1.AgentContext
+	(*ToolUseRequest)(nil),          // 24: ladulas.v1.ToolUseRequest
+	(*SecretVariable)(nil),          // 25: ladulas.v1.SecretVariable
+	(*SecretResolutionRequest)(nil), // 26: ladulas.v1.SecretResolutionRequest
+	(*KeyListRequest)(nil),          // 27: ladulas.v1.KeyListRequest
+	(*LocalKey)(nil),                // 28: ladulas.v1.LocalKey
+	(*ApprovalRequest)(nil),         // 29: ladulas.v1.ApprovalRequest
+	(*GrantScope)(nil),              // 30: ladulas.v1.GrantScope
+	(*Grant)(nil),                   // 31: ladulas.v1.Grant
+	(*GrantUse)(nil),                // 32: ladulas.v1.GrantUse
+	(*Delegation)(nil),              // 33: ladulas.v1.Delegation
+	(*SignedDelegation)(nil),        // 34: ladulas.v1.SignedDelegation
+	(*ApproverInfo)(nil),            // 35: ladulas.v1.ApproverInfo
+	(*ApprovalResponse)(nil),        // 36: ladulas.v1.ApprovalResponse
+	(*SignedApproval)(nil),          // 37: ladulas.v1.SignedApproval
+	(*Endorsement)(nil),             // 38: ladulas.v1.Endorsement
+	(*SignedEndorsement)(nil),       // 39: ladulas.v1.SignedEndorsement
+	(*Retraction)(nil),              // 40: ladulas.v1.Retraction
+	(*SignedRetraction)(nil),        // 41: ladulas.v1.SignedRetraction
+	nil,                             // 42: ladulas.v1.PairingRequest.AttributesEntry
+	(*timestamppb.Timestamp)(nil),   // 43: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),     // 44: google.protobuf.Duration
 }
 var file_ladulas_v1_approval_proto_depIdxs = []int32{
 	5,  // 0: ladulas.v1.SessionBinding.host_key:type_name -> ladulas.v1.HostKey
@@ -4335,7 +4807,7 @@ var file_ladulas_v1_approval_proto_depIdxs = []int32{
 	5,  // 3: ladulas.v1.SshAuthRequest.destination:type_name -> ladulas.v1.HostKey
 	6,  // 4: ladulas.v1.SshAuthRequest.binding_chain:type_name -> ladulas.v1.SessionBinding
 	5,  // 5: ladulas.v1.SshAuthRequest.payload_destination:type_name -> ladulas.v1.HostKey
-	39, // 6: ladulas.v1.GitIdentity.time:type_name -> google.protobuf.Timestamp
+	43, // 6: ladulas.v1.GitIdentity.time:type_name -> google.protobuf.Timestamp
 	11, // 7: ladulas.v1.GitObject.author:type_name -> ladulas.v1.GitIdentity
 	11, // 8: ladulas.v1.GitObject.committer:type_name -> ladulas.v1.GitIdentity
 	11, // 9: ladulas.v1.GitObject.tagger:type_name -> ladulas.v1.GitIdentity
@@ -4347,54 +4819,59 @@ var file_ladulas_v1_approval_proto_depIdxs = []int32{
 	17, // 15: ladulas.v1.GitContext.diff:type_name -> ladulas.v1.GitDiff
 	13, // 16: ladulas.v1.GitContext.parsed:type_name -> ladulas.v1.GitObject
 	18, // 17: ladulas.v1.SshsigRequest.git_context:type_name -> ladulas.v1.GitContext
-	38, // 18: ladulas.v1.PairingRequest.attributes:type_name -> ladulas.v1.PairingRequest.AttributesEntry
+	42, // 18: ladulas.v1.PairingRequest.attributes:type_name -> ladulas.v1.PairingRequest.AttributesEntry
 	22, // 19: ladulas.v1.PairingRequest.failed_attempts:type_name -> ladulas.v1.PairingAttempt
-	39, // 20: ladulas.v1.PairingAttempt.at:type_name -> google.protobuf.Timestamp
-	7,  // 21: ladulas.v1.LocalKey.added_by:type_name -> ladulas.v1.ClientProcess
-	39, // 22: ladulas.v1.LocalKey.added_at:type_name -> google.protobuf.Timestamp
-	39, // 23: ladulas.v1.LocalKey.expires_at:type_name -> google.protobuf.Timestamp
-	39, // 24: ladulas.v1.ApprovalRequest.created_at:type_name -> google.protobuf.Timestamp
-	9,  // 25: ladulas.v1.ApprovalRequest.requester:type_name -> ladulas.v1.RequesterInfo
-	0,  // 26: ladulas.v1.ApprovalRequest.kind:type_name -> ladulas.v1.RequestKind
-	4,  // 27: ladulas.v1.ApprovalRequest.key:type_name -> ladulas.v1.KeyRef
-	40, // 28: ladulas.v1.ApprovalRequest.timeout:type_name -> google.protobuf.Duration
-	40, // 29: ladulas.v1.ApprovalRequest.requested_grant_ttl:type_name -> google.protobuf.Duration
-	24, // 30: ladulas.v1.ApprovalRequest.local_key:type_name -> ladulas.v1.LocalKey
-	10, // 31: ladulas.v1.ApprovalRequest.ssh_auth:type_name -> ladulas.v1.SshAuthRequest
-	19, // 32: ladulas.v1.ApprovalRequest.sshsig:type_name -> ladulas.v1.SshsigRequest
-	20, // 33: ladulas.v1.ApprovalRequest.opaque_sign:type_name -> ladulas.v1.OpaqueSignRequest
-	21, // 34: ladulas.v1.ApprovalRequest.pairing:type_name -> ladulas.v1.PairingRequest
-	23, // 35: ladulas.v1.ApprovalRequest.key_list:type_name -> ladulas.v1.KeyListRequest
-	0,  // 36: ladulas.v1.GrantScope.kind:type_name -> ladulas.v1.RequestKind
-	26, // 37: ladulas.v1.Grant.scope:type_name -> ladulas.v1.GrantScope
-	39, // 38: ladulas.v1.Grant.created_at:type_name -> google.protobuf.Timestamp
-	39, // 39: ladulas.v1.Grant.expires_at:type_name -> google.protobuf.Timestamp
-	28, // 40: ladulas.v1.Grant.recent_uses:type_name -> ladulas.v1.GrantUse
-	39, // 41: ladulas.v1.Grant.revoke_requested_at:type_name -> google.protobuf.Timestamp
-	39, // 42: ladulas.v1.GrantUse.used_at:type_name -> google.protobuf.Timestamp
-	39, // 43: ladulas.v1.GrantUse.reported_at:type_name -> google.protobuf.Timestamp
-	0,  // 44: ladulas.v1.GrantUse.kind:type_name -> ladulas.v1.RequestKind
-	26, // 45: ladulas.v1.Delegation.scope:type_name -> ladulas.v1.GrantScope
-	39, // 46: ladulas.v1.Delegation.created_at:type_name -> google.protobuf.Timestamp
-	39, // 47: ladulas.v1.Delegation.expires_at:type_name -> google.protobuf.Timestamp
-	2,  // 48: ladulas.v1.ApprovalResponse.decision:type_name -> ladulas.v1.Decision
-	3,  // 49: ladulas.v1.ApprovalResponse.source:type_name -> ladulas.v1.DecisionSource
-	39, // 50: ladulas.v1.ApprovalResponse.decided_at:type_name -> google.protobuf.Timestamp
-	31, // 51: ladulas.v1.ApprovalResponse.approver:type_name -> ladulas.v1.ApproverInfo
-	27, // 52: ladulas.v1.ApprovalResponse.grant:type_name -> ladulas.v1.Grant
-	30, // 53: ladulas.v1.ApprovalResponse.delegation:type_name -> ladulas.v1.SignedDelegation
-	35, // 54: ladulas.v1.ApprovalResponse.endorsement:type_name -> ladulas.v1.SignedEndorsement
-	26, // 55: ladulas.v1.Endorsement.scope:type_name -> ladulas.v1.GrantScope
-	39, // 56: ladulas.v1.Endorsement.created_at:type_name -> google.protobuf.Timestamp
-	39, // 57: ladulas.v1.Endorsement.expires_at:type_name -> google.protobuf.Timestamp
-	39, // 58: ladulas.v1.Retraction.issued_before:type_name -> google.protobuf.Timestamp
-	39, // 59: ladulas.v1.Retraction.issued_at:type_name -> google.protobuf.Timestamp
-	39, // 60: ladulas.v1.Retraction.remember_until:type_name -> google.protobuf.Timestamp
-	61, // [61:61] is the sub-list for method output_type
-	61, // [61:61] is the sub-list for method input_type
-	61, // [61:61] is the sub-list for extension type_name
-	61, // [61:61] is the sub-list for extension extendee
-	0,  // [0:61] is the sub-list for field type_name
+	43, // 20: ladulas.v1.PairingAttempt.at:type_name -> google.protobuf.Timestamp
+	23, // 21: ladulas.v1.ToolUseRequest.agent:type_name -> ladulas.v1.AgentContext
+	23, // 22: ladulas.v1.SecretResolutionRequest.agent:type_name -> ladulas.v1.AgentContext
+	25, // 23: ladulas.v1.SecretResolutionRequest.variables:type_name -> ladulas.v1.SecretVariable
+	7,  // 24: ladulas.v1.LocalKey.added_by:type_name -> ladulas.v1.ClientProcess
+	43, // 25: ladulas.v1.LocalKey.added_at:type_name -> google.protobuf.Timestamp
+	43, // 26: ladulas.v1.LocalKey.expires_at:type_name -> google.protobuf.Timestamp
+	43, // 27: ladulas.v1.ApprovalRequest.created_at:type_name -> google.protobuf.Timestamp
+	9,  // 28: ladulas.v1.ApprovalRequest.requester:type_name -> ladulas.v1.RequesterInfo
+	0,  // 29: ladulas.v1.ApprovalRequest.kind:type_name -> ladulas.v1.RequestKind
+	4,  // 30: ladulas.v1.ApprovalRequest.key:type_name -> ladulas.v1.KeyRef
+	44, // 31: ladulas.v1.ApprovalRequest.timeout:type_name -> google.protobuf.Duration
+	44, // 32: ladulas.v1.ApprovalRequest.requested_grant_ttl:type_name -> google.protobuf.Duration
+	28, // 33: ladulas.v1.ApprovalRequest.local_key:type_name -> ladulas.v1.LocalKey
+	10, // 34: ladulas.v1.ApprovalRequest.ssh_auth:type_name -> ladulas.v1.SshAuthRequest
+	19, // 35: ladulas.v1.ApprovalRequest.sshsig:type_name -> ladulas.v1.SshsigRequest
+	20, // 36: ladulas.v1.ApprovalRequest.opaque_sign:type_name -> ladulas.v1.OpaqueSignRequest
+	21, // 37: ladulas.v1.ApprovalRequest.pairing:type_name -> ladulas.v1.PairingRequest
+	27, // 38: ladulas.v1.ApprovalRequest.key_list:type_name -> ladulas.v1.KeyListRequest
+	24, // 39: ladulas.v1.ApprovalRequest.tool_use:type_name -> ladulas.v1.ToolUseRequest
+	26, // 40: ladulas.v1.ApprovalRequest.secret_resolution:type_name -> ladulas.v1.SecretResolutionRequest
+	0,  // 41: ladulas.v1.GrantScope.kind:type_name -> ladulas.v1.RequestKind
+	30, // 42: ladulas.v1.Grant.scope:type_name -> ladulas.v1.GrantScope
+	43, // 43: ladulas.v1.Grant.created_at:type_name -> google.protobuf.Timestamp
+	43, // 44: ladulas.v1.Grant.expires_at:type_name -> google.protobuf.Timestamp
+	32, // 45: ladulas.v1.Grant.recent_uses:type_name -> ladulas.v1.GrantUse
+	43, // 46: ladulas.v1.Grant.revoke_requested_at:type_name -> google.protobuf.Timestamp
+	43, // 47: ladulas.v1.GrantUse.used_at:type_name -> google.protobuf.Timestamp
+	43, // 48: ladulas.v1.GrantUse.reported_at:type_name -> google.protobuf.Timestamp
+	0,  // 49: ladulas.v1.GrantUse.kind:type_name -> ladulas.v1.RequestKind
+	30, // 50: ladulas.v1.Delegation.scope:type_name -> ladulas.v1.GrantScope
+	43, // 51: ladulas.v1.Delegation.created_at:type_name -> google.protobuf.Timestamp
+	43, // 52: ladulas.v1.Delegation.expires_at:type_name -> google.protobuf.Timestamp
+	2,  // 53: ladulas.v1.ApprovalResponse.decision:type_name -> ladulas.v1.Decision
+	3,  // 54: ladulas.v1.ApprovalResponse.source:type_name -> ladulas.v1.DecisionSource
+	43, // 55: ladulas.v1.ApprovalResponse.decided_at:type_name -> google.protobuf.Timestamp
+	35, // 56: ladulas.v1.ApprovalResponse.approver:type_name -> ladulas.v1.ApproverInfo
+	31, // 57: ladulas.v1.ApprovalResponse.grant:type_name -> ladulas.v1.Grant
+	34, // 58: ladulas.v1.ApprovalResponse.delegation:type_name -> ladulas.v1.SignedDelegation
+	39, // 59: ladulas.v1.ApprovalResponse.endorsement:type_name -> ladulas.v1.SignedEndorsement
+	30, // 60: ladulas.v1.Endorsement.scope:type_name -> ladulas.v1.GrantScope
+	43, // 61: ladulas.v1.Endorsement.created_at:type_name -> google.protobuf.Timestamp
+	43, // 62: ladulas.v1.Endorsement.expires_at:type_name -> google.protobuf.Timestamp
+	43, // 63: ladulas.v1.Retraction.issued_before:type_name -> google.protobuf.Timestamp
+	43, // 64: ladulas.v1.Retraction.issued_at:type_name -> google.protobuf.Timestamp
+	43, // 65: ladulas.v1.Retraction.remember_until:type_name -> google.protobuf.Timestamp
+	66, // [66:66] is the sub-list for method output_type
+	66, // [66:66] is the sub-list for method input_type
+	66, // [66:66] is the sub-list for extension type_name
+	66, // [66:66] is the sub-list for extension extendee
+	0,  // [0:66] is the sub-list for field type_name
 }
 
 func init() { file_ladulas_v1_approval_proto_init() }
@@ -4403,12 +4880,14 @@ func file_ladulas_v1_approval_proto_init() {
 		return
 	}
 	file_ladulas_v1_approval_proto_msgTypes[0].OneofWrappers = []any{}
-	file_ladulas_v1_approval_proto_msgTypes[21].OneofWrappers = []any{
+	file_ladulas_v1_approval_proto_msgTypes[25].OneofWrappers = []any{
 		(*ApprovalRequest_SshAuth)(nil),
 		(*ApprovalRequest_Sshsig)(nil),
 		(*ApprovalRequest_OpaqueSign)(nil),
 		(*ApprovalRequest_Pairing)(nil),
 		(*ApprovalRequest_KeyList)(nil),
+		(*ApprovalRequest_ToolUse)(nil),
+		(*ApprovalRequest_SecretResolution)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -4416,7 +4895,7 @@ func file_ladulas_v1_approval_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ladulas_v1_approval_proto_rawDesc), len(file_ladulas_v1_approval_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   35,
+			NumMessages:   39,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

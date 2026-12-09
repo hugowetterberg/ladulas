@@ -111,7 +111,28 @@ func Combine(parts ...TrayPart) Tray {
 // "Not attached" is a state to draw rather than leave blank, because a
 // desktop application that draws nothing while the daemon is down is
 // indistinguishable from one that is working and has nothing to say.
-func CoreTray(attached bool, lock bridge.LockView, waiting []Waiting) TrayPart {
+//
+// Away (decision BC) is said as an item rather than a rank of its own: with
+// the window attached it is only ever on behind a soft lock, which already
+// has its icon, and what it adds is the consequence — the tool rules have
+// stopped answering, and every tool request is going to the phone.
+func CoreTray(attached bool, lock bridge.LockView, away bool, waiting []Waiting) TrayPart {
+	part := coreTray(attached, lock, waiting)
+
+	if away && attached && lock.State != bridge.StateNotRunning {
+		part.Items = append(part.Items, TrayItem{
+			Label: AwayLabel,
+			Route: Route{Name: RouteRules},
+		})
+	}
+
+	return part
+}
+
+// AwayLabel is the tray's line for away mode.
+const AwayLabel = "Away — tool rules are not answering"
+
+func coreTray(attached bool, lock bridge.LockView, waiting []Waiting) TrayPart {
 	if !attached || lock.State == bridge.StateNotRunning {
 		return TrayPart{Rank: RankSealed, Title: "Ladulås — not attached"}
 	}

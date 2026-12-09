@@ -59,8 +59,11 @@ type Desktop struct {
 	mu       sync.Mutex
 	attached bool
 	lock     bridge.LockView
-	tray     Tray
-	drawn    bool
+	// away is the daemon's word that nobody is here, so its tool rules are
+	// not answering (decision BC).
+	away  bool
+	tray  Tray
+	drawn bool
 }
 
 // New builds a desktop. It makes no call: a desktop starts whether or not a
@@ -111,6 +114,12 @@ func New(opts Options) (*Desktop, error) {
 // API is the bridge, typed: what every page reads and every button calls.
 func (d *Desktop) API() *frontend.API {
 	return d.api
+}
+
+// Rules is the tool rules (decision BC), reached through the front end
+// rather than the bridge, which a phone serves too.
+func (d *Desktop) Rules() Rules {
+	return d.front
 }
 
 // Queue is the popup queue the screen reports closed popups to.
@@ -169,7 +178,11 @@ func (d *Desktop) Unlock(passphrase Passphrase) (bridge.LockView, error) {
 		return bridge.LockView{}, fmt.Errorf("unlock the store: %w", err)
 	}
 
-	d.Observe(view)
+	d.mu.Lock()
+	away := d.away
+	d.mu.Unlock()
+
+	d.Observe(view, away)
 
 	return view, nil
 }
@@ -181,16 +194,21 @@ func (d *Desktop) Lock(seal bool) (bridge.LockView, error) {
 		return bridge.LockView{}, fmt.Errorf("lock the store: %w", err)
 	}
 
-	d.Observe(view)
+	d.mu.Lock()
+	away := d.away
+	d.mu.Unlock()
+
+	d.Observe(view, away)
 
 	return view, nil
 }
 
-// Observe takes a store state the window read, so that the tray says what
-// the window says.
-func (d *Desktop) Observe(lock bridge.LockView) {
+// Observe takes a store state the window read, and whether the daemon says
+// nobody is here, so that the tray says what the window says.
+func (d *Desktop) Observe(lock bridge.LockView, away bool) {
 	d.mu.Lock()
 	d.lock = lock
+	d.away = away
 	d.mu.Unlock()
 
 	d.refreshTray()
@@ -227,7 +245,7 @@ func (d *Desktop) refreshTray() {
 
 	d.mu.Lock()
 
-	tray := Combine(CoreTray(d.attached, d.lock, waiting))
+	tray := Combine(CoreTray(d.attached, d.lock, d.away, waiting))
 	same := d.drawn && trayEqual(tray, d.tray)
 
 	d.tray = tray

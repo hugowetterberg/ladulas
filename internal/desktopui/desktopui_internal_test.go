@@ -86,6 +86,7 @@ func (l *fakeLock) calls() []bool {
 // same queue the real one has, without a daemon behind them.
 type fakeHost struct {
 	api     *frontend.API
+	rules   desktop.Rules
 	queue   *desktop.Queue
 	session *bridge.Session
 
@@ -155,6 +156,10 @@ func (h *fakeHost) API() *frontend.API {
 	return h.api
 }
 
+func (h *fakeHost) Rules() desktop.Rules {
+	return h.rules
+}
+
 func (h *fakeHost) Queue() *desktop.Queue {
 	return h.queue
 }
@@ -168,7 +173,7 @@ func (h *fakeHost) Tray() desktop.Tray {
 		lock = h.observed[len(h.observed)-1]
 	}
 
-	return desktop.Combine(desktop.CoreTray(true, lock, h.queue.Waiting()))
+	return desktop.Combine(desktop.CoreTray(true, lock, false, h.queue.Waiting()))
 }
 
 func (h *fakeHost) Unlock(passphrase desktop.Passphrase) (bridge.LockView, error) {
@@ -179,7 +184,7 @@ func (h *fakeHost) Unlock(passphrase desktop.Passphrase) (bridge.LockView, error
 		return bridge.LockView{}, err
 	}
 
-	h.Observe(view)
+	h.Observe(view, false)
 
 	return view, nil
 }
@@ -190,12 +195,12 @@ func (h *fakeHost) Lock(seal bool) (bridge.LockView, error) {
 		return bridge.LockView{}, err
 	}
 
-	h.Observe(view)
+	h.Observe(view, false)
 
 	return view, nil
 }
 
-func (h *fakeHost) Observe(lock bridge.LockView) {
+func (h *fakeHost) Observe(lock bridge.LockView, _ bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
@@ -779,7 +784,7 @@ func TestTray(t *testing.T) {
 		t.Error("the tray's left click does not show the main window")
 	}
 
-	sealed := desktop.CoreTray(true, bridge.LockView{State: bridge.StateSealed}, nil)
+	sealed := desktop.CoreTray(true, bridge.LockView{State: bridge.StateSealed}, false, nil)
 	behind := desktop.TrayPart{
 		Rank:  desktop.RankPeerBehind,
 		Title: "psync — guppy is behind",

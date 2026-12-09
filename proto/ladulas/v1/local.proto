@@ -402,6 +402,109 @@ service ControlService {
   // request arrives, and moving it under somebody would make the clock on their
   // screen a lie.
   rpc SetSignTimeout(SetSignTimeoutRequest) returns (SettingsResponse);
+
+  // RequestDecision asks the approval engine about something that is not a
+  // signature: a tool an agent wants run, or secrets an agent wants resolved
+  // (decision BC). It is SignPayload with the key, the payload and the
+  // signature taken out, and the answer is all there is.
+  //
+  // The caller is a program on this machine — docat's holder today, the
+  // broker later — and needs no credential beyond reaching the socket, which
+  // is the uid check every call here rests on. The request reaches every
+  // approver a local request reaches, the paired phone included. Cancelling
+  // the call withdraws it from every screen, which is how a caller that is
+  // racing its own prompt takes this one down when its own answers first.
+  //
+  // A daemon too old to know this call answers Unimplemented, which is the
+  // version check: a caller treats it as Ladulås being unavailable.
+  rpc RequestDecision(RequestDecisionRequest) returns (RequestDecisionResponse);
+
+  // ToolRules is the rule list for tool-use and secret-resolution requests
+  // (decision BC), with the read-only setting. Unlike the signing policy these
+  // rules are written from a front end: the desktop application and the
+  // terminal. Never from a phone: there is no route to these calls on the
+  // peer channel or in the bridge a phone serves.
+  rpc ToolRules(ToolRulesRequest) returns (ToolRulesResponse);
+  // SaveToolRule adds a rule, or replaces the one with the same id.
+  rpc SaveToolRule(SaveToolRuleRequest) returns (ToolRulesResponse);
+  // DeleteToolRule removes a rule by id.
+  rpc DeleteToolRule(DeleteToolRuleRequest) returns (ToolRulesResponse);
+  // SetReadOnlyAutoApprove turns read-only auto-approval on or off.
+  rpc SetReadOnlyAutoApprove(SetReadOnlyAutoApproveRequest)
+      returns (ToolRulesResponse);
+}
+
+message RequestDecisionRequest {
+  oneof operation {
+    ToolUseRequest tool_use = 1;
+    SecretResolutionRequest secret_resolution = 2;
+  }
+  // How long the caller will wait. Zero takes the signing budget.
+  google.protobuf.Duration timeout = 3;
+}
+
+message RequestDecisionResponse {
+  Decision decision = 1;
+  // What decided: a person, a tool rule, a hard rule, a timeout.
+  DecisionSource source = 2;
+  // The rule's id, or the instance's sentence for how it was decided.
+  string reason = 3;
+  // Who answered, when it was a person.
+  ApproverInfo approver = 4;
+  // The engine's signed account of the decision, for the caller's own log.
+  SignedApproval signed = 5;
+  string request_id = 6;
+}
+
+// ToolRule is one tool rule (decision BC): a match, and either a class or an
+// effect. The match is the JSON docat's rules.json uses for its "match"
+// object, carried as JSON so that the shape is one document in both places.
+message ToolRule {
+  string id = 1;
+  // The match object as JSON.
+  string match_json = 2;
+  // "read-only", or empty.
+  string class = 3;
+  // "allow", "deny", or empty.
+  string effect = 4;
+  string reason = 5;
+  // When an allow rule stops applying. Absent means never.
+  google.protobuf.Timestamp expires = 6;
+}
+
+message ToolRulesRequest {
+  // A request still waiting, by id. When set, the response says which rules
+  // match it, which is the live check a rule editor shows.
+  string request_id = 1;
+  // A rule to check against that request without saving it.
+  ToolRule candidate = 2;
+}
+
+message ToolRulesResponse {
+  repeated ToolRule rules = 1;
+  bool read_only_auto_approve = 2;
+  // The ids of the rules that match the request named in ToolRulesRequest.
+  repeated string matched = 3;
+  // Whether the candidate matches it.
+  bool candidate_matches = 4;
+  // Why the candidate is not a usable rule, when it is not.
+  string candidate_problem = 5;
+  // A rule proposed from that request: what "always allow this" would save.
+  ToolRule proposed = 6;
+  // Where the rules live on disk.
+  string path = 7;
+}
+
+message SaveToolRuleRequest {
+  ToolRule rule = 1;
+}
+
+message DeleteToolRuleRequest {
+  string id = 1;
+}
+
+message SetReadOnlyAutoApproveRequest {
+  bool enabled = 1;
 }
 
 message SettingsRequest {}
@@ -566,6 +669,12 @@ message StatusResponse {
   // side's path is on each peer, and this is what the other end of it looks
   // like from here.
   repeated InboundTunnel inbound_tunnels = 18;
+  // Away is on whenever no local front end is attached — no desktop
+  // application, no `ladulas tui` — or the desk is soft-locked (decision BC).
+  // While it is on, tool rules that allow and read-only auto-approval stop
+  // answering, and every tool-use and secret-resolution request goes to a
+  // person, which in practice means a phone.
+  bool away = 19;
 }
 
 // InboundTunnel is one peer's tunnel client as this instance's server sees it.

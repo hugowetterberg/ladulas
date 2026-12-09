@@ -84,7 +84,7 @@ func TestCoreTray(t *testing.T) {
 
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			part := desktop.CoreTray(tc.attached, tc.lock, tc.waiting)
+			part := desktop.CoreTray(tc.attached, tc.lock, false, tc.waiting)
 
 			if part.Rank != tc.rank || part.Title == "" {
 				t.Errorf("%+v", part)
@@ -92,8 +92,27 @@ func TestCoreTray(t *testing.T) {
 		})
 	}
 
-	part := desktop.CoreTray(true, unlocked, waiting)
+	part := desktop.CoreTray(true, unlocked, false, waiting)
 	if len(part.Items) != 1 || part.Items[0].Route != (desktop.Route{Name: desktop.RouteRequest, ID: "a"}) {
 		t.Errorf("a waiting request does not deep-link: %+v", part.Items)
+	}
+}
+
+// Away is said on the menu, linking to the rules, whatever the icon says.
+func TestCoreTrayAway(t *testing.T) {
+	locked := bridge.LockView{State: bridge.StateLocked}
+
+	part := desktop.CoreTray(true, locked, true, nil)
+	if part.Rank != desktop.RankSoftLocked {
+		t.Errorf("rank %v", part.Rank)
+	}
+
+	last := part.Items[len(part.Items)-1]
+	if last.Label != desktop.AwayLabel || last.Route.Name != desktop.RouteRules {
+		t.Errorf("the last item is %+v", last)
+	}
+
+	if part := desktop.CoreTray(false, locked, true, nil); len(part.Items) != 0 {
+		t.Errorf("a detached tray says away: %+v", part.Items)
 	}
 }

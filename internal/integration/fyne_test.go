@@ -54,6 +54,19 @@ func TestTheFynePopupApproves(t *testing.T) {
 		u.Wait()
 	})
 
+	// The request has to find the window attached, or it is denied for
+	// want of an approver before there is a popup to draw: under a loaded
+	// test run the stream came up a second after the request went in.
+	attachDeadline := time.Now().Add(10 * time.Second)
+
+	for box.app.Engine().Away() {
+		if time.Now().After(attachDeadline) {
+			t.Fatal("the shell never attached to the daemon")
+		}
+
+		time.Sleep(20 * time.Millisecond)
+	}
+
 	signed := make(chan *ladulasv1.SignPayloadResponse, 1)
 	failed := make(chan error, 1)
 
