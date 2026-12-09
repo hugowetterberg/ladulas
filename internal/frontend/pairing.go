@@ -66,9 +66,9 @@ var _ bridge.Pairing = (*pairingControl)(nil)
 
 // Invite spends a code and holds the window open until somebody stops it.
 func (p *pairingControl) Invite(
-	_ context.Context, intent trust.Intent,
+	_ context.Context, intent trust.Tier,
 ) (bridge.Invitation, error) {
-	if intent == trust.IntentUnspecified {
+	if intent == trust.TierUnspecified {
 		return bridge.Invitation{}, bridge.ErrNoIntent
 	}
 
@@ -81,7 +81,7 @@ func (p *pairingControl) Invite(
 
 	stream, err := p.front.client.BeginPairing(ctx,
 		connect.NewRequest(&ladulasv1.BeginPairingRequest{
-			Intent: trust.IntentToWire(intent),
+			Tier: trust.TierToWire(intent),
 		}))
 	if err != nil {
 		cancel()
@@ -175,7 +175,7 @@ func invitationFrom(progress *ladulasv1.PairingProgress) bridge.Invitation {
 		Code:      progress.GetCode(),
 		FullCode:  progress.GetFullCode(),
 		Addresses: progress.GetListenAddresses(),
-		Intent:    trust.IntentFromWire(progress.GetIntent()),
+		Intent:    trust.TierFromWire(progress.GetTier()),
 
 		Announcement: progress.GetAnnouncement(),
 		OffNetwork:   progress.GetOffNetwork(),

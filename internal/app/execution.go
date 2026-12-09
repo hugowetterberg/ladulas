@@ -19,6 +19,7 @@ import (
 	"github.com/hugowetterberg/ladulas/pkg/peer"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 	"github.com/hugowetterberg/ladulas/pkg/storepb"
+	"github.com/hugowetterberg/ladulas/pkg/trust"
 )
 
 // Which trusted machine executes for this one, and moving a request between
@@ -203,6 +204,15 @@ func (a *App) withExecutor(
 }
 
 // resolvesOnHolder is where this instance resolves env files.
+//
+// Automatically, an agent machine resolves on a trusted machine and every
+// other machine resolves here (decision BF). The tier is read from the
+// pairings: an instance is an agent machine when it is the agent side of a
+// pairing and the trusted side of none. Until the tiers it was a guess from
+// what the instance held (decision BE), and it still is one half of the
+// answer: an instance with secrets or env-file configuration of its own
+// resolves here whatever its pairings say, because those are the credentials
+// an agent machine by definition does not have.
 func (a *App) resolvesOnHolder() bool {
 	switch a.Config.ResolveOn {
 	case "here":
@@ -224,7 +234,24 @@ func (a *App) resolvesOnHolder() bool {
 		return false
 	}
 
-	return len(current.peer.Holders()) > 0
+	return isAgentMachine(current.vault.Peers())
+}
+
+// isAgentMachine reads this instance's tier from its pairings.
+func isAgentMachine(records []*storepb.TrustRecord) bool {
+	agent := false
+
+	for _, record := range records {
+		switch trust.RecordTier(record) {
+		case trust.TierThisAgent:
+			agent = true
+		case trust.TierTrusted, trust.TierPeerAgent:
+			return false
+		case trust.TierUnspecified:
+		}
+	}
+
+	return agent
 }
 
 // remoteResolve asks the executing machine to resolve an env file.

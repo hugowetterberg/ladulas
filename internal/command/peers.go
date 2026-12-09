@@ -53,7 +53,7 @@ func peersListCommand() *cli.Command {
 
 			if len(peers) == 0 {
 				fmt.Println("No paired instances yet. " +
-					"`ladulas pair --listen --intent <approver|requester|mutual>`" +
+					"`ladulas pair --listen --tier <trusted|agent|this-agent>`" +
 					" on one machine and `ladulas pair --address <host:port> --pin <PIN>`" +
 					" on the other.")
 
@@ -62,11 +62,12 @@ func peersListCommand() *cli.Command {
 
 			w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 
-			fmt.Fprintln(w, "NAME\tFINGERPRINT\tDIRECTION\tKEYS\tSTATE\tTUNNEL\tADDRESSES")
+			fmt.Fprintln(w, "NAME\tFINGERPRINT\tTIER\tDIRECTION\tKEYS\tSTATE\tTUNNEL\tADDRESSES")
 
 			for _, peer := range peers {
-				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
 					peer.GetName(), peer.GetFingerprint(),
+					peerTierWord(peer),
 					directionWord(peer.GetMayApprove(), peer.GetMayRequest()),
 					keyWord(peer),
 					peerState(peer),
@@ -129,6 +130,32 @@ func offline(err error) bool {
 	// different thing from no instance at all but has the same remedy.
 	return connect.CodeOf(err) == connect.CodeUnimplemented ||
 		connect.CodeOf(err) == connect.CodeUnavailable
+}
+
+// peerTierWord is the peer's tier from this side (decision BF), marked when the
+// record predates tiers and was read from its flags, because such a record is
+// not admitted to remote administration whatever the flags say.
+func peerTierWord(peer *ladulasv1.PeerStatus) string {
+	tier := trust.TierFromWire(peer.GetTier())
+
+	var word string
+
+	switch tier {
+	case trust.TierTrusted:
+		word = "trusted"
+	case trust.TierPeerAgent:
+		word = "agent machine"
+	case trust.TierThisAgent:
+		word = "trusted (we are the agent)"
+	case trust.TierUnspecified:
+		return "none"
+	}
+
+	if !peer.GetAdministers() && tier != trust.TierPeerAgent {
+		word += ", paired before tiers"
+	}
+
+	return word
 }
 
 func directionWord(mayApprove, mayRequest bool) string {
@@ -211,7 +238,7 @@ func peersAllowCommand() *cli.Command {
 				AllKeys:     cmd.Bool("all-keys"),
 			}
 
-			client := localapi.NewClient(cmd.String("control-socket"))
+			client := controlClient(cmd)
 
 			resp, err := client.Control().SetPeerDirections(ctx,
 				connect.NewRequest(&ladulasv1.SetPeerDirectionsRequest{
@@ -262,7 +289,7 @@ func peersRenameCommand() *cli.Command {
 					"Usage: ladulas peers rename <name or fingerprint> <new name>", 1)
 			}
 
-			client := localapi.NewClient(cmd.String("control-socket"))
+			client := controlClient(cmd)
 
 			resp, err := client.Control().RenamePeer(ctx,
 				connect.NewRequest(&ladulasv1.RenamePeerRequest{
@@ -293,7 +320,7 @@ func peersRevokeCommand() *cli.Command {
 				return cli.Exit("Usage: ladulas peers revoke <name or fingerprint>", 1)
 			}
 
-			client := localapi.NewClient(cmd.String("control-socket"))
+			client := controlClient(cmd)
 
 			resp, err := client.Control().RevokePeer(ctx,
 				connect.NewRequest(&ladulasv1.RevokePeerRequest{Peer: ref}))
@@ -309,17 +336,18 @@ func peersRevokeCommand() *cli.Command {
 	}
 }
 
-// The side that displays the code says what the pairing is for, and the side
-// that uses one says nothing (decision AD). Both records come out of that one
-// answer, which is why `--intent` is on `--listen` and is required there:
-// pairing used to be two independent declarations with nothing making them
-// agree, and the way that failed was an instance granting "may approve for me"
-// to a machine with nobody at it — a pairing that vetoed every request instead
-// of answering one (bugs/, decision AC).
+// The side that displays the code says which tier the pairing puts the two
+// machines in, and the side that uses one says nothing (decision BF, which kept
+// this much of AD). Both records come out of that one answer, which is why
+// `--tier` is on `--listen` and is required there: pairing used to be two
+// independent declarations with nothing making them agree, and the way that
+// failed was an instance granting "may approve for me" to a machine with nobody
+// at it — a pairing that vetoed every request instead of answering one (bugs/,
+// decision AC). `--intent` is AD's spelling of the same flag, still read.
 func pairCommand() *cli.Command {
 	return &cli.Command{
 		Name: "pair",
-		Usage: "pair with another instance: --listen --intent <what for> to " +
+		Usage: "pair with another instance: --listen --tier <tier> to " +
 			"display a PIN, or --join to pick a machine showing one on the " +
 			"local network and type its PIN",
 		ArgsUsage: "[host:port]",
@@ -350,12 +378,15 @@ func pairCommand() *cli.Command {
 					"displays",
 			},
 			&cli.StringFlag{
-				Name: "intent",
-				Usage: "what the pairing is for, on the side displaying the " +
-					"code: `approver` (the machine that joins approves for this " +
-					"one), `requester` (this machine approves for it), or " +
-					"`mutual`. It settles both sides; changing it later means " +
-					"removing the peer and pairing again",
+				Name:    "tier",
+				Aliases: []string{"intent"},
+				Usage: "which tier the pairing puts the machines in, on the " +
+					"side displaying the code: `trusted` (both machines are " +
+					"trusted), `agent` (the machine that joins is an agent " +
+					"machine) or `this-agent` (this one is). It settles both " +
+					"sides; changing it later means removing the peer and " +
+					"pairing again. AD's approver, requester and mutual are " +
+					"still read",
 			},
 			&cli.BoolFlag{
 				Name:  "yes",
@@ -368,13 +399,13 @@ func pairCommand() *cli.Command {
 
 // pairUsage is both ways in, because somebody who got the command wrong is as
 // likely to be on either machine.
-const pairUsage = "Usage: ladulas pair --listen --intent <approver|requester|mutual>, " +
+const pairUsage = "Usage: ladulas pair --listen --tier <trusted|agent|this-agent>, " +
 	"or ladulas pair --join, " +
 	"or ladulas pair --address <host:port> --pin <PIN>, " +
 	"or ladulas pair --code <full code>"
 
 func runPair(ctx context.Context, cmd *cli.Command) error {
-	client := localapi.NewClient(cmd.String("control-socket"))
+	client := controlClient(cmd)
 	listening := cmd.Bool("listen")
 
 	address := cmd.String("address")
@@ -387,10 +418,10 @@ func runPair(ctx context.Context, cmd *cli.Command) error {
 		address = positional
 	}
 
-	if !listening && cmd.String("intent") != "" {
+	if !listening && cmd.String("tier") != "" {
 		return cli.Exit(
-			"The machine displaying the code says what the pairing is for. "+
-				"Run `ladulas pair --listen --intent <approver|requester|mutual>` "+
+			"The machine displaying the code says which tier the pairing is. "+
+				"Run `ladulas pair --listen --tier <trusted|agent|this-agent>` "+
 				"there; this side confirms what it chose.", 1)
 	}
 
@@ -429,14 +460,14 @@ func runPair(ctx context.Context, cmd *cli.Command) error {
 
 	switch {
 	case listening:
-		intent, parseErr := trust.ParseIntent(cmd.String("intent"))
+		tier, parseErr := trust.ParseTier(cmd.String("tier"))
 		if parseErr != nil {
-			return cli.Exit(pairIntentUsage, 1)
+			return cli.Exit(pairTierUsage, 1)
 		}
 
 		stream, err = client.Control().BeginPairing(ctx,
 			connect.NewRequest(&ladulasv1.BeginPairingRequest{
-				Intent: trust.IntentToWire(intent),
+				Tier: trust.TierToWire(tier),
 			}))
 	case code != "":
 		stream, err = client.Control().PairWithPeer(ctx,
@@ -459,14 +490,17 @@ func runPair(ctx context.Context, cmd *cli.Command) error {
 	return followPairing(ctx, cmd, client, stream, nil)
 }
 
-// pairIntentUsage is the question rather than a complaint about the answer: a
-// missing intent and a misspelled one are the same situation, which is somebody
+// pairTierUsage is the question rather than a complaint about the answer: a
+// missing tier and a misspelled one are the same situation, which is somebody
 // who has not been told that this is the thing a pairing decides.
-const pairIntentUsage = `Say what the pairing is for:
+const pairTierUsage = `Say which tier the pairing puts the two machines in:
 
-  --intent approver    the machine that joins approves for this one
-  --intent requester   this machine approves for the machine that joins
-  --intent mutual      both
+  --tier trusted      both are trusted: they approve for each other, use each
+                      other's keys and may administer each other
+  --tier agent        the machine that joins is an agent machine: it holds
+                      nothing and asks this one for everything credentialed
+  --tier this-agent   this machine is the agent machine, and the one that
+                      joins is trusted
 
 Whichever you choose settles both sides, so the machine that joins is not
 asked again. Changing it later means removing the peer and pairing again.`
@@ -536,9 +570,9 @@ func printPairingCode(progress *ladulasv1.PairingProgress) {
 	// What was chosen here, said back, because it is the whole of what the
 	// other machine is about to agree to and nobody there gets to change it
 	// (decision AD).
-	if intent := trust.IntentFromWire(
-		progress.GetIntent()); intent != trust.IntentUnspecified {
-		fmt.Printf("The machine that joins %s\n", intent.Describe())
+	if tier := trust.TierFromWire(
+		progress.GetTier()); tier != trust.TierUnspecified {
+		fmt.Printf("The machine that joins %s\n", tier.Describe())
 	}
 
 	// Whether the other machine will find this one by itself, said before the

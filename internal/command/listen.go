@@ -11,7 +11,6 @@ import (
 	"connectrpc.com/connect"
 	"github.com/urfave/cli/v3"
 
-	"github.com/hugowetterberg/ladulas/internal/localapi"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 	"github.com/hugowetterberg/ladulas/pkg/transport"
 )
@@ -108,7 +107,7 @@ func runListenSet(ctx context.Context, cmd *cli.Command) error {
 				"`ladulas listen` shows what is bound now.", 1)
 	}
 
-	client := localapi.NewClient(cmd.String("control-socket"))
+	client := controlClient(cmd)
 
 	resp, err := client.Control().SetPeerListen(ctx,
 		connect.NewRequest(&ladulasv1.SetPeerListenRequest{
@@ -126,7 +125,7 @@ func runListenSet(ctx context.Context, cmd *cli.Command) error {
 }
 
 func runListenClear(ctx context.Context, cmd *cli.Command) error {
-	client := localapi.NewClient(cmd.String("control-socket"))
+	client := controlClient(cmd)
 
 	resp, err := client.Control().SetPeerListen(ctx,
 		connect.NewRequest(&ladulasv1.SetPeerListenRequest{Clear: true}))
@@ -144,7 +143,7 @@ func runListenClear(ctx context.Context, cmd *cli.Command) error {
 func fetchListen(
 	ctx context.Context, cmd *cli.Command,
 ) (*ladulasv1.PeerListenState, error) {
-	client := localapi.NewClient(cmd.String("control-socket"))
+	client := controlClient(cmd)
 
 	resp, err := client.Control().PeerListen(ctx,
 		connect.NewRequest(&ladulasv1.PeerListenRequest{}))

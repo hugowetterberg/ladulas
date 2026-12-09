@@ -27,7 +27,7 @@ type pairingHost struct {
 	mu      sync.Mutex
 	live    *bridge.Invitation
 	stopped int
-	asked   []trust.Intent
+	asked   []trust.Tier
 	joined  [][2]string
 }
 
@@ -49,9 +49,9 @@ func (h *pairingHost) Join(
 }
 
 func (h *pairingHost) Invite(
-	_ context.Context, intent trust.Intent,
+	_ context.Context, intent trust.Tier,
 ) (bridge.Invitation, error) {
-	if intent == trust.IntentUnspecified {
+	if intent == trust.TierUnspecified {
 		return bridge.Invitation{}, bridge.ErrNoIntent
 	}
 
@@ -197,11 +197,11 @@ func TestAnInvitationCarriesEveryWayIn(t *testing.T) {
 		t.Errorf("the command asks the other side to choose as well: %q", view.Join)
 	}
 
-	if view.Intent != "approver" || view.Direction == "" {
+	if view.Intent != "this-agent" || view.Direction == "" {
 		t.Errorf("the intent reads %q / %q", view.Intent, view.Direction)
 	}
 
-	if len(host.asked) != 1 || host.asked[0] != trust.IntentPeerApproves {
+	if len(host.asked) != 1 || host.asked[0] != trust.TierThisAgent {
 		t.Errorf("the host was asked for %v", host.asked)
 	}
 }

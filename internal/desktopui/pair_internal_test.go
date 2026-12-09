@@ -26,11 +26,11 @@ type fakeInviter struct {
 	mu      sync.Mutex
 	current *bridge.Invitation
 	pins    int
-	intents []trust.Intent
+	intents []trust.Tier
 	stops   int
 }
 
-func (f *fakeInviter) Invite(_ context.Context, intent trust.Intent) (bridge.Invitation, error) {
+func (f *fakeInviter) Invite(_ context.Context, intent trust.Tier) (bridge.Invitation, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
@@ -78,7 +78,7 @@ func (f *fakeInviter) spend() {
 	f.current.Ended = "The PIN was tried five times and got wrong. Something is guessing."
 }
 
-func (f *fakeInviter) counts() (stops int, intents []trust.Intent) {
+func (f *fakeInviter) counts() (stops int, intents []trust.Tier) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
@@ -189,10 +189,10 @@ func TestPairShowsAnInvitation(t *testing.T) {
 		t.Error("Show a PIN is offered before the question is answered")
 	}
 
-	tap(t, u, onUI, read(onUI, func() *widget.Button { return button(p.obj, "Both") }))
+	tap(t, u, onUI, read(onUI, func() *widget.Button { return button(p.obj, "Both machines are trusted") }))
 	tap(t, u, onUI, start)
 
-	if _, intents := inviter.counts(); !slices.Equal(intents, []trust.Intent{trust.IntentMutual}) {
+	if _, intents := inviter.counts(); !slices.Equal(intents, []trust.Tier{trust.TierTrusted}) {
 		t.Fatalf("the pairings asked for were %v", intents)
 	}
 
@@ -302,7 +302,7 @@ func TestLeavingPairStops(t *testing.T) {
 	p = read(onUI, func() *pairPage { return u.pair })
 
 	onUI(func() {
-		p.choose("approver")
+		p.choose("this-agent")
 	})
 	tap(t, u, onUI, read(onUI, func() *widget.Button { return p.start }))
 
@@ -402,7 +402,7 @@ func TestExhaustedOffersANewPIN(t *testing.T) {
 	u, inviter, _, onUI, p := pairUI(t)
 
 	onUI(func() {
-		p.choose("requester")
+		p.choose("agent")
 	})
 	tap(t, u, onUI, read(onUI, func() *widget.Button { return p.start }))
 
@@ -421,7 +421,7 @@ func TestExhaustedOffersANewPIN(t *testing.T) {
 	tap(t, u, onUI, read(onUI, func() *widget.Button { return button(p.obj, "Show a new PIN") }))
 
 	if _, intents := inviter.counts(); !slices.Equal(intents,
-		[]trust.Intent{trust.IntentPeerRequests, trust.IntentPeerRequests}) {
+		[]trust.Tier{trust.TierPeerAgent, trust.TierPeerAgent}) {
 		t.Errorf("the pairings asked for were %v", intents)
 	}
 

@@ -251,14 +251,15 @@ involved. That is the recovery path of last resort and it is deliberate.
    passphrase twice.
 3. **`ladulas keys generate <name>`** — or `keys import`. Add the public
    half wherever it needs to go; nothing does that for you.
-4. **`ladulas pair --listen --intent <approver|requester|mutual>`** on the
+4. **`ladulas pair --listen --tier <trusted|agent|this-agent>`** on the
    machine displaying the PIN and **`ladulas pair --address <host:port>
    --pin <PIN>`** on the other (or `--code` with the full code, which needs
    no address), then **`ladulas pairings approve`** if the
-   confirmation outlived the command. The intent is required and settles
-   both sides; the joining side has no direction flag of its own
-   ([decision AD](architecture.md#7-identity-pairing-and-trust)). Pairing
-   grants directions, never keys.
+   confirmation outlived the command. The tier is required and settles
+   both sides; the joining side has no flag of its own
+   ([decision BF](architecture.md#7-identity-pairing-and-trust)). A trusted
+   pairing lends every key; an agent machine borrows only what step 5
+   lends it.
 5. **`ladulas peers allow <peer> --approve --key <label>`** (or
    `--all-keys`) — the separate decision that lends a key. Its flags
    describe the state wanted, so anything left out is withdrawn. A pairing

@@ -46,7 +46,7 @@ type pairingWindow struct {
 	expires time.Time
 	// intent is what this pairing is for, and it settles both sides' records
 	// rather than only this one's (decision AD).
-	intent trust.Intent
+	intent trust.Tier
 	// arrived carries the session id of the pending pairing a proof produced,
 	// back to whoever is displaying the code.
 	arrived chan string
@@ -117,7 +117,7 @@ var (
 )
 
 func newPairingWindow(
-	pin trust.PIN, secret trust.Secret, intent trust.Intent,
+	pin trust.PIN, secret trust.Secret, intent trust.Tier,
 ) *pairingWindow {
 	return &pairingWindow{
 		pin:       pin,
@@ -409,9 +409,9 @@ var ErrNoIntent = errors.New(
 // without one would be an invitation to a pairing nobody had decided the shape
 // of, and the shape is the only thing a pairing decides.
 func (n *Node) beginPairing(
-	intent trust.Intent,
+	intent trust.Tier,
 ) (*pairingWindow, trust.Secret, error) {
-	if intent == trust.IntentUnspecified {
+	if intent == trust.TierUnspecified {
 		return nil, "", ErrNoIntent
 	}
 
@@ -912,9 +912,9 @@ func (n *Node) PairWith(
 	// The intent as the other side wrote it down, mirrored into what this side
 	// writes down. A pairing that says the peer may do nothing is one whose
 	// shape was never chosen, and there is nothing to confirm about it.
-	intent := trust.IntentOf(answer.mayApprove, answer.mayRequest).Mirror()
+	intent := trust.TierOf(answer.mayApprove, answer.mayRequest).Mirror()
 
-	if intent == trust.IntentUnspecified {
+	if intent == trust.TierUnspecified {
 		return nil, errors.New(
 			"peer: the other instance did not say what the pairing is for")
 	}

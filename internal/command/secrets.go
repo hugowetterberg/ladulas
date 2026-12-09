@@ -17,7 +17,6 @@ import (
 	"github.com/urfave/cli/v3"
 	"golang.org/x/term"
 
-	"github.com/hugowetterberg/ladulas/internal/localapi"
 	"github.com/hugowetterberg/ladulas/internal/resolve"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 )
@@ -135,7 +134,7 @@ func resolveEnvBytes(
 		}
 	}
 
-	client := localapi.NewClient(cmd.String("control-socket"))
+	client := controlClient(cmd)
 
 	resp, err := client.Control().ResolveEnv(ctx, connect.NewRequest(&ladulasv1.ResolveEnvRequest{
 		EnvFile:     data,
@@ -319,7 +318,7 @@ func runSecretSet(ctx context.Context, cmd *cli.Command) error {
 		return err
 	}
 
-	client := localapi.NewClient(cmd.String("control-socket"))
+	client := controlClient(cmd)
 
 	if _, err := client.Control().SetSecret(ctx, connect.NewRequest(
 		&ladulasv1.SetSecretRequest{Name: name, Value: value})); err != nil {
@@ -379,7 +378,7 @@ func runSecretGet(ctx context.Context, cmd *cli.Command) error {
 }
 
 func runSecretList(ctx context.Context, cmd *cli.Command) error {
-	client := localapi.NewClient(cmd.String("control-socket"))
+	client := controlClient(cmd)
 
 	resp, err := client.Control().ListSecrets(ctx, connect.NewRequest(
 		&ladulasv1.ListSecretsRequest{Prefix: cmd.Args().First()}))
@@ -400,7 +399,7 @@ func runSecretRemove(ctx context.Context, cmd *cli.Command) error {
 		return err
 	}
 
-	client := localapi.NewClient(cmd.String("control-socket"))
+	client := controlClient(cmd)
 
 	if _, err := client.Control().DeleteSecret(ctx, connect.NewRequest(
 		&ladulasv1.DeleteSecretRequest{Name: name})); err != nil {
@@ -609,7 +608,7 @@ func shellQuote(s string) string {
 }
 
 func runSecretsImports(ctx context.Context, cmd *cli.Command) error {
-	client := localapi.NewClient(cmd.String("control-socket"))
+	client := controlClient(cmd)
 
 	resp, err := client.Control().CredentialImports(ctx, connect.NewRequest(
 		&ladulasv1.CredentialImportsRequest{}))

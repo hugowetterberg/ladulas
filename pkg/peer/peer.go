@@ -100,6 +100,12 @@ type Options struct {
 	// machine (decision BE). Optional: without it the calls are refused as
 	// unimplemented, which is what a phone answers.
 	Credentials Credentials
+	// Admin is this instance's control service, served to trusted machines
+	// over the peer channel for remote administration (decision BF, which
+	// reversed K) behind the tier check and the procedure list in admin.go.
+	// Optional: without it nothing administers this instance remotely, which
+	// is what a phone answers.
+	Admin http.Handler
 	// Handovers is both halves of decision S: the portable keys this instance
 	// has promised a peer and not delivered, and the ones peers have handed it
 	// and nobody has answered. Optional; an instance without one refuses to be
@@ -187,6 +193,7 @@ type Node struct {
 	delegations  Delegations
 	wakeups      Wakeups
 	credentials  Credentials
+	admin        http.Handler
 	handovers    Handovers
 	endorsements Endorsements
 	server       *transport.Server
@@ -340,6 +347,7 @@ func New(opts Options) (*Node, error) {
 		delegations:         opts.Delegations,
 		wakeups:             opts.Wakeups,
 		credentials:         opts.Credentials,
+		admin:               opts.Admin,
 		handovers:           opts.Handovers,
 		endorsements:        opts.Endorsements,
 		log:                 log,
@@ -529,6 +537,10 @@ func (n *Node) handler() http.Handler {
 	mux.Handle(ladulasv1connect.NewWakeupServiceHandler(service, options))
 	mux.Handle(ladulasv1connect.NewCredentialServiceHandler(service,
 		connect.WithReadMaxBytes(maxCredentialBytes)))
+
+	if n.admin != nil {
+		mux.Handle(AdminPrefix, n.adminHandler(n.admin))
+	}
 
 	return mux
 }

@@ -100,6 +100,10 @@ func (n *Node) peerStatus(record *storepb.TrustRecord) *ladulasv1.PeerStatus {
 		PairedAt:    record.GetPairedAt(),
 		// Computed here so that no surface repeats the rule (§3, trust.Dialable).
 		Dialable: n.dialable(record),
+		// And these for the same reason (decision BF): the tier a record
+		// predating tiers reads as, and whether it may administer this one.
+		Tier:        trust.TierToWire(trust.RecordTier(record)),
+		Administers: trust.Administers(record),
 	}
 
 	// The raised tunnel, if any, and the direct address in use, for the
@@ -357,7 +361,7 @@ func (n *Node) BeginPairing(
 	req *connect.Request[ladulasv1.BeginPairingRequest],
 	stream *connect.ServerStream[ladulasv1.PairingProgress],
 ) error {
-	intent := trust.IntentFromWire(req.Msg.GetIntent())
+	intent := trust.TierFromWire(req.Msg.GetTier())
 
 	window, secret, err := n.beginPairing(intent)
 	if err != nil {
@@ -430,7 +434,7 @@ func (n *Node) BeginPairing(
 		FullCode:        full,
 		ExpiresAt:       timestamppb.New(window.expires),
 		ListenAddresses: addresses,
-		Intent:          trust.IntentToWire(intent),
+		Tier:            trust.TierToWire(intent),
 		Announcement:    announcement,
 		OffNetwork:      reach.sentence,
 	})

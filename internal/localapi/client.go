@@ -28,6 +28,14 @@ type Client struct {
 // NewClient builds a client for a socket path. An empty path means
 // DefaultSocketPath().
 func NewClient(socketPath string) *Client {
+	return NewClientOn(socketPath, "")
+}
+
+// NewClientOn builds a client whose control calls are made on the paired
+// trusted machine named by peer, through the local instance and the peer
+// channel (decision BF). An empty peer is NewClient. Signing calls are always
+// this machine's own.
+func NewClientOn(socketPath, peer string) *Client {
 	if socketPath == "" {
 		socketPath = DefaultSocketPath()
 	}
@@ -56,11 +64,32 @@ func NewClient(socketPath string) *Client {
 	// The Connect protocol rather than gRPC: it is a plain POST with a
 	// protobuf body, so it needs no HTTP/2 and works over a unix socket with
 	// nothing but net/http.
+	controlHTTP := httpClient
+
+	if peer != "" {
+		controlHTTP = &http.Client{Transport: peerTransport{
+			peer: peer, next: httpClient.Transport,
+		}}
+	}
+
 	return &Client{
 		socketPath: socketPath,
 		signing:    ladulasv1connect.NewSigningServiceClient(httpClient, baseURL),
-		control:    ladulasv1connect.NewControlServiceClient(httpClient, baseURL),
+		control:    ladulasv1connect.NewControlServiceClient(controlHTTP, baseURL),
 	}
+}
+
+// peerTransport names the machine a control call is for.
+type peerTransport struct {
+	peer string
+	next http.RoundTripper
+}
+
+func (t peerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	clone := req.Clone(req.Context())
+	clone.Header.Set(PeerHeader, t.peer)
+
+	return t.next.RoundTrip(clone) //nolint:wrapcheck // a transport passes the error through as it came
 }
 
 // Control is the peer and pairing surface of a running instance.

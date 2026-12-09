@@ -100,6 +100,13 @@ func GlobalFlags() []cli.Flag {
 			Usage:   "path of the local signing socket that ladulas-sign uses",
 			Sources: cli.EnvVars("LADULAS_SOCK"),
 		},
+		&cli.StringFlag{
+			Name: "on",
+			Usage: "run the command on the paired trusted machine with this " +
+				"name or fingerprint, over the peer channel (decision BF); " +
+				"what may be done remotely is limited to administration",
+			Sources: cli.EnvVars("LADULAS_ON"),
+		},
 		&cli.BoolFlag{
 			Name: "no-keyring",
 			Usage: "do not use the platform keychain; " +
@@ -365,7 +372,7 @@ func initCommand() *cli.Command {
 }
 
 func runInit(ctx context.Context, cmd *cli.Command) error {
-	client := localapi.NewClient(cmd.String("control-socket"))
+	client := controlClient(cmd)
 
 	status, err := client.Control().Status(ctx,
 		connect.NewRequest(&ladulasv1.StatusRequest{}))
@@ -572,7 +579,7 @@ func printLocations(cfg app.Config) {
 func fetchStatus(
 	ctx context.Context, cmd *cli.Command,
 ) (*ladulasv1.StatusResponse, error) {
-	client := localapi.NewClient(cmd.String("control-socket"))
+	client := controlClient(cmd)
 
 	resp, err := client.Control().Status(ctx,
 		connect.NewRequest(&ladulasv1.StatusRequest{}))
@@ -720,4 +727,10 @@ func printInboundTunnels(inbound []*ladulasv1.InboundTunnel) error {
 	}
 
 	return nil
+}
+
+// controlClient is the client a command talks to the instance with: this
+// machine's, or with --on a paired trusted machine's through this one.
+func controlClient(cmd *cli.Command) *localapi.Client {
+	return localapi.NewClientOn(cmd.String("control-socket"), cmd.String("on"))
 }

@@ -66,7 +66,7 @@ func TestTheFynePagePairsTwoDaemons(t *testing.T) {
 
 	u.ShowMain(desktop.Route{Name: desktop.RoutePair})
 
-	tapButton(t, onUI, u.Window, "It approves for this machine")
+	tapButton(t, onUI, u.Window, "This is an agent machine")
 	tapButton(t, onUI, u.Window, "Show a PIN")
 	tapButton(t, onUI, u.Window, "Copy")
 

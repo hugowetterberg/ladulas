@@ -497,6 +497,7 @@ func build(cfg Config) (*App, error) {
 		Approver:   instance,
 		Remote:     instance,
 		Control:    &controlService{app: instance},
+		AdminProxy: adminProxy{app: instance},
 		Logger:     cfg.Logger,
 		Identity:   instance.requesterInfo,
 		OnSigned:   instance.signed,
@@ -619,6 +620,7 @@ func (a *App) buildPeerNode(built *core) (*peer.Node, error) {
 		Handovers:    built.vault,
 		Endorsements: built.vault,
 		Credentials:  credentialsHandler{app: a, vault: built.vault},
+		Admin:        a.adminHandler(),
 		Listen:       built.listen.spec,
 		AllowPublic:  built.listen.allowPublic,
 		// A flag only, not a stored setting: it exists to take the name

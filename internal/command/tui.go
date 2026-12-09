@@ -11,7 +11,6 @@ import (
 
 	"github.com/urfave/cli/v3"
 
-	"github.com/hugowetterberg/ladulas/internal/localapi"
 	"github.com/hugowetterberg/ladulas/internal/tui"
 )
 
@@ -59,7 +58,7 @@ func runTUI(ctx context.Context, cmd *cli.Command) error {
 	defer stop()
 
 	return tui.Run(ctx,
-		localapi.NewClient(cmd.String("control-socket")),
+		controlClient(cmd),
 		tuiLogger(cmd))
 }
 

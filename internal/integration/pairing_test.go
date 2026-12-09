@@ -17,6 +17,7 @@ import (
 
 	"github.com/hugowetterberg/ladulas/internal/app"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
+	"github.com/hugowetterberg/ladulas/pkg/trust"
 )
 
 // What running M6 on a real phone found, and what these tests are about.
@@ -598,9 +599,11 @@ func TestThePairingIntentSettlesBothSides(t *testing.T) {
 		mayApprove bool
 		mayRequest bool
 	}{
+		{word: "this-agent", mayApprove: true},
+		{word: "agent", mayRequest: true},
+		{word: "trusted", mayApprove: true, mayRequest: true},
+		// AD's word, still read (decision BF).
 		{word: "approver", mayApprove: true},
-		{word: "requester", mayRequest: true},
-		{word: "mutual", mayApprove: true, mayRequest: true},
 	} {
 		t.Run(intent.word, func(t *testing.T) {
 			desk := startPairingBox(t, cli, "desk")
@@ -643,6 +646,21 @@ func TestThePairingIntentSettlesBothSides(t *testing.T) {
 				t.Fatal("the phone kept no record")
 			}
 
+			// The tier is written down in its own words on both sides, and a
+			// trusted pairing lends every key (decision BF).
+			tier := trust.TierOf(intent.mayApprove, intent.mayRequest)
+			if trust.TierFromWire(here.GetTier()) != tier ||
+				trust.TierFromWire(there.GetTier()) != tier.Mirror() {
+				t.Errorf("the tiers recorded are %v here and %v there, want %v",
+					here.GetTier(), there.GetTier(), tier)
+			}
+
+			if here.GetMayUseAllKeys() != tier.AllKeys() ||
+				there.GetMayUseAllKeys() != tier.AllKeys() {
+				t.Errorf("all keys is %v here and %v there for %v",
+					here.GetMayUseAllKeys(), there.GetMayUseAllKeys(), tier)
+			}
+
 			// The mirror: a peer that may ask us to approve is a peer we
 			// approve for.
 			if there.GetMayApprove() != intent.mayRequest ||
@@ -672,7 +690,7 @@ func TestDisplayingACodeSaysWhatThePairingIsFor(t *testing.T) {
 		t.Fatalf("a code was displayed with no intent:\n%s", out)
 	}
 
-	for _, word := range []string{"approver", "requester", "mutual"} {
+	for _, word := range []string{"trusted", "agent", "this-agent"} {
 		if !strings.Contains(out, word) {
 			t.Errorf("the refusal does not offer %q:\n%s", word, out)
 		}

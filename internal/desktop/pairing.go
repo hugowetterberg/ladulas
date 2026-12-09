@@ -35,34 +35,39 @@ const (
 	PairEnded
 )
 
-// Intent is one answer to what a pairing is for (decision AD), worded as
-// what the pairing does rather than as which flag it sets. Value is the
-// core's word (`trust.Intent`); Detail is what the other machine will be told
-// it agreed to.
+// Intent is one answer to which tier a pairing puts the two machines in
+// (decision BF, which replaced decision AD's three intents with the same three
+// pairings named for what the machines are). Value is the core's word
+// (`trust.Tier`); Detail is what the other machine will be told it agreed to.
+// The type keeps AD's name because the screen still asks one question on one
+// side, which is the part of AD that stands.
 type Intent struct {
 	Value  string
 	Title  string
 	Detail string
 }
 
-// Intents are the three answers, in the viewer's words and order.
+// Intents are the three answers, in the order somebody is most likely to want
+// them.
 var Intents = []Intent{
 	{
-		Value: "approver",
-		Title: "It approves for this machine",
-		Detail: "Signing here asks that machine. Pair a phone or a desktop this way " +
-			"so it can answer for this one.",
+		Value: "trusted",
+		Title: "Both machines are trusted",
+		Detail: "Two machines you sit at, or a phone: each approves for the other, " +
+			"may use the other's keys and may administer it.",
 	},
 	{
-		Value: "requester",
-		Title: "This machine approves for it",
-		Detail: "That machine's signing asks this one. Pair a build box or a server " +
-			"this way so its requests come here.",
+		Value: "agent",
+		Title: "It is an agent machine",
+		Detail: "A build box or a server an agent runs on. It holds nothing, and " +
+			"everything credentialed it does asks this machine.",
 	},
 	{
-		Value:  "mutual",
-		Title:  "Both",
-		Detail: "Either machine can ask the other. Two machines you sit at.",
+		Value: "this-agent",
+		Title: "This is an agent machine",
+		Detail: "This machine holds nothing; the one that joins is trusted, " +
+			"approves for it and may administer it. Pair a phone this way on " +
+			"a headless box.",
 	},
 }
 

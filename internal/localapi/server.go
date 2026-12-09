@@ -84,6 +84,10 @@ type Options struct {
 	// an instance with peering switched off does not mount it, and the command
 	// line says so rather than failing at a call.
 	Control ladulasv1connect.ControlServiceHandler
+	// AdminProxy takes a control call that names a peer in PeerHeader and
+	// makes it on that machine over the peer channel (decision BF). Optional:
+	// without it such a call is refused rather than run here.
+	AdminProxy http.Handler
 	// AllowUID is the uid allowed to connect. Zero value means the uid this
 	// process runs as, which is what anything but a test wants.
 	AllowUID *uint32
@@ -100,6 +104,7 @@ type Server struct {
 	identityFn func() *ladulasv1.RequesterInfo
 	onSigned   func(*ladulasv1.ApprovalRequest, *ladulasv1.KeyRef)
 	control    ladulasv1connect.ControlServiceHandler
+	adminProxy http.Handler
 	allowUID   uint32
 	log        *slog.Logger
 
@@ -150,6 +155,7 @@ func New(opts Options) (*Server, error) {
 		identityFn: identityFn,
 		onSigned:   opts.OnSigned,
 		control:    opts.Control,
+		adminProxy: opts.AdminProxy,
 		allowUID:   allowUID,
 		log:        log,
 	}, nil
@@ -190,10 +196,40 @@ func (s *Server) Handler() http.Handler {
 		controlPath, controlHandler := ladulasv1connect.NewControlServiceHandler(
 			s.control, connect.WithReadMaxBytes(maxRequestBytes))
 
-		mux.Handle(controlPath, controlHandler)
+		mux.Handle(controlPath, s.routeControl(controlHandler))
 	}
 
 	return mux
+}
+
+// PeerHeader names the paired machine a control call is meant for, by name or
+// fingerprint. A call carrying it is made there over the peer channel rather
+// than here: remote administration between trusted machines (decision BF).
+const PeerHeader = "Ladulas-Peer"
+
+// routeControl sends a control call that names a peer to the admin proxy, and
+// every other one to this instance's own control service. A call that names a
+// peer is never answered here, whatever happens to the proxy: running on the
+// wrong machine is worse than not running.
+func (s *Server) routeControl(local http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get(PeerHeader) == "" {
+			local.ServeHTTP(w, r)
+
+			return
+		}
+
+		if s.adminProxy == nil {
+			http.Error(w, "this instance administers no other machine",
+				http.StatusNotImplemented)
+
+			return
+		}
+
+		r.Body = http.MaxBytesReader(w, r.Body, maxRequestBytes)
+
+		s.adminProxy.ServeHTTP(w, r)
+	})
 }
 
 // Serve accepts connections until the context is done or Close is called.

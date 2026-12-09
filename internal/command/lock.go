@@ -12,7 +12,6 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/hugowetterberg/ladulas/internal/app"
-	"github.com/hugowetterberg/ladulas/internal/localapi"
 	"github.com/hugowetterberg/ladulas/pkg/keystore"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 )
@@ -48,7 +47,7 @@ func lockCommand() *cli.Command {
 }
 
 func runLock(ctx context.Context, cmd *cli.Command) error {
-	client := localapi.NewClient(cmd.String("control-socket"))
+	client := controlClient(cmd)
 
 	resp, err := client.Control().Lock(ctx, connect.NewRequest(&ladulasv1.LockRequest{
 		Seal: cmd.Bool("seal"),
@@ -123,7 +122,7 @@ func readPipedPassphrase() ([]byte, error) {
 }
 
 func runUnlock(ctx context.Context, cmd *cli.Command) error {
-	client := localapi.NewClient(cmd.String("control-socket"))
+	client := controlClient(cmd)
 
 	status, err := client.Control().Status(ctx,
 		connect.NewRequest(&ladulasv1.StatusRequest{}))
@@ -251,7 +250,7 @@ func keyringCommand() *cli.Command {
 }
 
 func runKeyringStatus(ctx context.Context, cmd *cli.Command) error {
-	resp, err := localapi.NewClient(cmd.String("control-socket")).
+	resp, err := controlClient(cmd).
 		Control().KeyringStatus(ctx,
 		connect.NewRequest(&ladulasv1.KeyringStatusRequest{}))
 	if err != nil {
@@ -272,7 +271,7 @@ func runKeyringStatus(ctx context.Context, cmd *cli.Command) error {
 // (§14).
 func runKeyringEnrol(enrol bool) cli.ActionFunc {
 	return func(ctx context.Context, cmd *cli.Command) error {
-		_, err := localapi.NewClient(cmd.String("control-socket")).
+		_, err := controlClient(cmd).
 			Control().SetUnlockAtLogin(ctx,
 			connect.NewRequest(&ladulasv1.SetUnlockAtLoginRequest{Enrol: enrol}))
 		if err != nil {

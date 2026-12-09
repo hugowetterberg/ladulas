@@ -113,154 +113,208 @@ type Directions struct {
 	AllKeys bool
 }
 
-// Intent is what a pairing is for, as the side displaying the code declares it
-// — decision AD.
+// Tier is which kind of machine each side of a pairing is, as the side
+// displaying the code declares it — decision BF, which reversed decision AD's
+// intents.
 //
-// It is the same two flags Directions holds, asked as one question instead of
-// two. That is the whole of the change and it is not cosmetic: the two sides
+// There are two kinds of machine. Trusted machines hold the keys and the
+// credentials, approve, and trust each other fully: each may sign for, approve
+// for and administer the others. Agent machines hold nothing and can only ask.
+// So a pairing is one of three things seen from the screen the code is on:
+// both trusted, the joining machine an agent machine, or this one an agent
+// machine.
+//
+// It is the same two flags Directions holds, and the same three answers
+// decision AD's Intent asked for — approver, requester, mutual — under the
+// names of what the machines are rather than which way a request goes. That
+// was the flexibility nobody used: a free choice of direction per pairing, and
+// per-key policy on top, made a graph that was hard to hold in your head when
+// what the machines actually were was two tiers. AD's own point stands
+// unchanged and is why this is still one answer on one screen: the two sides
 // used to declare a half each, independently, with nothing making the halves
-// agree, so "this machine may approve for me" was routinely written down about
-// an instance whose own user had never said it would answer anything. Pairing
-// one of those does not add a second way to get an answer, it takes the first
-// one away (decision AC).
-//
-// The names are from the point of view of the screen the code is on: the peer
-// is the machine about to join. Changing what a pairing is for means removing
-// the peer and pairing again, which is a deliberate limit — a direction that
-// can be widened later is a direction nobody has to think about now, and this
-// is the one question a pairing exists to ask.
-type Intent int
+// agree, and "this machine may approve for me" was routinely written down about
+// an instance whose own user had never said it would answer anything (decision
+// AC). Changing a pairing's tier means removing the peer and pairing again.
+type Tier int
 
 const (
-	// IntentUnspecified is not an intent. It is what an unset field reads as,
-	// and it is refused rather than defaulted: guessing here is what decision
-	// AD exists to stop.
-	IntentUnspecified Intent = iota
-	// IntentPeerApproves: the machine that joins answers for this one. What
-	// somebody at a headless box wants when they pair a phone.
-	IntentPeerApproves
-	// IntentPeerRequests: this machine answers for the one that joins. The
-	// same pairing from the other end, and what somebody at a desktop wants
-	// when they display a code for a build box.
-	IntentPeerRequests
-	// IntentMutual: both directions.
-	IntentMutual
+	// TierUnspecified is not a tier. It is what an unset field reads as, and
+	// it is refused rather than defaulted: guessing here is what decision AD
+	// exists to stop, and BF keeps it.
+	TierUnspecified Tier = iota
+	// TierThisAgent: the machine displaying the code is an agent machine, and
+	// the one that joins is trusted and answers for it. What somebody at a
+	// headless box wants when they pair a phone. Was IntentPeerApproves.
+	TierThisAgent
+	// TierPeerAgent: the machine that joins is an agent machine, and this one
+	// answers for it. What somebody at a desktop wants when they display a
+	// code for a build box. Was IntentPeerRequests.
+	TierPeerAgent
+	// TierTrusted: both machines are trusted. Was IntentMutual, and adds what
+	// mutual never carried: every key, and remote administration.
+	TierTrusted
 )
 
-// ParseIntent reads the word somebody typed or clicked.
-func ParseIntent(text string) (Intent, error) {
+// ParseTier reads the word somebody typed or clicked.
+//
+// AD's words are still read, because they named the same three pairings and
+// scripts have them: approver is this-agent, requester is agent, mutual is
+// trusted.
+func ParseTier(text string) (Tier, error) {
 	switch strings.ToLower(strings.TrimSpace(text)) {
-	case "approver":
-		return IntentPeerApproves, nil
-	case "requester":
-		return IntentPeerRequests, nil
-	case "mutual", "both":
-		return IntentMutual, nil
+	case "trusted", "mutual", "both":
+		return TierTrusted, nil
+	case "agent", "requester":
+		return TierPeerAgent, nil
+	case "this-agent", "approver":
+		return TierThisAgent, nil
 	default:
-		return IntentUnspecified, fmt.Errorf(
-			"trust: %q is not what a pairing can be for; "+
-				"use approver, requester or mutual", text)
+		return TierUnspecified, fmt.Errorf(
+			"trust: %q is not a pairing tier; "+
+				"use trusted, agent (the joining machine is an agent machine) "+
+				"or this-agent (this machine is)", text)
 	}
 }
 
-// IntentOf reads an intent back out of the two flags a record holds.
-func IntentOf(mayApprove, mayRequest bool) Intent {
+// TierOf reads a tier back out of the two flags a record holds.
+func TierOf(mayApprove, mayRequest bool) Tier {
 	switch {
 	case mayApprove && mayRequest:
-		return IntentMutual
+		return TierTrusted
 	case mayApprove:
-		return IntentPeerApproves
+		return TierThisAgent
 	case mayRequest:
-		return IntentPeerRequests
+		return TierPeerAgent
 	default:
-		return IntentUnspecified
+		return TierUnspecified
 	}
 }
 
-// PeerMayApprove and PeerMayRequest are the intent as the declaring side writes
+// RecordTier is the tier a record is in: the one written at pairing, or for a
+// record paired before tiers existed, the one its flags read as.
+func RecordTier(record *storepb.TrustRecord) Tier {
+	if stored := TierFromWire(record.GetTier()); stored != TierUnspecified {
+		return stored
+	}
+
+	return TierOf(record.GetMayApprove(), record.GetMayRequest())
+}
+
+// Administers reports whether the peer a record describes may administer this
+// instance over the peer channel (decision BF, reversing K): it is a trusted
+// machine, and the record says so in its own words rather than through the
+// flags. A record paired before tiers existed is never admitted, because an
+// old mutual pairing was not a decision to hand that machine a shell.
+func Administers(record *storepb.TrustRecord) bool {
+	switch TierFromWire(record.GetTier()) {
+	case TierTrusted, TierThisAgent:
+		return true
+	case TierPeerAgent, TierUnspecified:
+	}
+
+	return false
+}
+
+// PeerMayApprove and PeerMayRequest are the tier as the declaring side writes
 // it down.
-func (i Intent) PeerMayApprove() bool {
-	return i == IntentPeerApproves || i == IntentMutual
+func (t Tier) PeerMayApprove() bool {
+	return t == TierThisAgent || t == TierTrusted
 }
 
 // PeerMayRequest reports whether the peer may put requests to the declaring
 // side.
-func (i Intent) PeerMayRequest() bool {
-	return i == IntentPeerRequests || i == IntentMutual
+func (t Tier) PeerMayRequest() bool {
+	return t == TierPeerAgent || t == TierTrusted
 }
 
-// Mirror is the same pairing as the other side records it.
-//
-// A peer that may ask us to approve is a peer we approve for, so the mirror is
-// the two flags swapped — which is why one declaration settles both records and
-// the joining side has nothing to declare. A mutual pairing mirrors to itself.
-func (i Intent) Mirror() Intent {
-	switch i {
-	case IntentPeerApproves:
-		return IntentPeerRequests
-	case IntentPeerRequests:
-		return IntentPeerApproves
-	case IntentMutual, IntentUnspecified:
-		return i
+// AllKeys reports whether the pairing lends the peer every key: only between
+// trusted machines. An agent machine borrows a key when somebody lends it one
+// (`ladulas peers allow --key`), as before.
+func (t Tier) AllKeys() bool {
+	return t == TierTrusted
+}
+
+// Mirror is the same pairing as the other side records it: an agent machine on
+// one side is "this machine is an agent" on the other, and two trusted
+// machines mirror to themselves.
+func (t Tier) Mirror() Tier {
+	switch t {
+	case TierThisAgent:
+		return TierPeerAgent
+	case TierPeerAgent:
+		return TierThisAgent
+	case TierTrusted, TierUnspecified:
+		return t
 	}
 
-	return IntentUnspecified
+	return TierUnspecified
 }
 
 // String is the word the command line and the API use.
-func (i Intent) String() string {
-	switch i {
-	case IntentPeerApproves:
-		return "approver"
-	case IntentPeerRequests:
-		return "requester"
-	case IntentMutual:
-		return "mutual"
-	case IntentUnspecified:
+func (t Tier) String() string {
+	switch t {
+	case TierThisAgent:
+		return "this-agent"
+	case TierPeerAgent:
+		return "agent"
+	case TierTrusted:
+		return "trusted"
+	case TierUnspecified:
 	}
 
 	return "none"
 }
 
-// Describe says what the intent means in the words a prompt should use, which
-// are Describe's: an intent is two directions asked as one question, and the
-// sentence a person reads has to be the same either way.
-func (i Intent) Describe() string {
-	return Describe(i.PeerMayApprove(), i.PeerMayRequest())
+// Describe says what the tier means in the words a prompt should use.
+func (t Tier) Describe() string {
+	switch t {
+	case TierTrusted:
+		return "is a trusted machine: it may approve for this instance, " +
+			"ask it to approve, use every key it holds, and administer it"
+	case TierPeerAgent:
+		return "is an agent machine: it may ask this instance to approve, " +
+			"and holds nothing of its own"
+	case TierThisAgent:
+		return "is a trusted machine this agent machine asks: " +
+			"it approves for this instance and may administer it"
+	case TierUnspecified:
+	}
+
+	return Describe(t.PeerMayApprove(), t.PeerMayRequest())
 }
 
-// IntentFromWire and IntentToWire convert to the control API's enum.
+// TierFromWire and TierToWire convert to the control API's enum.
 //
 // They live here rather than beside either caller for the reason DescribeState
-// does: there is one vocabulary for what a pairing is for, and a second mapping
-// of it somewhere else is a second thing to keep in step.
-func IntentFromWire(intent ladulasv1.PairingIntent) Intent {
-	switch intent {
-	case ladulasv1.PairingIntent_PAIRING_INTENT_PEER_APPROVES:
-		return IntentPeerApproves
-	case ladulasv1.PairingIntent_PAIRING_INTENT_PEER_REQUESTS:
-		return IntentPeerRequests
-	case ladulasv1.PairingIntent_PAIRING_INTENT_MUTUAL:
-		return IntentMutual
-	case ladulasv1.PairingIntent_PAIRING_INTENT_UNSPECIFIED:
+// does: there is one vocabulary for a pairing's tier, and a second mapping of
+// it somewhere else is a second thing to keep in step.
+func TierFromWire(tier ladulasv1.PairingTier) Tier {
+	switch tier {
+	case ladulasv1.PairingTier_PAIRING_TIER_THIS_AGENT:
+		return TierThisAgent
+	case ladulasv1.PairingTier_PAIRING_TIER_PEER_AGENT:
+		return TierPeerAgent
+	case ladulasv1.PairingTier_PAIRING_TIER_TRUSTED:
+		return TierTrusted
+	case ladulasv1.PairingTier_PAIRING_TIER_UNSPECIFIED:
 	}
 
-	return IntentUnspecified
+	return TierUnspecified
 }
 
-// IntentToWire is the other direction.
-func IntentToWire(intent Intent) ladulasv1.PairingIntent {
-	switch intent {
-	case IntentPeerApproves:
-		return ladulasv1.PairingIntent_PAIRING_INTENT_PEER_APPROVES
-	case IntentPeerRequests:
-		return ladulasv1.PairingIntent_PAIRING_INTENT_PEER_REQUESTS
-	case IntentMutual:
-		return ladulasv1.PairingIntent_PAIRING_INTENT_MUTUAL
-	case IntentUnspecified:
+// TierToWire is the other direction.
+func TierToWire(tier Tier) ladulasv1.PairingTier {
+	switch tier {
+	case TierThisAgent:
+		return ladulasv1.PairingTier_PAIRING_TIER_THIS_AGENT
+	case TierPeerAgent:
+		return ladulasv1.PairingTier_PAIRING_TIER_PEER_AGENT
+	case TierTrusted:
+		return ladulasv1.PairingTier_PAIRING_TIER_TRUSTED
+	case TierUnspecified:
 	}
 
-	return ladulasv1.PairingIntent_PAIRING_INTENT_UNSPECIFIED
+	return ladulasv1.PairingTier_PAIRING_TIER_UNSPECIFIED
 }
 
 // DirectionsOf reads the decisions back out of a record.

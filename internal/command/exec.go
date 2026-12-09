@@ -397,7 +397,7 @@ func printHolders(resp *ladulasv1.ExecutingHoldersResponse) error {
 }
 
 func runHoldersList(ctx context.Context, cmd *cli.Command) error {
-	resp, err := localapi.NewClient(cmd.String("control-socket")).Control().ExecutingHolders(ctx,
+	resp, err := controlClient(cmd).Control().ExecutingHolders(ctx,
 		connect.NewRequest(&ladulasv1.ExecutingHoldersRequest{}))
 	if err != nil {
 		return fmt.Errorf("list the trusted machines: %w", err)
@@ -407,7 +407,7 @@ func runHoldersList(ctx context.Context, cmd *cli.Command) error {
 }
 
 func pinHolder(ctx context.Context, cmd *cli.Command, name string) error {
-	resp, err := localapi.NewClient(cmd.String("control-socket")).Control().PinExecutingHolder(ctx,
+	resp, err := controlClient(cmd).Control().PinExecutingHolder(ctx,
 		connect.NewRequest(&ladulasv1.PinExecutingHolderRequest{Holder: name}))
 	if err != nil {
 		return fmt.Errorf("pin: %w", err)
@@ -417,7 +417,7 @@ func pinHolder(ctx context.Context, cmd *cli.Command, name string) error {
 }
 
 func takeExecution(ctx context.Context, cmd *cli.Command, claim bool) error {
-	resp, err := localapi.NewClient(cmd.String("control-socket")).Control().TakeExecution(ctx,
+	resp, err := controlClient(cmd).Control().TakeExecution(ctx,
 		connect.NewRequest(&ladulasv1.TakeExecutionRequest{Claim: claim}))
 	if err != nil {
 		return fmt.Errorf("tell the agent machines: %w", err)

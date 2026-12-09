@@ -11,7 +11,6 @@ import (
 	"google.golang.org/protobuf/types/known/durationpb"
 
 	"github.com/hugowetterberg/ladulas/internal/app"
-	"github.com/hugowetterberg/ladulas/internal/localapi"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 )
 
@@ -59,7 +58,7 @@ func runWait(ctx context.Context, cmd *cli.Command) error {
 		return cli.Exit(err.Error(), 2)
 	}
 
-	client := localapi.NewClient(cmd.String("control-socket"))
+	client := controlClient(cmd)
 
 	resp, err := client.Control().AwaitState(ctx,
 		connect.NewRequest(&ladulasv1.AwaitStateRequest{

@@ -266,6 +266,16 @@ func (n *Node) completePending(
 	// withdrawal looks like.
 	record.PairingSessionId = pending.GetSessionId()
 
+	// The tier is written down in its own words (decision BF): it is what
+	// admits a peer to administration, which the flags alone never did. The
+	// flags already are the tier — they came from the one answer on the
+	// screen the code was on — so this records it rather than deciding it.
+	// Between trusted machines it lends every key as well; an agent machine
+	// borrows one only when somebody lends it.
+	tier := trust.TierOf(pending.GetMayApprove(), pending.GetMayRequest())
+	record.Tier = trust.TierToWire(tier)
+	record.MayUseAllKeys = tier.AllKeys()
+
 	// And the tunnel offer the exchange carried, which is already admitted:
 	// the allowlist entry a pending peer had for SettlePairing is the one the
 	// paired peer keeps (decision AX).

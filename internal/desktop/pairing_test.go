@@ -20,11 +20,11 @@ type fakePairing struct {
 	mu      sync.Mutex
 	current *bridge.Invitation
 	pins    int
-	intents []trust.Intent
+	intents []trust.Tier
 	stops   int
 }
 
-func (f *fakePairing) Invite(_ context.Context, intent trust.Intent) (bridge.Invitation, error) {
+func (f *fakePairing) Invite(_ context.Context, intent trust.Tier) (bridge.Invitation, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
@@ -189,7 +189,7 @@ func TestPairingStages(t *testing.T) {
 		t.Fatalf("a new PIN: %+v", view)
 	}
 
-	if !slices.Equal(host.intents, []trust.Intent{trust.IntentMutual, trust.IntentMutual}) {
+	if !slices.Equal(host.intents, []trust.Tier{trust.TierTrusted, trust.TierTrusted}) {
 		t.Errorf("the intents asked for were %v", host.intents)
 	}
 

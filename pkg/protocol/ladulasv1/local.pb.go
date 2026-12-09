@@ -215,73 +215,79 @@ func (KeyOrigin) EnumDescriptor() ([]byte, []int) {
 	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{2}
 }
 
-// PairingIntent is what a pairing is for, declared by the side that displays
-// the code and settling both records (decision AD).
+// PairingTier is which tier the two machines of a pairing are in, said by the
+// side that displays the code and settling both records (decision BF, which
+// reversed decision AD's intents).
 //
-// It used to be two independent declarations, one per side, and a pairing whose
-// two halves did not agree was the ordinary result rather than an error: the
-// side that granted "may approve for me" to an instance with nobody at it had
-// paired with a veto (`bugs/`, decision AC). One person answers one question
-// now, on the screen the code is on, and the other side records the mirror of
-// it.
+// There are two kinds of machine. Trusted machines hold the keys and the
+// credentials, approve, and trust each other fully: each may sign for, approve
+// for and administer the others. Agent machines hold nothing, ask a trusted
+// machine for everything credentialed, and administer nothing. A pairing is
+// between two trusted machines or between a trusted machine and an agent
+// machine; two agent machines have nothing to pair for.
 //
-// The names are from the point of view of that screen: "peer" is the machine
-// that will join, and the intents are the three things somebody sitting at a
-// machine wants — an approver, somebody to approve for, or both.
-type PairingIntent int32
+// Until 2026-12-09 this was PairingIntent, the three directions decision AD
+// asked for (an approver for this machine, a machine to approve for, or both).
+// The numbers are the same, because each intent was one of these pairings seen
+// from the screen the code is on: "approver" was a trusted machine joining an
+// agent machine, "requester" an agent machine joining a trusted one, "mutual"
+// two trusted machines. What changed is that the answer names what the
+// machines are rather than which way requests go, and that the trusted tier
+// carries every key and remote administration with it.
+type PairingTier int32
 
 const (
-	PairingIntent_PAIRING_INTENT_UNSPECIFIED PairingIntent = 0
-	// The joining machine approves for this one. It is asked about this
-	// machine's signatures, and gets nothing to ask about.
-	PairingIntent_PAIRING_INTENT_PEER_APPROVES PairingIntent = 1
-	// This machine approves for the joining one, which is the same pairing seen
-	// from the other end: a laptop displaying the code so a build box can ask it.
-	PairingIntent_PAIRING_INTENT_PEER_REQUESTS PairingIntent = 2
-	// Both directions.
-	PairingIntent_PAIRING_INTENT_MUTUAL PairingIntent = 3
+	PairingTier_PAIRING_TIER_UNSPECIFIED PairingTier = 0
+	// This machine, the one displaying the code, is an agent machine; the one
+	// joining is trusted and approves for it. Was PAIRING_INTENT_PEER_APPROVES.
+	PairingTier_PAIRING_TIER_THIS_AGENT PairingTier = 1
+	// The joining machine is an agent machine; this one is trusted and approves
+	// for it. Was PAIRING_INTENT_PEER_REQUESTS.
+	PairingTier_PAIRING_TIER_PEER_AGENT PairingTier = 2
+	// Both machines are trusted. Was PAIRING_INTENT_MUTUAL.
+	PairingTier_PAIRING_TIER_TRUSTED PairingTier = 3
 )
 
-// Enum value maps for PairingIntent.
+// Enum value maps for PairingTier.
 var (
-	PairingIntent_name = map[int32]string{
-		0: "PAIRING_INTENT_UNSPECIFIED",
-		1: "PAIRING_INTENT_PEER_APPROVES",
-		2: "PAIRING_INTENT_PEER_REQUESTS",
-		3: "PAIRING_INTENT_MUTUAL",
+	PairingTier_name = map[int32]string{
+		0: "PAIRING_TIER_UNSPECIFIED",
+		1: "PAIRING_TIER_THIS_AGENT",
+		2: "PAIRING_TIER_PEER_AGENT",
+		3: "PAIRING_TIER_TRUSTED",
 	}
-	PairingIntent_value = map[string]int32{
-		"PAIRING_INTENT_UNSPECIFIED":   0,
-		"PAIRING_INTENT_PEER_APPROVES": 1,
-		"PAIRING_INTENT_PEER_REQUESTS": 2,
-		"PAIRING_INTENT_MUTUAL":        3,
+	PairingTier_value = map[string]int32{
+		"PAIRING_TIER_UNSPECIFIED": 0,
+		"PAIRING_TIER_THIS_AGENT":  1,
+		"PAIRING_TIER_PEER_AGENT":  2,
+		"PAIRING_TIER_TRUSTED":     3,
 	}
 )
 
-func (x PairingIntent) Enum() *PairingIntent {
-	p := new(PairingIntent)
+func (x PairingTier) Enum() *PairingTier {
+	p := new(PairingTier)
 	*p = x
 	return p
 }
 
-func (x PairingIntent) String() string {
+func (x PairingTier) String() string {
 	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
 }
 
-func (PairingIntent) Descriptor() protoreflect.EnumDescriptor {
+func (PairingTier) Descriptor() protoreflect.EnumDescriptor {
 	return file_ladulas_v1_local_proto_enumTypes[3].Descriptor()
 }
 
-func (PairingIntent) Type() protoreflect.EnumType {
+func (PairingTier) Type() protoreflect.EnumType {
 	return &file_ladulas_v1_local_proto_enumTypes[3]
 }
 
-func (x PairingIntent) Number() protoreflect.EnumNumber {
+func (x PairingTier) Number() protoreflect.EnumNumber {
 	return protoreflect.EnumNumber(x)
 }
 
-// Deprecated: Use PairingIntent.Descriptor instead.
-func (PairingIntent) EnumDescriptor() ([]byte, []int) {
+// Deprecated: Use PairingTier.Descriptor instead.
+func (PairingTier) EnumDescriptor() ([]byte, []int) {
 	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{3}
 }
 
@@ -2471,7 +2477,13 @@ type PeerStatus struct {
 	// "peer withdrew its tunnel", "tunnel address stale, no direct path",
 	// "tunnel offer stale", "peer offers a client key only", or "tunnel
 	// offered". Empty from an older daemon.
-	Tunnel        string `protobuf:"bytes,15,opt,name=tunnel,proto3" json:"tunnel,omitempty"`
+	Tunnel string `protobuf:"bytes,15,opt,name=tunnel,proto3" json:"tunnel,omitempty"`
+	// The pairing's tier from this side (decision BF), read from the two flags
+	// for a record paired before tiers existed.
+	Tier PairingTier `protobuf:"varint,16,opt,name=tier,proto3,enum=ladulas.v1.PairingTier" json:"tier,omitempty"`
+	// Whether the peer may administer this instance over the peer channel:
+	// a trusted machine whose record was written with its tier (decision BF).
+	Administers   bool `protobuf:"varint,17,opt,name=administers,proto3" json:"administers,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2609,6 +2621,20 @@ func (x *PeerStatus) GetTunnel() string {
 		return x.Tunnel
 	}
 	return ""
+}
+
+func (x *PeerStatus) GetTier() PairingTier {
+	if x != nil {
+		return x.Tier
+	}
+	return PairingTier_PAIRING_TIER_UNSPECIFIED
+}
+
+func (x *PeerStatus) GetAdministers() bool {
+	if x != nil {
+		return x.Administers
+	}
+	return false
 }
 
 type StatusResponse struct {
@@ -7023,10 +7049,10 @@ func (x *RevokeGrantResponse) GetDetail() string {
 
 type BeginPairingRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// What the pairing is for. Required: a pairing with no direction is a peer
-	// that can do nothing, and one that guessed is how an instance ends up
-	// trusting a machine to approve for it that has nobody to ask.
-	Intent        PairingIntent `protobuf:"varint,3,opt,name=intent,proto3,enum=ladulas.v1.PairingIntent" json:"intent,omitempty"`
+	// Which tier the pairing puts the two machines in. Required: a pairing that
+	// guessed is how an instance ends up trusting a machine to approve for it
+	// that has nobody to ask (decision AD's history, carried into BF).
+	Tier          PairingTier `protobuf:"varint,3,opt,name=tier,proto3,enum=ladulas.v1.PairingTier" json:"tier,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -7061,11 +7087,11 @@ func (*BeginPairingRequest) Descriptor() ([]byte, []int) {
 	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{104}
 }
 
-func (x *BeginPairingRequest) GetIntent() PairingIntent {
+func (x *BeginPairingRequest) GetTier() PairingTier {
 	if x != nil {
-		return x.Intent
+		return x.Tier
 	}
-	return PairingIntent_PAIRING_INTENT_UNSPECIFIED
+	return PairingTier_PAIRING_TIER_UNSPECIFIED
 }
 
 type PairWithPeerRequest struct {
@@ -7328,9 +7354,9 @@ type PairingProgress struct {
 	// Set on DONE.
 	Peer    *PeerStatus `protobuf:"bytes,7,opt,name=peer,proto3" json:"peer,omitempty"`
 	Message string      `protobuf:"bytes,8,opt,name=message,proto3" json:"message,omitempty"`
-	// What the pairing on offer is for, on CODE, so that the surface displaying
-	// the code can go on saying what somebody chose (decision AD).
-	Intent PairingIntent `protobuf:"varint,9,opt,name=intent,proto3,enum=ladulas.v1.PairingIntent" json:"intent,omitempty"`
+	// The tier of the pairing on offer, on CODE, so that the surface displaying
+	// the code can go on saying what somebody chose (decision BF).
+	Tier PairingTier `protobuf:"varint,9,opt,name=tier,proto3,enum=ladulas.v1.PairingTier" json:"tier,omitempty"`
 	// The six-digit PIN, on CODE. It is what a joiner types and what the
 	// displaying side shows first (decision AV).
 	Pin string `protobuf:"bytes,10,opt,name=pin,proto3" json:"pin,omitempty"`
@@ -7438,11 +7464,11 @@ func (x *PairingProgress) GetMessage() string {
 	return ""
 }
 
-func (x *PairingProgress) GetIntent() PairingIntent {
+func (x *PairingProgress) GetTier() PairingTier {
 	if x != nil {
-		return x.Intent
+		return x.Tier
 	}
-	return PairingIntent_PAIRING_INTENT_UNSPECIFIED
+	return PairingTier_PAIRING_TIER_UNSPECIFIED
 }
 
 func (x *PairingProgress) GetPin() string {
@@ -9073,7 +9099,7 @@ const file_ladulas_v1_local_proto_rawDesc = "" +
 	"\rmax_grant_ttl\x18\x06 \x01(\v2\x19.google.protobuf.DurationR\vmaxGrantTtl\"U\n" +
 	"\x15SetSignTimeoutRequest\x12<\n" +
 	"\fsign_timeout\x18\x01 \x01(\v2\x19.google.protobuf.DurationR\vsignTimeout\"\x0f\n" +
-	"\rStatusRequest\"\x8d\x04\n" +
+	"\rStatusRequest\"\xdc\x04\n" +
 	"\n" +
 	"PeerStatus\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
@@ -9095,7 +9121,9 @@ const file_ladulas_v1_local_proto_rawDesc = "" +
 	"lastSeenAt\x12\x1a\n" +
 	"\bdialable\x18\r \x01(\bR\bdialable\x12\x12\n" +
 	"\x04path\x18\x0e \x01(\tR\x04path\x12\x16\n" +
-	"\x06tunnel\x18\x0f \x01(\tR\x06tunnel\"\xb5\x06\n" +
+	"\x06tunnel\x18\x0f \x01(\tR\x06tunnel\x12+\n" +
+	"\x04tier\x18\x10 \x01(\x0e2\x17.ladulas.v1.PairingTierR\x04tier\x12 \n" +
+	"\vadministers\x18\x11 \x01(\bR\vadministers\"\xb5\x06\n" +
 	"\x0eStatusResponse\x12#\n" +
 	"\rinstance_name\x18\x01 \x01(\tR\finstanceName\x12 \n" +
 	"\vfingerprint\x18\x02 \x01(\tR\vfingerprint\x12)\n" +
@@ -9412,9 +9440,9 @@ const file_ladulas_v1_local_proto_rawDesc = "" +
 	"\x13RevokeGrantResponse\x12\x19\n" +
 	"\bgrant_id\x18\x01 \x01(\tR\agrantId\x12\x18\n" +
 	"\apending\x18\x02 \x01(\bR\apending\x12\x16\n" +
-	"\x06detail\x18\x03 \x01(\tR\x06detail\"x\n" +
-	"\x13BeginPairingRequest\x121\n" +
-	"\x06intent\x18\x03 \x01(\x0e2\x19.ladulas.v1.PairingIntentR\x06intentJ\x04\b\x01\x10\x02J\x04\b\x02\x10\x03R\x10peer_may_approveR\x10peer_may_request\"\x8b\x01\n" +
+	"\x06detail\x18\x03 \x01(\tR\x06detail\"r\n" +
+	"\x13BeginPairingRequest\x12+\n" +
+	"\x04tier\x18\x03 \x01(\x0e2\x17.ladulas.v1.PairingTierR\x04tierJ\x04\b\x01\x10\x02J\x04\b\x02\x10\x03R\x10peer_may_approveR\x10peer_may_request\"\x8b\x01\n" +
 	"\x13PairWithPeerRequest\x12\x18\n" +
 	"\aaddress\x18\x01 \x01(\tR\aaddress\x12\x12\n" +
 	"\x04code\x18\x02 \x01(\tR\x04code\x12\x16\n" +
@@ -9428,7 +9456,7 @@ const file_ladulas_v1_local_proto_rawDesc = "" +
 	"\tduplicate\x18\x05 \x01(\bR\tduplicate\x123\n" +
 	"\aseen_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\x06seenAt\"G\n" +
 	"\x0eNearbyPairings\x125\n" +
-	"\bpairings\x18\x01 \x03(\v2\x19.ladulas.v1.NearbyPairingR\bpairings\"\xc2\x04\n" +
+	"\bpairings\x18\x01 \x03(\v2\x19.ladulas.v1.NearbyPairingR\bpairings\"\xbc\x04\n" +
 	"\x0fPairingProgress\x123\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1f.ladulas.v1.PairingProgressKindR\x04kind\x12\x12\n" +
 	"\x04code\x18\x02 \x01(\tR\x04code\x12\x1b\n" +
@@ -9438,8 +9466,8 @@ const file_ladulas_v1_local_proto_rawDesc = "" +
 	"\x10listen_addresses\x18\x05 \x03(\tR\x0flistenAddresses\x12?\n" +
 	"\fconfirmation\x18\x06 \x01(\v2\x1b.ladulas.v1.ApprovalRequestR\fconfirmation\x12*\n" +
 	"\x04peer\x18\a \x01(\v2\x16.ladulas.v1.PeerStatusR\x04peer\x12\x18\n" +
-	"\amessage\x18\b \x01(\tR\amessage\x121\n" +
-	"\x06intent\x18\t \x01(\x0e2\x19.ladulas.v1.PairingIntentR\x06intent\x12\x10\n" +
+	"\amessage\x18\b \x01(\tR\amessage\x12+\n" +
+	"\x04tier\x18\t \x01(\x0e2\x17.ladulas.v1.PairingTierR\x04tier\x12\x10\n" +
 	"\x03pin\x18\n" +
 	" \x01(\tR\x03pin\x124\n" +
 	"\aattempt\x18\v \x01(\v2\x1a.ladulas.v1.PairingAttemptR\aattempt\x12\x1c\n" +
@@ -9571,12 +9599,12 @@ const file_ladulas_v1_local_proto_rawDesc = "" +
 	"\x13KEY_ORIGIN_IMPORTED\x10\x01\x12\x18\n" +
 	"\x14KEY_ORIGIN_GENERATED\x10\x02\x12\x17\n" +
 	"\x13KEY_ORIGIN_RECEIVED\x10\x03\x12\x16\n" +
-	"\x12KEY_ORIGIN_ADOPTED\x10\x04*\x8e\x01\n" +
-	"\rPairingIntent\x12\x1e\n" +
-	"\x1aPAIRING_INTENT_UNSPECIFIED\x10\x00\x12 \n" +
-	"\x1cPAIRING_INTENT_PEER_APPROVES\x10\x01\x12 \n" +
-	"\x1cPAIRING_INTENT_PEER_REQUESTS\x10\x02\x12\x19\n" +
-	"\x15PAIRING_INTENT_MUTUAL\x10\x03*\x87\x02\n" +
+	"\x12KEY_ORIGIN_ADOPTED\x10\x04*\x7f\n" +
+	"\vPairingTier\x12\x1c\n" +
+	"\x18PAIRING_TIER_UNSPECIFIED\x10\x00\x12\x1b\n" +
+	"\x17PAIRING_TIER_THIS_AGENT\x10\x01\x12\x1b\n" +
+	"\x17PAIRING_TIER_PEER_AGENT\x10\x02\x12\x18\n" +
+	"\x14PAIRING_TIER_TRUSTED\x10\x03*\x87\x02\n" +
 	"\x13PairingProgressKind\x12%\n" +
 	"!PAIRING_PROGRESS_KIND_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aPAIRING_PROGRESS_KIND_CODE\x10\x01\x12!\n" +
@@ -9686,7 +9714,7 @@ var file_ladulas_v1_local_proto_goTypes = []any{
 	(LockState)(0),                        // 0: ladulas.v1.LockState
 	(ListenSource)(0),                     // 1: ladulas.v1.ListenSource
 	(KeyOrigin)(0),                        // 2: ladulas.v1.KeyOrigin
-	(PairingIntent)(0),                    // 3: ladulas.v1.PairingIntent
+	(PairingTier)(0),                      // 3: ladulas.v1.PairingTier
 	(PairingProgressKind)(0),              // 4: ladulas.v1.PairingProgressKind
 	(ApprovalPromptKind)(0),               // 5: ladulas.v1.ApprovalPromptKind
 	(GrantReach)(0),                       // 6: ladulas.v1.GrantReach
@@ -9886,215 +9914,216 @@ var file_ladulas_v1_local_proto_depIdxs = []int32{
 	152, // 32: ladulas.v1.PeerStatus.offered_keys:type_name -> ladulas.v1.KeyRef
 	146, // 33: ladulas.v1.PeerStatus.paired_at:type_name -> google.protobuf.Timestamp
 	146, // 34: ladulas.v1.PeerStatus.last_seen_at:type_name -> google.protobuf.Timestamp
-	39,  // 35: ladulas.v1.StatusResponse.peers:type_name -> ladulas.v1.PeerStatus
-	0,   // 36: ladulas.v1.StatusResponse.lock_state:type_name -> ladulas.v1.LockState
-	146, // 37: ladulas.v1.StatusResponse.state_since:type_name -> google.protobuf.Timestamp
-	43,  // 38: ladulas.v1.StatusResponse.borrowed_keys:type_name -> ladulas.v1.BorrowedKeyStatus
-	42,  // 39: ladulas.v1.StatusResponse.locations:type_name -> ladulas.v1.InstanceLocations
-	41,  // 40: ladulas.v1.StatusResponse.inbound_tunnels:type_name -> ladulas.v1.InboundTunnel
-	152, // 41: ladulas.v1.BorrowedKeyStatus.key:type_name -> ladulas.v1.KeyRef
-	146, // 42: ladulas.v1.BorrowedKeyStatus.last_seen_at:type_name -> google.protobuf.Timestamp
-	0,   // 43: ladulas.v1.InitializeResponse.state:type_name -> ladulas.v1.LockState
-	0,   // 44: ladulas.v1.UnlockResponse.state:type_name -> ladulas.v1.LockState
-	0,   // 45: ladulas.v1.LockResponse.state:type_name -> ladulas.v1.LockState
-	0,   // 46: ladulas.v1.AwaitStateRequest.states:type_name -> ladulas.v1.LockState
-	143, // 47: ladulas.v1.AwaitStateRequest.timeout:type_name -> google.protobuf.Duration
-	0,   // 48: ladulas.v1.AwaitStateResponse.state:type_name -> ladulas.v1.LockState
-	146, // 49: ladulas.v1.AwaitStateResponse.state_since:type_name -> google.protobuf.Timestamp
-	1,   // 50: ladulas.v1.PeerListenState.source:type_name -> ladulas.v1.ListenSource
-	56,  // 51: ladulas.v1.PeerListenState.skipped:type_name -> ladulas.v1.SkippedListenAddress
-	60,  // 52: ladulas.v1.TunnelResponse.state:type_name -> ladulas.v1.TunnelState
-	57,  // 53: ladulas.v1.PeerListenResponse.state:type_name -> ladulas.v1.PeerListenState
-	57,  // 54: ladulas.v1.SetPeerListenResponse.state:type_name -> ladulas.v1.PeerListenState
-	146, // 55: ladulas.v1.KeyTransferInfo.at:type_name -> google.protobuf.Timestamp
-	2,   // 56: ladulas.v1.KeyInfo.origin:type_name -> ladulas.v1.KeyOrigin
-	146, // 57: ladulas.v1.KeyInfo.added_at:type_name -> google.protobuf.Timestamp
-	66,  // 58: ladulas.v1.KeyInfo.handed_to:type_name -> ladulas.v1.KeyTransferInfo
-	66,  // 59: ladulas.v1.KeyInfo.received_from:type_name -> ladulas.v1.KeyTransferInfo
-	67,  // 60: ladulas.v1.ListStoredKeysResponse.keys:type_name -> ladulas.v1.KeyInfo
-	67,  // 61: ladulas.v1.GenerateKeyResponse.key:type_name -> ladulas.v1.KeyInfo
-	67,  // 62: ladulas.v1.ImportKeyResponse.key:type_name -> ladulas.v1.KeyInfo
-	67,  // 63: ladulas.v1.SetKeyEnabledResponse.key:type_name -> ladulas.v1.KeyInfo
-	67,  // 64: ladulas.v1.SetKeyAgentUseResponse.key:type_name -> ladulas.v1.KeyInfo
-	146, // 65: ladulas.v1.KeyOfferInfo.received_at:type_name -> google.protobuf.Timestamp
-	153, // 66: ladulas.v1.LocalKeyInfo.added_by:type_name -> ladulas.v1.ClientProcess
-	146, // 67: ladulas.v1.LocalKeyInfo.added_at:type_name -> google.protobuf.Timestamp
-	146, // 68: ladulas.v1.LocalKeyInfo.expires_at:type_name -> google.protobuf.Timestamp
-	83,  // 69: ladulas.v1.ListLocalKeysResponse.keys:type_name -> ladulas.v1.LocalKeyInfo
-	83,  // 70: ladulas.v1.ForgetLocalKeyResponse.key:type_name -> ladulas.v1.LocalKeyInfo
-	67,  // 71: ladulas.v1.PromoteLocalKeyResponse.key:type_name -> ladulas.v1.KeyInfo
-	82,  // 72: ladulas.v1.ListKeyOffersResponse.offers:type_name -> ladulas.v1.KeyOfferInfo
-	67,  // 73: ladulas.v1.AnswerKeyOfferResponse.key:type_name -> ladulas.v1.KeyInfo
-	154, // 74: ladulas.v1.ListGrantsResponse.grants:type_name -> ladulas.v1.Grant
-	143, // 75: ladulas.v1.ExtendGrantRequest.extend_by:type_name -> google.protobuf.Duration
-	154, // 76: ladulas.v1.ExtendGrantResponse.grant:type_name -> ladulas.v1.Grant
-	143, // 77: ladulas.v1.RequestGrantRequest.ttl:type_name -> google.protobuf.Duration
-	154, // 78: ladulas.v1.RequestGrantResponse.grant:type_name -> ladulas.v1.Grant
-	148, // 79: ladulas.v1.RequestGrantResponse.decision:type_name -> ladulas.v1.Decision
-	102, // 80: ladulas.v1.ListDelegationsResponse.delegations:type_name -> ladulas.v1.HeldDelegationInfo
-	155, // 81: ladulas.v1.HeldDelegationInfo.delegation:type_name -> ladulas.v1.Delegation
-	146, // 82: ladulas.v1.HeldDelegationInfo.received_at:type_name -> google.protobuf.Timestamp
-	105, // 83: ladulas.v1.ListEndorsementsResponse.endorsements:type_name -> ladulas.v1.HeldEndorsementInfo
-	106, // 84: ladulas.v1.ListEndorsementsResponse.retractions:type_name -> ladulas.v1.RetractionInfo
-	156, // 85: ladulas.v1.HeldEndorsementInfo.endorsement:type_name -> ladulas.v1.Endorsement
-	146, // 86: ladulas.v1.HeldEndorsementInfo.received_at:type_name -> google.protobuf.Timestamp
-	157, // 87: ladulas.v1.RetractionInfo.retraction:type_name -> ladulas.v1.Retraction
-	146, // 88: ladulas.v1.RetractionInfo.received_at:type_name -> google.protobuf.Timestamp
-	3,   // 89: ladulas.v1.BeginPairingRequest.intent:type_name -> ladulas.v1.PairingIntent
-	146, // 90: ladulas.v1.NearbyPairing.seen_at:type_name -> google.protobuf.Timestamp
-	114, // 91: ladulas.v1.NearbyPairings.pairings:type_name -> ladulas.v1.NearbyPairing
-	4,   // 92: ladulas.v1.PairingProgress.kind:type_name -> ladulas.v1.PairingProgressKind
-	146, // 93: ladulas.v1.PairingProgress.expires_at:type_name -> google.protobuf.Timestamp
-	158, // 94: ladulas.v1.PairingProgress.confirmation:type_name -> ladulas.v1.ApprovalRequest
-	39,  // 95: ladulas.v1.PairingProgress.peer:type_name -> ladulas.v1.PeerStatus
-	3,   // 96: ladulas.v1.PairingProgress.intent:type_name -> ladulas.v1.PairingIntent
-	159, // 97: ladulas.v1.PairingProgress.attempt:type_name -> ladulas.v1.PairingAttempt
-	160, // 98: ladulas.v1.PendingPairingStatus.our_answer:type_name -> ladulas.v1.PairingAnswer
-	160, // 99: ladulas.v1.PendingPairingStatus.their_answer:type_name -> ladulas.v1.PairingAnswer
-	146, // 100: ladulas.v1.PendingPairingStatus.started_at:type_name -> google.protobuf.Timestamp
-	146, // 101: ladulas.v1.PendingPairingStatus.answered_at:type_name -> google.protobuf.Timestamp
-	119, // 102: ladulas.v1.ListPendingPairingsResponse.pairings:type_name -> ladulas.v1.PendingPairingStatus
-	161, // 103: ladulas.v1.AnswerPendingPairingResponse.state:type_name -> ladulas.v1.PairingRecordState
-	119, // 104: ladulas.v1.AnswerPendingPairingResponse.pairing:type_name -> ladulas.v1.PendingPairingStatus
-	39,  // 105: ladulas.v1.AnswerPendingPairingResponse.peer:type_name -> ladulas.v1.PeerStatus
-	39,  // 106: ladulas.v1.SetPeerDirectionsResponse.peer:type_name -> ladulas.v1.PeerStatus
-	39,  // 107: ladulas.v1.RenamePeerResponse.peer:type_name -> ladulas.v1.PeerStatus
-	5,   // 108: ladulas.v1.ApprovalPrompt.kind:type_name -> ladulas.v1.ApprovalPromptKind
-	134, // 109: ladulas.v1.ApprovalPrompt.grant:type_name -> ladulas.v1.GrantOffer
-	162, // 110: ladulas.v1.ApprovalPrompt.response:type_name -> ladulas.v1.ApprovalResponse
-	143, // 111: ladulas.v1.GrantOffer.ttls:type_name -> google.protobuf.Duration
-	143, // 112: ladulas.v1.GrantOffer.max_ttl:type_name -> google.protobuf.Duration
-	148, // 113: ladulas.v1.AnswerApprovalRequest.decision:type_name -> ladulas.v1.Decision
-	143, // 114: ladulas.v1.AnswerApprovalRequest.grant_ttl:type_name -> google.protobuf.Duration
-	6,   // 115: ladulas.v1.AnswerApprovalRequest.grant_reach:type_name -> ladulas.v1.GrantReach
-	163, // 116: ladulas.v1.FetchRequestDiffResponse.diff:type_name -> ladulas.v1.GitDiff
-	7,   // 117: ladulas.v1.SigningService.SignPayload:input_type -> ladulas.v1.SignPayloadRequest
-	38,  // 118: ladulas.v1.ControlService.Status:input_type -> ladulas.v1.StatusRequest
-	44,  // 119: ladulas.v1.ControlService.Initialize:input_type -> ladulas.v1.InitializeRequest
-	46,  // 120: ladulas.v1.ControlService.Unlock:input_type -> ladulas.v1.UnlockRequest
-	48,  // 121: ladulas.v1.ControlService.Lock:input_type -> ladulas.v1.LockRequest
-	50,  // 122: ladulas.v1.ControlService.AwaitState:input_type -> ladulas.v1.AwaitStateRequest
-	52,  // 123: ladulas.v1.ControlService.KeyringStatus:input_type -> ladulas.v1.KeyringStatusRequest
-	54,  // 124: ladulas.v1.ControlService.SetUnlockAtLogin:input_type -> ladulas.v1.SetUnlockAtLoginRequest
-	62,  // 125: ladulas.v1.ControlService.PeerListen:input_type -> ladulas.v1.PeerListenRequest
-	64,  // 126: ladulas.v1.ControlService.SetPeerListen:input_type -> ladulas.v1.SetPeerListenRequest
-	58,  // 127: ladulas.v1.ControlService.Tunnel:input_type -> ladulas.v1.TunnelRequest
-	59,  // 128: ladulas.v1.ControlService.SetTunnel:input_type -> ladulas.v1.SetTunnelRequest
-	68,  // 129: ladulas.v1.ControlService.ListStoredKeys:input_type -> ladulas.v1.ListStoredKeysRequest
-	70,  // 130: ladulas.v1.ControlService.GenerateKey:input_type -> ladulas.v1.GenerateKeyRequest
-	72,  // 131: ladulas.v1.ControlService.ImportKey:input_type -> ladulas.v1.ImportKeyRequest
-	74,  // 132: ladulas.v1.ControlService.RemoveKey:input_type -> ladulas.v1.RemoveKeyRequest
-	76,  // 133: ladulas.v1.ControlService.SetKeyEnabled:input_type -> ladulas.v1.SetKeyEnabledRequest
-	78,  // 134: ladulas.v1.ControlService.SetKeyAgentUse:input_type -> ladulas.v1.SetKeyAgentUseRequest
-	80,  // 135: ladulas.v1.ControlService.SendKey:input_type -> ladulas.v1.SendKeyRequest
-	90,  // 136: ladulas.v1.ControlService.ListKeyOffers:input_type -> ladulas.v1.ListKeyOffersRequest
-	92,  // 137: ladulas.v1.ControlService.AnswerKeyOffer:input_type -> ladulas.v1.AnswerKeyOfferRequest
-	84,  // 138: ladulas.v1.ControlService.ListLocalKeys:input_type -> ladulas.v1.ListLocalKeysRequest
-	86,  // 139: ladulas.v1.ControlService.ForgetLocalKey:input_type -> ladulas.v1.ForgetLocalKeyRequest
-	88,  // 140: ladulas.v1.ControlService.PromoteLocalKey:input_type -> ladulas.v1.PromoteLocalKeyRequest
-	94,  // 141: ladulas.v1.ControlService.ListGrants:input_type -> ladulas.v1.ListGrantsRequest
-	109, // 142: ladulas.v1.ControlService.RevokeGrant:input_type -> ladulas.v1.RevokeGrantRequest
-	96,  // 143: ladulas.v1.ControlService.ExtendGrant:input_type -> ladulas.v1.ExtendGrantRequest
-	98,  // 144: ladulas.v1.ControlService.RequestGrant:input_type -> ladulas.v1.RequestGrantRequest
-	100, // 145: ladulas.v1.ControlService.ListDelegations:input_type -> ladulas.v1.ListDelegationsRequest
-	103, // 146: ladulas.v1.ControlService.ListEndorsements:input_type -> ladulas.v1.ListEndorsementsRequest
-	107, // 147: ladulas.v1.ControlService.RetractEndorsement:input_type -> ladulas.v1.RetractEndorsementRequest
-	111, // 148: ladulas.v1.ControlService.BeginPairing:input_type -> ladulas.v1.BeginPairingRequest
-	112, // 149: ladulas.v1.ControlService.PairWithPeer:input_type -> ladulas.v1.PairWithPeerRequest
-	113, // 150: ladulas.v1.ControlService.BrowsePairings:input_type -> ladulas.v1.BrowsePairingsRequest
-	117, // 151: ladulas.v1.ControlService.AnswerPairing:input_type -> ladulas.v1.AnswerPairingRequest
-	120, // 152: ladulas.v1.ControlService.ListPendingPairings:input_type -> ladulas.v1.ListPendingPairingsRequest
-	122, // 153: ladulas.v1.ControlService.AnswerPendingPairing:input_type -> ladulas.v1.AnswerPendingPairingRequest
-	124, // 154: ladulas.v1.ControlService.WithdrawPairing:input_type -> ladulas.v1.WithdrawPairingRequest
-	126, // 155: ladulas.v1.ControlService.SetPeerDirections:input_type -> ladulas.v1.SetPeerDirectionsRequest
-	128, // 156: ladulas.v1.ControlService.RenamePeer:input_type -> ladulas.v1.RenamePeerRequest
-	130, // 157: ladulas.v1.ControlService.RevokePeer:input_type -> ladulas.v1.RevokePeerRequest
-	132, // 158: ladulas.v1.ControlService.WatchApprovals:input_type -> ladulas.v1.WatchApprovalsRequest
-	135, // 159: ladulas.v1.ControlService.AnswerApproval:input_type -> ladulas.v1.AnswerApprovalRequest
-	137, // 160: ladulas.v1.ControlService.FetchRequestDiff:input_type -> ladulas.v1.FetchRequestDiffRequest
-	139, // 161: ladulas.v1.ControlService.Reload:input_type -> ladulas.v1.ReloadRequest
-	35,  // 162: ladulas.v1.ControlService.Settings:input_type -> ladulas.v1.SettingsRequest
-	37,  // 163: ladulas.v1.ControlService.SetSignTimeout:input_type -> ladulas.v1.SetSignTimeoutRequest
-	27,  // 164: ladulas.v1.ControlService.RequestDecision:input_type -> ladulas.v1.RequestDecisionRequest
-	30,  // 165: ladulas.v1.ControlService.ToolRules:input_type -> ladulas.v1.ToolRulesRequest
-	32,  // 166: ladulas.v1.ControlService.SaveToolRule:input_type -> ladulas.v1.SaveToolRuleRequest
-	33,  // 167: ladulas.v1.ControlService.DeleteToolRule:input_type -> ladulas.v1.DeleteToolRuleRequest
-	34,  // 168: ladulas.v1.ControlService.SetReadOnlyAutoApprove:input_type -> ladulas.v1.SetReadOnlyAutoApproveRequest
-	18,  // 169: ladulas.v1.ControlService.ResolveEnv:input_type -> ladulas.v1.ResolveEnvRequest
-	21,  // 170: ladulas.v1.ControlService.ListSecrets:input_type -> ladulas.v1.ListSecretsRequest
-	23,  // 171: ladulas.v1.ControlService.SetSecret:input_type -> ladulas.v1.SetSecretRequest
-	25,  // 172: ladulas.v1.ControlService.DeleteSecret:input_type -> ladulas.v1.DeleteSecretRequest
-	15,  // 173: ladulas.v1.ControlService.CredentialImports:input_type -> ladulas.v1.CredentialImportsRequest
-	164, // 174: ladulas.v1.ControlService.RemoteExec:input_type -> ladulas.v1.ExecRequest
-	9,   // 175: ladulas.v1.ControlService.ExecutingHolders:input_type -> ladulas.v1.ExecutingHoldersRequest
-	12,  // 176: ladulas.v1.ControlService.PinExecutingHolder:input_type -> ladulas.v1.PinExecutingHolderRequest
-	13,  // 177: ladulas.v1.ControlService.TakeExecution:input_type -> ladulas.v1.TakeExecutionRequest
-	8,   // 178: ladulas.v1.SigningService.SignPayload:output_type -> ladulas.v1.SignPayloadResponse
-	40,  // 179: ladulas.v1.ControlService.Status:output_type -> ladulas.v1.StatusResponse
-	45,  // 180: ladulas.v1.ControlService.Initialize:output_type -> ladulas.v1.InitializeResponse
-	47,  // 181: ladulas.v1.ControlService.Unlock:output_type -> ladulas.v1.UnlockResponse
-	49,  // 182: ladulas.v1.ControlService.Lock:output_type -> ladulas.v1.LockResponse
-	51,  // 183: ladulas.v1.ControlService.AwaitState:output_type -> ladulas.v1.AwaitStateResponse
-	53,  // 184: ladulas.v1.ControlService.KeyringStatus:output_type -> ladulas.v1.KeyringStatusResponse
-	55,  // 185: ladulas.v1.ControlService.SetUnlockAtLogin:output_type -> ladulas.v1.SetUnlockAtLoginResponse
-	63,  // 186: ladulas.v1.ControlService.PeerListen:output_type -> ladulas.v1.PeerListenResponse
-	65,  // 187: ladulas.v1.ControlService.SetPeerListen:output_type -> ladulas.v1.SetPeerListenResponse
-	61,  // 188: ladulas.v1.ControlService.Tunnel:output_type -> ladulas.v1.TunnelResponse
-	61,  // 189: ladulas.v1.ControlService.SetTunnel:output_type -> ladulas.v1.TunnelResponse
-	69,  // 190: ladulas.v1.ControlService.ListStoredKeys:output_type -> ladulas.v1.ListStoredKeysResponse
-	71,  // 191: ladulas.v1.ControlService.GenerateKey:output_type -> ladulas.v1.GenerateKeyResponse
-	73,  // 192: ladulas.v1.ControlService.ImportKey:output_type -> ladulas.v1.ImportKeyResponse
-	75,  // 193: ladulas.v1.ControlService.RemoveKey:output_type -> ladulas.v1.RemoveKeyResponse
-	77,  // 194: ladulas.v1.ControlService.SetKeyEnabled:output_type -> ladulas.v1.SetKeyEnabledResponse
-	79,  // 195: ladulas.v1.ControlService.SetKeyAgentUse:output_type -> ladulas.v1.SetKeyAgentUseResponse
-	81,  // 196: ladulas.v1.ControlService.SendKey:output_type -> ladulas.v1.SendKeyResponse
-	91,  // 197: ladulas.v1.ControlService.ListKeyOffers:output_type -> ladulas.v1.ListKeyOffersResponse
-	93,  // 198: ladulas.v1.ControlService.AnswerKeyOffer:output_type -> ladulas.v1.AnswerKeyOfferResponse
-	85,  // 199: ladulas.v1.ControlService.ListLocalKeys:output_type -> ladulas.v1.ListLocalKeysResponse
-	87,  // 200: ladulas.v1.ControlService.ForgetLocalKey:output_type -> ladulas.v1.ForgetLocalKeyResponse
-	89,  // 201: ladulas.v1.ControlService.PromoteLocalKey:output_type -> ladulas.v1.PromoteLocalKeyResponse
-	95,  // 202: ladulas.v1.ControlService.ListGrants:output_type -> ladulas.v1.ListGrantsResponse
-	110, // 203: ladulas.v1.ControlService.RevokeGrant:output_type -> ladulas.v1.RevokeGrantResponse
-	97,  // 204: ladulas.v1.ControlService.ExtendGrant:output_type -> ladulas.v1.ExtendGrantResponse
-	99,  // 205: ladulas.v1.ControlService.RequestGrant:output_type -> ladulas.v1.RequestGrantResponse
-	101, // 206: ladulas.v1.ControlService.ListDelegations:output_type -> ladulas.v1.ListDelegationsResponse
-	104, // 207: ladulas.v1.ControlService.ListEndorsements:output_type -> ladulas.v1.ListEndorsementsResponse
-	108, // 208: ladulas.v1.ControlService.RetractEndorsement:output_type -> ladulas.v1.RetractEndorsementResponse
-	116, // 209: ladulas.v1.ControlService.BeginPairing:output_type -> ladulas.v1.PairingProgress
-	116, // 210: ladulas.v1.ControlService.PairWithPeer:output_type -> ladulas.v1.PairingProgress
-	115, // 211: ladulas.v1.ControlService.BrowsePairings:output_type -> ladulas.v1.NearbyPairings
-	118, // 212: ladulas.v1.ControlService.AnswerPairing:output_type -> ladulas.v1.AnswerPairingResponse
-	121, // 213: ladulas.v1.ControlService.ListPendingPairings:output_type -> ladulas.v1.ListPendingPairingsResponse
-	123, // 214: ladulas.v1.ControlService.AnswerPendingPairing:output_type -> ladulas.v1.AnswerPendingPairingResponse
-	125, // 215: ladulas.v1.ControlService.WithdrawPairing:output_type -> ladulas.v1.WithdrawPairingResponse
-	127, // 216: ladulas.v1.ControlService.SetPeerDirections:output_type -> ladulas.v1.SetPeerDirectionsResponse
-	129, // 217: ladulas.v1.ControlService.RenamePeer:output_type -> ladulas.v1.RenamePeerResponse
-	131, // 218: ladulas.v1.ControlService.RevokePeer:output_type -> ladulas.v1.RevokePeerResponse
-	133, // 219: ladulas.v1.ControlService.WatchApprovals:output_type -> ladulas.v1.ApprovalPrompt
-	136, // 220: ladulas.v1.ControlService.AnswerApproval:output_type -> ladulas.v1.AnswerApprovalResponse
-	138, // 221: ladulas.v1.ControlService.FetchRequestDiff:output_type -> ladulas.v1.FetchRequestDiffResponse
-	140, // 222: ladulas.v1.ControlService.Reload:output_type -> ladulas.v1.ReloadResponse
-	36,  // 223: ladulas.v1.ControlService.Settings:output_type -> ladulas.v1.SettingsResponse
-	36,  // 224: ladulas.v1.ControlService.SetSignTimeout:output_type -> ladulas.v1.SettingsResponse
-	28,  // 225: ladulas.v1.ControlService.RequestDecision:output_type -> ladulas.v1.RequestDecisionResponse
-	31,  // 226: ladulas.v1.ControlService.ToolRules:output_type -> ladulas.v1.ToolRulesResponse
-	31,  // 227: ladulas.v1.ControlService.SaveToolRule:output_type -> ladulas.v1.ToolRulesResponse
-	31,  // 228: ladulas.v1.ControlService.DeleteToolRule:output_type -> ladulas.v1.ToolRulesResponse
-	31,  // 229: ladulas.v1.ControlService.SetReadOnlyAutoApprove:output_type -> ladulas.v1.ToolRulesResponse
-	20,  // 230: ladulas.v1.ControlService.ResolveEnv:output_type -> ladulas.v1.ResolveEnvResponse
-	22,  // 231: ladulas.v1.ControlService.ListSecrets:output_type -> ladulas.v1.ListSecretsResponse
-	24,  // 232: ladulas.v1.ControlService.SetSecret:output_type -> ladulas.v1.SetSecretResponse
-	26,  // 233: ladulas.v1.ControlService.DeleteSecret:output_type -> ladulas.v1.DeleteSecretResponse
-	17,  // 234: ladulas.v1.ControlService.CredentialImports:output_type -> ladulas.v1.CredentialImportsResponse
-	165, // 235: ladulas.v1.ControlService.RemoteExec:output_type -> ladulas.v1.ExecResponse
-	11,  // 236: ladulas.v1.ControlService.ExecutingHolders:output_type -> ladulas.v1.ExecutingHoldersResponse
-	11,  // 237: ladulas.v1.ControlService.PinExecutingHolder:output_type -> ladulas.v1.ExecutingHoldersResponse
-	14,  // 238: ladulas.v1.ControlService.TakeExecution:output_type -> ladulas.v1.TakeExecutionResponse
-	178, // [178:239] is the sub-list for method output_type
-	117, // [117:178] is the sub-list for method input_type
-	117, // [117:117] is the sub-list for extension type_name
-	117, // [117:117] is the sub-list for extension extendee
-	0,   // [0:117] is the sub-list for field type_name
+	3,   // 35: ladulas.v1.PeerStatus.tier:type_name -> ladulas.v1.PairingTier
+	39,  // 36: ladulas.v1.StatusResponse.peers:type_name -> ladulas.v1.PeerStatus
+	0,   // 37: ladulas.v1.StatusResponse.lock_state:type_name -> ladulas.v1.LockState
+	146, // 38: ladulas.v1.StatusResponse.state_since:type_name -> google.protobuf.Timestamp
+	43,  // 39: ladulas.v1.StatusResponse.borrowed_keys:type_name -> ladulas.v1.BorrowedKeyStatus
+	42,  // 40: ladulas.v1.StatusResponse.locations:type_name -> ladulas.v1.InstanceLocations
+	41,  // 41: ladulas.v1.StatusResponse.inbound_tunnels:type_name -> ladulas.v1.InboundTunnel
+	152, // 42: ladulas.v1.BorrowedKeyStatus.key:type_name -> ladulas.v1.KeyRef
+	146, // 43: ladulas.v1.BorrowedKeyStatus.last_seen_at:type_name -> google.protobuf.Timestamp
+	0,   // 44: ladulas.v1.InitializeResponse.state:type_name -> ladulas.v1.LockState
+	0,   // 45: ladulas.v1.UnlockResponse.state:type_name -> ladulas.v1.LockState
+	0,   // 46: ladulas.v1.LockResponse.state:type_name -> ladulas.v1.LockState
+	0,   // 47: ladulas.v1.AwaitStateRequest.states:type_name -> ladulas.v1.LockState
+	143, // 48: ladulas.v1.AwaitStateRequest.timeout:type_name -> google.protobuf.Duration
+	0,   // 49: ladulas.v1.AwaitStateResponse.state:type_name -> ladulas.v1.LockState
+	146, // 50: ladulas.v1.AwaitStateResponse.state_since:type_name -> google.protobuf.Timestamp
+	1,   // 51: ladulas.v1.PeerListenState.source:type_name -> ladulas.v1.ListenSource
+	56,  // 52: ladulas.v1.PeerListenState.skipped:type_name -> ladulas.v1.SkippedListenAddress
+	60,  // 53: ladulas.v1.TunnelResponse.state:type_name -> ladulas.v1.TunnelState
+	57,  // 54: ladulas.v1.PeerListenResponse.state:type_name -> ladulas.v1.PeerListenState
+	57,  // 55: ladulas.v1.SetPeerListenResponse.state:type_name -> ladulas.v1.PeerListenState
+	146, // 56: ladulas.v1.KeyTransferInfo.at:type_name -> google.protobuf.Timestamp
+	2,   // 57: ladulas.v1.KeyInfo.origin:type_name -> ladulas.v1.KeyOrigin
+	146, // 58: ladulas.v1.KeyInfo.added_at:type_name -> google.protobuf.Timestamp
+	66,  // 59: ladulas.v1.KeyInfo.handed_to:type_name -> ladulas.v1.KeyTransferInfo
+	66,  // 60: ladulas.v1.KeyInfo.received_from:type_name -> ladulas.v1.KeyTransferInfo
+	67,  // 61: ladulas.v1.ListStoredKeysResponse.keys:type_name -> ladulas.v1.KeyInfo
+	67,  // 62: ladulas.v1.GenerateKeyResponse.key:type_name -> ladulas.v1.KeyInfo
+	67,  // 63: ladulas.v1.ImportKeyResponse.key:type_name -> ladulas.v1.KeyInfo
+	67,  // 64: ladulas.v1.SetKeyEnabledResponse.key:type_name -> ladulas.v1.KeyInfo
+	67,  // 65: ladulas.v1.SetKeyAgentUseResponse.key:type_name -> ladulas.v1.KeyInfo
+	146, // 66: ladulas.v1.KeyOfferInfo.received_at:type_name -> google.protobuf.Timestamp
+	153, // 67: ladulas.v1.LocalKeyInfo.added_by:type_name -> ladulas.v1.ClientProcess
+	146, // 68: ladulas.v1.LocalKeyInfo.added_at:type_name -> google.protobuf.Timestamp
+	146, // 69: ladulas.v1.LocalKeyInfo.expires_at:type_name -> google.protobuf.Timestamp
+	83,  // 70: ladulas.v1.ListLocalKeysResponse.keys:type_name -> ladulas.v1.LocalKeyInfo
+	83,  // 71: ladulas.v1.ForgetLocalKeyResponse.key:type_name -> ladulas.v1.LocalKeyInfo
+	67,  // 72: ladulas.v1.PromoteLocalKeyResponse.key:type_name -> ladulas.v1.KeyInfo
+	82,  // 73: ladulas.v1.ListKeyOffersResponse.offers:type_name -> ladulas.v1.KeyOfferInfo
+	67,  // 74: ladulas.v1.AnswerKeyOfferResponse.key:type_name -> ladulas.v1.KeyInfo
+	154, // 75: ladulas.v1.ListGrantsResponse.grants:type_name -> ladulas.v1.Grant
+	143, // 76: ladulas.v1.ExtendGrantRequest.extend_by:type_name -> google.protobuf.Duration
+	154, // 77: ladulas.v1.ExtendGrantResponse.grant:type_name -> ladulas.v1.Grant
+	143, // 78: ladulas.v1.RequestGrantRequest.ttl:type_name -> google.protobuf.Duration
+	154, // 79: ladulas.v1.RequestGrantResponse.grant:type_name -> ladulas.v1.Grant
+	148, // 80: ladulas.v1.RequestGrantResponse.decision:type_name -> ladulas.v1.Decision
+	102, // 81: ladulas.v1.ListDelegationsResponse.delegations:type_name -> ladulas.v1.HeldDelegationInfo
+	155, // 82: ladulas.v1.HeldDelegationInfo.delegation:type_name -> ladulas.v1.Delegation
+	146, // 83: ladulas.v1.HeldDelegationInfo.received_at:type_name -> google.protobuf.Timestamp
+	105, // 84: ladulas.v1.ListEndorsementsResponse.endorsements:type_name -> ladulas.v1.HeldEndorsementInfo
+	106, // 85: ladulas.v1.ListEndorsementsResponse.retractions:type_name -> ladulas.v1.RetractionInfo
+	156, // 86: ladulas.v1.HeldEndorsementInfo.endorsement:type_name -> ladulas.v1.Endorsement
+	146, // 87: ladulas.v1.HeldEndorsementInfo.received_at:type_name -> google.protobuf.Timestamp
+	157, // 88: ladulas.v1.RetractionInfo.retraction:type_name -> ladulas.v1.Retraction
+	146, // 89: ladulas.v1.RetractionInfo.received_at:type_name -> google.protobuf.Timestamp
+	3,   // 90: ladulas.v1.BeginPairingRequest.tier:type_name -> ladulas.v1.PairingTier
+	146, // 91: ladulas.v1.NearbyPairing.seen_at:type_name -> google.protobuf.Timestamp
+	114, // 92: ladulas.v1.NearbyPairings.pairings:type_name -> ladulas.v1.NearbyPairing
+	4,   // 93: ladulas.v1.PairingProgress.kind:type_name -> ladulas.v1.PairingProgressKind
+	146, // 94: ladulas.v1.PairingProgress.expires_at:type_name -> google.protobuf.Timestamp
+	158, // 95: ladulas.v1.PairingProgress.confirmation:type_name -> ladulas.v1.ApprovalRequest
+	39,  // 96: ladulas.v1.PairingProgress.peer:type_name -> ladulas.v1.PeerStatus
+	3,   // 97: ladulas.v1.PairingProgress.tier:type_name -> ladulas.v1.PairingTier
+	159, // 98: ladulas.v1.PairingProgress.attempt:type_name -> ladulas.v1.PairingAttempt
+	160, // 99: ladulas.v1.PendingPairingStatus.our_answer:type_name -> ladulas.v1.PairingAnswer
+	160, // 100: ladulas.v1.PendingPairingStatus.their_answer:type_name -> ladulas.v1.PairingAnswer
+	146, // 101: ladulas.v1.PendingPairingStatus.started_at:type_name -> google.protobuf.Timestamp
+	146, // 102: ladulas.v1.PendingPairingStatus.answered_at:type_name -> google.protobuf.Timestamp
+	119, // 103: ladulas.v1.ListPendingPairingsResponse.pairings:type_name -> ladulas.v1.PendingPairingStatus
+	161, // 104: ladulas.v1.AnswerPendingPairingResponse.state:type_name -> ladulas.v1.PairingRecordState
+	119, // 105: ladulas.v1.AnswerPendingPairingResponse.pairing:type_name -> ladulas.v1.PendingPairingStatus
+	39,  // 106: ladulas.v1.AnswerPendingPairingResponse.peer:type_name -> ladulas.v1.PeerStatus
+	39,  // 107: ladulas.v1.SetPeerDirectionsResponse.peer:type_name -> ladulas.v1.PeerStatus
+	39,  // 108: ladulas.v1.RenamePeerResponse.peer:type_name -> ladulas.v1.PeerStatus
+	5,   // 109: ladulas.v1.ApprovalPrompt.kind:type_name -> ladulas.v1.ApprovalPromptKind
+	134, // 110: ladulas.v1.ApprovalPrompt.grant:type_name -> ladulas.v1.GrantOffer
+	162, // 111: ladulas.v1.ApprovalPrompt.response:type_name -> ladulas.v1.ApprovalResponse
+	143, // 112: ladulas.v1.GrantOffer.ttls:type_name -> google.protobuf.Duration
+	143, // 113: ladulas.v1.GrantOffer.max_ttl:type_name -> google.protobuf.Duration
+	148, // 114: ladulas.v1.AnswerApprovalRequest.decision:type_name -> ladulas.v1.Decision
+	143, // 115: ladulas.v1.AnswerApprovalRequest.grant_ttl:type_name -> google.protobuf.Duration
+	6,   // 116: ladulas.v1.AnswerApprovalRequest.grant_reach:type_name -> ladulas.v1.GrantReach
+	163, // 117: ladulas.v1.FetchRequestDiffResponse.diff:type_name -> ladulas.v1.GitDiff
+	7,   // 118: ladulas.v1.SigningService.SignPayload:input_type -> ladulas.v1.SignPayloadRequest
+	38,  // 119: ladulas.v1.ControlService.Status:input_type -> ladulas.v1.StatusRequest
+	44,  // 120: ladulas.v1.ControlService.Initialize:input_type -> ladulas.v1.InitializeRequest
+	46,  // 121: ladulas.v1.ControlService.Unlock:input_type -> ladulas.v1.UnlockRequest
+	48,  // 122: ladulas.v1.ControlService.Lock:input_type -> ladulas.v1.LockRequest
+	50,  // 123: ladulas.v1.ControlService.AwaitState:input_type -> ladulas.v1.AwaitStateRequest
+	52,  // 124: ladulas.v1.ControlService.KeyringStatus:input_type -> ladulas.v1.KeyringStatusRequest
+	54,  // 125: ladulas.v1.ControlService.SetUnlockAtLogin:input_type -> ladulas.v1.SetUnlockAtLoginRequest
+	62,  // 126: ladulas.v1.ControlService.PeerListen:input_type -> ladulas.v1.PeerListenRequest
+	64,  // 127: ladulas.v1.ControlService.SetPeerListen:input_type -> ladulas.v1.SetPeerListenRequest
+	58,  // 128: ladulas.v1.ControlService.Tunnel:input_type -> ladulas.v1.TunnelRequest
+	59,  // 129: ladulas.v1.ControlService.SetTunnel:input_type -> ladulas.v1.SetTunnelRequest
+	68,  // 130: ladulas.v1.ControlService.ListStoredKeys:input_type -> ladulas.v1.ListStoredKeysRequest
+	70,  // 131: ladulas.v1.ControlService.GenerateKey:input_type -> ladulas.v1.GenerateKeyRequest
+	72,  // 132: ladulas.v1.ControlService.ImportKey:input_type -> ladulas.v1.ImportKeyRequest
+	74,  // 133: ladulas.v1.ControlService.RemoveKey:input_type -> ladulas.v1.RemoveKeyRequest
+	76,  // 134: ladulas.v1.ControlService.SetKeyEnabled:input_type -> ladulas.v1.SetKeyEnabledRequest
+	78,  // 135: ladulas.v1.ControlService.SetKeyAgentUse:input_type -> ladulas.v1.SetKeyAgentUseRequest
+	80,  // 136: ladulas.v1.ControlService.SendKey:input_type -> ladulas.v1.SendKeyRequest
+	90,  // 137: ladulas.v1.ControlService.ListKeyOffers:input_type -> ladulas.v1.ListKeyOffersRequest
+	92,  // 138: ladulas.v1.ControlService.AnswerKeyOffer:input_type -> ladulas.v1.AnswerKeyOfferRequest
+	84,  // 139: ladulas.v1.ControlService.ListLocalKeys:input_type -> ladulas.v1.ListLocalKeysRequest
+	86,  // 140: ladulas.v1.ControlService.ForgetLocalKey:input_type -> ladulas.v1.ForgetLocalKeyRequest
+	88,  // 141: ladulas.v1.ControlService.PromoteLocalKey:input_type -> ladulas.v1.PromoteLocalKeyRequest
+	94,  // 142: ladulas.v1.ControlService.ListGrants:input_type -> ladulas.v1.ListGrantsRequest
+	109, // 143: ladulas.v1.ControlService.RevokeGrant:input_type -> ladulas.v1.RevokeGrantRequest
+	96,  // 144: ladulas.v1.ControlService.ExtendGrant:input_type -> ladulas.v1.ExtendGrantRequest
+	98,  // 145: ladulas.v1.ControlService.RequestGrant:input_type -> ladulas.v1.RequestGrantRequest
+	100, // 146: ladulas.v1.ControlService.ListDelegations:input_type -> ladulas.v1.ListDelegationsRequest
+	103, // 147: ladulas.v1.ControlService.ListEndorsements:input_type -> ladulas.v1.ListEndorsementsRequest
+	107, // 148: ladulas.v1.ControlService.RetractEndorsement:input_type -> ladulas.v1.RetractEndorsementRequest
+	111, // 149: ladulas.v1.ControlService.BeginPairing:input_type -> ladulas.v1.BeginPairingRequest
+	112, // 150: ladulas.v1.ControlService.PairWithPeer:input_type -> ladulas.v1.PairWithPeerRequest
+	113, // 151: ladulas.v1.ControlService.BrowsePairings:input_type -> ladulas.v1.BrowsePairingsRequest
+	117, // 152: ladulas.v1.ControlService.AnswerPairing:input_type -> ladulas.v1.AnswerPairingRequest
+	120, // 153: ladulas.v1.ControlService.ListPendingPairings:input_type -> ladulas.v1.ListPendingPairingsRequest
+	122, // 154: ladulas.v1.ControlService.AnswerPendingPairing:input_type -> ladulas.v1.AnswerPendingPairingRequest
+	124, // 155: ladulas.v1.ControlService.WithdrawPairing:input_type -> ladulas.v1.WithdrawPairingRequest
+	126, // 156: ladulas.v1.ControlService.SetPeerDirections:input_type -> ladulas.v1.SetPeerDirectionsRequest
+	128, // 157: ladulas.v1.ControlService.RenamePeer:input_type -> ladulas.v1.RenamePeerRequest
+	130, // 158: ladulas.v1.ControlService.RevokePeer:input_type -> ladulas.v1.RevokePeerRequest
+	132, // 159: ladulas.v1.ControlService.WatchApprovals:input_type -> ladulas.v1.WatchApprovalsRequest
+	135, // 160: ladulas.v1.ControlService.AnswerApproval:input_type -> ladulas.v1.AnswerApprovalRequest
+	137, // 161: ladulas.v1.ControlService.FetchRequestDiff:input_type -> ladulas.v1.FetchRequestDiffRequest
+	139, // 162: ladulas.v1.ControlService.Reload:input_type -> ladulas.v1.ReloadRequest
+	35,  // 163: ladulas.v1.ControlService.Settings:input_type -> ladulas.v1.SettingsRequest
+	37,  // 164: ladulas.v1.ControlService.SetSignTimeout:input_type -> ladulas.v1.SetSignTimeoutRequest
+	27,  // 165: ladulas.v1.ControlService.RequestDecision:input_type -> ladulas.v1.RequestDecisionRequest
+	30,  // 166: ladulas.v1.ControlService.ToolRules:input_type -> ladulas.v1.ToolRulesRequest
+	32,  // 167: ladulas.v1.ControlService.SaveToolRule:input_type -> ladulas.v1.SaveToolRuleRequest
+	33,  // 168: ladulas.v1.ControlService.DeleteToolRule:input_type -> ladulas.v1.DeleteToolRuleRequest
+	34,  // 169: ladulas.v1.ControlService.SetReadOnlyAutoApprove:input_type -> ladulas.v1.SetReadOnlyAutoApproveRequest
+	18,  // 170: ladulas.v1.ControlService.ResolveEnv:input_type -> ladulas.v1.ResolveEnvRequest
+	21,  // 171: ladulas.v1.ControlService.ListSecrets:input_type -> ladulas.v1.ListSecretsRequest
+	23,  // 172: ladulas.v1.ControlService.SetSecret:input_type -> ladulas.v1.SetSecretRequest
+	25,  // 173: ladulas.v1.ControlService.DeleteSecret:input_type -> ladulas.v1.DeleteSecretRequest
+	15,  // 174: ladulas.v1.ControlService.CredentialImports:input_type -> ladulas.v1.CredentialImportsRequest
+	164, // 175: ladulas.v1.ControlService.RemoteExec:input_type -> ladulas.v1.ExecRequest
+	9,   // 176: ladulas.v1.ControlService.ExecutingHolders:input_type -> ladulas.v1.ExecutingHoldersRequest
+	12,  // 177: ladulas.v1.ControlService.PinExecutingHolder:input_type -> ladulas.v1.PinExecutingHolderRequest
+	13,  // 178: ladulas.v1.ControlService.TakeExecution:input_type -> ladulas.v1.TakeExecutionRequest
+	8,   // 179: ladulas.v1.SigningService.SignPayload:output_type -> ladulas.v1.SignPayloadResponse
+	40,  // 180: ladulas.v1.ControlService.Status:output_type -> ladulas.v1.StatusResponse
+	45,  // 181: ladulas.v1.ControlService.Initialize:output_type -> ladulas.v1.InitializeResponse
+	47,  // 182: ladulas.v1.ControlService.Unlock:output_type -> ladulas.v1.UnlockResponse
+	49,  // 183: ladulas.v1.ControlService.Lock:output_type -> ladulas.v1.LockResponse
+	51,  // 184: ladulas.v1.ControlService.AwaitState:output_type -> ladulas.v1.AwaitStateResponse
+	53,  // 185: ladulas.v1.ControlService.KeyringStatus:output_type -> ladulas.v1.KeyringStatusResponse
+	55,  // 186: ladulas.v1.ControlService.SetUnlockAtLogin:output_type -> ladulas.v1.SetUnlockAtLoginResponse
+	63,  // 187: ladulas.v1.ControlService.PeerListen:output_type -> ladulas.v1.PeerListenResponse
+	65,  // 188: ladulas.v1.ControlService.SetPeerListen:output_type -> ladulas.v1.SetPeerListenResponse
+	61,  // 189: ladulas.v1.ControlService.Tunnel:output_type -> ladulas.v1.TunnelResponse
+	61,  // 190: ladulas.v1.ControlService.SetTunnel:output_type -> ladulas.v1.TunnelResponse
+	69,  // 191: ladulas.v1.ControlService.ListStoredKeys:output_type -> ladulas.v1.ListStoredKeysResponse
+	71,  // 192: ladulas.v1.ControlService.GenerateKey:output_type -> ladulas.v1.GenerateKeyResponse
+	73,  // 193: ladulas.v1.ControlService.ImportKey:output_type -> ladulas.v1.ImportKeyResponse
+	75,  // 194: ladulas.v1.ControlService.RemoveKey:output_type -> ladulas.v1.RemoveKeyResponse
+	77,  // 195: ladulas.v1.ControlService.SetKeyEnabled:output_type -> ladulas.v1.SetKeyEnabledResponse
+	79,  // 196: ladulas.v1.ControlService.SetKeyAgentUse:output_type -> ladulas.v1.SetKeyAgentUseResponse
+	81,  // 197: ladulas.v1.ControlService.SendKey:output_type -> ladulas.v1.SendKeyResponse
+	91,  // 198: ladulas.v1.ControlService.ListKeyOffers:output_type -> ladulas.v1.ListKeyOffersResponse
+	93,  // 199: ladulas.v1.ControlService.AnswerKeyOffer:output_type -> ladulas.v1.AnswerKeyOfferResponse
+	85,  // 200: ladulas.v1.ControlService.ListLocalKeys:output_type -> ladulas.v1.ListLocalKeysResponse
+	87,  // 201: ladulas.v1.ControlService.ForgetLocalKey:output_type -> ladulas.v1.ForgetLocalKeyResponse
+	89,  // 202: ladulas.v1.ControlService.PromoteLocalKey:output_type -> ladulas.v1.PromoteLocalKeyResponse
+	95,  // 203: ladulas.v1.ControlService.ListGrants:output_type -> ladulas.v1.ListGrantsResponse
+	110, // 204: ladulas.v1.ControlService.RevokeGrant:output_type -> ladulas.v1.RevokeGrantResponse
+	97,  // 205: ladulas.v1.ControlService.ExtendGrant:output_type -> ladulas.v1.ExtendGrantResponse
+	99,  // 206: ladulas.v1.ControlService.RequestGrant:output_type -> ladulas.v1.RequestGrantResponse
+	101, // 207: ladulas.v1.ControlService.ListDelegations:output_type -> ladulas.v1.ListDelegationsResponse
+	104, // 208: ladulas.v1.ControlService.ListEndorsements:output_type -> ladulas.v1.ListEndorsementsResponse
+	108, // 209: ladulas.v1.ControlService.RetractEndorsement:output_type -> ladulas.v1.RetractEndorsementResponse
+	116, // 210: ladulas.v1.ControlService.BeginPairing:output_type -> ladulas.v1.PairingProgress
+	116, // 211: ladulas.v1.ControlService.PairWithPeer:output_type -> ladulas.v1.PairingProgress
+	115, // 212: ladulas.v1.ControlService.BrowsePairings:output_type -> ladulas.v1.NearbyPairings
+	118, // 213: ladulas.v1.ControlService.AnswerPairing:output_type -> ladulas.v1.AnswerPairingResponse
+	121, // 214: ladulas.v1.ControlService.ListPendingPairings:output_type -> ladulas.v1.ListPendingPairingsResponse
+	123, // 215: ladulas.v1.ControlService.AnswerPendingPairing:output_type -> ladulas.v1.AnswerPendingPairingResponse
+	125, // 216: ladulas.v1.ControlService.WithdrawPairing:output_type -> ladulas.v1.WithdrawPairingResponse
+	127, // 217: ladulas.v1.ControlService.SetPeerDirections:output_type -> ladulas.v1.SetPeerDirectionsResponse
+	129, // 218: ladulas.v1.ControlService.RenamePeer:output_type -> ladulas.v1.RenamePeerResponse
+	131, // 219: ladulas.v1.ControlService.RevokePeer:output_type -> ladulas.v1.RevokePeerResponse
+	133, // 220: ladulas.v1.ControlService.WatchApprovals:output_type -> ladulas.v1.ApprovalPrompt
+	136, // 221: ladulas.v1.ControlService.AnswerApproval:output_type -> ladulas.v1.AnswerApprovalResponse
+	138, // 222: ladulas.v1.ControlService.FetchRequestDiff:output_type -> ladulas.v1.FetchRequestDiffResponse
+	140, // 223: ladulas.v1.ControlService.Reload:output_type -> ladulas.v1.ReloadResponse
+	36,  // 224: ladulas.v1.ControlService.Settings:output_type -> ladulas.v1.SettingsResponse
+	36,  // 225: ladulas.v1.ControlService.SetSignTimeout:output_type -> ladulas.v1.SettingsResponse
+	28,  // 226: ladulas.v1.ControlService.RequestDecision:output_type -> ladulas.v1.RequestDecisionResponse
+	31,  // 227: ladulas.v1.ControlService.ToolRules:output_type -> ladulas.v1.ToolRulesResponse
+	31,  // 228: ladulas.v1.ControlService.SaveToolRule:output_type -> ladulas.v1.ToolRulesResponse
+	31,  // 229: ladulas.v1.ControlService.DeleteToolRule:output_type -> ladulas.v1.ToolRulesResponse
+	31,  // 230: ladulas.v1.ControlService.SetReadOnlyAutoApprove:output_type -> ladulas.v1.ToolRulesResponse
+	20,  // 231: ladulas.v1.ControlService.ResolveEnv:output_type -> ladulas.v1.ResolveEnvResponse
+	22,  // 232: ladulas.v1.ControlService.ListSecrets:output_type -> ladulas.v1.ListSecretsResponse
+	24,  // 233: ladulas.v1.ControlService.SetSecret:output_type -> ladulas.v1.SetSecretResponse
+	26,  // 234: ladulas.v1.ControlService.DeleteSecret:output_type -> ladulas.v1.DeleteSecretResponse
+	17,  // 235: ladulas.v1.ControlService.CredentialImports:output_type -> ladulas.v1.CredentialImportsResponse
+	165, // 236: ladulas.v1.ControlService.RemoteExec:output_type -> ladulas.v1.ExecResponse
+	11,  // 237: ladulas.v1.ControlService.ExecutingHolders:output_type -> ladulas.v1.ExecutingHoldersResponse
+	11,  // 238: ladulas.v1.ControlService.PinExecutingHolder:output_type -> ladulas.v1.ExecutingHoldersResponse
+	14,  // 239: ladulas.v1.ControlService.TakeExecution:output_type -> ladulas.v1.TakeExecutionResponse
+	179, // [179:240] is the sub-list for method output_type
+	118, // [118:179] is the sub-list for method input_type
+	118, // [118:118] is the sub-list for extension type_name
+	118, // [118:118] is the sub-list for extension extendee
+	0,   // [0:118] is the sub-list for field type_name
 }
 
 func init() { file_ladulas_v1_local_proto_init() }

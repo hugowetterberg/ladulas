@@ -60,7 +60,7 @@ func newAcrossNetworks(t *testing.T, laptopTunnel bool) *acrossNetworks {
 func (h *acrossNetworks) display(t *testing.T) (*pairingWindow, *ladulasv1.PairingCode, offNetwork) {
 	t.Helper()
 
-	window, secret, err := h.desk.node.beginPairing(trust.IntentPeerRequests)
+	window, secret, err := h.desk.node.beginPairing(trust.TierPeerAgent)
 	if err != nil {
 		t.Fatalf("begin pairing: %v", err)
 	}
@@ -192,7 +192,7 @@ func TestJoiningAcrossNetworksNeedsTheTunnel(t *testing.T) {
 func TestNoPairingServerWithoutTheLongLivedServer(t *testing.T) {
 	off := newInstanceOn(t, "off", transport.ListenNone)
 
-	window, _, err := off.node.beginPairing(trust.IntentPeerRequests)
+	window, _, err := off.node.beginPairing(trust.TierPeerAgent)
 	if err != nil {
 		t.Fatalf("begin pairing: %v", err)
 	}
@@ -212,7 +212,7 @@ func TestNoPairingServerWithoutTheLongLivedServer(t *testing.T) {
 
 	starting.node.SetTunnel(tunnel)
 
-	window, _, err = starting.node.beginPairing(trust.IntentPeerRequests)
+	window, _, err = starting.node.beginPairing(trust.TierPeerAgent)
 	if err != nil {
 		t.Fatalf("begin pairing: %v", err)
 	}
@@ -293,7 +293,7 @@ func TestThePairingGate(t *testing.T) {
 		}
 	}
 
-	if _, _, err := h.desk.node.beginPairing(trust.IntentPeerRequests); err != nil {
+	if _, _, err := h.desk.node.beginPairing(trust.TierPeerAgent); err != nil {
 		t.Fatalf("begin pairing: %v", err)
 	}
 
@@ -311,7 +311,7 @@ func TestASpentPairingServerWaitsForItsAnswer(t *testing.T) {
 	n := tunnelNode(&memoryStore{}, nil)
 	n.pairingGrace = 20 * time.Millisecond
 
-	window := newPairingWindow("123456", "", trust.IntentPeerRequests)
+	window := newPairingWindow("123456", "", trust.TierPeerAgent)
 	listener := &fabricListener{closed: make(chan struct{})}
 
 	serve := &pairingServe{

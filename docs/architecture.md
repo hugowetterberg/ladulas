@@ -747,12 +747,47 @@ it, and the pairing confirmation still shows both fingerprints in full
 
 ### Pairing (trust on first use)
 
-Pairing establishes a mutual record: peer identity key, name, and the
-**approval direction** — whether the other may approve for it, may request
-approval from it, or both.
+Pairing establishes a mutual record: peer identity key, name, the
+**tier** of the pairing, and the approval directions that follow from it.
 
-**The direction is one answer, given on the side displaying the code** —
-decision AD. Somebody there says what the pairing is for, in the three
+### Two tiers — **decision BF**
+
+There are two kinds of machine, and pairing says which each side is.
+**Trusted machines** — the workstation, the laptop, the phone — hold the
+keys and the credentials, approve, and trust each other fully: each may
+approve for, sign for and administer the others. **Agent machines** — the
+boxes an agent runs on — hold nothing, and everything credentialed they
+do is asked of a trusted machine and approved there (decisions BC to BE).
+So a pairing is one of three things from the screen the code is on:
+`trusted` (both are), `agent` (the joining machine is an agent machine),
+or `this-agent` (this one is). The record keeps the tier in its own
+field, and the directions are what the tier implies: both between
+trusted machines, and between a trusted machine and an agent machine the
+trusted one approves for the agent. **Between trusted machines the
+pairing lends every key** (`may_use_all_keys`), and it admits each to
+the other's **remote administration** (below, and §14); an agent machine
+still borrows a key only when somebody lends it one, and administers
+nothing.
+
+**What it replaced, and why.** Until 2026-12-09 the question was decision
+AD's: which way requests go — an approver for this machine, a machine to
+approve for, or both — with per-key policy on top. That was a free-form
+graph, and what the machines actually were was simpler; the flexibility
+was never used for anything the tiers cannot say, and it left nowhere to
+hang the one thing the tiers add, which is administration. The three
+answers are the same three pairings — approver was `this-agent`,
+requester `agent`, mutual `trusted` — so the wire enum kept its numbers
+(`PairingIntent` became `PairingTier`), `--intent` and AD's words are
+still read, and nothing already paired changes what it may do. **A record
+paired before the tiers** reads its tier from its flags for display and
+for execution, and is **never admitted to administration**: an old
+mutual pairing was not a decision to hand that machine a shell, so
+getting administration means pairing again. What AD settled stands
+unchanged and is the paragraphs below: one answer, on one screen, for
+both sides.
+
+**The tier is one answer, given on the side displaying the code** —
+decision AD, kept by BF. Somebody there says what the pairing is for, in the three
 shapes there are: an approver for this instance, an instance to approve
 for, or both. The side that uses the code declares nothing; it is shown
 what was chosen, on its own confirmation, and either agrees to that pairing
@@ -2939,9 +2974,11 @@ what it runs.
 
 On the agent machine, the broker sends a command it does not publish to
 `ladulasd` (`RemoteExec`), and `ResolveEnv` goes to a trusted machine
-when `--resolve-on` says so — `auto` does when the instance has neither
-secrets nor env-file configuration of its own, which is an agent machine
-until the tiers say it outright.
+when `--resolve-on` says so — `auto` does on an agent machine (decision
+BF reads it from the pairings: the agent side of one and the trusted side
+of none) that has neither secrets nor env-file configuration of its own.
+Until BF it was only the second half, a guess from what the instance
+held.
 
 **docat's election is replaced, not ported.** docat elected one active
 HPC among the attached ones and moved it with `T`, and the move never
@@ -2967,9 +3004,10 @@ it may already be running. `TestExecutionMovesBetweenTwoTrustedMachines`
 moves execution back and forth between two trusted machines for one
 agent machine, by pin, by take-over and mid-request.
 
-Not yet: a phone cannot pin, since it is not linked to the agent
-machines; the tiers and remote administration (decision K's reversal)
-are what will let it.
+A phone pins too, since decision BF: it is not linked to the agent
+machines, so it asks a trusted machine to take execution through remote
+administration (`peer.Node.TakeExecutionAt`), which is the trusted
+machine's `ladulas holders take` made from a pocket.
 
 ## 10. Keys and key storage
 
@@ -4934,7 +4972,49 @@ Everything administrative the GUI can do maps to a `ControlService` RPC,
 and the `ladulas` CLI is a thin client of the same service — the GUI and
 the CLI are peers, not primary and afterthought. This is what makes
 headless instances first-class: a box with no display is managed by
-SSHing in and running the CLI, at feature parity.
+SSHing in and running the CLI, at feature parity — or, since decision BF,
+from another trusted machine over the peer channel.
+
+### Remote administration — **decision BF**, reversing K
+
+**A trusted machine may call another's `ControlService` over the peer
+channel.** `ladulas --on <machine> <command>` (or `LADULAS_ON`) sends the
+command's control calls to the local daemon with a `Ladulas-Peer`
+header naming the machine; the daemon forwards each one over the
+channel (`peer.Node.Administer`), and the far side serves its own
+control service behind two checks: the caller's record says it is a
+trusted machine in a field written at pairing (`trust.Administers`), and
+the procedure is on the list in `pkg/peer/admin.go`. An agent machine
+administers nothing, itself through a peer included. A call that names a
+peer is never answered locally if it cannot be forwarded: running on the
+wrong machine is worse than not running.
+
+**What stays on the socket** is what the uid check meant "the person at
+this machine" for: `init`, `unlock`, the keychain, generating, importing,
+removing and sending keys, pairing, deciding a request as a local one
+(`RequestDecision`), watching and answering approvals as a front end,
+resolving an env file into the caller's hands, writing and deleting
+secrets, and running a command. Status, lock and seal, listening and the
+tunnel, enabling keys, grants and delegations, renaming and revoking
+peers, settings, tool rules, secret names, the import record and the
+executing holder are administered remotely. Every forwarded call is
+logged on the administered machine with the caller's name.
+
+**Decision K, and what it cost.** K (2026-08-09) made the control socket
+the *complete* management surface and remote administration "SSH + CLI,
+never the peer channel", keeping the protocol's `admin` type reserved and
+undesigned. Its worry was real for the graph AD allowed: a peer that may
+approve was not thereby somebody to hand configuration to, since a phone
+paired to approve for a build box should not be able to reconfigure it.
+What it cost was that every headless box needed an SSH path and a shell
+session for every change, and that a phone could not pin which machine
+executes (decision BE) at all, having no link to the agent machines.
+The tiers remove the worry rather than overruling it: every peer that may
+administer is one you would hand a shell to, by the definition of the
+tier, and nothing paired before the tiers is admitted. **Not to be
+reintroduced:** administration admitted on the approval flags, or on
+anything but the tier written at pairing — that is exactly the
+"may approve, so may configure" K refused.
 
 The surface (existing pieces from M2/M3 plus planned):
 
@@ -4950,9 +5030,9 @@ The surface (existing pieces from M2/M3 plus planned):
   there. `keyring enrol|forget|status` is the "unlock at login" opt-down
   of decision I, and says what it gives up before it does it — enrolling
   copies the DEK into the keychain, so it is the daemon's to do;
-* pairing — `ladulas pair --listen --intent <approver|requester|mutual>`
-  starts one and says what it is for, which settles both sides (decision
-  AD), and prints the PIN, the full code and each failed attempt as it
+* pairing — `ladulas pair --listen --tier <trusted|agent|this-agent>`
+  starts one and says which tier it is, which settles both sides
+  (decisions AD and BF; `--intent` and AD's words are still read), and prints the PIN, the full code and each failed attempt as it
   happens, and whether the window is announced on the local network;
   `ladulas pair --join` lists the machines showing a PIN on the network
   (the `BrowsePairings` stream, held for as long as the list is up), takes
@@ -5516,7 +5596,7 @@ Added 2026-08-09:
 |---|----------|------------|
 | I | Desktop cold-start unlock | **passphrase-primary**; keychain enrollment ("unlock at login") is an explicit per-instance opt-down. Rationale in §10: the approval engine gates use, the passphrase gates silent key theft — Linux/Windows keyrings are same-uid-readable |
 | J | Auto-lock default | **soft-lock on suspend and session lock** (DEK retained, local approval authority suspended, remote approval keeps working); seal-on-sleep and idle timeout are config options. Mobile: biometric app unlock with passphrase fallback (1Password model) |
-| K | Headless management | **the uid-checked control socket is the complete management surface**, the CLI a thin client of it; remote administration = SSH + CLI, never the peer channel (the protocol's `admin` type stays reserved, undesigned) |
+| K | Headless management | **Reversed by BF (2026-12-09)**: trusted machines administer each other over the peer channel. Was: **the uid-checked control socket is the complete management surface**, the CLI a thin client of it; remote administration = SSH + CLI, never the peer channel (the protocol's `admin` type stays reserved, undesigned) |
 | L | Who opens the store | **`ladulasd` and nothing else, with no exceptions** — the CLI and the GUI reach an instance only over the control socket, `ladulas init` included. Replaces the daemon-first/store-fallback rule; no `--offline` flag. Rationale in §14 |
 | M | How long a pairing lasts | **the code expires and the pairing does not.** `trust.CodeValidity` keeps its five minutes, its single use and its five attempts (what the code is and how an attempt is counted are decision AV's, since 2026-10-14); everything after the code has been proved is a pending pairing in the encrypted store on both sides, answered locally and reconciled with the peer whenever either can reach the other. Withdrawal propagates by the side that still holds an entry asking, not by a tombstone. Rationale in §7 |
 | N | The keys paired peers offer | **remembered, in the store, public halves only.** What a holder offers is written down as it is learned — label, algorithm, fingerprint, comment, which peer, when it was last confirmed — so an unreachable holder's keys stay listed and legible instead of vanishing. A successful refresh replaces what is remembered about that peer; a holder that could not be asked leaves it alone; revoking a peer drops it. The agent socket advertises only what can sign; every surface a person reads shows the rest with its availability and its last-seen. Qualified by decision T on both halves of "what can sign": which keys their holder offers to an agent at all, and what reachable means for a holder that collects. Rationale in §10 |
@@ -5575,7 +5655,7 @@ Added 2026-08-19:
 |---|----------|------------|
 | AB | Whether the packages a mobile core binds are public | **they are, and nothing about them is promised.** A phone is a full Ladulås node — a keystore, an agent, an approval engine, a peer link and the viewer bundle — and not a client of one, so a `gomobile` bind surface reaches very nearly everything that is not the desktop. Seventeen packages are in `pkg/` rather than `internal/` for that reason alone, and not one of them carries a compatibility guarantee; the shell that binds them, and the version pin naming the commit it was built from, belong to the consumer, and this module depends on nothing of theirs. Rejected: building `Mobile.xcframework` here and publishing it as a versioned binary artifact, which would have kept every package `internal/`. It puts a macOS runner in the middle of this repository's release path, and it makes every change a consumer needs wait on a release of this module before anything can be built against it at all. Two things follow. Nothing here compiles the bind surface, so a change that breaks `gomobile`'s type rules is green here and fails where it is bound. And `pkg/` is a published import path, which §18 would rather it were not. **Corrected 2026-10-16:** the first of those was wrong — `gomobile` binds only the consumer's own bind surface, which reaches `pkg/` through ordinary Go, so `pkg/` has no type rules to break. What a phone does need from `pkg/` is that it compiles for the phone platforms and links nothing desktop-only unless asked, and `internal/phonebuild` checks both. Rationale in §21 |
 | AC | What a peer's "nobody to ask" counts as | **a report, not a decision: first *decision* wins.** An answer of `NO_APPROVER` from a paired peer goes where an approver that could not be reached goes — the request is denied only once every eligible approver has gone that way, and the prompts that are up stay up. It qualifies §2's "first response wins", which was flat and wrong in one case that turned out to be ordinary: a peer runs this same engine, and one with no approver of its own answers instantly because nothing was asked of anybody, so it won every race against a desktop prompt waiting on a person. An instance paired to a box like that had every signature and every SSH login denied, deterministically, with the peer's name on the refusal — pairing had removed the only way to get an answer instead of adding a second one. Narrow deliberately: only `NO_APPROVER`, only from a peer, and never an approval. A peer's timeout means somebody was asked and did not answer; a policy denial, a hard rule and a human saying no are decisions and settle the request as they always did. Rejected: excluding a peer with no approver from the eligible set up front, which is cheaper but needs the peer to keep advertising a fact that changes when somebody closes a laptop lid, and would still need this rule for the moment in between. Rationale in §9; the report is in `bugs/` |
-| AD | Who decides what a pairing is for | **the side displaying the code, once, for both sides.** `ladulas pair --listen --intent approver\|requester\|mutual` — an approver for this instance, an instance to approve for, or both — and the side that uses the code declares nothing: it is shown the sentence on its own confirmation and either agrees to that pairing or does not. Each record is that one answer and its mirror, because a peer that may ask us to approve is a peer we approve for. It replaces two independent declarations, one per side, each defaulting to "both", with nothing making them agree and neither side ever shown what the other had chosen — which is how an instance came to record "may approve for me" about a box with nobody at it and hand decision AC its veto. The intent is required rather than defaulted: guessing here is the thing being fixed. Changing what a pairing is for means removing the peer and pairing again, which is a limit and is meant to be one; `ladulas peers allow` still edits a record for somebody who knows exactly what they are doing. On the wire the joining side's direction fields are reserved rather than reused, and the answer it gets carries the intent it is agreeing to. Rationale in §7 |
+| AD | Who decides what a pairing is for | **Intents reversed by BF (2026-12-09)**: the same answer, on the same screen, now names a tier. Was: **the side displaying the code, once, for both sides.** `ladulas pair --listen --intent approver\|requester\|mutual` — an approver for this instance, an instance to approve for, or both — and the side that uses the code declares nothing: it is shown the sentence on its own confirmation and either agrees to that pairing or does not. Each record is that one answer and its mirror, because a peer that may ask us to approve is a peer we approve for. It replaces two independent declarations, one per side, each defaulting to "both", with nothing making them agree and neither side ever shown what the other had chosen — which is how an instance came to record "may approve for me" about a box with nobody at it and hand decision AC its veto. The intent is required rather than defaulted: guessing here is the thing being fixed. Changing what a pairing is for means removing the peer and pairing again, which is a limit and is meant to be one; `ladulas peers allow` still edits a record for somebody who knows exactly what they are doing. On the wire the joining side's direction fields are reserved rather than reused, and the answer it gets carries the intent it is agreeing to. Rationale in §7 |
 | AE | Where the pairing QR comes from | **a Go dependency, drawn by the bridge.** `rsc.io/qr` encodes and this repository renders the matrix to SVG, served on `/api/v1/pairings/qr` the way `pkg/avatar` serves a face — so the viewer bundle keeps its no-dependencies rule, which its own tests assert, and the phone gets the picture for nothing by being the other host of the same handler. It settles open question 6, which had been "the viewer takes its first dependency, or somebody writes an encoder, or `qrencode` stays the documented step" since M3, with the phone able to read a QR nothing here could draw. `qrencode` stays the documented step for a headless box, where the terminal's pixels are not Ladulås's to choose. The one response the bridge serves `no-store`: the string behind the picture is a five-minute single-use secret. **2026-12-08**: the SVG route went with the viewer's pairing screen (§12); the Fyne window draws `bridge.QRImage`'s bitmap from the same encoder. Rejected: writing the encoder, which is Reed–Solomon over GF(256) plus four tables to be got exactly right, against a dependency that is 700 lines, unchanged since 2015 and read in an afternoon |
 | AF | Where a screen puts what it can start, and what it can take apart | **an icon in the pane's title bar, and a modal sheet behind it.** A screen in this window lists what is true; a form is neither a fact nor a list, and a screen that leads with one is a screen whose first line is not what somebody opened it for — the Keys pane greeted a reader with an empty text box above the keys they had come to look at, and the peer screen kept the pairing's own facts and the button that ends it below everything the peer is *for*. So: a **+** on Keys opens "make a new key", a **cog** on a machine opens the pairing and the way to end it, and both are `dialog` elements shown with `showModal`. Three things come with that and none of them is decoration. Escape closes a sheet and the window behind it is inert while one is up, neither of which this bundle has to implement. A sheet lives outside the pane, so the four-second poll cannot repaint a box somebody is typing into — which is what took the Keys screen out of the redrawn set when the form was on it, and what puts it back now the form is not (decision AA). And a sheet is thrown away when it closes, so reopening one starts again, which is the right answer for a form and would be the wrong one for a screen. The rule it sets: what a screen can *do* goes in the title bar, what a screen *is* stays in the pane, and a text field is never drawn into a screen the poll repaints. Rejected: a disclosure inside the pane, which is the same box on the same screen one click further away; and a route of its own per form, which the shell can carry — a fingerprint is base64 and the router takes everything after the first slash as the identifier, so `peer/<fp>/settings` is a peer named `<fp>/settings`. Extends decision AA; the sheets were `ui.sheet` in the viewer bundle, and are `internal/desktopui`'s since decision BB. Rationale in §12 |
 | AG | Where a TTL grant lives when several machines hold the key | **it travels with the key, signed by it.** Decision P follows the key and has two branches; a portable key held by several instances (decision S) falls through both — the requester holds no copy so nothing is delegated, and the private half has very much moved so the hardware branch's reasoning does not apply. The promise stayed on the machine that made it and every borrowed signature woke it, which is the cost decision P exists to remove. An **endorsement** is a holder's signed statement that one named requester may borrow one named key within a scope until a time, and any other holder of that key honours it. Two signatures, each closing a hole the other does not: **the key's** (SSHSIG, namespace `endorsement@ladulas`) proves the issuer held the key, so the promise adds no authority — a holder promises only what it could do itself, and an approver holding no copy cannot write a cheque on somebody else's key; **the issuer's identity key's** says which holder, because the receiving side honours one only from a peer it would have taken a live approval from. Possession-only was rejected: a key sold with an old laptop, or shared with a colleague, would make every holder an approver for every other with nobody having decided it. The security argument is then one sentence — an endorsement can produce no outcome that a live conversation with the same approver could not have produced, and what it removes is the round trip rather than the trust decision. Three checks at the point of spending: the requester against the identity the channel authenticated and never against the message, the scope by the same `covers()` a grant uses, and the expiry against **this** instance's own `grant_ttl_options` maximum, which is a ceiling nobody else can raise. **The asymmetry is the design.** The promise travels with the requester, which is the only road that works when the issuer and the acting holder are never awake at once; the retraction never does — the requester is precisely the party with no reason to stop presenting one — so it is pushed and gossiped between holders, honoured from any holder of the key whatever the trust records say, and remembered until its target would have expired. Honouring a retraction nobody wanted costs a prompt; ignoring one that was meant costs a signature. And an endorsement is **published** to every holder this instance knows of as well as carried — not because publishing is what makes it work, but because a promise nobody was told about is one a holder will keep and cannot see, and a promise nobody can see is a promise nobody can retract; the holders that could not be told are named on the grant rather than smoothed over. Extends decision P and qualifies decision V's wording, which now has to say the promise reaches anywhere the key is held. Rationale in §9 |
@@ -5662,6 +5742,7 @@ Added 2026-12-09:
 | BC | Requests that are not signatures | **Tool-use and secret-resolution kinds, asked over `RequestDecision`, decided by rules of their own.** docat's rule engine, written from the desktop and the terminal and never from a phone; no grants; away mode suspends allow rules whenever no front end is attached. Rationale in §9 |
 | BD | Where env files are resolved | **`ladulasd`, from secrets in the store, after the engine has decided.** ttrun's pipeline as `internal/resolve`; `ResolveEnv` on the control socket; nothing read before approval; a local resolution decided like a remote one; the Vault cache in memory. Rationale in §9 |
 | BE | Which trusted machine runs and resolves for an agent machine | **Computed per request: the pinned one, then the ones somebody is at, then any that is up; an undecided request moves when the pin does, keeping its deadline.** docat's election replaced rather than ported; `CredentialService` on the peer channel; the agent named from the channel's proof. Rationale in §9 |
+| BF | What a pairing decides, and who may administer whom | **A tier: trusted or agent machine, said once on the side displaying the code.** Replaces AD's intents with the same three pairings named for what the machines are (`PairingTier`, same numbers); trusted pairings lend every key; trusted machines administer each other and agent machines over the peer channel, reversing K, behind a tier written at pairing and a list of procedures; a record older than tiers is never administered. Rationale in §7 and §14 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the

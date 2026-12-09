@@ -621,7 +621,7 @@ func pair(t *testing.T, approver, requester *instance) {
 
 	// What the approver grants the requester: it may ask, and it does not
 	// approve for us.
-	window, _, err := approver.node.beginPairing(trust.IntentPeerRequests)
+	window, _, err := approver.node.beginPairing(trust.TierPeerAgent)
 	if err != nil {
 		t.Fatalf("begin pairing: %v", err)
 	}
@@ -1031,7 +1031,7 @@ func TestWrongPairingCodeIsRefused(t *testing.T) {
 	desktop := newInstance(t, "desktop")
 	headless := newInstance(t, "headless")
 
-	window, secret, err := desktop.node.beginPairing(trust.IntentPeerRequests)
+	window, secret, err := desktop.node.beginPairing(trust.TierPeerAgent)
 	if err != nil {
 		t.Fatalf("begin pairing: %v", err)
 	}
@@ -1099,7 +1099,7 @@ func TestDeclinedPairingLeavesNoRecord(t *testing.T) {
 	desktop := newInstance(t, "desktop")
 	headless := newInstance(t, "headless")
 
-	window, secret, err := desktop.node.beginPairing(trust.IntentPeerRequests)
+	window, secret, err := desktop.node.beginPairing(trust.TierPeerAgent)
 	if err != nil {
 		t.Fatalf("begin pairing: %v", err)
 	}
@@ -1134,7 +1134,7 @@ func TestPairingIsRefusedAtTheListeningEnd(t *testing.T) {
 	desktop := newInstance(t, "desktop")
 	headless := newInstance(t, "headless")
 
-	window, secret, err := desktop.node.beginPairing(trust.IntentPeerRequests)
+	window, secret, err := desktop.node.beginPairing(trust.TierPeerAgent)
 	if err != nil {
 		t.Fatalf("begin pairing: %v", err)
 	}
@@ -1197,7 +1197,7 @@ func TestAPairingSurvivesBothUsersTakingTheirTime(t *testing.T) {
 	desktop := newInstance(t, "desktop")
 	phone := newInstance(t, "phone")
 
-	window, secret, err := desktop.node.beginPairing(trust.IntentPeerRequests)
+	window, secret, err := desktop.node.beginPairing(trust.TierPeerAgent)
 	if err != nil {
 		t.Fatalf("begin pairing: %v", err)
 	}
@@ -1247,7 +1247,7 @@ func TestAPairingNobodyAnsweredIsStillThereLater(t *testing.T) {
 	desktop := newInstance(t, "desktop")
 	phone := newInstance(t, "phone")
 
-	window, secret, err := desktop.node.beginPairing(trust.IntentPeerRequests)
+	window, secret, err := desktop.node.beginPairing(trust.TierPeerAgent)
 	if err != nil {
 		t.Fatalf("begin pairing: %v", err)
 	}
@@ -1330,7 +1330,7 @@ func TestARaisedPromptDoesNotWriteToWhatItWasGiven(t *testing.T) {
 	desktop := newInstance(t, "desktop")
 	phone := newInstance(t, "phone")
 
-	window, secret, err := desktop.node.beginPairing(trust.IntentPeerRequests)
+	window, secret, err := desktop.node.beginPairing(trust.TierPeerAgent)
 	if err != nil {
 		t.Fatalf("begin pairing: %v", err)
 	}
@@ -1379,7 +1379,7 @@ func TestPeerRequestsAreNotForwarded(t *testing.T) {
 	second := newInstance(t, "second")
 
 	// Pair them both ways: each may approve for the other, and each may ask.
-	window, secret, err := second.node.beginPairing(trust.IntentMutual)
+	window, secret, err := second.node.beginPairing(trust.TierTrusted)
 	if err != nil {
 		t.Fatalf("begin pairing: %v", err)
 	}
@@ -1492,7 +1492,7 @@ func TestAPairingSessionBelongsToOneIdentity(t *testing.T) {
 	phone := newInstance(t, "phone")
 	stranger := newInstance(t, "stranger")
 
-	window, secret, err := desktop.node.beginPairing(trust.IntentPeerRequests)
+	window, secret, err := desktop.node.beginPairing(trust.TierPeerAgent)
 	if err != nil {
 		t.Fatalf("begin pairing: %v", err)
 	}

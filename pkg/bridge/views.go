@@ -1514,8 +1514,11 @@ func attachOperation(view *RequestView, msg *ladulasv1.ApprovalRequest) {
 			Address:     pairing.GetRemoteAddress(),
 			MayApprove:  pairing.GetPeerMayApprove(),
 			MayRequest:  pairing.GetPeerMayRequest(),
-			Direction: trust.Describe(
-				pairing.GetPeerMayApprove(), pairing.GetPeerMayRequest()),
+			// The tier, in the sentence every surface uses for it (decision
+			// BF): the directions are what it implies, and what a person
+			// agreeing to a pairing has to know is what the machine is.
+			Direction: trust.TierOf(
+				pairing.GetPeerMayApprove(), pairing.GetPeerMayRequest()).Describe(),
 			LocalName:        pairing.GetLocalName(),
 			LocalFingerprint: pairing.GetLocalFingerprint(),
 			InitiatedLocally: pairing.GetInitiatedLocally(),

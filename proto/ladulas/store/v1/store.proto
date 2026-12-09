@@ -10,6 +10,7 @@ package ladulas.store.v1;
 
 import "google/protobuf/timestamp.proto";
 import "ladulas/v1/approval.proto";
+import "ladulas/v1/local.proto";
 import "ladulas/v1/service.proto";
 import "ladulas/v1/wakeup.proto";
 
@@ -212,6 +213,14 @@ message TrustRecord {
   // When the offer above last changed. It is the floor of the offer's age
   // after a restart, when the beats that re-confirmed it are not remembered.
   google.protobuf.Timestamp tunnel_updated_at = 14;
+  // The tier the pairing put the two machines in, from this side: TRUSTED,
+  // PEER_AGENT when the peer is an agent machine, THIS_AGENT when this one is
+  // (decision BF). Written when the pairing completes. Unset on a record paired
+  // before tiers existed, which reads its tier from the two flags above for
+  // display and execution but is never admitted to remote administration:
+  // administration is the one thing the tier grants that the flags never did,
+  // and an old mutual pairing was not a decision to hand that machine a shell.
+  ladulas.v1.PairingTier tier = 15;
 }
 
 // PendingPairing is a pairing whose code has been proven and whose two humans

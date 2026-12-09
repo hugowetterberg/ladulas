@@ -137,7 +137,7 @@ type Invitation struct {
 	Expires   time.Time
 	// Intent is what the pairing this opens will be for, on both sides
 	// (decision AD).
-	Intent trust.Intent
+	Intent trust.Tier
 	// Attempts are the attempts at this code that failed so far, with where
 	// each came from. A PIN can be read across a room; this is how the person
 	// at the screen finds out somebody else is trying it.
@@ -177,7 +177,7 @@ type Pairing interface {
 	// required (decision AD); ErrNoIntent is what a host reports when it is
 	// missing, and the surfaces answer that with the question rather than an
 	// error.
-	Invite(ctx context.Context, intent trust.Intent) (Invitation, error)
+	Invite(ctx context.Context, intent trust.Tier) (Invitation, error)
 	// Invitation is the code on display, and whether there is one. A window
 	// reopened while a code is still live shows that code rather than spending
 	// another one.
@@ -1734,7 +1734,7 @@ func (s *Session) handleInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	intent, err := trust.ParseIntent(body.Intent)
+	intent, err := trust.ParseTier(body.Intent)
 	if err != nil {
 		// The question again, not a complaint about the answer: what a pairing
 		// is for is the thing a pairing decides, and a surface that got here

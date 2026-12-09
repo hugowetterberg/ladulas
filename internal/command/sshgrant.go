@@ -12,7 +12,6 @@ import (
 	"golang.org/x/crypto/ssh"
 	"google.golang.org/protobuf/types/known/durationpb"
 
-	"github.com/hugowetterberg/ladulas/internal/localapi"
 	"github.com/hugowetterberg/ladulas/internal/sshprobe"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 )
@@ -103,7 +102,7 @@ func runSSHGrant(ctx context.Context, cmd *cli.Command) error {
 		printProbe(result)
 	}
 
-	client := localapi.NewClient(cmd.String("control-socket"))
+	client := controlClient(cmd)
 
 	req := &ladulasv1.RequestGrantRequest{
 		PublicKey:        result.PublicKey.Marshal(),

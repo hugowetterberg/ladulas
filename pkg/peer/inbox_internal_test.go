@@ -35,7 +35,7 @@ func scanQR(t *testing.T, requester, phone *instance) *storepb.TrustRecord {
 	t.Helper()
 
 	// What the desktop grants: the phone approves for it, and does not ask it.
-	window, secret, err := requester.node.beginPairing(trust.IntentPeerApproves)
+	window, secret, err := requester.node.beginPairing(trust.TierThisAgent)
 	if err != nil {
 		t.Fatalf("begin pairing: %v", err)
 	}

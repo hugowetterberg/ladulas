@@ -51,7 +51,7 @@ func keysCommand() *cli.Command {
 
 // control is the client every verb here starts with.
 func control(cmd *cli.Command) *localapi.Client {
-	return localapi.NewClient(cmd.String("control-socket"))
+	return controlClient(cmd)
 }
 
 // storedKeys asks the running instance for the keys it holds.

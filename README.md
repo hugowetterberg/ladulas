@@ -281,7 +281,7 @@ unlock it again. `systemctl --user show ladulas.service -p ExecStart
 ### Pairing a second instance
 
 ```
-ladulas pair --listen --intent approver      # displays a PIN, waits
+ladulas pair --listen --tier trusted        # displays a PIN, waits
 ladulas pair --join                          # on the other instance: pick it
                                              # from the LAN list, type the PIN
 ladulas pair --address host:7373 --pin 123456   # or with its address
@@ -291,10 +291,14 @@ ladulas pairings list                        # if the confirmation outlived
 ladulas peers allow <peer> --approve --key work
 ```
 
-**The side displaying the code says what the pairing is for**, and that
-settles both records (decision AD): `--intent approver` for a machine that
-will approve for this one, `--intent requester` for one this machine
-approves for, `--intent mutual` for both. The other side declares nothing
+**The side displaying the code says which tier the pairing is**, and that
+settles both records (decision BF, keeping AD's one answer on one
+screen): `--tier trusted` for two machines you sit at or a phone, which
+approve for each other, lend each other every key and may administer
+each other; `--tier agent` when the joining machine is an agent machine
+that holds nothing and asks this one; `--tier this-agent` when this one
+is. `--intent` and its words (approver, requester, mutual) are still
+read, as this-agent, agent and trusted. The other side declares nothing
 and is shown the sentence on its confirmation. It is required, because the
 alternative was two independent guesses that routinely disagreed; changing
 it later means removing the peer and pairing again. On a desktop the same
@@ -601,8 +605,9 @@ A machine with no credentials of its own — the box Claude runs on — asks
 the trusted machines that approve for it. `ladulas exec gh …` there goes to
 its broker, which finds nothing published and asks `ladulasd`, which asks a
 trusted machine; `ladulas run` and `ttrun -- …` resolve the env file on a
-trusted machine when this one has no secrets or env-file configuration of its
-own (`--resolve-on auto`, the default; `here` and `holder` force it). The
+trusted machine when this one is an agent machine by its pairings and has no
+secrets or env-file configuration of its own (`--resolve-on auto`, the
+default; `here` and `holder` force it). The
 trusted machine decides by its own rules, or asks a person, and its card names
 the agent machine.
 
@@ -615,6 +620,24 @@ ladulas holders unpin
 
 A request nobody has answered yet moves when the pin does, and keeps its
 deadline.
+
+### Administering another trusted machine
+
+Trusted machines administer each other, and the agent machines they
+answer for, over the peer channel (decision BF):
+
+```
+ladulas --on lazlo status
+ladulas --on lazlo rules ls
+ladulas --on build-box holders pin horatio
+```
+
+`--on` (or `LADULAS_ON`) names a paired machine by name or fingerprint. The
+local daemon forwards each control call, and the other machine admits it
+only from a machine whose pairing made it trusted — a pairing older than
+the tiers is not admitted until it is re-paired — and only for
+administration: unlocking, keys, pairing, secrets' values and running
+commands stay with somebody at that machine.
 
 `make install-aliases` links `ttrun` and `docat` to the installed
 `ladulas`, which answers to either name: `ttrun -- cmd`, `ttrun set`, `ttrun
@@ -1019,7 +1042,8 @@ APNS_KEY_FILE=AuthKey_XXXX.p8 APNS_KEY_ID=… APNS_TEAM_ID=… \
 | `--peer-listen` | `LADULAS_PEER_LISTEN` | port 7373 on the tailnet and the local network — see `ladulas listen` | A port, a `host:port`, a comma-separated list of either, `auto`, or `off`. Set, it **overrides** what `ladulas listen set` stored, which is what makes it the way back into a machine whose stored address no longer exists |
 | `--peer-listen-public` | `LADULAS_PEER_LISTEN_PUBLIC` | off | Allow binding addresses reachable from outside. The channel does not trust the network either way; this exists so it never happens by accident |
 | `--peer-no-tailnet-names` | `LADULAS_PEER_NO_TAILNET_NAMES` | off | Advertise tailnet addresses to peers as numbers only, without the node name in front. A diagnostic: a peer then never asks a resolver for this machine (§8) |
-| `--resolve-on` | `LADULAS_RESOLVE_ON` | `auto` | Where env files are resolved: `here`, `holder`, or `auto` — here when this machine has secrets or env-file configuration of its own (decision BE) |
+| `--resolve-on` | `LADULAS_RESOLVE_ON` | `auto` | Where env files are resolved: `here`, `holder`, or `auto` — on a trusted machine when this one is an agent machine by its pairings and has no secrets or env-file configuration of its own (decisions BE, BF) |
+| `--on` | `LADULAS_ON` | none | Make the command's control calls on this paired trusted machine or agent machine, over the peer channel (decision BF). CLI only |
 | `--broker-socket` | `LADULAS_BROKER_SOCK` | `$XDG_RUNTIME_DIR/ladulas/broker.sock` | Where `ladulas-broker` listens, for the CLI and for `ladulasd` handing it an agent machine's exec |
 | `--import` | `LADULAS_IMPORT` | `on` | `off` leaves ttrun's and docat's state alone at the first unlock (decision BD) |
 | `--log-level` | `LADULAS_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |

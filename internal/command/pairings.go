@@ -11,7 +11,6 @@ import (
 	"connectrpc.com/connect"
 	"github.com/urfave/cli/v3"
 
-	"github.com/hugowetterberg/ladulas/internal/localapi"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 )
 
@@ -130,7 +129,7 @@ func startedWord(at time.Time, present bool) string {
 func listPairings(
 	ctx context.Context, cmd *cli.Command,
 ) ([]*ladulasv1.PendingPairingStatus, error) {
-	client := localapi.NewClient(cmd.String("control-socket"))
+	client := controlClient(cmd)
 
 	resp, err := client.Control().ListPendingPairings(ctx,
 		connect.NewRequest(&ladulasv1.ListPendingPairingsRequest{}))
@@ -174,7 +173,7 @@ func answerPairing(
 			"Usage: ladulas pairings %s <fingerprint, name or session>", verb), 1)
 	}
 
-	client := localapi.NewClient(cmd.String("control-socket"))
+	client := controlClient(cmd)
 
 	resp, err := client.Control().AnswerPendingPairing(ctx,
 		connect.NewRequest(&ladulasv1.AnswerPendingPairingRequest{
@@ -225,7 +224,7 @@ func pairingsWithdrawCommand() *cli.Command {
 						"<fingerprint, name or session>", 1)
 			}
 
-			client := localapi.NewClient(cmd.String("control-socket"))
+			client := controlClient(cmd)
 
 			resp, err := client.Control().WithdrawPairing(ctx,
 				connect.NewRequest(&ladulasv1.WithdrawPairingRequest{

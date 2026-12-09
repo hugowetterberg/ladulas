@@ -7,7 +7,6 @@ import (
 	"connectrpc.com/connect"
 	"github.com/urfave/cli/v3"
 
-	"github.com/hugowetterberg/ladulas/internal/localapi"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 )
 
@@ -80,7 +79,7 @@ func runTunnel(ctx context.Context, cmd *cli.Command) error {
 		return err
 	}
 
-	client := localapi.NewClient(cmd.String("control-socket"))
+	client := controlClient(cmd)
 
 	resp, err := client.Control().Tunnel(ctx,
 		connect.NewRequest(&ladulasv1.TunnelRequest{}))
@@ -111,7 +110,7 @@ func runTunnelDERPMap(ctx context.Context, cmd *cli.Command) error {
 }
 
 func setTunnel(ctx context.Context, cmd *cli.Command, msg *ladulasv1.SetTunnelRequest) error {
-	client := localapi.NewClient(cmd.String("control-socket"))
+	client := controlClient(cmd)
 
 	resp, err := client.Control().SetTunnel(ctx, connect.NewRequest(msg))
 	if err != nil {

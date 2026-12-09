@@ -65,7 +65,7 @@ func TestAWindowIsAnnouncedAndOnlyItsOwnScreenWithdrawsIt(t *testing.T) {
 
 	desktop.node.AnnouncePairingWith(network)
 
-	first, _, err := desktop.node.beginPairing(trust.IntentMutual)
+	first, _, err := desktop.node.beginPairing(trust.TierTrusted)
 	if err != nil {
 		t.Fatalf("begin pairing: %v", err)
 	}
@@ -74,7 +74,7 @@ func TestAWindowIsAnnouncedAndOnlyItsOwnScreenWithdrawsIt(t *testing.T) {
 		t.Error("an announced window has nothing to say about it")
 	}
 
-	second, _, err := desktop.node.beginPairing(trust.IntentMutual)
+	second, _, err := desktop.node.beginPairing(trust.TierTrusted)
 	if err != nil {
 		t.Fatalf("begin pairing: %v", err)
 	}
@@ -109,7 +109,7 @@ func TestClosingTheNodeWithdrawsItsWindow(t *testing.T) {
 
 	desktop.node.AnnouncePairingWith(network)
 
-	window, _, err := desktop.node.beginPairing(trust.IntentMutual)
+	window, _, err := desktop.node.beginPairing(trust.TierTrusted)
 	if err != nil {
 		t.Fatalf("begin pairing: %v", err)
 	}
@@ -131,7 +131,7 @@ func TestClosingTheNodeWithdrawsItsWindow(t *testing.T) {
 func TestAnUnannouncedWindowSaysWhy(t *testing.T) {
 	desktop := newInstance(t, "desktop")
 
-	window, _, err := desktop.node.beginPairing(trust.IntentMutual)
+	window, _, err := desktop.node.beginPairing(trust.TierTrusted)
 	if err != nil {
 		t.Fatalf("begin pairing: %v", err)
 	}
@@ -162,12 +162,12 @@ func TestAStaleWithdrawRacingANewWindowLeavesItAnnounced(t *testing.T) {
 
 	desktop.node.AnnouncePairingWith(network)
 
-	first, _, err := desktop.node.beginPairing(trust.IntentMutual)
+	first, _, err := desktop.node.beginPairing(trust.TierTrusted)
 	if err != nil {
 		t.Fatalf("begin pairing: %v", err)
 	}
 
-	second, _, err := desktop.node.beginPairing(trust.IntentMutual)
+	second, _, err := desktop.node.beginPairing(trust.TierTrusted)
 	if err != nil {
 		t.Fatalf("begin pairing: %v", err)
 	}
@@ -201,7 +201,7 @@ func TestAClosedNodeAnnouncesNothing(t *testing.T) {
 
 	desktop.node.AnnouncePairingWith(network)
 
-	window, _, err := desktop.node.beginPairing(trust.IntentMutual)
+	window, _, err := desktop.node.beginPairing(trust.TierTrusted)
 	if err != nil {
 		t.Fatalf("begin pairing: %v", err)
 	}

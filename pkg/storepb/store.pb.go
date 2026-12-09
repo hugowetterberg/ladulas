@@ -652,8 +652,16 @@ type TrustRecord struct {
 	// When the offer above last changed. It is the floor of the offer's age
 	// after a restart, when the beats that re-confirmed it are not remembered.
 	TunnelUpdatedAt *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=tunnel_updated_at,json=tunnelUpdatedAt,proto3" json:"tunnel_updated_at,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// The tier the pairing put the two machines in, from this side: TRUSTED,
+	// PEER_AGENT when the peer is an agent machine, THIS_AGENT when this one is
+	// (decision BF). Written when the pairing completes. Unset on a record paired
+	// before tiers existed, which reads its tier from the two flags above for
+	// display and execution but is never admitted to remote administration:
+	// administration is the one thing the tier grants that the flags never did,
+	// and an old mutual pairing was not a decision to hand that machine a shell.
+	Tier          ladulasv1.PairingTier `protobuf:"varint,15,opt,name=tier,proto3,enum=ladulas.v1.PairingTier" json:"tier,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *TrustRecord) Reset() {
@@ -782,6 +790,13 @@ func (x *TrustRecord) GetTunnelUpdatedAt() *timestamppb.Timestamp {
 		return x.TunnelUpdatedAt
 	}
 	return nil
+}
+
+func (x *TrustRecord) GetTier() ladulasv1.PairingTier {
+	if x != nil {
+		return x.Tier
+	}
+	return ladulasv1.PairingTier(0)
 }
 
 // PendingPairing is a pairing whose code has been proven and whose two humans
@@ -2218,7 +2233,7 @@ var File_ladulas_store_v1_store_proto protoreflect.FileDescriptor
 
 const file_ladulas_store_v1_store_proto_rawDesc = "" +
 	"\n" +
-	"\x1cladulas/store/v1/store.proto\x12\x10ladulas.store.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19ladulas/v1/approval.proto\x1a\x18ladulas/v1/service.proto\x1a\x17ladulas/v1/wakeup.proto\"\x81\x01\n" +
+	"\x1cladulas/store/v1/store.proto\x12\x10ladulas.store.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19ladulas/v1/approval.proto\x1a\x16ladulas/v1/local.proto\x1a\x18ladulas/v1/service.proto\x1a\x17ladulas/v1/wakeup.proto\"\x81\x01\n" +
 	"\vKeyTransfer\x12)\n" +
 	"\x10peer_fingerprint\x18\x01 \x01(\tR\x0fpeerFingerprint\x12\x1b\n" +
 	"\tpeer_name\x18\x02 \x01(\tR\bpeerName\x12*\n" +
@@ -2268,7 +2283,7 @@ const file_ladulas_store_v1_store_proto_rawDesc = "" +
 	"\vfingerprint\x18\x06 \x01(\tR\vfingerprint\x12\x1f\n" +
 	"\vprivate_key\x18\a \x01(\fR\n" +
 	"privateKey\x127\n" +
-	"\tqueued_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\bqueuedAt\"\xc7\x05\n" +
+	"\tqueued_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\bqueuedAt\"\xf4\x05\n" +
 	"\vTrustRecord\x12 \n" +
 	"\vfingerprint\x18\x01 \x01(\tR\vfingerprint\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12.\n" +
@@ -2288,7 +2303,8 @@ const file_ladulas_store_v1_store_proto_rawDesc = "" +
 	" \x01(\bR\vweInitiated\x12,\n" +
 	"\x12pairing_session_id\x18\f \x01(\tR\x10pairingSessionId\x12/\n" +
 	"\x06tunnel\x18\r \x01(\v2\x17.ladulas.v1.TunnelOfferR\x06tunnel\x12F\n" +
-	"\x11tunnel_updated_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\x0ftunnelUpdatedAt\x1a=\n" +
+	"\x11tunnel_updated_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\x0ftunnelUpdatedAt\x12+\n" +
+	"\x04tier\x18\x0f \x01(\x0e2\x17.ladulas.v1.PairingTierR\x04tier\x1a=\n" +
 	"\x0fAttributesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xad\x06\n" +
@@ -2471,19 +2487,20 @@ var file_ladulas_store_v1_store_proto_goTypes = []any{
 	nil,                                 // 19: ladulas.store.v1.TrustRecord.AttributesEntry
 	(*timestamppb.Timestamp)(nil),       // 20: google.protobuf.Timestamp
 	(*ladulasv1.TunnelOffer)(nil),       // 21: ladulas.v1.TunnelOffer
-	(ladulasv1.PairingAnswer)(0),        // 22: ladulas.v1.PairingAnswer
-	(*ladulasv1.PairingAttempt)(nil),    // 23: ladulas.v1.PairingAttempt
-	(*ladulasv1.KeyRef)(nil),            // 24: ladulas.v1.KeyRef
-	(*ladulasv1.WakeupRoute)(nil),       // 25: ladulas.v1.WakeupRoute
-	(ladulasv1.PushPlatform)(0),         // 26: ladulas.v1.PushPlatform
-	(*ladulasv1.Grant)(nil),             // 27: ladulas.v1.Grant
-	(*ladulasv1.SignedEndorsement)(nil), // 28: ladulas.v1.SignedEndorsement
-	(*ladulasv1.Endorsement)(nil),       // 29: ladulas.v1.Endorsement
-	(*ladulasv1.GrantUse)(nil),          // 30: ladulas.v1.GrantUse
-	(*ladulasv1.SignedRetraction)(nil),  // 31: ladulas.v1.SignedRetraction
-	(*ladulasv1.Retraction)(nil),        // 32: ladulas.v1.Retraction
-	(*ladulasv1.SignedDelegation)(nil),  // 33: ladulas.v1.SignedDelegation
-	(*ladulasv1.Delegation)(nil),        // 34: ladulas.v1.Delegation
+	(ladulasv1.PairingTier)(0),          // 22: ladulas.v1.PairingTier
+	(ladulasv1.PairingAnswer)(0),        // 23: ladulas.v1.PairingAnswer
+	(*ladulasv1.PairingAttempt)(nil),    // 24: ladulas.v1.PairingAttempt
+	(*ladulasv1.KeyRef)(nil),            // 25: ladulas.v1.KeyRef
+	(*ladulasv1.WakeupRoute)(nil),       // 26: ladulas.v1.WakeupRoute
+	(ladulasv1.PushPlatform)(0),         // 27: ladulas.v1.PushPlatform
+	(*ladulasv1.Grant)(nil),             // 28: ladulas.v1.Grant
+	(*ladulasv1.SignedEndorsement)(nil), // 29: ladulas.v1.SignedEndorsement
+	(*ladulasv1.Endorsement)(nil),       // 30: ladulas.v1.Endorsement
+	(*ladulasv1.GrantUse)(nil),          // 31: ladulas.v1.GrantUse
+	(*ladulasv1.SignedRetraction)(nil),  // 32: ladulas.v1.SignedRetraction
+	(*ladulasv1.Retraction)(nil),        // 33: ladulas.v1.Retraction
+	(*ladulasv1.SignedDelegation)(nil),  // 34: ladulas.v1.SignedDelegation
+	(*ladulasv1.Delegation)(nil),        // 35: ladulas.v1.Delegation
 }
 var file_ladulas_store_v1_store_proto_depIdxs = []int32{
 	20, // 0: ladulas.store.v1.KeyTransfer.at:type_name -> google.protobuf.Timestamp
@@ -2497,58 +2514,59 @@ var file_ladulas_store_v1_store_proto_depIdxs = []int32{
 	19, // 8: ladulas.store.v1.TrustRecord.attributes:type_name -> ladulas.store.v1.TrustRecord.AttributesEntry
 	21, // 9: ladulas.store.v1.TrustRecord.tunnel:type_name -> ladulas.v1.TunnelOffer
 	20, // 10: ladulas.store.v1.TrustRecord.tunnel_updated_at:type_name -> google.protobuf.Timestamp
-	22, // 11: ladulas.store.v1.PendingPairing.our_answer:type_name -> ladulas.v1.PairingAnswer
-	22, // 12: ladulas.store.v1.PendingPairing.their_answer:type_name -> ladulas.v1.PairingAnswer
-	20, // 13: ladulas.store.v1.PendingPairing.started_at:type_name -> google.protobuf.Timestamp
-	20, // 14: ladulas.store.v1.PendingPairing.answered_at:type_name -> google.protobuf.Timestamp
-	23, // 15: ladulas.store.v1.PendingPairing.failed_attempts:type_name -> ladulas.v1.PairingAttempt
-	21, // 16: ladulas.store.v1.PendingPairing.tunnel:type_name -> ladulas.v1.TunnelOffer
-	24, // 17: ladulas.store.v1.BorrowedKey.key:type_name -> ladulas.v1.KeyRef
-	20, // 18: ladulas.store.v1.BorrowedKey.last_seen_at:type_name -> google.protobuf.Timestamp
-	25, // 19: ladulas.store.v1.PeerWakeup.route:type_name -> ladulas.v1.WakeupRoute
-	20, // 20: ladulas.store.v1.PeerWakeup.announced_at:type_name -> google.protobuf.Timestamp
-	20, // 21: ladulas.store.v1.PeerWakeup.quiet_until:type_name -> google.protobuf.Timestamp
-	26, // 22: ladulas.store.v1.WakeupSettings.platform:type_name -> ladulas.v1.PushPlatform
-	20, // 23: ladulas.store.v1.WakeupSettings.registered_at:type_name -> google.protobuf.Timestamp
-	20, // 24: ladulas.store.v1.PeerListenSettings.updated_at:type_name -> google.protobuf.Timestamp
-	20, // 25: ladulas.store.v1.TunnelSettings.updated_at:type_name -> google.protobuf.Timestamp
-	20, // 26: ladulas.store.v1.StoreDocument.created_at:type_name -> google.protobuf.Timestamp
-	2,  // 27: ladulas.store.v1.StoreDocument.keys:type_name -> ladulas.store.v1.StoredKey
-	27, // 28: ladulas.store.v1.StoreDocument.grants:type_name -> ladulas.v1.Grant
-	5,  // 29: ladulas.store.v1.StoreDocument.peers:type_name -> ladulas.store.v1.TrustRecord
-	6,  // 30: ladulas.store.v1.StoreDocument.pending_pairings:type_name -> ladulas.store.v1.PendingPairing
-	8,  // 31: ladulas.store.v1.StoreDocument.peer_wakeups:type_name -> ladulas.store.v1.PeerWakeup
-	9,  // 32: ladulas.store.v1.StoreDocument.wakeups:type_name -> ladulas.store.v1.WakeupSettings
-	7,  // 33: ladulas.store.v1.StoreDocument.borrowed_keys:type_name -> ladulas.store.v1.BorrowedKey
-	18, // 34: ladulas.store.v1.StoreDocument.held_delegations:type_name -> ladulas.store.v1.HeldDelegation
-	3,  // 35: ladulas.store.v1.StoreDocument.pending_key_offers:type_name -> ladulas.store.v1.PendingKeyOffer
-	4,  // 36: ladulas.store.v1.StoreDocument.queued_key_handovers:type_name -> ladulas.store.v1.QueuedKeyHandover
-	16, // 37: ladulas.store.v1.StoreDocument.held_endorsements:type_name -> ladulas.store.v1.HeldEndorsement
-	10, // 38: ladulas.store.v1.StoreDocument.peer_listen:type_name -> ladulas.store.v1.PeerListenSettings
-	17, // 39: ladulas.store.v1.StoreDocument.retractions:type_name -> ladulas.store.v1.HeldRetraction
-	11, // 40: ladulas.store.v1.StoreDocument.tunnel:type_name -> ladulas.store.v1.TunnelSettings
-	13, // 41: ladulas.store.v1.StoreDocument.secrets:type_name -> ladulas.store.v1.StoredSecret
-	14, // 42: ladulas.store.v1.StoreDocument.credential_imports:type_name -> ladulas.store.v1.CredentialImport
-	15, // 43: ladulas.store.v1.StoreDocument.broker_tokens:type_name -> ladulas.store.v1.BrokerToken
-	20, // 44: ladulas.store.v1.StoredSecret.updated_at:type_name -> google.protobuf.Timestamp
-	20, // 45: ladulas.store.v1.CredentialImport.at:type_name -> google.protobuf.Timestamp
-	20, // 46: ladulas.store.v1.BrokerToken.updated_at:type_name -> google.protobuf.Timestamp
-	28, // 47: ladulas.store.v1.HeldEndorsement.signed:type_name -> ladulas.v1.SignedEndorsement
-	29, // 48: ladulas.store.v1.HeldEndorsement.endorsement:type_name -> ladulas.v1.Endorsement
-	20, // 49: ladulas.store.v1.HeldEndorsement.received_at:type_name -> google.protobuf.Timestamp
-	30, // 50: ladulas.store.v1.HeldEndorsement.unreported_uses:type_name -> ladulas.v1.GrantUse
-	31, // 51: ladulas.store.v1.HeldRetraction.signed:type_name -> ladulas.v1.SignedRetraction
-	32, // 52: ladulas.store.v1.HeldRetraction.retraction:type_name -> ladulas.v1.Retraction
-	20, // 53: ladulas.store.v1.HeldRetraction.received_at:type_name -> google.protobuf.Timestamp
-	33, // 54: ladulas.store.v1.HeldDelegation.signed:type_name -> ladulas.v1.SignedDelegation
-	34, // 55: ladulas.store.v1.HeldDelegation.delegation:type_name -> ladulas.v1.Delegation
-	20, // 56: ladulas.store.v1.HeldDelegation.received_at:type_name -> google.protobuf.Timestamp
-	30, // 57: ladulas.store.v1.HeldDelegation.unreported_uses:type_name -> ladulas.v1.GrantUse
-	58, // [58:58] is the sub-list for method output_type
-	58, // [58:58] is the sub-list for method input_type
-	58, // [58:58] is the sub-list for extension type_name
-	58, // [58:58] is the sub-list for extension extendee
-	0,  // [0:58] is the sub-list for field type_name
+	22, // 11: ladulas.store.v1.TrustRecord.tier:type_name -> ladulas.v1.PairingTier
+	23, // 12: ladulas.store.v1.PendingPairing.our_answer:type_name -> ladulas.v1.PairingAnswer
+	23, // 13: ladulas.store.v1.PendingPairing.their_answer:type_name -> ladulas.v1.PairingAnswer
+	20, // 14: ladulas.store.v1.PendingPairing.started_at:type_name -> google.protobuf.Timestamp
+	20, // 15: ladulas.store.v1.PendingPairing.answered_at:type_name -> google.protobuf.Timestamp
+	24, // 16: ladulas.store.v1.PendingPairing.failed_attempts:type_name -> ladulas.v1.PairingAttempt
+	21, // 17: ladulas.store.v1.PendingPairing.tunnel:type_name -> ladulas.v1.TunnelOffer
+	25, // 18: ladulas.store.v1.BorrowedKey.key:type_name -> ladulas.v1.KeyRef
+	20, // 19: ladulas.store.v1.BorrowedKey.last_seen_at:type_name -> google.protobuf.Timestamp
+	26, // 20: ladulas.store.v1.PeerWakeup.route:type_name -> ladulas.v1.WakeupRoute
+	20, // 21: ladulas.store.v1.PeerWakeup.announced_at:type_name -> google.protobuf.Timestamp
+	20, // 22: ladulas.store.v1.PeerWakeup.quiet_until:type_name -> google.protobuf.Timestamp
+	27, // 23: ladulas.store.v1.WakeupSettings.platform:type_name -> ladulas.v1.PushPlatform
+	20, // 24: ladulas.store.v1.WakeupSettings.registered_at:type_name -> google.protobuf.Timestamp
+	20, // 25: ladulas.store.v1.PeerListenSettings.updated_at:type_name -> google.protobuf.Timestamp
+	20, // 26: ladulas.store.v1.TunnelSettings.updated_at:type_name -> google.protobuf.Timestamp
+	20, // 27: ladulas.store.v1.StoreDocument.created_at:type_name -> google.protobuf.Timestamp
+	2,  // 28: ladulas.store.v1.StoreDocument.keys:type_name -> ladulas.store.v1.StoredKey
+	28, // 29: ladulas.store.v1.StoreDocument.grants:type_name -> ladulas.v1.Grant
+	5,  // 30: ladulas.store.v1.StoreDocument.peers:type_name -> ladulas.store.v1.TrustRecord
+	6,  // 31: ladulas.store.v1.StoreDocument.pending_pairings:type_name -> ladulas.store.v1.PendingPairing
+	8,  // 32: ladulas.store.v1.StoreDocument.peer_wakeups:type_name -> ladulas.store.v1.PeerWakeup
+	9,  // 33: ladulas.store.v1.StoreDocument.wakeups:type_name -> ladulas.store.v1.WakeupSettings
+	7,  // 34: ladulas.store.v1.StoreDocument.borrowed_keys:type_name -> ladulas.store.v1.BorrowedKey
+	18, // 35: ladulas.store.v1.StoreDocument.held_delegations:type_name -> ladulas.store.v1.HeldDelegation
+	3,  // 36: ladulas.store.v1.StoreDocument.pending_key_offers:type_name -> ladulas.store.v1.PendingKeyOffer
+	4,  // 37: ladulas.store.v1.StoreDocument.queued_key_handovers:type_name -> ladulas.store.v1.QueuedKeyHandover
+	16, // 38: ladulas.store.v1.StoreDocument.held_endorsements:type_name -> ladulas.store.v1.HeldEndorsement
+	10, // 39: ladulas.store.v1.StoreDocument.peer_listen:type_name -> ladulas.store.v1.PeerListenSettings
+	17, // 40: ladulas.store.v1.StoreDocument.retractions:type_name -> ladulas.store.v1.HeldRetraction
+	11, // 41: ladulas.store.v1.StoreDocument.tunnel:type_name -> ladulas.store.v1.TunnelSettings
+	13, // 42: ladulas.store.v1.StoreDocument.secrets:type_name -> ladulas.store.v1.StoredSecret
+	14, // 43: ladulas.store.v1.StoreDocument.credential_imports:type_name -> ladulas.store.v1.CredentialImport
+	15, // 44: ladulas.store.v1.StoreDocument.broker_tokens:type_name -> ladulas.store.v1.BrokerToken
+	20, // 45: ladulas.store.v1.StoredSecret.updated_at:type_name -> google.protobuf.Timestamp
+	20, // 46: ladulas.store.v1.CredentialImport.at:type_name -> google.protobuf.Timestamp
+	20, // 47: ladulas.store.v1.BrokerToken.updated_at:type_name -> google.protobuf.Timestamp
+	29, // 48: ladulas.store.v1.HeldEndorsement.signed:type_name -> ladulas.v1.SignedEndorsement
+	30, // 49: ladulas.store.v1.HeldEndorsement.endorsement:type_name -> ladulas.v1.Endorsement
+	20, // 50: ladulas.store.v1.HeldEndorsement.received_at:type_name -> google.protobuf.Timestamp
+	31, // 51: ladulas.store.v1.HeldEndorsement.unreported_uses:type_name -> ladulas.v1.GrantUse
+	32, // 52: ladulas.store.v1.HeldRetraction.signed:type_name -> ladulas.v1.SignedRetraction
+	33, // 53: ladulas.store.v1.HeldRetraction.retraction:type_name -> ladulas.v1.Retraction
+	20, // 54: ladulas.store.v1.HeldRetraction.received_at:type_name -> google.protobuf.Timestamp
+	34, // 55: ladulas.store.v1.HeldDelegation.signed:type_name -> ladulas.v1.SignedDelegation
+	35, // 56: ladulas.store.v1.HeldDelegation.delegation:type_name -> ladulas.v1.Delegation
+	20, // 57: ladulas.store.v1.HeldDelegation.received_at:type_name -> google.protobuf.Timestamp
+	31, // 58: ladulas.store.v1.HeldDelegation.unreported_uses:type_name -> ladulas.v1.GrantUse
+	59, // [59:59] is the sub-list for method output_type
+	59, // [59:59] is the sub-list for method input_type
+	59, // [59:59] is the sub-list for extension type_name
+	59, // [59:59] is the sub-list for extension extendee
+	0,  // [0:59] is the sub-list for field type_name
 }
 
 func init() { file_ladulas_store_v1_store_proto_init() }

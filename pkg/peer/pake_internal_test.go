@@ -66,7 +66,7 @@ func TestATypedPINPairs(t *testing.T) {
 	desktop := newInstance(t, "desktop")
 	laptop := newInstance(t, "laptop")
 
-	window, _, err := desktop.node.beginPairing(trust.IntentMutual)
+	window, _, err := desktop.node.beginPairing(trust.TierTrusted)
 	if err != nil {
 		t.Fatalf("begin pairing: %v", err)
 	}
@@ -96,7 +96,7 @@ func TestWrongPINsAreCountedAndCloseTheWindow(t *testing.T) {
 	desktop := newInstance(t, "desktop")
 	laptop := newInstance(t, "laptop")
 
-	window, _, err := desktop.node.beginPairing(trust.IntentPeerRequests)
+	window, _, err := desktop.node.beginPairing(trust.TierPeerAgent)
 	if err != nil {
 		t.Fatalf("begin pairing: %v", err)
 	}
@@ -149,7 +149,7 @@ func TestTheOlderProofSharesTheCounter(t *testing.T) {
 	desktop := newInstance(t, "desktop")
 	laptop := newInstance(t, "laptop")
 
-	window, secret, err := desktop.node.beginPairing(trust.IntentPeerRequests)
+	window, secret, err := desktop.node.beginPairing(trust.TierPeerAgent)
 	if err != nil {
 		t.Fatalf("begin pairing: %v", err)
 	}
@@ -187,7 +187,7 @@ func TestAnUnfinishedRoundStillCounts(t *testing.T) {
 	desktop := newInstance(t, "desktop")
 	laptop := newInstance(t, "laptop")
 
-	window, _, err := desktop.node.beginPairing(trust.IntentPeerRequests)
+	window, _, err := desktop.node.beginPairing(trust.TierPeerAgent)
 	if err != nil {
 		t.Fatalf("begin pairing: %v", err)
 	}
@@ -222,7 +222,7 @@ func TestStartingAgainAbandonsTheFirstRound(t *testing.T) {
 	desktop := newInstance(t, "desktop")
 	laptop := newInstance(t, "laptop")
 
-	window, _, err := desktop.node.beginPairing(trust.IntentPeerRequests)
+	window, _, err := desktop.node.beginPairing(trust.TierPeerAgent)
 	if err != nil {
 		t.Fatalf("begin pairing: %v", err)
 	}
@@ -278,7 +278,7 @@ func TestASecondRoundFromAnotherIdentityIsRefused(t *testing.T) {
 	laptop := newInstance(t, "laptop")
 	interloper := newInstance(t, "interloper")
 
-	window, _, err := desktop.node.beginPairing(trust.IntentPeerRequests)
+	window, _, err := desktop.node.beginPairing(trust.TierPeerAgent)
 	if err != nil {
 		t.Fatalf("begin pairing: %v", err)
 	}
@@ -333,7 +333,7 @@ func TestTheExchangeIsBoundToBothKeys(t *testing.T) {
 	laptop := newInstance(t, "laptop")
 	relay := newInstance(t, "relay")
 
-	window, _, err := desktop.node.beginPairing(trust.IntentPeerRequests)
+	window, _, err := desktop.node.beginPairing(trust.TierPeerAgent)
 	if err != nil {
 		t.Fatalf("begin pairing: %v", err)
 	}
@@ -372,7 +372,7 @@ func TestASpentCodeIsReportedLoudly(t *testing.T) {
 	first := newInstance(t, "first")
 	second := newInstance(t, "second")
 
-	window, _, err := desktop.node.beginPairing(trust.IntentPeerRequests)
+	window, _, err := desktop.node.beginPairing(trust.TierPeerAgent)
 	if err != nil {
 		t.Fatalf("begin pairing: %v", err)
 	}
@@ -403,7 +403,7 @@ func TestAnUnusedWindowClosesWithItsScreen(t *testing.T) {
 	desktop := newInstance(t, "desktop")
 	laptop := newInstance(t, "laptop")
 
-	window, _, err := desktop.node.beginPairing(trust.IntentPeerRequests)
+	window, _, err := desktop.node.beginPairing(trust.TierPeerAgent)
 	if err != nil {
 		t.Fatalf("begin pairing: %v", err)
 	}
@@ -425,7 +425,7 @@ func TestAnUnusedWindowClosesWithItsScreen(t *testing.T) {
 // exchange is then the second round's to resolve, and must not be written
 // down as abandoned or tire the window under an answer about to verify.
 func TestAbandonLeavesATakenExchangeAlone(t *testing.T) {
-	window := newPairingWindow("123456", "", trust.IntentPeerRequests)
+	window := newPairingWindow("123456", "", trust.TierPeerAgent)
 	defer window.close()
 
 	window.mu.Lock()
@@ -464,7 +464,7 @@ func TestTheCardShowsTheFailedAttempts(t *testing.T) {
 	desktop := newInstance(t, "desktop")
 	laptop := newInstance(t, "laptop")
 
-	window, _, err := desktop.node.beginPairing(trust.IntentPeerRequests)
+	window, _, err := desktop.node.beginPairing(trust.TierPeerAgent)
 	if err != nil {
 		t.Fatalf("begin pairing: %v", err)
 	}
@@ -581,7 +581,7 @@ func TestAWindowWithoutTheOlderCodeRefusesTheOlderProof(t *testing.T) {
 	desktop := newInstance(t, "desktop")
 	laptop := newInstance(t, "laptop")
 
-	window, secret, err := desktop.node.beginPairing(trust.IntentPeerRequests)
+	window, secret, err := desktop.node.beginPairing(trust.TierPeerAgent)
 	if err != nil {
 		t.Fatalf("begin pairing: %v", err)
 	}
