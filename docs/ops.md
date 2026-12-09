@@ -47,6 +47,7 @@ this, and `ladulas status` says so in one line.
 | `cmd/ladulasd` | The daemon. What runs under `ladulas.service`. |
 | `cmd/ladulas` | The management CLI, and — in a build with `-tags gui` — the desktop application, `ladulas gui`. Both are clients of a running daemon; neither opens the store (decision Z). |
 | `cmd/ladulas-sign` | The git signer, run by git as `gpg.ssh.program`. Not a service. |
+| `cmd/ladulas-broker` | Runs published commands (`gh`, `kubectl`) as the operator for `ladulas exec`, after asking ladulasd about each one. Under `ladulas-broker.service`; holds no key and no secret (decision BD). |
 | `cmd/ladulas-relay` | The wake-up relay. One instance, on guppy, on the tailnet. |
 | `pkg/` | The packages a mobile core builds against, which is why they are not `internal/` (§18, §21); `pkg/tunnel` is the tailcat engine, which a core links only by asking (decision BA). |
 
@@ -57,6 +58,7 @@ this, and `ladulas status` says so in one line.
 | Desktop instance | `contrib/ladulas.service`. `LADULAS_UNLOCK=ask-password`, suspend and session-lock triggers on | One per logged-in account, `~/go/bin/ladulasd` |
 | Desktop application | `contrib/nu.wetterberg.ladulas.desktop`, started at login by the session's autostart and attached to the daemon over the control socket. Not a unit | Zero or one per session, `~/go/bin/ladulas gui` |
 | Headless instance | `contrib/ladulas.service` with `LADULAS_CONSOLE=off`; approvals come from a paired peer | One per account on the box |
+| Broker | `contrib/ladulas-broker.service`, beside `ladulas.service` on a machine that publishes commands | One per account, `~/go/bin/ladulas-broker` |
 | Relay | `~/.local/bin/ladulas-relay` under a user unit bound to guppy's tailnet address, APNs key through systemd `LoadCredential=` | Exactly one |
 
 **There is one unit on a desktop too, and the window is not it.** Until
@@ -130,6 +132,7 @@ calls a normal state.
 |---|---|---|
 | Agent socket | `$XDG_RUNTIME_DIR/ladulas/agent.sock` | The SSH agent. `SSH_AUTH_SOCK` points here. 0600 in a 0700 directory, plus a peer-uid check |
 | Control socket | `$XDG_RUNTIME_DIR/ladulas/control.sock` | `SigningService` (`ladulas-sign`) and `ControlService` (the CLI). Same gate |
+| Broker socket | `$XDG_RUNTIME_DIR/ladulas/broker.sock` | `BrokerService`: `ladulas exec` and `ladulas commands list`. Same gate as the control socket |
 | Peer channel | TCP 7373, on the tailnet **and** the local network, whichever the machine has; loopback only when it has neither | Pinned-TLS connect RPCs from paired instances. `ladulas listen` says what was chosen and what was passed over; public binds need `--peer-listen-public` |
 | Pairing discovery | UDP 5353 multicast (mDNS), shared with Avahi | `_ladulas-pair._tcp`, announced only while a PIN is on screen and browsed only while a joining screen or `ladulas pair --join` is listing ([decision AW](architecture.md#7-identity-pairing-and-trust)). Nothing is sent or listened for at any other time; a firewall that drops it costs the list, never the pairing |
 | Tunnel (opt-in) | **off**; when on, a UDP socket on a random port, plus outbound HTTPS/WebSocket to the DERP region | The long-lived tailcat server ([decision AX](architecture.md#19-decisions-resolved-2026-08-08-extended-2026-08-09)). Nothing new listens on TCP: inside the tunnel the peer handler is served on 7373 behind its own gate, reachable from anywhere the DERP region is, for client keys paired machines offered. The first start ever also fetches `https://tailcat.dev/derpmap.json` (or the configured map) to pick the region; no later start does |
@@ -218,10 +221,12 @@ rotation that works while the phone is in a drawer.
 
 | Store | Path | Authoritative for |
 |---|---|---|
-| The encrypted store | `~/.local/share/ladulas/store.age` | Keys, identity key, trust records, pending pairings, grants, wake-up routes, borrowed-key cache, and the tunnel setting, keys, persisted DERP region and each peer's tunnel offer |
+| The encrypted store | `~/.local/share/ladulas/store.age` | Keys, identity key, trust records, pending pairings, grants, wake-up routes, borrowed-key cache, and the tunnel setting, keys, persisted DERP region and each peer's tunnel offer, and the `local://` secrets env files resolve from (decision BD) |
 | The audit log | `~/.local/share/ladulas/audit.jsonl` | Every request, decision, signature and transfer. Outlives the store's key deliberately |
 | The policy | `~/.config/ladulas/policy.json` | Auto-approve, deny and prompt rules for signing. Re-read on SIGHUP and on `Reload` |
 | The tool rules | `~/.config/ladulas/tools.json` | Rules for tool-use and secret-resolution requests, and read-only auto-approval (decision BC). Written by the daemon for the desktop and the terminal; re-read on `Reload` |
+| Env-file configuration | `~/.config/ladulas/secrets/config.json`, `profiles.yaml` | ttrun's Vault address, cache setting, `api://` template and profiles, in ttrun's format (decision BD). Read per resolution |
+| Broker configuration | `~/.config/ladulas/broker/commands.json`, `mcp.json` | The published commands and MCP servers, in docat's format, brought in by the first-unlock import (decision BD) |
 | Relay registrations | `%S/ladulas-relay/devices.json` | Device tokens by opaque instance id. The whole of the relay's state |
 
 A data directory from before 2026-12-07 may also hold `projects/` and
@@ -1054,6 +1059,46 @@ daemon holds no tool rules, so every tool request asks. Saving or deleting a
 rule from the Rules page or the TUI is refused meanwhile, with the same
 parse error, rather than writing an empty list back over the file: the fix
 is by hand.
+
+### `ladulas run` fails with "the resolution was refused"
+
+The engine decided against it: a deny rule, a person, nobody to ask
+(away, with no phone paired), or a timeout. The reason after the colon
+says which. Away is the usual one on a box nobody is sitting at: the
+allow rule that would have answered is suspended while no front end is
+attached (decision BC), so attach `ladulas tui` or answer on the phone.
+
+### `ladulas exec` says "no ladulas-broker is listening"
+
+The broker is its own unit: `systemctl --user status ladulas-broker`. It
+is installed by `make install` and enabled by hand
+(`contrib/ladulas-broker.service`). A broker that is up but whose
+ladulasd is sealed or not running refuses every run with an error from
+the control socket, which is the seal working.
+
+### `ladulas exec` is refused without a card appearing anywhere
+
+Refusals that never reach a person are the broker's own: a command that
+is not in `~/.config/ladulas/broker/commands.json`, standard input over
+1 MiB, or a `--cwd` outside the command's `cwd_allow`. The reason is on
+standard error. `ladulas commands list` shows what is published.
+
+### "the import from ttrun and docat did not finish"
+
+Logged at warn after an unlock. The source that failed is not recorded,
+and the next unlock tries it again; what the first attempt brought in is
+kept and not overwritten. The usual cause is ttrun's key: it is in the
+login keychain under `se.tt.ttrun`, and an instance started with
+`--no-keyring`, or a keychain that is locked, cannot give it up. `ladulas
+secrets imports` shows what has been recorded.
+
+### A resolution fails on a `vault://` reference that works in a shell
+
+The daemon runs `vault kv get` with its own environment, which is the
+user unit's and not the login shell's. The address comes from the asking
+program's `VAULT_ADDR` or from `ladulas secrets configure
+default-vault-addr`; the token is `~/.vault-token`, as for any `vault`
+call. A token only exported in a shell profile is not seen.
 
 ## What to watch, in order
 

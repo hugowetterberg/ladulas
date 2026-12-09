@@ -2830,6 +2830,99 @@ carries a warning that approving hands over the values themselves. The
 phones draw these kinds through their generic details arm, which is what
 it is for.
 
+### Env files resolved by the holder — **decision BD**
+
+*Added 2026-12-09, step 3 of the merge.* ttrun's job — run a command with
+an env file whose values are `{{local://…}}`, `{{vault://…}}` and
+`{{api://…}}` references — is `ladulasd`'s. Its pipeline came in as
+`internal/resolve`, a package rather than a dependency on a ttrun
+commit, and what changed on the way is where the state lives.
+
+* **The `local://` secrets are in the store** (`StoreDocument.secrets`),
+  where ttrun kept an AES file under a key from the login keychain. A
+  sealed instance therefore resolves nothing, which is what sealed has to
+  mean on a machine that holds credentials, and is stricter than ttrun,
+  whose key was open whenever the login session was.
+* **`ResolveEnv` on the control socket** takes the env file's bytes, the
+  profile, the command it is for and the caller's `VAULT_ADDR` and
+  `TTRUN_PROFILE` — the only two variables of the caller's it reads,
+  since the daemon's own environment is not the asking program's. The
+  engine decides a `REQUEST_KIND_SECRET_RESOLUTION` request built from
+  the file (decision BC's rules, away mode included), and **nothing is
+  read until it has approved**: no secret, no Vault path. docat resolved
+  first so that its card could list what it had read; the reference set
+  is known from the file without reading anything, and a refused
+  resolution that had already fetched every Vault path would have done
+  the one thing the refusal was for.
+* **A local resolution is decided like a remote one.** `ladulas run` and
+  `ttrun -- …` on the holder itself ask the engine, so the first run of a
+  project's command waits for a person and a rule saved from that card
+  answers the next. ttrun asked nobody once the keychain was open; a
+  process of the user's reaching the control socket is not proof that the
+  user is the one asking, which is the same reason a local signature is
+  decided (§9).
+* **`ladulas secrets get` is a resolution of one reference** and is
+  decided the same way. Storing, listing and removing a secret hand
+  nothing over and are not decisions.
+* **The Vault cache is the core's, in memory**, dropped by the seal and by
+  a restart; ttrun's `cache` setting keeps its meaning for a running
+  daemon. Vault reads shell out to `vault kv get` from the daemon, with
+  the daemon's environment and the caller's `VAULT_ADDR`.
+* **ttrun's `config.json` and `profiles.yaml`** are plain files under
+  `<config-dir>/secrets/`, written by the CLI and read per resolution.
+
+The values travel back over the uid-checked socket to the process that
+asked, which execs its child with them and writes nothing derived from a
+value to disk. `ttrun.env` keeps its name and syntax: colleagues'
+repositories commit it, and it describes the project, not the tool.
+
+**The old names still work.** `ttrun` and `docat` are links to
+`ladulas`, which picks its command tree by the name it was run as, so
+`ttrun -- go run ./cmd/…`, the `use_ttrun` direnv hook and the agent
+rule that says `docat run` keep working unchanged. A verb whose job moved
+— `ttrun serve`, `ttrun --remote`, `docat hpc`, `docat cpc` — says where
+it went and exits 2, rather than being an unknown command: the person
+typing it has a habit, not a typo. psync gets no alias.
+
+**The first unlock imports.** ttrun's and docat's state is read in place
+and brought in at an unlock — not a start, because the store it lands in
+is sealed until then — by `internal/credimport`: ttrun's `secrets.yaml`
+(decrypted with its key from the login keychain, `se.tt.ttrun`),
+`config.json` and `profiles.yaml`; docat's `rules.json` into `tools.json`,
+`commands.json` and `mcp.json` into `<config-dir>/broker/`, and the OAuth
+tokens under `tokens/` into the store. Nothing is moved, changed or
+deleted at the source, so the old tool can be put back. Nothing already
+here is overwritten: a secret, a rule id, a file or a token that exists
+is kept, and the record says so. Each source gets a record in the store
+(`credential_imports`) naming what came, what was left and the old
+tool's pairings, which do not carry over because none of them was a
+Ladulås identity; a source with a record is skipped, which is what makes
+the import run once. A source that is not there is not recorded, so a
+tool installed later is still picked up, and one that fails part-way —
+a keychain that will not give up ttrun's key — is not recorded either
+and is tried at the next unlock. docat's chat rules do not come across,
+since rooms do not exist here yet. `LADULAS_IMPORT=off` turns it off.
+The importer does not disable `docat.service`: docat keeps working
+beside Ladulås until the broker does what it does, and switching the
+fleet is a step of its own.
+
+**The broker runs what is asked of this machine.** `ladulas-broker` is a
+process and a user unit of its own, for decision Z's reason one
+capability further: a published command — `gh`, `kubectl` — runs with
+the operator's credentials on somebody else's say-so, and nothing about
+that belongs in the address space that holds the store's key. It holds
+no key and no secret, serves `BrokerService` on its own socket beside the
+control socket, and asks `ladulasd` (`RequestDecision`, a tool-use
+request) before every run, so a sealed or absent `ladulasd` means nothing
+runs. The published commands are docat's `commands.json` in
+`<config-dir>/broker/`, with docat's semantics: refused without asking
+anybody when the command is not published, standard input is over 1 MiB
+or a demanded directory is outside `cwd_allow`; an inherited directory
+the command does not allow falls back to `cwd_default`; a command with
+no directory to run in gets a scratch one; output is capped per stream
+and cut with a flag; the exit status is the command's. `ladulas exec`
+is its client and `ladulas commands` edits the file.
+
 ## 10. Keys and key storage
 
 ### Where keys live
@@ -5519,6 +5612,7 @@ Added 2026-12-09:
 | # | Decision | Resolution |
 |---|----------|------------|
 | BC | Requests that are not signatures | **Tool-use and secret-resolution kinds, asked over `RequestDecision`, decided by rules of their own.** docat's rule engine, written from the desktop and the terminal and never from a phone; no grants; away mode suspends allow rules whenever no front end is attached. Rationale in §9 |
+| BD | Where env files are resolved | **`ladulasd`, from secrets in the store, after the engine has decided.** ttrun's pipeline as `internal/resolve`; `ResolveEnv` on the control socket; nothing read before approval; a local resolution decided like a remote one; the Vault cache in memory. Rationale in §9 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the

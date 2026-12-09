@@ -56,16 +56,8 @@ func (s *controlService) RequestDecision(
 			errors.New("a decision request names a tool use or a secret resolution"))
 	}
 
-	if timeout := req.Msg.GetTimeout(); timeout != nil {
-		d := timeout.AsDuration()
-		if d < 0 || d > maxDecisionTimeout {
-			return nil, connect.NewError(connect.CodeInvalidArgument,
-				fmt.Errorf("a timeout is between zero and %s", maxDecisionTimeout))
-		}
-
-		if d > 0 {
-			msg.Timeout = timeout
-		}
+	if err := setDecisionTimeout(msg, req.Msg.GetTimeout()); err != nil {
+		return nil, err
 	}
 
 	requester := s.app.requesterInfo()

@@ -432,7 +432,104 @@ service ControlService {
   // SetReadOnlyAutoApprove turns read-only auto-approval on or off.
   rpc SetReadOnlyAutoApprove(SetReadOnlyAutoApproveRequest)
       returns (ToolRulesResponse);
+
+  // ResolveEnv resolves an env file for a command the caller is about to run
+  // (decision BD): ttrun's pipeline, run here because the local:// secrets are
+  // the store's. The engine decides a secret-resolution request first, and
+  // nothing is read until it has approved — not a local:// secret, not a Vault
+  // path. The values go back to the process at the socket and nowhere else;
+  // they are never logged and never shown.
+  rpc ResolveEnv(ResolveEnvRequest) returns (ResolveEnvResponse);
+  // ListSecrets lists the local:// secrets by name. Never a value.
+  rpc ListSecrets(ListSecretsRequest) returns (ListSecretsResponse);
+  // SetSecret stores a local:// secret. Not a decision: writing a secret hands
+  // nothing over.
+  rpc SetSecret(SetSecretRequest) returns (SetSecretResponse);
+  // DeleteSecret removes a local:// secret.
+  rpc DeleteSecret(DeleteSecretRequest) returns (DeleteSecretResponse);
+  // CredentialImports reports what the first-unlock import brought in from
+  // ttrun and docat, what it left, and the old tools' pairings. Names only.
+  rpc CredentialImports(CredentialImportsRequest)
+      returns (CredentialImportsResponse);
 }
+
+message CredentialImportsRequest {}
+
+message CredentialImportRecord {
+  string source = 1;
+  google.protobuf.Timestamp at = 2;
+  repeated string imported = 3;
+  repeated string left = 4;
+  repeated string old_pairings = 5;
+}
+
+message CredentialImportsResponse {
+  repeated CredentialImportRecord imports = 1;
+}
+
+message ResolveEnvRequest {
+  // The env file's contents, and the path the caller read it from, which is
+  // what the card and a rule name.
+  bytes env_file = 1;
+  string env_file_path = 2;
+  // The profile asked for; empty defers to TTRUN_PROFILE and the front matter.
+  string profile = 3;
+  // The caller's VAULT_ADDR and TTRUN_PROFILE, which the resolution reads in
+  // place of the daemon's own environment. Nothing else is read from here.
+  map<string, string> environ = 4;
+  // The command the values are for, its arguments, and where it runs.
+  string command = 5;
+  repeated string argv = 6;
+  string cwd = 7;
+  // How long the caller will wait for a decision. Zero takes the signing
+  // budget.
+  google.protobuf.Duration timeout = 8;
+  // Set when the resolution is for an agent machine and the caller is relaying
+  // it; drawn as the caller's word.
+  AgentContext agent = 9;
+}
+
+message ResolvedVariable {
+  string name = 1;
+  string value = 2;
+  // The references the value is built from.
+  repeated string refs = 3;
+}
+
+message ResolveEnvResponse {
+  Decision decision = 1;
+  DecisionSource source = 2;
+  string reason = 3;
+  ApproverInfo approver = 4;
+  string request_id = 5;
+  // The resolved variables, in file order; empty unless approved.
+  repeated ResolvedVariable variables = 6;
+  // The profile the resolution ran under.
+  string profile = 7;
+  // Warnings for the caller's terminal, such as a profile override.
+  repeated string warnings = 8;
+}
+
+message ListSecretsRequest {
+  string prefix = 1;
+}
+
+message ListSecretsResponse {
+  repeated string names = 1;
+}
+
+message SetSecretRequest {
+  string name = 1;
+  string value = 2;
+}
+
+message SetSecretResponse {}
+
+message DeleteSecretRequest {
+  string name = 1;
+}
+
+message DeleteSecretResponse {}
 
 message RequestDecisionRequest {
   oneof operation {

@@ -1,0 +1,200 @@
+package broker
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"time"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/durationpb"
+
+	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
+	"github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1/ladulasv1connect"
+)
+
+// MaxStdin bounds the standard input a run carries: it is part of what is
+// approved, and a card cannot show an unbounded one.
+const MaxStdin = 1 << 20
+
+// Decider is what the broker asks before it runs anything: ladulasd's
+// RequestDecision.
+type Decider interface {
+	RequestDecision(
+		ctx context.Context, req *connect.Request[ladulasv1.RequestDecisionRequest],
+	) (*connect.Response[ladulasv1.RequestDecisionResponse], error)
+}
+
+// Service is the broker's BrokerService.
+type Service struct {
+	Published *Published
+	Decide    Decider
+	// Home is what a leading ~ means in a working directory.
+	Home string
+	// Name is this machine's instance name, which the decision reports as the
+	// executor.
+	Name string
+}
+
+var _ ladulasv1connect.BrokerServiceHandler = (*Service)(nil)
+
+// NewService builds the service for the commands published in dir, asking
+// decide before every run.
+func NewService(dir string, decide Decider, name string) *Service {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		home = ""
+	}
+
+	return &Service{
+		Published: OpenPublished(dir),
+		Decide:    decide,
+		Home:      home,
+		Name:      name,
+	}
+}
+
+// PublishedCommands lists the published commands.
+func (s *Service) PublishedCommands(
+	_ context.Context, _ *connect.Request[ladulasv1.PublishedCommandsRequest],
+) (*connect.Response[ladulasv1.PublishedCommandsResponse], error) {
+	commands, err := s.Published.Commands()
+	if err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+	}
+
+	names, err := s.Published.Names()
+	if err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+	}
+
+	out := &ladulasv1.PublishedCommandsResponse{Path: s.Published.Path()}
+
+	for _, name := range names {
+		cmd := commands[name]
+
+		out.Commands = append(out.Commands, &ladulasv1.PublishedCommand{
+			Name:        name,
+			Description: cmd.Description,
+			CwdAllow:    cmd.CwdAllow,
+			CwdDefault:  cmd.CwdDefault,
+		})
+	}
+
+	return connect.NewResponse(out), nil
+}
+
+// Exec refuses what is not published or not allowed without asking anybody,
+// asks ladulasd about the rest, and runs what is approved.
+//
+// The refusals come first and are never shown: an unknown command or a
+// directory outside cwd_allow is outside what this machine offers, and a
+// person asked about it could only say no or be talked into a yes.
+func (s *Service) Exec(
+	ctx context.Context, req *connect.Request[ladulasv1.ExecRequest],
+	stream *connect.ServerStream[ladulasv1.ExecResponse],
+) error {
+	msg := req.Msg
+
+	cmd, ok, err := s.Published.Command(msg.GetCommand())
+	if err != nil {
+		return connect.NewError(connect.CodeFailedPrecondition, err)
+	}
+
+	if !ok {
+		return s.refuse(stream, fmt.Sprintf("%q is not a published command here", msg.GetCommand()))
+	}
+
+	if len(msg.GetStdin()) > MaxStdin {
+		return s.refuse(stream, fmt.Sprintf("standard input is over %d bytes", MaxStdin))
+	}
+
+	cwd, err := ResolveCwd(cmd, s.Home, msg.GetCwd(), msg.GetCwdImplicit())
+	if errors.Is(err, ErrCwdNotAllowed) {
+		return s.refuse(stream, err.Error())
+	}
+
+	if err != nil {
+		return connect.NewError(connect.CodeInternal, err)
+	}
+
+	decision, err := s.Decide.RequestDecision(ctx, connect.NewRequest(&ladulasv1.RequestDecisionRequest{
+		Operation: &ladulasv1.RequestDecisionRequest_ToolUse{ToolUse: &ladulasv1.ToolUseRequest{
+			Agent:   msg.GetAgent(),
+			Command: msg.GetCommand(),
+			Argv:    msg.GetArgv(),
+			Cwd:     cwd,
+		}},
+		Timeout: msg.GetTimeout(),
+	}))
+	if err != nil {
+		return fmt.Errorf("ask ladulasd: %w", err)
+	}
+
+	if err := stream.Send(&ladulasv1.ExecResponse{Event: &ladulasv1.ExecResponse_Decision{
+		Decision: &ladulasv1.ExecDecision{
+			Decision:  decision.Msg.GetDecision(),
+			Source:    decision.Msg.GetSource(),
+			Reason:    decision.Msg.GetReason(),
+			RequestId: decision.Msg.GetRequestId(),
+			Cwd:       cwd,
+			Executor:  s.Name,
+		},
+	}}); err != nil {
+		return err
+	}
+
+	if decision.Msg.GetDecision() != ladulasv1.Decision_DECISION_APPROVE {
+		return nil
+	}
+
+	exit, err := Run(ctx, RunSpec{
+		Command:        msg.GetCommand(),
+		Args:           msg.GetArgv(),
+		Cwd:            cwd,
+		Stdin:          msg.GetStdin(),
+		Timeout:        time.Duration(cmd.Timeout),
+		MaxOutputBytes: cmd.MaxOutputBytes,
+	}, func(which Stream, data []byte) error {
+		out := ladulasv1.ExecOutput_STREAM_STDOUT
+		if which == Stderr {
+			out = ladulasv1.ExecOutput_STREAM_STDERR
+		}
+
+		return stream.Send(&ladulasv1.ExecResponse{Event: &ladulasv1.ExecResponse_Output{
+			Output: &ladulasv1.ExecOutput{Stream: out, Data: data},
+		}})
+	})
+	if err != nil {
+		return err
+	}
+
+	return stream.Send(&ladulasv1.ExecResponse{Event: &ladulasv1.ExecResponse_Exit{
+		Exit: &ladulasv1.ExecExit{
+			ExitCode:  int32(exit.Code), //nolint:gosec // an exit code fits.
+			Truncated: exit.Truncated,
+			Error:     exit.Error,
+		},
+	}})
+}
+
+func (s *Service) refuse(stream *connect.ServerStream[ladulasv1.ExecResponse], reason string) error {
+	return stream.Send(&ladulasv1.ExecResponse{Event: &ladulasv1.ExecResponse_Decision{
+		Decision: &ladulasv1.ExecDecision{
+			Decision: ladulasv1.Decision_DECISION_DENY,
+			Source:   ladulasv1.DecisionSource_DECISION_SOURCE_HARD_RULE,
+			Reason:   reason,
+			Executor: s.Name,
+		},
+	}})
+}
+
+// DecisionTimeout is a timeout for a request, or nil for the signing budget.
+func DecisionTimeout(d time.Duration) *durationpb.Duration {
+	if d <= 0 {
+		return nil
+	}
+
+	return durationpb.New(d)
+}

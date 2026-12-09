@@ -451,6 +451,10 @@ func (v *Vault) Wipe() {
 		// The tunnel keys (decision AX). What zeroing cannot reach of them is
 		// the copy tailcat made: key.NodePrivate is copied into magicsock and
 		// wireguard-go, and joins the list above of copies this does not touch.
+		for _, tok := range v.doc.GetBrokerTokens() {
+			Wipe(tok.GetTokenJson())
+		}
+
 		if tunnel := v.doc.GetTunnel(); tunnel != nil {
 			Wipe(tunnel.GetServerKey())
 			Wipe(tunnel.GetClientKey())

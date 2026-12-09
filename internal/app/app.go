@@ -27,8 +27,10 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
+	"github.com/hugowetterberg/ladulas/internal/credimport"
 	"github.com/hugowetterberg/ladulas/internal/discovery"
 	"github.com/hugowetterberg/ladulas/internal/localapi"
+	"github.com/hugowetterberg/ladulas/internal/resolve"
 	"github.com/hugowetterberg/ladulas/internal/toolrules"
 	"github.com/hugowetterberg/ladulas/pkg/agent"
 	"github.com/hugowetterberg/ladulas/pkg/approval"
@@ -84,6 +86,10 @@ type Config struct {
 	// (decision AX). The daemon binaries set it from internal/tunnel; nil is a
 	// build without tailcat, which offers no tunnel and says so to its peers.
 	Tunnels TunnelFactory
+	// Imports is where the first-unlock import looks for ttrun's and docat's
+	// state (decision BD). Nil imports nothing, which is what a test or a
+	// scratch instance wants: the daemon's command line sets the user's own.
+	Imports *credimport.Sources
 	// Logger defaults to slog.Default().
 	Logger *slog.Logger
 }
@@ -131,6 +137,18 @@ func (c Config) PolicyPath() string {
 // policy.
 func (c Config) ToolRulesPath() string {
 	return filepath.Join(c.ConfigDir, toolrules.FileName)
+}
+
+// SecretsConfigDir holds ttrun's config.json and profiles.yaml as env-file
+// resolution reads them (decision BD).
+func (c Config) SecretsConfigDir() string {
+	return filepath.Join(c.ConfigDir, "secrets")
+}
+
+// BrokerConfigDir holds the published commands and MCP servers the broker
+// runs (decision BD): docat's commands.json and mcp.json, as they were.
+func (c Config) BrokerConfigDir() string {
+	return filepath.Join(c.ConfigDir, "broker")
 }
 
 // AuditPath is where the audit log lives.
@@ -277,6 +295,10 @@ type core struct {
 	// exists only to pair, and pairing needs the store: sealing closes it,
 	// and every listing open at the time ends with it.
 	nearby *discovery.Browser
+	// vaultCache is what env-file resolutions have fetched from Vault, when
+	// ttrun's cache setting asks for it (decision BD). In memory and on the
+	// core, so that sealing drops it with everything else the store unlocked.
+	vaultCache *resolve.MemoryStore
 }
 
 // listenSetting is a peer-channel bind specification and where it came from.
@@ -505,6 +527,8 @@ func (a *App) buildCore(vault *keystore.Vault) (*core, error) {
 		vault:  vault,
 		engine: engine,
 		nearby: discovery.NewBrowser(a.log),
+
+		vaultCache: resolve.NewMemoryStore(),
 	}
 
 	built.listen = a.listenSetting(vault)

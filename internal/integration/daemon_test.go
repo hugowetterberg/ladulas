@@ -77,7 +77,10 @@ func startDaemonBox(t *testing.T, unlock string) *daemonBox {
 		// The lock triggers would take an inhibitor on the developer's own
 		// login manager, which is not this test's business.
 		"LADULAS_ON_SUSPEND=off",
-		"LADULAS_ON_SESSION_LOCK=off")
+		"LADULAS_ON_SESSION_LOCK=off",
+		// The first-unlock import would read the developer's own ttrun and
+		// docat configuration (decision BD).
+		"LADULAS_IMPORT=off")
 
 	log, err := os.Create(box.logPath)
 	if err != nil {

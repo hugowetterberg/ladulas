@@ -544,6 +544,64 @@ desk is soft-locked, rules that allow and read-only auto-approval stop
 answering and every tool request goes to a person — in practice the phone.
 `ladulas status` and the tray say so.
 
+### Env files and secrets: `ladulas run` and `ladulas secrets`
+
+ttrun lives here now (decision BD). `ladulas run -- go run ./cmd/thing`
+reads `ttrun.env` (or `--env`), asks the daemon to resolve it, and runs the
+command with the values in its environment; `--profile` picks a profile and
+`--debug` prints the variables' names and references instead. The daemon
+asks first — a tool rule or a person — and reads nothing until it is
+approved, so the first run of a command in a project shows a card, and a
+rule saved from it (`A` in `ladulas tui`, the rule sheet on the desktop)
+answers the next.
+
+```
+ladulas secrets set db/password       # read from the terminal, or one line of stdin
+ladulas secrets ls [prefix]
+ladulas secrets get db/password       # decided like a resolution
+ladulas secrets rm db/password
+ladulas secrets configure default-vault-addr https://vault.example
+ladulas secrets configure --profile stage cache true
+ladulas secrets profile set stage vault_prefix stage
+ladulas secrets profile api-endpoint stage repository http://localhost:1080
+ladulas secrets direnv [envfile]      # export lines; `direnv hook` prints use_ttrun
+```
+
+The secrets are in the store, so a sealed instance resolves nothing. The
+configuration and profiles are `~/.config/ladulas/secrets/config.json` and
+`profiles.yaml`, in ttrun's format.
+
+At the first unlock that finds them, ttrun's secrets, configuration and
+profiles and docat's rules, published commands, MCP servers and OAuth tokens
+are brought in, read where they are and left there; `ladulas secrets
+imports` says what came, what was left, and which old pairings to make again
+in Ladulås. `--import off` (`LADULAS_IMPORT=off`) turns it off.
+
+### Published commands: `ladulas exec` and `ladulas commands`
+
+`ladulas-broker` (`contrib/ladulas-broker.service`) runs the commands this
+machine publishes — docat's `commands.json`, now
+`~/.config/ladulas/broker/commands.json` — as you, after asking the daemon
+about each run:
+
+```
+ladulas commands publish gh --description "GitHub CLI" --cwd-allow ~/Projects --cwd-default ~
+ladulas commands list
+ladulas exec gh pr view 42 -R ttab/thing
+git diff | ladulas exec gh pr comment 42 -R ttab/thing --body-file -
+```
+
+Output streams back as it is produced and the exit status is the command's.
+A command that is not published, a `--cwd` outside `cwd_allow`, or standard
+input over 1 MiB is refused without asking anybody.
+
+`make install-aliases` links `ttrun` and `docat` to the installed
+`ladulas`, which answers to either name: `ttrun -- cmd`, `ttrun set`, `ttrun
+direnv` and `docat run` work as they did, and `ttrun serve` and `docat hpc`
+say where their job went. It is not part of `make install`, because on a
+machine still running docat's daemon it replaces the binary that unit
+starts.
+
 ### Resetting
 
 Everything an instance is lives in three places:
@@ -940,7 +998,12 @@ APNS_KEY_FILE=AuthKey_XXXX.p8 APNS_KEY_ID=… APNS_TEAM_ID=… \
 | `--peer-listen` | `LADULAS_PEER_LISTEN` | port 7373 on the tailnet and the local network — see `ladulas listen` | A port, a `host:port`, a comma-separated list of either, `auto`, or `off`. Set, it **overrides** what `ladulas listen set` stored, which is what makes it the way back into a machine whose stored address no longer exists |
 | `--peer-listen-public` | `LADULAS_PEER_LISTEN_PUBLIC` | off | Allow binding addresses reachable from outside. The channel does not trust the network either way; this exists so it never happens by accident |
 | `--peer-no-tailnet-names` | `LADULAS_PEER_NO_TAILNET_NAMES` | off | Advertise tailnet addresses to peers as numbers only, without the node name in front. A diagnostic: a peer then never asks a resolver for this machine (§8) |
+| `--import` | `LADULAS_IMPORT` | `on` | `off` leaves ttrun's and docat's state alone at the first unlock (decision BD) |
 | `--log-level` | `LADULAS_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
+
+`ladulas exec` and `ladulas commands list` take `--broker-socket`
+(`LADULAS_BROKER_SOCK`, default `$XDG_RUNTIME_DIR/ladulas/broker.sock`), which
+is also where `ladulas-broker` listens.
 
 ### Running an instance: `ladulasd run` and `ladulas agent`
 

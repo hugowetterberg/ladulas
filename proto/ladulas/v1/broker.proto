@@ -1,0 +1,100 @@
+syntax = "proto3";
+
+// The broker's local service (decision BD): what ladulas-broker serves on
+// its own unix socket, to the CLI on this machine and to ladulasd relaying a
+// peer's request. It runs published commands — gh, kubectl — as the operator,
+// and asks ladulasd before every one. It holds no key and no secret.
+package ladulas.v1;
+
+import "google/protobuf/duration.proto";
+import "ladulas/v1/approval.proto";
+
+option go_package = "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1;ladulasv1";
+
+service BrokerService {
+  // Exec runs a published command and streams its output, then its exit.
+  // The command is decided first, as a tool-use request; a refusal is the
+  // stream's first and only message.
+  rpc Exec(ExecRequest) returns (stream ExecResponse);
+  // PublishedCommands lists what Exec will run, with each command's
+  // description.
+  rpc PublishedCommands(PublishedCommandsRequest)
+      returns (PublishedCommandsResponse);
+}
+
+message ExecRequest {
+  string command = 1;
+  // The arguments, not including the command.
+  repeated string argv = 2;
+  // Where to run it. With cwd_implicit it is a preference: the directory the
+  // caller happened to be in, which falls back to the command's default when
+  // the command does not allow it. Without, it is a demand, refused outside
+  // cwd_allow. A leading ~/ is the executing machine's home.
+  string cwd = 3;
+  bool cwd_implicit = 4;
+  // Standard input, bounded by the caller; it is part of what is approved.
+  bytes stdin = 5;
+  // Who the request is for, when it was relayed from an agent machine. Drawn
+  // as the relay's word.
+  AgentContext agent = 6;
+  // How long the caller will wait for the decision. Zero takes the signing
+  // budget.
+  google.protobuf.Duration timeout = 7;
+}
+
+// ExecResponse is one event of a run: the decision, a chunk of output, the
+// exit.
+message ExecResponse {
+  oneof event {
+    // The decision, sent once, before any output.
+    ExecDecision decision = 1;
+    ExecOutput output = 2;
+    ExecExit exit = 3;
+  }
+}
+
+message ExecDecision {
+  Decision decision = 1;
+  DecisionSource source = 2;
+  string reason = 3;
+  string request_id = 4;
+  // The directory the command runs in, as the executing machine resolved it.
+  string cwd = 5;
+  // The machine that executes, by its instance name.
+  string executor = 6;
+}
+
+message ExecOutput {
+  enum Stream {
+    STREAM_UNSPECIFIED = 0;
+    STREAM_STDOUT = 1;
+    STREAM_STDERR = 2;
+  }
+  Stream stream = 1;
+  bytes data = 2;
+}
+
+message ExecExit {
+  int32 exit_code = 1;
+  // Output hit the published cap on either stream and was cut.
+  bool truncated = 2;
+  // Set when the command could not be run or was killed, such as by the
+  // published timeout. A non-zero exit on its own is the command's answer
+  // and leaves this empty.
+  string error = 3;
+}
+
+message PublishedCommandsRequest {}
+
+message PublishedCommand {
+  string name = 1;
+  string description = 2;
+  repeated string cwd_allow = 3;
+  string cwd_default = 4;
+}
+
+message PublishedCommandsResponse {
+  repeated PublishedCommand commands = 1;
+  // Where they are published from.
+  string path = 2;
+}

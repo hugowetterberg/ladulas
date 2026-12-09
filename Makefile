@@ -76,9 +76,10 @@ gui:
 install:
 	go install ./cmd/ladulasd
 	go install ./cmd/ladulas-sign
+	go install ./cmd/ladulas-broker
 	go install -tags $(GUI_TAGS) ./cmd/ladulas
 
-# install-headless installs the same three commands with no desktop application
+# install-headless installs the same four commands with no desktop application
 # in any of them, for a box that has no display, or no GL headers and no wish
 # to install them.
 #
@@ -92,8 +93,19 @@ install:
 # service that runs on one host, not part of a workstation install.
 .PHONY: install-headless
 install-headless:
-	go install ./cmd/ladulas ./cmd/ladulasd ./cmd/ladulas-sign
-	@echo "installed ladulas, ladulasd and ladulas-sign into $(GOBIN) without the desktop application"
+	go install ./cmd/ladulas ./cmd/ladulasd ./cmd/ladulas-sign ./cmd/ladulas-broker
+	@echo "installed ladulas, ladulasd, ladulas-sign and ladulas-broker into $(GOBIN) without the desktop application"
+
+# install-aliases links ttrun and docat to the installed ladulas, which runs
+# as either tool when called by that name (decision BD). It is a target of its
+# own rather than part of install because it replaces whatever ttrun and docat
+# are in $(GOBIN): on a machine still running docat's own daemon, that is the
+# binary its unit starts, and the switch is the fleet migration's to make.
+.PHONY: install-aliases
+install-aliases:
+	@test -x $(GOBIN)/ladulas || { echo "$(GOBIN)/ladulas does not exist — run make install first."; exit 1; }
+	ln -sf ladulas $(GOBIN)/ttrun
+	ln -sf ladulas $(GOBIN)/docat
 
 # install-dropin points an already-installed ladulas.service at the binary this
 # tree just built, by overriding ExecStart in a systemd drop-in.

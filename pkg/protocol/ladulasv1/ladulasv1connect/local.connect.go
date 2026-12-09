@@ -189,6 +189,21 @@ const (
 	// ControlServiceSetReadOnlyAutoApproveProcedure is the fully-qualified name of the ControlService's
 	// SetReadOnlyAutoApprove RPC.
 	ControlServiceSetReadOnlyAutoApproveProcedure = "/ladulas.v1.ControlService/SetReadOnlyAutoApprove"
+	// ControlServiceResolveEnvProcedure is the fully-qualified name of the ControlService's ResolveEnv
+	// RPC.
+	ControlServiceResolveEnvProcedure = "/ladulas.v1.ControlService/ResolveEnv"
+	// ControlServiceListSecretsProcedure is the fully-qualified name of the ControlService's
+	// ListSecrets RPC.
+	ControlServiceListSecretsProcedure = "/ladulas.v1.ControlService/ListSecrets"
+	// ControlServiceSetSecretProcedure is the fully-qualified name of the ControlService's SetSecret
+	// RPC.
+	ControlServiceSetSecretProcedure = "/ladulas.v1.ControlService/SetSecret"
+	// ControlServiceDeleteSecretProcedure is the fully-qualified name of the ControlService's
+	// DeleteSecret RPC.
+	ControlServiceDeleteSecretProcedure = "/ladulas.v1.ControlService/DeleteSecret"
+	// ControlServiceCredentialImportsProcedure is the fully-qualified name of the ControlService's
+	// CredentialImports RPC.
+	ControlServiceCredentialImportsProcedure = "/ladulas.v1.ControlService/CredentialImports"
 )
 
 // SigningServiceClient is a client for the ladulas.v1.SigningService service.
@@ -579,6 +594,23 @@ type ControlServiceClient interface {
 	DeleteToolRule(context.Context, *connect.Request[ladulasv1.DeleteToolRuleRequest]) (*connect.Response[ladulasv1.ToolRulesResponse], error)
 	// SetReadOnlyAutoApprove turns read-only auto-approval on or off.
 	SetReadOnlyAutoApprove(context.Context, *connect.Request[ladulasv1.SetReadOnlyAutoApproveRequest]) (*connect.Response[ladulasv1.ToolRulesResponse], error)
+	// ResolveEnv resolves an env file for a command the caller is about to run
+	// (decision BD): ttrun's pipeline, run here because the local:// secrets are
+	// the store's. The engine decides a secret-resolution request first, and
+	// nothing is read until it has approved — not a local:// secret, not a Vault
+	// path. The values go back to the process at the socket and nowhere else;
+	// they are never logged and never shown.
+	ResolveEnv(context.Context, *connect.Request[ladulasv1.ResolveEnvRequest]) (*connect.Response[ladulasv1.ResolveEnvResponse], error)
+	// ListSecrets lists the local:// secrets by name. Never a value.
+	ListSecrets(context.Context, *connect.Request[ladulasv1.ListSecretsRequest]) (*connect.Response[ladulasv1.ListSecretsResponse], error)
+	// SetSecret stores a local:// secret. Not a decision: writing a secret hands
+	// nothing over.
+	SetSecret(context.Context, *connect.Request[ladulasv1.SetSecretRequest]) (*connect.Response[ladulasv1.SetSecretResponse], error)
+	// DeleteSecret removes a local:// secret.
+	DeleteSecret(context.Context, *connect.Request[ladulasv1.DeleteSecretRequest]) (*connect.Response[ladulasv1.DeleteSecretResponse], error)
+	// CredentialImports reports what the first-unlock import brought in from
+	// ttrun and docat, what it left, and the old tools' pairings. Names only.
+	CredentialImports(context.Context, *connect.Request[ladulasv1.CredentialImportsRequest]) (*connect.Response[ladulasv1.CredentialImportsResponse], error)
 }
 
 // NewControlServiceClient constructs a client for the ladulas.v1.ControlService service. By
@@ -898,6 +930,36 @@ func NewControlServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(controlServiceMethods.ByName("SetReadOnlyAutoApprove")),
 			connect.WithClientOptions(opts...),
 		),
+		resolveEnv: connect.NewClient[ladulasv1.ResolveEnvRequest, ladulasv1.ResolveEnvResponse](
+			httpClient,
+			baseURL+ControlServiceResolveEnvProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("ResolveEnv")),
+			connect.WithClientOptions(opts...),
+		),
+		listSecrets: connect.NewClient[ladulasv1.ListSecretsRequest, ladulasv1.ListSecretsResponse](
+			httpClient,
+			baseURL+ControlServiceListSecretsProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("ListSecrets")),
+			connect.WithClientOptions(opts...),
+		),
+		setSecret: connect.NewClient[ladulasv1.SetSecretRequest, ladulasv1.SetSecretResponse](
+			httpClient,
+			baseURL+ControlServiceSetSecretProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("SetSecret")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteSecret: connect.NewClient[ladulasv1.DeleteSecretRequest, ladulasv1.DeleteSecretResponse](
+			httpClient,
+			baseURL+ControlServiceDeleteSecretProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("DeleteSecret")),
+			connect.WithClientOptions(opts...),
+		),
+		credentialImports: connect.NewClient[ladulasv1.CredentialImportsRequest, ladulasv1.CredentialImportsResponse](
+			httpClient,
+			baseURL+ControlServiceCredentialImportsProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("CredentialImports")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -954,6 +1016,11 @@ type controlServiceClient struct {
 	saveToolRule           *connect.Client[ladulasv1.SaveToolRuleRequest, ladulasv1.ToolRulesResponse]
 	deleteToolRule         *connect.Client[ladulasv1.DeleteToolRuleRequest, ladulasv1.ToolRulesResponse]
 	setReadOnlyAutoApprove *connect.Client[ladulasv1.SetReadOnlyAutoApproveRequest, ladulasv1.ToolRulesResponse]
+	resolveEnv             *connect.Client[ladulasv1.ResolveEnvRequest, ladulasv1.ResolveEnvResponse]
+	listSecrets            *connect.Client[ladulasv1.ListSecretsRequest, ladulasv1.ListSecretsResponse]
+	setSecret              *connect.Client[ladulasv1.SetSecretRequest, ladulasv1.SetSecretResponse]
+	deleteSecret           *connect.Client[ladulasv1.DeleteSecretRequest, ladulasv1.DeleteSecretResponse]
+	credentialImports      *connect.Client[ladulasv1.CredentialImportsRequest, ladulasv1.CredentialImportsResponse]
 }
 
 // Status calls ladulas.v1.ControlService.Status.
@@ -1209,6 +1276,31 @@ func (c *controlServiceClient) DeleteToolRule(ctx context.Context, req *connect.
 // SetReadOnlyAutoApprove calls ladulas.v1.ControlService.SetReadOnlyAutoApprove.
 func (c *controlServiceClient) SetReadOnlyAutoApprove(ctx context.Context, req *connect.Request[ladulasv1.SetReadOnlyAutoApproveRequest]) (*connect.Response[ladulasv1.ToolRulesResponse], error) {
 	return c.setReadOnlyAutoApprove.CallUnary(ctx, req)
+}
+
+// ResolveEnv calls ladulas.v1.ControlService.ResolveEnv.
+func (c *controlServiceClient) ResolveEnv(ctx context.Context, req *connect.Request[ladulasv1.ResolveEnvRequest]) (*connect.Response[ladulasv1.ResolveEnvResponse], error) {
+	return c.resolveEnv.CallUnary(ctx, req)
+}
+
+// ListSecrets calls ladulas.v1.ControlService.ListSecrets.
+func (c *controlServiceClient) ListSecrets(ctx context.Context, req *connect.Request[ladulasv1.ListSecretsRequest]) (*connect.Response[ladulasv1.ListSecretsResponse], error) {
+	return c.listSecrets.CallUnary(ctx, req)
+}
+
+// SetSecret calls ladulas.v1.ControlService.SetSecret.
+func (c *controlServiceClient) SetSecret(ctx context.Context, req *connect.Request[ladulasv1.SetSecretRequest]) (*connect.Response[ladulasv1.SetSecretResponse], error) {
+	return c.setSecret.CallUnary(ctx, req)
+}
+
+// DeleteSecret calls ladulas.v1.ControlService.DeleteSecret.
+func (c *controlServiceClient) DeleteSecret(ctx context.Context, req *connect.Request[ladulasv1.DeleteSecretRequest]) (*connect.Response[ladulasv1.DeleteSecretResponse], error) {
+	return c.deleteSecret.CallUnary(ctx, req)
+}
+
+// CredentialImports calls ladulas.v1.ControlService.CredentialImports.
+func (c *controlServiceClient) CredentialImports(ctx context.Context, req *connect.Request[ladulasv1.CredentialImportsRequest]) (*connect.Response[ladulasv1.CredentialImportsResponse], error) {
+	return c.credentialImports.CallUnary(ctx, req)
 }
 
 // ControlServiceHandler is an implementation of the ladulas.v1.ControlService service.
@@ -1513,6 +1605,23 @@ type ControlServiceHandler interface {
 	DeleteToolRule(context.Context, *connect.Request[ladulasv1.DeleteToolRuleRequest]) (*connect.Response[ladulasv1.ToolRulesResponse], error)
 	// SetReadOnlyAutoApprove turns read-only auto-approval on or off.
 	SetReadOnlyAutoApprove(context.Context, *connect.Request[ladulasv1.SetReadOnlyAutoApproveRequest]) (*connect.Response[ladulasv1.ToolRulesResponse], error)
+	// ResolveEnv resolves an env file for a command the caller is about to run
+	// (decision BD): ttrun's pipeline, run here because the local:// secrets are
+	// the store's. The engine decides a secret-resolution request first, and
+	// nothing is read until it has approved — not a local:// secret, not a Vault
+	// path. The values go back to the process at the socket and nowhere else;
+	// they are never logged and never shown.
+	ResolveEnv(context.Context, *connect.Request[ladulasv1.ResolveEnvRequest]) (*connect.Response[ladulasv1.ResolveEnvResponse], error)
+	// ListSecrets lists the local:// secrets by name. Never a value.
+	ListSecrets(context.Context, *connect.Request[ladulasv1.ListSecretsRequest]) (*connect.Response[ladulasv1.ListSecretsResponse], error)
+	// SetSecret stores a local:// secret. Not a decision: writing a secret hands
+	// nothing over.
+	SetSecret(context.Context, *connect.Request[ladulasv1.SetSecretRequest]) (*connect.Response[ladulasv1.SetSecretResponse], error)
+	// DeleteSecret removes a local:// secret.
+	DeleteSecret(context.Context, *connect.Request[ladulasv1.DeleteSecretRequest]) (*connect.Response[ladulasv1.DeleteSecretResponse], error)
+	// CredentialImports reports what the first-unlock import brought in from
+	// ttrun and docat, what it left, and the old tools' pairings. Names only.
+	CredentialImports(context.Context, *connect.Request[ladulasv1.CredentialImportsRequest]) (*connect.Response[ladulasv1.CredentialImportsResponse], error)
 }
 
 // NewControlServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -1828,6 +1937,36 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 		connect.WithSchema(controlServiceMethods.ByName("SetReadOnlyAutoApprove")),
 		connect.WithHandlerOptions(opts...),
 	)
+	controlServiceResolveEnvHandler := connect.NewUnaryHandler(
+		ControlServiceResolveEnvProcedure,
+		svc.ResolveEnv,
+		connect.WithSchema(controlServiceMethods.ByName("ResolveEnv")),
+		connect.WithHandlerOptions(opts...),
+	)
+	controlServiceListSecretsHandler := connect.NewUnaryHandler(
+		ControlServiceListSecretsProcedure,
+		svc.ListSecrets,
+		connect.WithSchema(controlServiceMethods.ByName("ListSecrets")),
+		connect.WithHandlerOptions(opts...),
+	)
+	controlServiceSetSecretHandler := connect.NewUnaryHandler(
+		ControlServiceSetSecretProcedure,
+		svc.SetSecret,
+		connect.WithSchema(controlServiceMethods.ByName("SetSecret")),
+		connect.WithHandlerOptions(opts...),
+	)
+	controlServiceDeleteSecretHandler := connect.NewUnaryHandler(
+		ControlServiceDeleteSecretProcedure,
+		svc.DeleteSecret,
+		connect.WithSchema(controlServiceMethods.ByName("DeleteSecret")),
+		connect.WithHandlerOptions(opts...),
+	)
+	controlServiceCredentialImportsHandler := connect.NewUnaryHandler(
+		ControlServiceCredentialImportsProcedure,
+		svc.CredentialImports,
+		connect.WithSchema(controlServiceMethods.ByName("CredentialImports")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/ladulas.v1.ControlService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ControlServiceStatusProcedure:
@@ -1932,6 +2071,16 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 			controlServiceDeleteToolRuleHandler.ServeHTTP(w, r)
 		case ControlServiceSetReadOnlyAutoApproveProcedure:
 			controlServiceSetReadOnlyAutoApproveHandler.ServeHTTP(w, r)
+		case ControlServiceResolveEnvProcedure:
+			controlServiceResolveEnvHandler.ServeHTTP(w, r)
+		case ControlServiceListSecretsProcedure:
+			controlServiceListSecretsHandler.ServeHTTP(w, r)
+		case ControlServiceSetSecretProcedure:
+			controlServiceSetSecretHandler.ServeHTTP(w, r)
+		case ControlServiceDeleteSecretProcedure:
+			controlServiceDeleteSecretHandler.ServeHTTP(w, r)
+		case ControlServiceCredentialImportsProcedure:
+			controlServiceCredentialImportsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -2143,4 +2292,24 @@ func (UnimplementedControlServiceHandler) DeleteToolRule(context.Context, *conne
 
 func (UnimplementedControlServiceHandler) SetReadOnlyAutoApprove(context.Context, *connect.Request[ladulasv1.SetReadOnlyAutoApproveRequest]) (*connect.Response[ladulasv1.ToolRulesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.SetReadOnlyAutoApprove is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) ResolveEnv(context.Context, *connect.Request[ladulasv1.ResolveEnvRequest]) (*connect.Response[ladulasv1.ResolveEnvResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.ResolveEnv is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) ListSecrets(context.Context, *connect.Request[ladulasv1.ListSecretsRequest]) (*connect.Response[ladulasv1.ListSecretsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.ListSecrets is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) SetSecret(context.Context, *connect.Request[ladulasv1.SetSecretRequest]) (*connect.Response[ladulasv1.SetSecretResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.SetSecret is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) DeleteSecret(context.Context, *connect.Request[ladulasv1.DeleteSecretRequest]) (*connect.Response[ladulasv1.DeleteSecretResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.DeleteSecret is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) CredentialImports(context.Context, *connect.Request[ladulasv1.CredentialImportsRequest]) (*connect.Response[ladulasv1.CredentialImportsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.CredentialImports is not implemented"))
 }

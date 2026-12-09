@@ -37,12 +37,23 @@ func main() {
 	// never builds one.
 	command.Tunnels = tunnel.Factory()
 
+	// Run as `ttrun` or `docat` through a link, it is that tool's command line
+	// (decision BD).
+	if alias := command.AliasFor(os.Args[0]); alias != nil {
+		if err := alias.Run(context.Background(), os.Args); err != nil {
+			fmt.Fprintf(os.Stderr, "%s: %v\n", alias.Name, err)
+			os.Exit(1)
+		}
+
+		return
+	}
+
 	cmd := &cli.Command{
 		Name:    "ladulas",
 		Usage:   "SSH agent and signing approvals",
 		Version: version.String(),
 		Flags:   command.GlobalFlags(),
-		Commands: append(command.Commands(), &cli.Command{
+		Commands: append(append(command.Commands(), command.CredentialCommands()...), &cli.Command{
 			Name:   "gui",
 			Usage:  "run the desktop application: the tray, the windows and the prompts",
 			Before: command.NoArguments,

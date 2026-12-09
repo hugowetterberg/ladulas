@@ -489,6 +489,19 @@ message StoreDocument {
   // The tunnel upgrade's setting and keys (decision AX). Absent means nobody
   // has turned it on.
   TunnelSettings tunnel = 22;
+  // The local:// secrets env files resolve from (decision BD): what ttrun kept
+  // in its own AES file under a key from the login keychain. In the store, a
+  // sealed holder resolves nothing, which is what sealed has to mean for a
+  // machine that holds credentials.
+  repeated StoredSecret secrets = 23;
+  // The imports from the tools Ladulås replaced that have run here (decision
+  // BD), one per source. A source with a record is not imported again, which
+  // is what makes the first-unlock import a no-op on every unlock after it.
+  repeated CredentialImport credential_imports = 24;
+  // OAuth tokens for the remote MCP servers the broker publishes, by server:
+  // docat kept them as files under tokens/, and they are credentials, so they
+  // are sealed with everything else.
+  repeated BrokerToken broker_tokens = 25;
 
   // 8 and 14 were project publishing (§6): the projects this instance
   // published to its approvers, and whether one was published automatically
@@ -497,6 +510,35 @@ message StoreDocument {
   // leaves them behind (dropRetired in pkg/keystore).
   reserved 8, 14;
   reserved "publications", "auto_publish";
+}
+
+// StoredSecret is one local:// secret, by the path an env file names it with
+// (`{{local://db/password}}` is the secret "db/password").
+message StoredSecret {
+  string name = 1;
+  string value = 2;
+  google.protobuf.Timestamp updated_at = 3;
+}
+
+// CredentialImport records one source's first-unlock import: what came
+// across, and what was left where it was and why. Names and counts only;
+// never a value.
+message CredentialImport {
+  // "ttrun" or "docat".
+  string source = 1;
+  google.protobuf.Timestamp at = 2;
+  repeated string imported = 3;
+  repeated string left = 4;
+  // The pairings the old tool had, which do not carry over, so that the
+  // re-pairing forgets nobody.
+  repeated string old_pairings = 5;
+}
+
+// BrokerToken is a remote MCP server's OAuth token, as the JSON docat wrote.
+message BrokerToken {
+  string server = 1;
+  bytes token_json = 2;
+  google.protobuf.Timestamp updated_at = 3;
 }
 
 // HeldEndorsement is an endorsement this instance keeps, and its ledger

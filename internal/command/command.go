@@ -18,6 +18,7 @@ import (
 	"golang.org/x/term"
 
 	"github.com/hugowetterberg/ladulas/internal/app"
+	"github.com/hugowetterberg/ladulas/internal/credimport"
 	"github.com/hugowetterberg/ladulas/internal/localapi"
 	"github.com/hugowetterberg/ladulas/pkg/keystore"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
@@ -126,6 +127,13 @@ func GlobalFlags() []cli.Flag {
 			Sources: cli.EnvVars("LADULAS_PEER_NO_TAILNET_NAMES"),
 		},
 		&cli.StringFlag{
+			Name: "import",
+			Usage: "`on` reads ttrun's and docat's state at the first unlock and " +
+				"brings it into the store; `off` leaves them alone",
+			Value:   "on",
+			Sources: cli.EnvVars("LADULAS_IMPORT"),
+		},
+		&cli.StringFlag{
 			Name:    "log-level",
 			Usage:   "one of debug, info, warn, error",
 			Value:   "info",
@@ -154,8 +162,32 @@ func ConfigFromFlags(cmd *cli.Command) app.Config {
 		NoKeyring:          cmd.Bool("no-keyring"),
 		Passphrase:         TerminalPassphrase,
 		Tunnels:            Tunnels,
+		Imports:            importSources(cmd),
 		Logger:             Logger(cmd),
 	}.WithDefaults()
+}
+
+// importSources is where the first-unlock import looks (decision BD), or nil
+// when it is off. With the keychain off, ttrun's key cannot be read, and its
+// secrets wait for an unlock that may use the keychain.
+func importSources(cmd *cli.Command) *credimport.Sources {
+	if cmd.String("import") == "off" {
+		return nil
+	}
+
+	sources, err := credimport.DefaultSources()
+	if err != nil {
+		return nil
+	}
+
+	if cmd.Bool("no-keyring") {
+		sources.TtrunKey = func() (credimport.TtrunKey, error) {
+			return credimport.TtrunKey{}, errors.New(
+				"ttrun's key is in the keychain, and --no-keyring leaves it alone")
+		}
+	}
+
+	return sources
 }
 
 // Logger builds the logger the commands share.
@@ -271,6 +303,18 @@ func Commands() []*cli.Command {
 		pairingsCommand(),
 		peersCommand(),
 		versionCommand(),
+	}
+}
+
+// CredentialCommands are the verbs that came from ttrun and docat (decision
+// BD). They are the `ladulas` binary's and not `ladulasd`'s, whose `run` is the
+// daemon.
+func CredentialCommands() []*cli.Command {
+	return []*cli.Command{
+		runCommand(),
+		secretsCommand(),
+		execCommand(),
+		commandsCommand(),
 	}
 }
 

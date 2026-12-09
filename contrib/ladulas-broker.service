@@ -1,0 +1,23 @@
+# ladulas-broker runs published commands for paired machines, as ladulasd
+# decides (decision BD). It holds no key and no secret: every run is asked of
+# ladulasd first, and a sealed ladulasd decides nothing, so nothing runs.
+#
+# It runs with the operator's own environment, because a published command
+# such as gh or kubectl is run with the operator's credentials. Commands are
+# published in ~/.config/ladulas/broker/commands.json (`ladulas commands`).
+[Unit]
+Description=Ladulås broker: published commands for paired machines
+Documentation=https://github.com/hugowetterberg/ladulas
+After=ladulas.service
+Wants=ladulas.service
+
+[Service]
+Type=simple
+ExecStart=%h/go/bin/ladulas-broker
+Restart=on-failure
+RestartSec=2
+Environment=LADULAS_SOCK=%t/ladulas/control.sock
+Environment=LADULAS_BROKER_SOCK=%t/ladulas/broker.sock
+
+[Install]
+WantedBy=default.target

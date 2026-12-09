@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
+	"github.com/hugowetterberg/ladulas/internal/credimport"
 	"github.com/hugowetterberg/ladulas/pkg/agent"
 	"github.com/hugowetterberg/ladulas/pkg/approval"
 	"github.com/hugowetterberg/ladulas/pkg/bridge"
@@ -247,7 +249,36 @@ func (a *App) adopt(vault *keystore.Vault) (string, error) {
 	a.lifecycle("the store was unlocked as " +
 		vault.Identity().Fingerprint())
 
+	go a.importCredentials(vault)
+
 	return message, nil
+}
+
+// importCredentials runs the first-unlock import from ttrun and docat
+// (decision BD). It runs at every unlock and does something at the first one
+// that finds a source; off the unlock's own path, because reading ttrun's key
+// is a keychain call and an unlock should not wait on D-Bus.
+func (a *App) importCredentials(vault *keystore.Vault) {
+	if a.Config.Imports == nil {
+		return
+	}
+
+	records, err := credimport.Run(a.Config.Imports, credimport.Target{
+		Vault:            vault,
+		SecretsConfigDir: a.Config.SecretsConfigDir(),
+		BrokerDir:        a.Config.BrokerConfigDir(),
+		Tools:            a.Tools,
+	})
+	if err != nil {
+		a.log.Warn("the import from ttrun and docat did not finish; "+
+			"the next unlock tries again", "error", err.Error())
+	}
+
+	for _, rec := range records {
+		a.lifecycle(fmt.Sprintf("imported from %s: %s; %d pairings to make again "+
+			"(ladulas secrets imports)", rec.GetSource(),
+			strings.Join(rec.GetImported(), ", "), len(rec.GetOldPairings())))
+	}
 }
 
 // Lock suspends local approval authority. With seal, it wipes the data
@@ -361,6 +392,10 @@ func (a *App) tearDown(current *core) {
 	// same-uid read.
 	if current.vault != nil {
 		current.vault.Wipe()
+	}
+
+	if current.vaultCache != nil {
+		current.vaultCache.Clear()
 	}
 }
 
