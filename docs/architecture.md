@@ -2788,7 +2788,12 @@ whatever a class rule says, since what an approval hands over is the
 values; and docat's chat kind did not come. The rules live in
 `tools.json` beside `policy.json` — docat's `rules.json` with one setting
 beside the list, so one file reads as the other — and read-only
-auto-approval is that setting, off by default.
+auto-approval is that setting, off by default. Every write from a screen
+starts from the file as it stands, so a hand edit not yet reloaded is
+adopted rather than reverted, as the signing budget's write does; and a
+file that does not parse is refused rather than replaced, since the rules
+in force are then none and writing them back with one rule added would
+delete every rule written by hand, the deny rules among them.
 
 **Unlike the signing policy, these rules are written from a front end**:
 the desktop application's Rules page and rule sheet, which checks the

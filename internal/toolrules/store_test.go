@@ -153,6 +153,87 @@ func TestStoreRefusesABrokenFile(t *testing.T) {
 	}
 }
 
+// A write from a screen while the file does not parse is refused rather
+// than replacing the file: the rules in force are none then, so writing them
+// back with one rule added would delete every rule written by hand.
+func TestAWriteLeavesABrokenFileAlone(t *testing.T) {
+	path := filepath.Join(t.TempDir(), FileName)
+	broken := []byte(`{"rules": [{"id": "no-push", "effect": "deny", "match": {"command": "git"}}, ]}`)
+
+	if err := os.WriteFile(path, broken, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	s, err := Open(path)
+	if err == nil {
+		t.Fatal("a file that does not parse loaded")
+	}
+
+	rule := Rule{ID: "gh-pr-view", Effect: EffectAllow, Match: Match{Command: "gh"}}
+
+	if err := s.Save(rule, time.Now()); err == nil {
+		t.Error("a rule was saved over a file that does not parse")
+	}
+
+	if err := s.Delete("no-push", time.Now()); err == nil {
+		t.Error("a rule was deleted from a file that does not parse")
+	}
+
+	if err := s.SetReadOnlyAutoApprove(true); err == nil {
+		t.Error("read-only auto-approval was written over a file that does not parse")
+	}
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if string(data) != string(broken) {
+		t.Fatalf("the broken file was replaced with %s", data)
+	}
+}
+
+// A write starts from the file, so a hand edit that has not been reloaded is
+// kept rather than reverted.
+func TestAWriteAdoptsAHandEdit(t *testing.T) {
+	path := filepath.Join(t.TempDir(), FileName)
+
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	edited := []byte(`{"rules": [{"id": "no-push", "effect": "deny", "match": {"command": "git"}}]}`)
+
+	if err := os.WriteFile(path, edited, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	rule := Rule{ID: "gh-pr-view", Effect: EffectAllow, Match: Match{Command: "gh"}}
+
+	if err := s.Save(rule, time.Now()); err != nil {
+		t.Fatalf("save: %v", err)
+	}
+
+	again, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var ids []string
+	for _, r := range again.Rules() {
+		ids = append(ids, r.ID)
+	}
+
+	if len(ids) != 2 {
+		t.Fatalf("the file holds %v after the save, want the hand-written rule kept", ids)
+	}
+
+	if len(s.Rules()) != 2 {
+		t.Errorf("the rules in force are %d after the save, want 2", len(s.Rules()))
+	}
+}
+
 func TestStoreRefusesABadGlob(t *testing.T) {
 	s, err := Open(filepath.Join(t.TempDir(), FileName))
 	if err != nil {

@@ -150,15 +150,21 @@ func (s *Store) Save(rule Rule, now time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	next := NewRuleset(s.set.Rules()...)
+	doc, err := s.onDisk()
+	if err != nil {
+		return err
+	}
+
+	next := NewRuleset(doc.Rules...)
 	next.Layer([]Rule{rule})
 	next.Prune(now)
 
-	if err := s.write(next.Rules(), s.readOnly); err != nil {
+	if err := s.write(next.Rules(), doc.ReadOnlyAutoApprove); err != nil {
 		return err
 	}
 
 	s.set = next
+	s.readOnly = doc.ReadOnlyAutoApprove
 
 	return nil
 }
@@ -168,12 +174,17 @@ func (s *Store) Delete(id string, now time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	doc, err := s.onDisk()
+	if err != nil {
+		return err
+	}
+
 	var (
 		kept  []Rule
 		found bool
 	)
 
-	for _, r := range s.set.Rules() {
+	for _, r := range NewRuleset(doc.Rules...).Rules() {
 		if r.ID == id {
 			found = true
 
@@ -190,11 +201,12 @@ func (s *Store) Delete(id string, now time.Time) error {
 	next := NewRuleset(kept...)
 	next.Prune(now)
 
-	if err := s.write(next.Rules(), s.readOnly); err != nil {
+	if err := s.write(next.Rules(), doc.ReadOnlyAutoApprove); err != nil {
 		return err
 	}
 
 	s.set = next
+	s.readOnly = doc.ReadOnlyAutoApprove
 
 	return nil
 }
@@ -205,13 +217,38 @@ func (s *Store) SetReadOnlyAutoApprove(enabled bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if err := s.write(s.set.Rules(), enabled); err != nil {
+	doc, err := s.onDisk()
+	if err != nil {
 		return err
 	}
 
+	set := NewRuleset(doc.Rules...)
+
+	if err := s.write(set.Rules(), enabled); err != nil {
+		return err
+	}
+
+	s.set = set
 	s.readOnly = enabled
 
 	return nil
+}
+
+// onDisk is the file as it stands, which every write starts from rather
+// than from the rules in force: a hand edit that has not been reloaded yet
+// is adopted rather than reverted, as the signing budget's write does
+// (decision AJ). A file that does not parse is refused rather than
+// replaced, because the rules in force are then none and writing them back
+// with one rule added would delete every rule somebody wrote by hand —
+// deny rules among them — to save one from a screen.
+func (s *Store) onDisk() (document, error) {
+	doc, err := readDocument(s.path)
+	if err != nil {
+		return document{}, fmt.Errorf(
+			"%w; it is left as it is rather than replaced, so fix it by hand and reload", err)
+	}
+
+	return doc, nil
 }
 
 // write replaces the file with the given rules, through a file beside it and
@@ -243,34 +280,44 @@ func (s *Store) write(rules []Rule, readOnly bool) error {
 
 	name := tmp.Name()
 
-	_, err = tmp.Write(append(data, '\n'))
-	if err == nil {
-		err = tmp.Chmod(0o600)
+	if err := writeAndClose(tmp, append(data, '\n')); err != nil {
+		return discard(name, err)
 	}
 
-	if err == nil {
-		err = tmp.Sync()
-	}
-
-	closeErr := tmp.Close()
-	if err == nil {
-		err = closeErr
-	}
-
-	if err == nil {
-		err = os.Rename(name, s.path)
-	}
-
-	if err != nil {
-		removeErr := os.Remove(name)
-		if removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
-			err = errors.Join(err, removeErr)
-		}
-
-		return fmt.Errorf("write the tool rules: %w", err)
+	if err := os.Rename(name, s.path); err != nil {
+		return discard(name, err)
 	}
 
 	return nil
+}
+
+// writeAndClose fills the file beside the rules, makes it private, and
+// makes sure it is on the disk before it is renamed into place.
+func writeAndClose(tmp *os.File, data []byte) error {
+	_, err := tmp.Write(data)
+	if err != nil {
+		return errors.Join(err, tmp.Close())
+	}
+
+	if err := tmp.Chmod(0o600); err != nil {
+		return errors.Join(err, tmp.Close())
+	}
+
+	if err := tmp.Sync(); err != nil {
+		return errors.Join(err, tmp.Close())
+	}
+
+	return tmp.Close()
+}
+
+// discard removes the file beside the rules after a failed write.
+func discard(name string, err error) error {
+	removeErr := os.Remove(name)
+	if removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
+		err = errors.Join(err, removeErr)
+	}
+
+	return fmt.Errorf("write the tool rules: %w", err)
 }
 
 // Evaluate implements approval.ToolRules.

@@ -166,6 +166,35 @@ func TestToolReadOnlyAutoApprove(t *testing.T) {
 	}
 }
 
+// Read-only auto-approval is held back while away, as an allow rule is: it
+// approves without asking just the same.
+func TestToolReadOnlyAutoApproveIsSuspendedWhileAway(t *testing.T) {
+	f := newEngine(t, approval.DefaultPolicy())
+
+	phone := &stubHandler{id: "phone", answer: denyAnswer()}
+	f.engine.Register(phone)
+	f.engine.SetToolRules(fixedRules{verdict: approval.ToolVerdict{
+		ReadOnly: true, ClassRule: "gh-read", AutoApproveReadOnly: true,
+	}})
+
+	resp := submitTool(t, f, toolRequest())
+
+	if resp.GetSource() != ladulasv1.DecisionSource_DECISION_SOURCE_USER ||
+		resp.GetDecision() != ladulasv1.Decision_DECISION_DENY {
+		t.Fatalf("got %v from %v while away, want the phone's denial",
+			resp.GetDecision(), resp.GetSource())
+	}
+
+	req := phone.lastRequest()
+	if req == nil {
+		t.Fatal("the phone was not asked")
+	}
+
+	if !strings.Contains(strings.Join(req.Prompt.Warnings, "\n"), "nobody is at this machine") {
+		t.Errorf("the card does not say auto-approval was held back: %q", req.Prompt.Warnings)
+	}
+}
+
 // A rule that cannot be evaluated denies rather than being skipped.
 func TestToolBrokenRuleDenies(t *testing.T) {
 	f := newEngine(t, approval.DefaultPolicy())

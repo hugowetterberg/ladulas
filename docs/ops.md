@@ -1050,7 +1050,10 @@ A broken rule denies rather than being skipped (decision BC). Fix or delete
 it — the Rules page shows the list — and the next request is evaluated
 again. A `tools.json` that does not parse at all is logged at start-up as
 "the tool rules could not be read", and until it is fixed and reloaded the
-daemon holds no tool rules, so every tool request asks.
+daemon holds no tool rules, so every tool request asks. Saving or deleting a
+rule from the Rules page or the TUI is refused meanwhile, with the same
+parse error, rather than writing an empty list back over the file: the fix
+is by hand.
 
 ## What to watch, in order
 
