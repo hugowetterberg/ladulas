@@ -10,6 +10,7 @@ package ladulas.v1;
 import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
 import "ladulas/v1/approval.proto";
+import "ladulas/v1/broker.proto";
 import "ladulas/v1/service.proto";
 
 option go_package = "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1;ladulasv1";
@@ -451,6 +452,56 @@ service ControlService {
   // ttrun and docat, what it left, and the old tools' pairings. Names only.
   rpc CredentialImports(CredentialImportsRequest)
       returns (CredentialImportsResponse);
+
+  // RemoteExec runs a published command on the executing trusted machine
+  // (decision BE): what ladulas-broker asks for on a machine that publishes
+  // nothing itself. A request that has not been decided when the executing
+  // machine changes is moved to the new one with its original deadline.
+  rpc RemoteExec(ExecRequest) returns (stream ExecResponse);
+  // ExecutingHolders is which trusted machines could execute for this one,
+  // which one would, and why.
+  rpc ExecutingHolders(ExecutingHoldersRequest)
+      returns (ExecutingHoldersResponse);
+  // PinExecutingHolder pins the executing machine, or with an empty
+  // fingerprint hands the choice back to presence.
+  rpc PinExecutingHolder(PinExecutingHolderRequest)
+      returns (ExecutingHoldersResponse);
+  // TakeExecution is this trusted machine claiming execution on every agent
+  // machine that asks it, or with claim false handing it back.
+  rpc TakeExecution(TakeExecutionRequest) returns (TakeExecutionResponse);
+}
+
+message ExecutingHoldersRequest {}
+
+message ExecutingHolder {
+  string name = 1;
+  string fingerprint = 2;
+  bool online = 3;
+  // Somebody is at it: a front end is attached and the desk is not locked.
+  bool attended = 4;
+}
+
+message ExecutingHoldersResponse {
+  // Best first: the order a request would try them in.
+  repeated ExecutingHolder holders = 1;
+  // The pinned machine's fingerprint, empty when presence decides.
+  string pinned = 2;
+}
+
+message PinExecutingHolderRequest {
+  // A fingerprint, or a paired machine's name. Empty unpins.
+  string holder = 1;
+}
+
+message TakeExecutionRequest {
+  bool claim = 1;
+}
+
+message TakeExecutionResponse {
+  // The agent machines that were told, by name, and the ones that could not
+  // be reached.
+  repeated string told = 1;
+  repeated string unreachable = 2;
 }
 
 message CredentialImportsRequest {}

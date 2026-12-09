@@ -86,6 +86,15 @@ type Config struct {
 	// (decision AX). The daemon binaries set it from internal/tunnel; nil is a
 	// build without tailcat, which offers no tunnel and says so to its peers.
 	Tunnels TunnelFactory
+	// BrokerSocket is where ladulas-broker listens, for an agent machine's
+	// exec arriving over the peer channel (decision BE). Empty is the default
+	// beside the control socket.
+	BrokerSocket string
+	// ResolveOn says where an env file is resolved: "here", "holder" (a
+	// trusted machine, over the peer channel), or "auto" — here when this
+	// instance has secrets or env-file configuration of its own, a holder
+	// otherwise (decision BE).
+	ResolveOn string
 	// Imports is where the first-unlock import looks for ttrun's and docat's
 	// state (decision BD). Nil imports nothing, which is what a test or a
 	// scratch instance wants: the daemon's command line sets the user's own.
@@ -268,6 +277,10 @@ type App struct {
 	serveCtx context.Context //nolint:containedctx // see above
 	// activity is the idle timer's poke, set by a lock trigger watcher.
 	activity func()
+	// execution is the executing-holder selection's change signal (decision
+	// BE): closed and replaced whenever the pin moves, so that a request
+	// waiting on one holder can move to the next.
+	execution executionSignal
 	// watched is the prompts out to a front end over the control socket, which
 	// is the only way anything outside this process answers one (decision Z).
 	// It has its own lock: a prompt is answered on one connection while it was
@@ -605,6 +618,7 @@ func (a *App) buildPeerNode(built *core) (*peer.Node, error) {
 		Wakeups:      built.vault,
 		Handovers:    built.vault,
 		Endorsements: built.vault,
+		Credentials:  credentialsHandler{app: a, vault: built.vault},
 		Listen:       built.listen.spec,
 		AllowPublic:  built.listen.allowPublic,
 		// A flag only, not a stored setting: it exists to take the name

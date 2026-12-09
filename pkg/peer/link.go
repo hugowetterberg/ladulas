@@ -48,12 +48,15 @@ type link struct {
 	// is not the address this instance is reaching the peer on (lastReached).
 	unverified bool
 	// path is the kind of path the link is up over, pathNone while it is not.
-	path       pathKind
-	misses     int
-	online     bool
-	lastErr    string
-	lastSeen   time.Time
-	offered    []*ladulasv1.KeyRef
+	path     pathKind
+	misses   int
+	online   bool
+	lastErr  string
+	lastSeen time.Time
+	offered  []*ladulasv1.KeyRef
+	// attended is the approver's can_prompt on its last beat: somebody is at
+	// it. Executing-holder selection reads it (decision BE).
+	attended   bool
 	cancel     context.CancelFunc
 	unregister func()
 	done       chan struct{}
@@ -748,6 +751,10 @@ func (l *link) pathFailed(over target, err error) {
 // beat is everything a beat on the held stream is evidence of.
 func (l *link) beat(ctx context.Context, held *heldStream) {
 	msg := held.stream.Msg()
+
+	l.mu.Lock()
+	l.attended = msg.GetCanPrompt()
+	l.mu.Unlock()
 
 	l.learnKeys(ctx, held.over)
 	l.node.learnAddresses(l.Fingerprint(), msg.GetListenAddresses())

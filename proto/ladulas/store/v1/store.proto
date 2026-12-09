@@ -502,6 +502,9 @@ message StoreDocument {
   // docat kept them as files under tokens/, and they are credentials, so they
   // are sealed with everything else.
   repeated BrokerToken broker_tokens = 25;
+  // The trusted machine pinned to execute for this one (decision BE), by
+  // fingerprint. Empty lets presence choose.
+  string executing_holder = 26;
 
   // 8 and 14 were project publishing (§6): the projects this instance
   // published to its approvers, and whether one was published automatically

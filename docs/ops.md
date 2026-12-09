@@ -1083,6 +1083,23 @@ is not in `~/.config/ladulas/broker/commands.json`, standard input over
 1 MiB, or a `--cwd` outside the command's `cwd_allow`. The reason is on
 standard error. `ladulas commands list` shows what is published.
 
+### An agent machine's exec says "no trusted machine is reachable to ask"
+
+`ladulas holders` on the agent machine lists the trusted machines that
+approve for it and whether each is up. None listed is a pairing that was
+never made in that direction; listed and down is the peer channel
+(earlier in this document). A trusted machine that is up and refuses
+with "reach the broker" has no `ladulas-broker` running, and the request
+moves to the next one.
+
+### Execution happens on the wrong trusted machine
+
+The order is pinned, then attended, then up (decision BE). `ladulas
+holders` says which is pinned; `ladulas holders unpin` hands the choice
+back to presence, and `ladulas holders take` on the machine you are at
+claims it. Attended is read from the last presence beat, so a desk that
+was just left still counts for up to a beat.
+
 ### "the import from ttrun and docat did not finish"
 
 Logged at warn after an unlock. The source that failed is not recorded,

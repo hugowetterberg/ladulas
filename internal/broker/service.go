@@ -26,10 +26,21 @@ type Decider interface {
 	) (*connect.Response[ladulasv1.RequestDecisionResponse], error)
 }
 
+// Remote is where a command this machine does not publish is asked for:
+// ladulasd's RemoteExec, which carries it to the executing trusted machine
+// (decision BE).
+type Remote interface {
+	RemoteExec(
+		ctx context.Context, req *connect.Request[ladulasv1.ExecRequest],
+	) (*connect.ServerStreamForClient[ladulasv1.ExecResponse], error)
+}
+
 // Service is the broker's BrokerService.
 type Service struct {
 	Published *Published
 	Decide    Decider
+	// Remote, when set, takes the commands this machine does not publish.
+	Remote Remote
 	// Home is what a leading ~ means in a working directory.
 	Home string
 	// Name is this machine's instance name, which the decision reports as the
@@ -42,6 +53,8 @@ var _ ladulasv1connect.BrokerServiceHandler = (*Service)(nil)
 // NewService builds the service for the commands published in dir, asking
 // decide before every run.
 func NewService(dir string, decide Decider, name string) *Service {
+	remote, _ := decide.(Remote)
+
 	home, err := os.UserHomeDir()
 	if err != nil {
 		home = ""
@@ -50,6 +63,7 @@ func NewService(dir string, decide Decider, name string) *Service {
 	return &Service{
 		Published: OpenPublished(dir),
 		Decide:    decide,
+		Remote:    remote,
 		Home:      home,
 		Name:      name,
 	}
@@ -100,6 +114,14 @@ func (s *Service) Exec(
 	cmd, ok, err := s.Published.Command(msg.GetCommand())
 	if err != nil {
 		return connect.NewError(connect.CodeFailedPrecondition, err)
+	}
+
+	// A command this machine does not publish is asked of a trusted machine,
+	// unless the request already came from one: a request relayed over the
+	// peer channel carries the agent it is for, and relaying it again would
+	// send it round the fleet.
+	if !ok && s.Remote != nil && msg.GetAgent() == nil {
+		return s.forward(ctx, msg, stream)
 	}
 
 	if !ok {
@@ -177,6 +199,43 @@ func (s *Service) Exec(
 			Error:     exit.Error,
 		},
 	}})
+}
+
+func (s *Service) forward(
+	ctx context.Context, msg *ladulasv1.ExecRequest,
+	stream *connect.ServerStream[ladulasv1.ExecResponse],
+) error {
+	remote, err := s.Remote.RemoteExec(ctx, connect.NewRequest(msg))
+	if err != nil {
+		return fmt.Errorf("ask a trusted machine: %w", err)
+	}
+
+	defer func() { _ = remote.Close() }()
+
+	started := false
+
+	for remote.Receive() {
+		started = true
+
+		if err := stream.Send(remote.Msg()); err != nil {
+			return err
+		}
+	}
+
+	err = remote.Err()
+
+	// Nothing to ask is the same answer as nothing published: this machine
+	// cannot run it, and no trusted machine was there to.
+	if !started && connect.CodeOf(err) == connect.CodeFailedPrecondition {
+		return s.refuse(stream, fmt.Sprintf("%q is not a published command here, "+
+			"and no trusted machine could be asked: %v", msg.GetCommand(), err))
+	}
+
+	if err != nil {
+		return fmt.Errorf("ask a trusted machine: %w", err)
+	}
+
+	return nil
 }
 
 func (s *Service) refuse(stream *connect.ServerStream[ladulasv1.ExecResponse], reason string) error {

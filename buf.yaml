@@ -20,8 +20,16 @@ lint:
     RPC_RESPONSE_STANDARD_NAME:
       - proto/ladulas/v1/service.proto
       - proto/ladulas/v1/local.proto
+    # RemoteExec takes the broker's ExecRequest, for the reason below.
+    RPC_REQUEST_STANDARD_NAME:
+      - proto/ladulas/v1/local.proto
+    # The broker's Exec, the peer channel's Exec and the control socket's
+    # RemoteExec are one request with three carriers, and one message for all
+    # three is what keeps them from drifting apart.
     RPC_REQUEST_RESPONSE_UNIQUE:
       - proto/ladulas/v1/local.proto
+      - proto/ladulas/v1/broker.proto
+      - proto/ladulas/v1/credential.proto
 breaking:
   use:
     - FILE

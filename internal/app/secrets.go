@@ -57,22 +57,45 @@ func (v vaultSecrets) Put(name, value string) error {
 func (s *controlService) ResolveEnv(
 	ctx context.Context, req *connect.Request[ladulasv1.ResolveEnvRequest],
 ) (*connect.Response[ladulasv1.ResolveEnvResponse], error) {
-	vault, err := s.vault()
+	if _, err := s.vault(); err != nil {
+		return nil, err
+	}
+
+	var (
+		out *ladulasv1.ResolveEnvResponse
+		err error
+	)
+
+	if s.app.resolvesOnHolder() {
+		out, err = s.app.remoteResolve(ctx, req.Msg)
+	} else {
+		out, err = s.app.resolveEnv(ctx, req.Msg, localapi.PeerFrom(ctx))
+	}
+
 	if err != nil {
 		return nil, err
 	}
 
-	current := s.app.currentCore()
+	return connect.NewResponse(out), nil
+}
+
+// resolveEnv is the resolution itself, for a program on this machine or, with
+// the agent named on the request, for an agent machine over the peer channel.
+func (a *App) resolveEnv(
+	ctx context.Context, req *ladulasv1.ResolveEnvRequest, process *ladulasv1.ClientProcess,
+) (*ladulasv1.ResolveEnvResponse, error) {
+	current := a.currentCore()
 	if current == nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, s.app.noStoreError())
+		return nil, connect.NewError(connect.CodeFailedPrecondition, a.noStoreError())
 	}
 
-	environ := req.Msg.GetEnviron()
+	vault := current.vault
+	environ := req.GetEnviron()
 
 	var warnings bytes.Buffer
 
-	env, err := resolve.Load(req.Msg.GetEnvFile(), req.Msg.GetProfile(),
-		resolve.WithConfigDir(s.app.Config.SecretsConfigDir()),
+	env, err := resolve.Load(req.GetEnvFile(), req.GetProfile(),
+		resolve.WithConfigDir(a.Config.SecretsConfigDir()),
 		resolve.WithSecrets(vaultSecrets{vault: vault}),
 		resolve.WithCache(current.vaultCache),
 		resolve.WithWarnings(&warnings),
@@ -89,11 +112,11 @@ func (s *controlService) ResolveEnv(
 	}
 
 	op := &ladulasv1.SecretResolutionRequest{
-		Agent:   req.Msg.GetAgent(),
-		EnvFile: req.Msg.GetEnvFilePath(),
-		Command: req.Msg.GetCommand(),
-		Argv:    req.Msg.GetArgv(),
-		Cwd:     req.Msg.GetCwd(),
+		Agent:   req.GetAgent(),
+		EnvFile: req.GetEnvFilePath(),
+		Command: req.GetCommand(),
+		Argv:    req.GetArgv(),
+		Cwd:     req.GetCwd(),
 	}
 
 	for _, entry := range env.Entries {
@@ -118,16 +141,16 @@ func (s *controlService) ResolveEnv(
 		Operation: &ladulasv1.ApprovalRequest_SecretResolution{SecretResolution: op},
 	}
 
-	if err := setDecisionTimeout(msg, req.Msg.GetTimeout()); err != nil {
+	if err := setDecisionTimeout(msg, req.GetTimeout()); err != nil {
 		return nil, err
 	}
 
-	requester := s.app.requesterInfo()
+	requester := a.requesterInfo()
 	requester.Local = true
-	requester.Process = localapi.PeerFrom(ctx)
+	requester.Process = process
 	msg.Requester = requester
 
-	resp, _, err := s.app.Engine().SubmitSigned(ctx, msg)
+	resp, _, err := current.engine.SubmitSigned(ctx, msg)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("approval: %w", err))
 	}
@@ -146,7 +169,7 @@ func (s *controlService) ResolveEnv(
 	}
 
 	if resp.GetDecision() != ladulasv1.Decision_DECISION_APPROVE {
-		return connect.NewResponse(out), nil
+		return out, nil
 	}
 
 	entries, err := env.Resolve(ctx)
@@ -162,7 +185,7 @@ func (s *controlService) ResolveEnv(
 		})
 	}
 
-	return connect.NewResponse(out), nil
+	return out, nil
 }
 
 // setDecisionTimeout puts the caller's timeout on a request, bounded the way

@@ -595,6 +595,27 @@ Output streams back as it is produced and the exit status is the command's.
 A command that is not published, a `--cwd` outside `cwd_allow`, or standard
 input over 1 MiB is refused without asking anybody.
 
+### An agent machine: credentials from a trusted machine
+
+A machine with no credentials of its own — the box Claude runs on — asks
+the trusted machines that approve for it. `ladulas exec gh …` there goes to
+its broker, which finds nothing published and asks `ladulasd`, which asks a
+trusted machine; `ladulas run` and `ttrun -- …` resolve the env file on a
+trusted machine when this one has no secrets or env-file configuration of its
+own (`--resolve-on auto`, the default; `here` and `holder` force it). The
+trusted machine decides by its own rules, or asks a person, and its card names
+the agent machine.
+
+```
+ladulas holders               # best first: pinned, attended, up
+ladulas holders pin horatio   # on the agent machine
+ladulas holders take          # on a trusted machine: execute for every agent machine that asks it
+ladulas holders unpin
+```
+
+A request nobody has answered yet moves when the pin does, and keeps its
+deadline.
+
 `make install-aliases` links `ttrun` and `docat` to the installed
 `ladulas`, which answers to either name: `ttrun -- cmd`, `ttrun set`, `ttrun
 direnv` and `docat run` work as they did, and `ttrun serve` and `docat hpc`
@@ -998,12 +1019,11 @@ APNS_KEY_FILE=AuthKey_XXXX.p8 APNS_KEY_ID=… APNS_TEAM_ID=… \
 | `--peer-listen` | `LADULAS_PEER_LISTEN` | port 7373 on the tailnet and the local network — see `ladulas listen` | A port, a `host:port`, a comma-separated list of either, `auto`, or `off`. Set, it **overrides** what `ladulas listen set` stored, which is what makes it the way back into a machine whose stored address no longer exists |
 | `--peer-listen-public` | `LADULAS_PEER_LISTEN_PUBLIC` | off | Allow binding addresses reachable from outside. The channel does not trust the network either way; this exists so it never happens by accident |
 | `--peer-no-tailnet-names` | `LADULAS_PEER_NO_TAILNET_NAMES` | off | Advertise tailnet addresses to peers as numbers only, without the node name in front. A diagnostic: a peer then never asks a resolver for this machine (§8) |
+| `--resolve-on` | `LADULAS_RESOLVE_ON` | `auto` | Where env files are resolved: `here`, `holder`, or `auto` — here when this machine has secrets or env-file configuration of its own (decision BE) |
+| `--broker-socket` | `LADULAS_BROKER_SOCK` | `$XDG_RUNTIME_DIR/ladulas/broker.sock` | Where `ladulas-broker` listens, for the CLI and for `ladulasd` handing it an agent machine's exec |
 | `--import` | `LADULAS_IMPORT` | `on` | `off` leaves ttrun's and docat's state alone at the first unlock (decision BD) |
 | `--log-level` | `LADULAS_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 
-`ladulas exec` and `ladulas commands list` take `--broker-socket`
-(`LADULAS_BROKER_SOCK`, default `$XDG_RUNTIME_DIR/ladulas/broker.sock`), which
-is also where `ladulas-broker` listens.
 
 ### Running an instance: `ladulasd run` and `ladulas agent`
 

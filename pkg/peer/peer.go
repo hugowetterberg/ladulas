@@ -95,6 +95,11 @@ type Options struct {
 	// themselves, and this instance's own. Optional, and optional all the way
 	// down — an instance without one is the M6 instance, which polls (§11).
 	Wakeups Wakeups
+	// Credentials serves an agent machine's exec and env-file requests on a
+	// trusted machine, and hears a trusted machine claim execution on an agent
+	// machine (decision BE). Optional: without it the calls are refused as
+	// unimplemented, which is what a phone answers.
+	Credentials Credentials
 	// Handovers is both halves of decision S: the portable keys this instance
 	// has promised a peer and not delivered, and the ones peers have handed it
 	// and nobody has answered. Optional; an instance without one refuses to be
@@ -181,6 +186,7 @@ type Node struct {
 	keys         KeyStore
 	delegations  Delegations
 	wakeups      Wakeups
+	credentials  Credentials
 	handovers    Handovers
 	endorsements Endorsements
 	server       *transport.Server
@@ -333,6 +339,7 @@ func New(opts Options) (*Node, error) {
 		keys:                opts.Keys,
 		delegations:         opts.Delegations,
 		wakeups:             opts.Wakeups,
+		credentials:         opts.Credentials,
 		handovers:           opts.Handovers,
 		endorsements:        opts.Endorsements,
 		log:                 log,
@@ -520,6 +527,8 @@ func (n *Node) handler() http.Handler {
 	mux.Handle(ladulasv1connect.NewPairingServiceHandler(service, options))
 	mux.Handle(ladulasv1connect.NewPresenceServiceHandler(service, options))
 	mux.Handle(ladulasv1connect.NewWakeupServiceHandler(service, options))
+	mux.Handle(ladulasv1connect.NewCredentialServiceHandler(service,
+		connect.WithReadMaxBytes(maxCredentialBytes)))
 
 	return mux
 }

@@ -1544,9 +1544,12 @@ type StoreDocument struct {
 	// OAuth tokens for the remote MCP servers the broker publishes, by server:
 	// docat kept them as files under tokens/, and they are credentials, so they
 	// are sealed with everything else.
-	BrokerTokens  []*BrokerToken `protobuf:"bytes,25,rep,name=broker_tokens,json=brokerTokens,proto3" json:"broker_tokens,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	BrokerTokens []*BrokerToken `protobuf:"bytes,25,rep,name=broker_tokens,json=brokerTokens,proto3" json:"broker_tokens,omitempty"`
+	// The trusted machine pinned to execute for this one (decision BE), by
+	// fingerprint. Empty lets presence choose.
+	ExecutingHolder string `protobuf:"bytes,26,opt,name=executing_holder,json=executingHolder,proto3" json:"executing_holder,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *StoreDocument) Reset() {
@@ -1738,6 +1741,13 @@ func (x *StoreDocument) GetBrokerTokens() []*BrokerToken {
 		return x.BrokerTokens
 	}
 	return nil
+}
+
+func (x *StoreDocument) GetExecutingHolder() string {
+	if x != nil {
+		return x.ExecutingHolder
+	}
+	return ""
 }
 
 // StoredSecret is one local:// secret, by the path an env file names it with
@@ -2345,7 +2355,7 @@ const file_ladulas_store_v1_store_proto_rawDesc = "" +
 	"client_key\x18\x05 \x01(\fR\tclientKey\x12\x16\n" +
 	"\x06region\x18\x06 \x01(\fR\x06region\x129\n" +
 	"\n" +
-	"updated_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xa7\v\n" +
+	"updated_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xd2\v\n" +
 	"\rStoreDocument\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\x05R\aversion\x12#\n" +
 	"\rinstance_name\x18\x02 \x01(\tR\finstanceName\x12!\n" +
@@ -2372,7 +2382,8 @@ const file_ladulas_store_v1_store_proto_rawDesc = "" +
 	"\x06tunnel\x18\x16 \x01(\v2 .ladulas.store.v1.TunnelSettingsR\x06tunnel\x128\n" +
 	"\asecrets\x18\x17 \x03(\v2\x1e.ladulas.store.v1.StoredSecretR\asecrets\x12Q\n" +
 	"\x12credential_imports\x18\x18 \x03(\v2\".ladulas.store.v1.CredentialImportR\x11credentialImports\x12B\n" +
-	"\rbroker_tokens\x18\x19 \x03(\v2\x1d.ladulas.store.v1.BrokerTokenR\fbrokerTokensJ\x04\b\b\x10\tJ\x04\b\x0e\x10\x0fR\fpublicationsR\fauto_publish\"s\n" +
+	"\rbroker_tokens\x18\x19 \x03(\v2\x1d.ladulas.store.v1.BrokerTokenR\fbrokerTokens\x12)\n" +
+	"\x10executing_holder\x18\x1a \x01(\tR\x0fexecutingHolderJ\x04\b\b\x10\tJ\x04\b\x0e\x10\x0fR\fpublicationsR\fauto_publish\"s\n" +
 	"\fStoredSecret\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value\x129\n" +

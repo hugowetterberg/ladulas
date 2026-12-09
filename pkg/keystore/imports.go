@@ -105,3 +105,26 @@ func (v *Vault) PutBrokerToken(server string, token []byte, overwrite bool) (boo
 
 	return true, v.save()
 }
+
+// ExecutingHolder is the trusted machine pinned to execute for this one
+// (decision BE), by fingerprint; empty lets presence choose.
+func (v *Vault) ExecutingHolder() string {
+	v.mu.RLock()
+	defer v.mu.RUnlock()
+
+	return v.doc.GetExecutingHolder()
+}
+
+// SetExecutingHolder pins the executing machine, or with "" unpins it.
+func (v *Vault) SetExecutingHolder(fingerprint string) error {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+
+	if v.doc.GetExecutingHolder() == fingerprint {
+		return nil
+	}
+
+	v.doc.ExecutingHolder = fingerprint
+
+	return v.save()
+}

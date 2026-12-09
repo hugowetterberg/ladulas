@@ -127,6 +127,19 @@ func GlobalFlags() []cli.Flag {
 			Sources: cli.EnvVars("LADULAS_PEER_NO_TAILNET_NAMES"),
 		},
 		&cli.StringFlag{
+			Name: "resolve-on",
+			Usage: "where env files are resolved: `here`, `holder` (a trusted " +
+				"machine that approves for this one), or `auto` — here when this " +
+				"machine has secrets or env-file configuration of its own",
+			Value:   "auto",
+			Sources: cli.EnvVars("LADULAS_RESOLVE_ON"),
+		},
+		&cli.StringFlag{
+			Name:    "broker-socket",
+			Usage:   "where ladulas-broker listens",
+			Sources: cli.EnvVars("LADULAS_BROKER_SOCK"),
+		},
+		&cli.StringFlag{
 			Name: "import",
 			Usage: "`on` reads ttrun's and docat's state at the first unlock and " +
 				"brings it into the store; `off` leaves them alone",
@@ -163,6 +176,8 @@ func ConfigFromFlags(cmd *cli.Command) app.Config {
 		Passphrase:         TerminalPassphrase,
 		Tunnels:            Tunnels,
 		Imports:            importSources(cmd),
+		BrokerSocket:       cmd.String("broker-socket"),
+		ResolveOn:          cmd.String("resolve-on"),
 		Logger:             Logger(cmd),
 	}.WithDefaults()
 }
@@ -315,6 +330,7 @@ func CredentialCommands() []*cli.Command {
 		secretsCommand(),
 		execCommand(),
 		commandsCommand(),
+		holdersCommand(),
 	}
 }
 

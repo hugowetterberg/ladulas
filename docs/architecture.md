@@ -2923,6 +2923,54 @@ no directory to run in gets a scratch one; output is capped per stream
 and cut with a flag; the exit status is the command's. `ladulas exec`
 is its client and `ladulas commands` edits the file.
 
+### Which trusted machine executes — **decision BE**
+
+*Added 2026-12-09, step 3 of the merge.* An agent machine — no keys, no
+credentials — asks a trusted machine to run a published command or
+resolve an env file over the peer channel's `CredentialService`. The
+trusted machine's `ladulasd` names the asking machine from what the
+channel proved, never from the request, and hands an exec to its broker
+and a resolution to its own `resolveEnv`. Both are then decided there as
+a local request about that agent machine, so `tools.json`'s rules answer
+them — which is what docat's HPC did, and is not decision BC's "a peer's
+tool request goes to a person": that is about a request arriving at an
+*approver* to be answered, and this is the machine that runs it deciding
+what it runs.
+
+On the agent machine, the broker sends a command it does not publish to
+`ladulasd` (`RemoteExec`), and `ResolveEnv` goes to a trusted machine
+when `--resolve-on` says so — `auto` does when the instance has neither
+secrets nor env-file configuration of its own, which is an agent machine
+until the tiers say it outright.
+
+**docat's election is replaced, not ported.** docat elected one active
+HPC among the attached ones and moved it with `T`, and the move never
+took: a reconnecting HPC queued behind its own dead yamux session, and
+pressing `T` with two attached left the leader where it was. Here a
+trusted machine is its Ladulås identity, so a reconnect is the same
+machine by construction, and there is no leader to elect. The order is
+computed per request from what the links know: **the pinned machine,
+then the ones somebody is at** (`can_prompt` on their last presence
+beat — a front end attached, the desk not locked), **then the rest that
+are up**. A machine that cannot be reached is skipped for the next.
+
+**Pinning** is `ladulas holders pin` on the agent machine, or `ladulas
+holders take` on a trusted machine, which tells every agent machine that
+asks it (`ClaimExecution`, which only a machine that approves for the
+agent may call) — docat's take-over, pressed where docat pressed it. The
+pin is in the store. **A request that has not been decided when the pin
+moves is withdrawn from the old machine** — cancelling the call takes
+its card down everywhere — **and asked of the new one with what is left
+of its original deadline**, as docat's README specified and its code
+did not do. A request that has been decided stays where it was decided:
+it may already be running. `TestExecutionMovesBetweenTwoTrustedMachines`
+moves execution back and forth between two trusted machines for one
+agent machine, by pin, by take-over and mid-request.
+
+Not yet: a phone cannot pin, since it is not linked to the agent
+machines; the tiers and remote administration (decision K's reversal)
+are what will let it.
+
 ## 10. Keys and key storage
 
 ### Where keys live
@@ -5613,6 +5661,7 @@ Added 2026-12-09:
 |---|----------|------------|
 | BC | Requests that are not signatures | **Tool-use and secret-resolution kinds, asked over `RequestDecision`, decided by rules of their own.** docat's rule engine, written from the desktop and the terminal and never from a phone; no grants; away mode suspends allow rules whenever no front end is attached. Rationale in §9 |
 | BD | Where env files are resolved | **`ladulasd`, from secrets in the store, after the engine has decided.** ttrun's pipeline as `internal/resolve`; `ResolveEnv` on the control socket; nothing read before approval; a local resolution decided like a remote one; the Vault cache in memory. Rationale in §9 |
+| BE | Which trusted machine runs and resolves for an agent machine | **Computed per request: the pinned one, then the ones somebody is at, then any that is up; an undecided request moves when the pin does, keeping its deadline.** docat's election replaced rather than ported; `CredentialService` on the peer channel; the agent named from the channel's proof. Rationale in §9 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the

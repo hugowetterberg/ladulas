@@ -22,14 +22,6 @@ import (
 // `ladulas exec` and `ladulas commands` (decision BD): docat's exec and its
 // published commands, run by ladulas-broker.
 
-func brokerFlag() cli.Flag {
-	return &cli.StringFlag{
-		Name:    "broker-socket",
-		Usage:   "where ladulas-broker listens",
-		Sources: cli.EnvVars(localapi.BrokerSocketEnv),
-	}
-}
-
 func execCommand() *cli.Command {
 	first := 1
 
@@ -44,7 +36,6 @@ func execCommand() *cli.Command {
 			"input is sent along, up to 1 MiB; a terminal is never read.",
 		StopOnNthArg: &first,
 		Flags: []cli.Flag{
-			brokerFlag(),
 			&cli.StringFlag{
 				Name: "cwd",
 				Usage: "the directory to run in, on the executing machine; refused " +
@@ -215,7 +206,6 @@ func commandsCommand() *cli.Command {
 			{
 				Name:   "list",
 				Usage:  "list the published commands",
-				Flags:  []cli.Flag{brokerFlag()},
 				Action: runCommandsList,
 			},
 			{
@@ -336,4 +326,110 @@ func runCommandsUnpublish(_ context.Context, cmd *cli.Command) error {
 	delete(file.Commands, name)
 
 	return broker.WriteCommandFile(path, file)
+}
+
+func holdersCommand() *cli.Command {
+	return &cli.Command{
+		Name:  "holders",
+		Usage: "which trusted machine runs and resolves for this one, and moving it",
+		Description: "On an agent machine: the trusted machines that approve for it, " +
+			"best first — the pinned one, then the ones somebody is at, then the " +
+			"rest that are up. On a trusted machine, `take` claims execution on " +
+			"every agent machine that asks this one, which is docat's take-over.",
+		Action: runHoldersList,
+		Commands: []*cli.Command{
+			{Name: "list", Usage: "the order a request would try", Action: runHoldersList},
+			{
+				Name:      "pin",
+				Usage:     "execute on this trusted machine until unpinned",
+				ArgsUsage: "<name or fingerprint>",
+				Action: func(ctx context.Context, cmd *cli.Command) error {
+					name, err := oneArg(cmd, "ladulas holders pin <name>")
+					if err != nil {
+						return err
+					}
+
+					return pinHolder(ctx, cmd, name)
+				},
+			},
+			{
+				Name:  "unpin",
+				Usage: "let presence choose again",
+				Action: func(ctx context.Context, cmd *cli.Command) error {
+					return pinHolder(ctx, cmd, "")
+				},
+			},
+			{
+				Name:   "take",
+				Usage:  "on a trusted machine: execute for every agent machine that asks this one",
+				Action: func(ctx context.Context, cmd *cli.Command) error { return takeExecution(ctx, cmd, true) },
+			},
+			{
+				Name:   "release",
+				Usage:  "on a trusted machine: hand the choice back to presence",
+				Action: func(ctx context.Context, cmd *cli.Command) error { return takeExecution(ctx, cmd, false) },
+			},
+		},
+	}
+}
+
+func printHolders(resp *ladulasv1.ExecutingHoldersResponse) error {
+	if len(resp.GetHolders()) == 0 {
+		fmt.Println("no trusted machine approves for this one")
+
+		return nil
+	}
+
+	w := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
+
+	_, _ = fmt.Fprintln(w, "NAME\tUP\tATTENDED\tPINNED")
+
+	for _, h := range resp.GetHolders() {
+		pinned := ""
+		if h.GetFingerprint() == resp.GetPinned() {
+			pinned = "pinned"
+		}
+
+		_, _ = fmt.Fprintf(w, "%s\t%v\t%v\t%s\n", h.GetName(), h.GetOnline(), h.GetAttended(), pinned)
+	}
+
+	return w.Flush()
+}
+
+func runHoldersList(ctx context.Context, cmd *cli.Command) error {
+	resp, err := localapi.NewClient(cmd.String("control-socket")).Control().ExecutingHolders(ctx,
+		connect.NewRequest(&ladulasv1.ExecutingHoldersRequest{}))
+	if err != nil {
+		return fmt.Errorf("list the trusted machines: %w", err)
+	}
+
+	return printHolders(resp.Msg)
+}
+
+func pinHolder(ctx context.Context, cmd *cli.Command, name string) error {
+	resp, err := localapi.NewClient(cmd.String("control-socket")).Control().PinExecutingHolder(ctx,
+		connect.NewRequest(&ladulasv1.PinExecutingHolderRequest{Holder: name}))
+	if err != nil {
+		return fmt.Errorf("pin: %w", err)
+	}
+
+	return printHolders(resp.Msg)
+}
+
+func takeExecution(ctx context.Context, cmd *cli.Command, claim bool) error {
+	resp, err := localapi.NewClient(cmd.String("control-socket")).Control().TakeExecution(ctx,
+		connect.NewRequest(&ladulasv1.TakeExecutionRequest{Claim: claim}))
+	if err != nil {
+		return fmt.Errorf("tell the agent machines: %w", err)
+	}
+
+	for _, name := range resp.Msg.GetTold() {
+		fmt.Printf("told %s\n", name)
+	}
+
+	for _, name := range resp.Msg.GetUnreachable() {
+		fmt.Printf("could not reach %s\n", name)
+	}
+
+	return nil
 }

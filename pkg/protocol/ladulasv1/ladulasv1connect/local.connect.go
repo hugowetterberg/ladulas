@@ -204,6 +204,18 @@ const (
 	// ControlServiceCredentialImportsProcedure is the fully-qualified name of the ControlService's
 	// CredentialImports RPC.
 	ControlServiceCredentialImportsProcedure = "/ladulas.v1.ControlService/CredentialImports"
+	// ControlServiceRemoteExecProcedure is the fully-qualified name of the ControlService's RemoteExec
+	// RPC.
+	ControlServiceRemoteExecProcedure = "/ladulas.v1.ControlService/RemoteExec"
+	// ControlServiceExecutingHoldersProcedure is the fully-qualified name of the ControlService's
+	// ExecutingHolders RPC.
+	ControlServiceExecutingHoldersProcedure = "/ladulas.v1.ControlService/ExecutingHolders"
+	// ControlServicePinExecutingHolderProcedure is the fully-qualified name of the ControlService's
+	// PinExecutingHolder RPC.
+	ControlServicePinExecutingHolderProcedure = "/ladulas.v1.ControlService/PinExecutingHolder"
+	// ControlServiceTakeExecutionProcedure is the fully-qualified name of the ControlService's
+	// TakeExecution RPC.
+	ControlServiceTakeExecutionProcedure = "/ladulas.v1.ControlService/TakeExecution"
 )
 
 // SigningServiceClient is a client for the ladulas.v1.SigningService service.
@@ -611,6 +623,20 @@ type ControlServiceClient interface {
 	// CredentialImports reports what the first-unlock import brought in from
 	// ttrun and docat, what it left, and the old tools' pairings. Names only.
 	CredentialImports(context.Context, *connect.Request[ladulasv1.CredentialImportsRequest]) (*connect.Response[ladulasv1.CredentialImportsResponse], error)
+	// RemoteExec runs a published command on the executing trusted machine
+	// (decision BE): what ladulas-broker asks for on a machine that publishes
+	// nothing itself. A request that has not been decided when the executing
+	// machine changes is moved to the new one with its original deadline.
+	RemoteExec(context.Context, *connect.Request[ladulasv1.ExecRequest]) (*connect.ServerStreamForClient[ladulasv1.ExecResponse], error)
+	// ExecutingHolders is which trusted machines could execute for this one,
+	// which one would, and why.
+	ExecutingHolders(context.Context, *connect.Request[ladulasv1.ExecutingHoldersRequest]) (*connect.Response[ladulasv1.ExecutingHoldersResponse], error)
+	// PinExecutingHolder pins the executing machine, or with an empty
+	// fingerprint hands the choice back to presence.
+	PinExecutingHolder(context.Context, *connect.Request[ladulasv1.PinExecutingHolderRequest]) (*connect.Response[ladulasv1.ExecutingHoldersResponse], error)
+	// TakeExecution is this trusted machine claiming execution on every agent
+	// machine that asks it, or with claim false handing it back.
+	TakeExecution(context.Context, *connect.Request[ladulasv1.TakeExecutionRequest]) (*connect.Response[ladulasv1.TakeExecutionResponse], error)
 }
 
 // NewControlServiceClient constructs a client for the ladulas.v1.ControlService service. By
@@ -960,6 +986,30 @@ func NewControlServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(controlServiceMethods.ByName("CredentialImports")),
 			connect.WithClientOptions(opts...),
 		),
+		remoteExec: connect.NewClient[ladulasv1.ExecRequest, ladulasv1.ExecResponse](
+			httpClient,
+			baseURL+ControlServiceRemoteExecProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("RemoteExec")),
+			connect.WithClientOptions(opts...),
+		),
+		executingHolders: connect.NewClient[ladulasv1.ExecutingHoldersRequest, ladulasv1.ExecutingHoldersResponse](
+			httpClient,
+			baseURL+ControlServiceExecutingHoldersProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("ExecutingHolders")),
+			connect.WithClientOptions(opts...),
+		),
+		pinExecutingHolder: connect.NewClient[ladulasv1.PinExecutingHolderRequest, ladulasv1.ExecutingHoldersResponse](
+			httpClient,
+			baseURL+ControlServicePinExecutingHolderProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("PinExecutingHolder")),
+			connect.WithClientOptions(opts...),
+		),
+		takeExecution: connect.NewClient[ladulasv1.TakeExecutionRequest, ladulasv1.TakeExecutionResponse](
+			httpClient,
+			baseURL+ControlServiceTakeExecutionProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("TakeExecution")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -1021,6 +1071,10 @@ type controlServiceClient struct {
 	setSecret              *connect.Client[ladulasv1.SetSecretRequest, ladulasv1.SetSecretResponse]
 	deleteSecret           *connect.Client[ladulasv1.DeleteSecretRequest, ladulasv1.DeleteSecretResponse]
 	credentialImports      *connect.Client[ladulasv1.CredentialImportsRequest, ladulasv1.CredentialImportsResponse]
+	remoteExec             *connect.Client[ladulasv1.ExecRequest, ladulasv1.ExecResponse]
+	executingHolders       *connect.Client[ladulasv1.ExecutingHoldersRequest, ladulasv1.ExecutingHoldersResponse]
+	pinExecutingHolder     *connect.Client[ladulasv1.PinExecutingHolderRequest, ladulasv1.ExecutingHoldersResponse]
+	takeExecution          *connect.Client[ladulasv1.TakeExecutionRequest, ladulasv1.TakeExecutionResponse]
 }
 
 // Status calls ladulas.v1.ControlService.Status.
@@ -1301,6 +1355,26 @@ func (c *controlServiceClient) DeleteSecret(ctx context.Context, req *connect.Re
 // CredentialImports calls ladulas.v1.ControlService.CredentialImports.
 func (c *controlServiceClient) CredentialImports(ctx context.Context, req *connect.Request[ladulasv1.CredentialImportsRequest]) (*connect.Response[ladulasv1.CredentialImportsResponse], error) {
 	return c.credentialImports.CallUnary(ctx, req)
+}
+
+// RemoteExec calls ladulas.v1.ControlService.RemoteExec.
+func (c *controlServiceClient) RemoteExec(ctx context.Context, req *connect.Request[ladulasv1.ExecRequest]) (*connect.ServerStreamForClient[ladulasv1.ExecResponse], error) {
+	return c.remoteExec.CallServerStream(ctx, req)
+}
+
+// ExecutingHolders calls ladulas.v1.ControlService.ExecutingHolders.
+func (c *controlServiceClient) ExecutingHolders(ctx context.Context, req *connect.Request[ladulasv1.ExecutingHoldersRequest]) (*connect.Response[ladulasv1.ExecutingHoldersResponse], error) {
+	return c.executingHolders.CallUnary(ctx, req)
+}
+
+// PinExecutingHolder calls ladulas.v1.ControlService.PinExecutingHolder.
+func (c *controlServiceClient) PinExecutingHolder(ctx context.Context, req *connect.Request[ladulasv1.PinExecutingHolderRequest]) (*connect.Response[ladulasv1.ExecutingHoldersResponse], error) {
+	return c.pinExecutingHolder.CallUnary(ctx, req)
+}
+
+// TakeExecution calls ladulas.v1.ControlService.TakeExecution.
+func (c *controlServiceClient) TakeExecution(ctx context.Context, req *connect.Request[ladulasv1.TakeExecutionRequest]) (*connect.Response[ladulasv1.TakeExecutionResponse], error) {
+	return c.takeExecution.CallUnary(ctx, req)
 }
 
 // ControlServiceHandler is an implementation of the ladulas.v1.ControlService service.
@@ -1622,6 +1696,20 @@ type ControlServiceHandler interface {
 	// CredentialImports reports what the first-unlock import brought in from
 	// ttrun and docat, what it left, and the old tools' pairings. Names only.
 	CredentialImports(context.Context, *connect.Request[ladulasv1.CredentialImportsRequest]) (*connect.Response[ladulasv1.CredentialImportsResponse], error)
+	// RemoteExec runs a published command on the executing trusted machine
+	// (decision BE): what ladulas-broker asks for on a machine that publishes
+	// nothing itself. A request that has not been decided when the executing
+	// machine changes is moved to the new one with its original deadline.
+	RemoteExec(context.Context, *connect.Request[ladulasv1.ExecRequest], *connect.ServerStream[ladulasv1.ExecResponse]) error
+	// ExecutingHolders is which trusted machines could execute for this one,
+	// which one would, and why.
+	ExecutingHolders(context.Context, *connect.Request[ladulasv1.ExecutingHoldersRequest]) (*connect.Response[ladulasv1.ExecutingHoldersResponse], error)
+	// PinExecutingHolder pins the executing machine, or with an empty
+	// fingerprint hands the choice back to presence.
+	PinExecutingHolder(context.Context, *connect.Request[ladulasv1.PinExecutingHolderRequest]) (*connect.Response[ladulasv1.ExecutingHoldersResponse], error)
+	// TakeExecution is this trusted machine claiming execution on every agent
+	// machine that asks it, or with claim false handing it back.
+	TakeExecution(context.Context, *connect.Request[ladulasv1.TakeExecutionRequest]) (*connect.Response[ladulasv1.TakeExecutionResponse], error)
 }
 
 // NewControlServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -1967,6 +2055,30 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 		connect.WithSchema(controlServiceMethods.ByName("CredentialImports")),
 		connect.WithHandlerOptions(opts...),
 	)
+	controlServiceRemoteExecHandler := connect.NewServerStreamHandler(
+		ControlServiceRemoteExecProcedure,
+		svc.RemoteExec,
+		connect.WithSchema(controlServiceMethods.ByName("RemoteExec")),
+		connect.WithHandlerOptions(opts...),
+	)
+	controlServiceExecutingHoldersHandler := connect.NewUnaryHandler(
+		ControlServiceExecutingHoldersProcedure,
+		svc.ExecutingHolders,
+		connect.WithSchema(controlServiceMethods.ByName("ExecutingHolders")),
+		connect.WithHandlerOptions(opts...),
+	)
+	controlServicePinExecutingHolderHandler := connect.NewUnaryHandler(
+		ControlServicePinExecutingHolderProcedure,
+		svc.PinExecutingHolder,
+		connect.WithSchema(controlServiceMethods.ByName("PinExecutingHolder")),
+		connect.WithHandlerOptions(opts...),
+	)
+	controlServiceTakeExecutionHandler := connect.NewUnaryHandler(
+		ControlServiceTakeExecutionProcedure,
+		svc.TakeExecution,
+		connect.WithSchema(controlServiceMethods.ByName("TakeExecution")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/ladulas.v1.ControlService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ControlServiceStatusProcedure:
@@ -2081,6 +2193,14 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 			controlServiceDeleteSecretHandler.ServeHTTP(w, r)
 		case ControlServiceCredentialImportsProcedure:
 			controlServiceCredentialImportsHandler.ServeHTTP(w, r)
+		case ControlServiceRemoteExecProcedure:
+			controlServiceRemoteExecHandler.ServeHTTP(w, r)
+		case ControlServiceExecutingHoldersProcedure:
+			controlServiceExecutingHoldersHandler.ServeHTTP(w, r)
+		case ControlServicePinExecutingHolderProcedure:
+			controlServicePinExecutingHolderHandler.ServeHTTP(w, r)
+		case ControlServiceTakeExecutionProcedure:
+			controlServiceTakeExecutionHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -2312,4 +2432,20 @@ func (UnimplementedControlServiceHandler) DeleteSecret(context.Context, *connect
 
 func (UnimplementedControlServiceHandler) CredentialImports(context.Context, *connect.Request[ladulasv1.CredentialImportsRequest]) (*connect.Response[ladulasv1.CredentialImportsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.CredentialImports is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) RemoteExec(context.Context, *connect.Request[ladulasv1.ExecRequest], *connect.ServerStream[ladulasv1.ExecResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.RemoteExec is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) ExecutingHolders(context.Context, *connect.Request[ladulasv1.ExecutingHoldersRequest]) (*connect.Response[ladulasv1.ExecutingHoldersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.ExecutingHolders is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) PinExecutingHolder(context.Context, *connect.Request[ladulasv1.PinExecutingHolderRequest]) (*connect.Response[ladulasv1.ExecutingHoldersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.PinExecutingHolder is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) TakeExecution(context.Context, *connect.Request[ladulasv1.TakeExecutionRequest]) (*connect.Response[ladulasv1.TakeExecutionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.TakeExecution is not implemented"))
 }
