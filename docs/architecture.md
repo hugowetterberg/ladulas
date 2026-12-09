@@ -5680,6 +5680,20 @@ for looking, and the pairing card shows both fingerprints in full (§7) —
 which is where the comparison a person is actually asked to make
 happens, and it has not moved.
 
+**On the desktop, since 2026-12-09, the face is flattened before Fyne
+draws it.** Fyne renders SVG through oksvg, which does not draw what the
+composed document leans on — a nested `<svg>` with its own viewBox,
+`<use>` into `<defs>`, clip paths, a list of transforms in one attribute,
+a one-argument `scale` — and fed the document as it is drew one rectangle
+in a corner. So the first Fyne window (decision BB) drew a disc in a
+colour taken from the fingerprint instead. `desktop.AvatarSVG` rewrites
+the document into the subset oksvg does draw: the nesting becomes
+transformed groups, every `<use>` a copy of what it names, the clips go
+(each clips to its own whole canvas), and the backdrop's overlay blend,
+which oksvg has no notion of, becomes the same strokes drawn faint. The
+face is the phones' face, from the same seed. The disc remains only for a
+missing fingerprint or a drawing that fails.
+
 **Where the characters are, since 2026-08-14.** They used to be on the
 peer card as well, shortened to sixteen characters under the name, on
 both the home screen and the peer's own screen. That is gone. The reason

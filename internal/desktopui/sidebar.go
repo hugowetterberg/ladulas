@@ -2,6 +2,7 @@ package desktopui
 
 import (
 	"crypto/sha256"
+	"encoding/hex"
 	"image/color"
 	"math"
 	"slices"
@@ -192,32 +193,65 @@ func count(n int) string {
 	return strconv.Itoa(n)
 }
 
-// avatar is a machine's picture, for now a disc in a colour taken from its
-// fingerprint. The viewer drew an SVG face; whether oksvg renders that is
-// a risk left for later, and a coloured disc already does the one job the
-// picture has, which is telling two machines apart at a glance.
+// avatar is a machine's picture: pkg/avatar's face, the one the phones
+// draw, flattened into SVG that Fyne's renderer can draw
+// (desktop.AvatarSVG). The disc in a colour taken from the fingerprint is
+// what stands in when there is no fingerprint, or when the face cannot be
+// drawn, which is the job the disc did on its own until 2026-12-09.
 type avatar struct {
-	disc *canvas.Circle
-	obj  fyne.CanvasObject
+	fingerprint string
+	disc        *canvas.Circle
+	face        *canvas.Image
+	obj         fyne.CanvasObject
 }
 
 func newAvatar(size float32) *avatar {
 	disc := canvas.NewCircle(kit.ColorIdle)
 
+	face := canvas.NewImageFromResource(nil)
+	face.FillMode = canvas.ImageFillContain
+	face.CornerRadius = size / 2
+	face.Hide()
+
+	stack := container.NewStack(disc, face)
+
 	return &avatar{
 		disc: disc,
-		obj:  container.NewCenter(container.NewGridWrap(fyne.NewSize(size, size), disc)),
+		face: face,
+		obj:  container.NewCenter(container.NewGridWrap(fyne.NewSize(size, size), stack)),
 	}
 }
 
 func (a *avatar) set(fingerprint string) {
-	c := fingerprintColor(fingerprint)
-	if a.disc.FillColor == c {
+	if a.fingerprint == fingerprint && (a.face.Visible() || fingerprint == "") {
 		return
 	}
 
-	a.disc.FillColor = c
-	a.disc.Refresh()
+	a.fingerprint = fingerprint
+
+	svg, err := desktop.AvatarSVG(fingerprint)
+	if err != nil {
+		a.face.Hide()
+		a.disc.FillColor = fingerprintColor(fingerprint)
+		a.disc.Show()
+		a.disc.Refresh()
+
+		return
+	}
+
+	a.face.Resource = fyne.NewStaticResource(
+		"avatar-"+avatarName(fingerprint)+".svg", svg)
+	a.face.Show()
+	a.face.Refresh()
+	a.disc.Hide()
+}
+
+// avatarName is a fingerprint as a resource name: Fyne caches a drawn image
+// by its resource's name, so two faces must not share one.
+func avatarName(fingerprint string) string {
+	sum := sha256.Sum256([]byte(fingerprint))
+
+	return hex.EncodeToString(sum[:8])
 }
 
 // fingerprintColor is a fingerprint as a colour: a hue from its hash, at a

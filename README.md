@@ -808,9 +808,9 @@ and a few things came with the webview that Fyne does not have (decision BB):
 * **The diff's text cannot be selected**, only copied a file at a time.
 * **No tray label**: the dot on the icon says it instead.
 * **On top only on X11.** Wayland leaves it to the compositor.
-* A machine's picture is a disc in a colour taken from its fingerprint, not
-  the drawn face; times on a row are the daemon's wall clock ("Tue 10:00")
-  rather than a count that ticks; Escape closes a sheet only while no field
+* A machine's picture loses the backdrop's overlay blend, which Fyne's SVG
+  renderer cannot draw: the pattern is drawn faint instead. Times on a row
+  are the daemon's wall clock ("Tue 10:00") rather than a count that ticks; Escape closes a sheet only while no field
   in it has the focus; and a refusal from a button on a page is a toast at the
   foot of the window rather than a line over the pane.
 

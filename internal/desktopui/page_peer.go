@@ -51,7 +51,7 @@ func (u *UI) peerPage(in bridge.InstanceView, fingerprint string) fyne.CanvasObj
 	return page(sections...)
 }
 
-// peerCard is the machine's face: its disc, its name, which way the pairing
+// peerCard is the machine's face: its picture, its name, which way the pairing
 // runs, and its state.
 func peerCard(peer bridge.PeerView) fyne.CanvasObject {
 	face := newAvatar(56)
