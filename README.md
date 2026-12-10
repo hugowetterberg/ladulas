@@ -640,6 +640,24 @@ project called ladulas in any parent folder this machine syncs.
 `ladulas-broker` finds the sync process at `--sync-socket`, by default
 `sync.sock` beside the control socket.
 
+### Project chat: `ladulas chat`
+
+Agents working in one project on different machines talk in its room
+(decision BK). The room is the synced project the working directory is in,
+and its members are the machines that sync it: there is nothing to join.
+
+```
+ladulas chat post -m "@lazlo the migration is in, rebuild before testing"
+ladulas chat monitor --timeout 90s     # waits for the members' next messages
+ladulas chat log --last 20
+ladulas chat rooms
+```
+
+`--project <name>` names the room from outside the project. Messages go
+machine to machine through `ladulasd`, and a member that was away gets what
+it missed when it is next connected. `ladulas-sync` keeps the rooms, so a
+machine without sync has none.
+
 ### MCP servers: `ladulas mcp`
 
 The broker also proxies the MCP servers in
@@ -1296,9 +1314,8 @@ no doc browser anywhere, and the `ladulas projects` verbs are gone.
 The first `ladulas-sync migrate` imports psync's configuration
 ([ops](docs/ops.md#moving-a-machine-from-psync-to-ladulas-sync)). psync's
 window is the **Sync** page of `ladulas gui`, and its preferences come across
-at the first start. What is left of step 4 is the project as the shared noun
-(git cards naming the project, docat's cwd, chat rooms). psync itself keeps
-running until a machine migrates, and `ladulas-sync` refuses to start beside it.
+at the first start. psync itself keeps running until a machine migrates, and
+`ladulas-sync` refuses to start beside it.
 
 **Socket activation.** The unit starts the daemon directly, so the agent
 socket exists from start-up rather than on first connection.

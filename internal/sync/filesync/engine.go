@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -1142,4 +1143,48 @@ func (e *Engine) Connected(peer string) bool {
 	s := e.sessions[peer]
 
 	return s != nil && s.established.Load()
+}
+
+// Members lists the peers connected now that take part in the project
+// named by its parent folder's shared ID and its name, and reports whether
+// this machine has the project at all. It is a room's membership (decision
+// BK): the machines that sync the project.
+func (e *Engine) Members(ctx context.Context, folderID, name string) ([]string, bool, error) {
+	ref, ok, err := e.lookup(ctx, folderID, name)
+	if err != nil || !ok {
+		return nil, false, err
+	}
+
+	e.mu.Lock()
+	peers := make([]string, 0, len(e.sessions))
+
+	for id := range e.sessions {
+		peers = append(peers, id)
+	}
+	e.mu.Unlock()
+
+	slices.Sort(peers)
+
+	out := peers[:0]
+
+	for _, id := range peers {
+		if _, shares, _, _ := e.peerShares(id, ref); shares {
+			out = append(out, id)
+		}
+	}
+
+	return out, true, nil
+}
+
+// Shares reports whether the peer takes part, now, in a project this
+// machine has.
+func (e *Engine) Shares(ctx context.Context, peer, folderID, name string) (bool, error) {
+	ref, ok, err := e.lookup(ctx, folderID, name)
+	if err != nil || !ok {
+		return false, err
+	}
+
+	_, shares, _, _ := e.peerShares(peer, ref)
+
+	return shares, nil
 }

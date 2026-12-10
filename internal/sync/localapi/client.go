@@ -43,6 +43,8 @@ type Clients struct {
 	Conflicts localv1connect.ConflictServiceClient
 	// Trash serves file sync's trash.
 	Trash localv1connect.TrashServiceClient
+	// Chat serves the projects' chat rooms (decision BK).
+	Chat localv1connect.ChatServiceClient
 }
 
 // NewClients creates local API clients for the daemon at socketPath.
@@ -51,8 +53,8 @@ func NewClients(socketPath string) Clients {
 }
 
 // NewRemoteClients creates local API clients whose calls the daemon at
-// socketPath forwards to the peer peerID, which must have granted that
-// daemon admin. Granting and revoking admin are refused remotely.
+// socketPath forwards to the peer peerID, which must let that daemon administer it
+// (its Ladulås tier).
 func NewRemoteClients(socketPath, peerID string) Clients {
 	hc := HTTPClient(socketPath)
 	hc.Transport = remoteTransport{peer: peerID, next: hc.Transport}
@@ -85,5 +87,6 @@ func newClients(hc *http.Client) Clients {
 		Conflicts: localv1connect.NewConflictServiceClient(hc, BaseURL),
 
 		Trash: localv1connect.NewTrashServiceClient(hc, BaseURL),
+		Chat:  localv1connect.NewChatServiceClient(hc, BaseURL),
 	}
 }

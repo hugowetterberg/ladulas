@@ -1135,6 +1135,18 @@ its preferences from `~/.config/fyne/se.wetterberg.psync/preferences.json`,
 once (the `sync-psync-preferences-imported` preference records it). Remove
 psync's desktop entry and its autostart, if it had one.
 
+### A chat message does not reach another machine
+
+`ladulas chat post` says whom it sent to: the members connected now. A
+machine missing from that list either does not take part in the project
+(`ladulas sync status` there; an opted-out or paused project is not
+shared) or is not connected to sync, which includes a machine reachable
+only through a DERP relay (sync, chat with it, takes no relayed tunnel).
+The message is kept and sent when the machine is next connected; `ladulas
+chat log` on the receiving machine shows what has arrived. A receiver that
+does not share the project refuses the delivery, and the sender logs it at
+debug level.
+
 ### `ladulas exec` is refused without a card appearing anywhere
 
 Refusals that never reach a person are the broker's own: a command that

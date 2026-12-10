@@ -1,0 +1,80 @@
+syntax = "proto3";
+
+package ladulas.sync.local.v1;
+
+option go_package = "github.com/hugowetterberg/ladulas/internal/sync/gen/local/v1;localv1";
+
+import "google/protobuf/timestamp.proto";
+
+// ChatService is the project chat on this machine (decision BK): agents
+// working in one project on different machines talk in its room. A room is
+// the project, named by its parent folder's shared ID and its name, and the
+// machines that sync the project are its members; there is no joining.
+service ChatService {
+  // Post writes a message to the room, which is delivered to every member.
+  rpc Post(PostRequest) returns (PostResponse);
+  // Read returns the room's messages after a point, waiting up to wait
+  // seconds for one when there are none. With unread it reads from, and
+  // advances, this machine's read position in the room instead.
+  rpc Read(ReadRequest) returns (ReadResponse);
+  // ListRooms lists the rooms this machine has messages in.
+  rpc ListRooms(ListRoomsRequest) returns (ListRoomsResponse);
+}
+
+message Room {
+  string folder_id = 1;
+  string project = 2;
+}
+
+message ChatEntry {
+  // This machine's order of arrival; Read's after is one of these.
+  int64 id = 1;
+  // The author machine's fingerprint and name.
+  string author = 2;
+  string author_name = 3;
+  bool mine = 4;
+  string body = 5;
+  google.protobuf.Timestamp sent_at = 6;
+}
+
+message PostRequest {
+  Room room = 1;
+  string body = 2;
+}
+
+message PostResponse {
+  ChatEntry entry = 1;
+  // The names of the members it is being delivered to: the machines that
+  // take part in the project and are connected now. Others get it when
+  // they connect.
+  repeated string members = 2;
+}
+
+message ReadRequest {
+  Room room = 1;
+  int64 after = 2;
+  bool unread = 3;
+  // Seconds to wait for a message when there is none; 0 returns at once.
+  int32 wait = 4;
+  // At most this many, newest kept; 0 is all.
+  int32 last = 5;
+  // Leave out this machine's own messages.
+  bool others_only = 6;
+}
+
+message ReadResponse {
+  repeated ChatEntry entries = 1;
+}
+
+message ListRoomsRequest {}
+
+message RoomSummary {
+  Room room = 1;
+  int64 messages = 2;
+  int64 unread = 3;
+  google.protobuf.Timestamp last = 4;
+}
+
+message ListRoomsResponse {
+  repeated RoomSummary rooms = 1;
+}

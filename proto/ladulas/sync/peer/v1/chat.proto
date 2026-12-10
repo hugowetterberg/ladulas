@@ -1,0 +1,40 @@
+syntax = "proto3";
+
+package ladulas.sync.peer.v1;
+
+option go_package = "github.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1;peerv1";
+
+import "google/protobuf/timestamp.proto";
+
+// ChatService carries a project's chat between the machines that sync the
+// project (decision BK). A room is a project; its members are the machines
+// that take part in it. Each machine pushes the messages it wrote to the
+// others, machine to machine through ladulasd, and never through a third.
+service ChatService {
+  // Deliver hands the receiver messages the caller wrote in one room. The
+  // author is the caller, as ladulasd identified it, never a field of the
+  // request. A receiver that does not share the project with the caller
+  // refuses them. Delivering a message twice stores it once.
+  rpc Deliver(DeliverRequest) returns (DeliverResponse);
+}
+
+message ChatMessage {
+  // The author's own count of its messages in the room, from 1.
+  int64 seq = 1;
+  string body = 2;
+  google.protobuf.Timestamp sent_at = 3;
+}
+
+message DeliverRequest {
+  string folder_id = 1;
+  string project = 2;
+  // The caller's name, as it calls itself, for the members' logs.
+  string author_name = 3;
+  // In seq order.
+  repeated ChatMessage messages = 4;
+}
+
+message DeliverResponse {
+  // The highest seq the receiver now has from the caller in the room.
+  int64 have = 1;
+}

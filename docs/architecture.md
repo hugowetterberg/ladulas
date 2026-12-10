@@ -2407,6 +2407,26 @@ here — beside the directory roots it always had. Whether a directory is
 allowed is still checked after it is resolved, and the card shows the
 directory that was checked.
 
+**Chat rooms are per project, and rebuilt rather than migrated.** docat's
+rooms were named by whoever made them, and kept by signed join records,
+incarnation counters and tombstones because docat had no shared notion of
+who belongs; joining took the operator's approval. Here a room is a synced
+project and its members are the machines that take part in it, as file
+sync sees them when a message is posted or arrives, so there is nothing
+to join, leave or sign. The chat lives in `ladulas-sync`
+(`internal/sync/chat`), which knows the membership and already has the
+route: each machine keeps the messages it wrote and those delivered to it
+(`chat_message`), pushes its own to every member over sync's peer service
+`ChatService.Deliver`, machine to machine through `ladulasd` and never
+through a third machine, and remembers how far each member has them
+(`chat_delivered`), so a member that was away is sent what it missed. The
+author is the caller `ladulasd` identified, never a field of the request,
+and a receiver refuses a caller that does not take part in the project
+there. Like the rest of sync, chat rides no relayed tunnel and stops while
+the store is sealed. `ladulas chat post`, `monitor`, `log` and `rooms`
+name the room by the working directory or `--project`; `docat chat` says
+where it went. No old room survives: nobody's rooms had to.
+
 ## 9. Approval engine and policies
 
 One engine serves both local prompts and remote requests; local GUI
@@ -6120,7 +6140,7 @@ Added 2026-12-10:
 |---|----------|------------|
 | BI | How sync reaches its peers | **Through `ladulasd`, which terminates the peer TLS and routes sync's services to the sync process over unix sockets.** One identity, one pairing, one listener; sync trusts the paired machines with a tier; the sync process holds no key and never signs a handshake; sealing stops sync; bulk sync takes no relayed tunnel. Rationale in §8 |
 | BJ | Whether an agent machine's updates to git's own configuration are applied on a trusted machine | **Not until a person approves that one update.** `.git/hooks`, `.git/config` and `.git/info` from an agent machine are synced and held; a card of its own kind goes through the engine, answered by a person only (no rule, grant or away mode); a yes applies the content and nothing more, a newer update supersedes a waiting one. Rationale in §9 |
-| BK | What a project is, across the merged programs | **psync's project: a directory directly inside a parent folder, identified by the folder's shared ID and its name.** A git card names the synced project as the asker's claim, with the caution that the approver's copy came from the asker and is no second witness; `ladulas exec` sends its directory as (project, path) and the executing machine runs in its own copy; `cwd_allow` can name projects. Rationale in §8 |
+| BK | What a project is, across the merged programs | **psync's project: a directory directly inside a parent folder, identified by the folder's shared ID and its name.** A git card names the synced project as the asker's claim, with the caution that the approver's copy came from the asker and is no second witness; `ladulas exec` sends its directory as (project, path) and the executing machine runs in its own copy; `cwd_allow` can name projects; a chat room is a project, its members the machines that sync it, with nothing to join. Rationale in §8 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the

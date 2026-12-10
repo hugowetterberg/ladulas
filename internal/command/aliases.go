@@ -153,9 +153,11 @@ func docatAlias() *cli.Command {
 					"new one in its tier"),
 			moved("peers", "gone: see the message",
 				"the paired machines are `ladulas peers`"),
-			moved("chat", "not carried yet",
-				"docat chat is not carried into Ladulås yet: rooms come back "+
-					"per project when sync moves in"),
+			moved("chat", "gone: see the message",
+				"docat chat is `ladulas chat` now, and a room is the synced project "+
+					"the working directory is in, shared with the machines that sync "+
+					"it: there is nothing to join or leave, and no room name to give. "+
+					"`ladulas chat post -m …`, `monitor`, `log` and `rooms`."),
 		},
 		Action: Usage,
 	}

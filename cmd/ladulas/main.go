@@ -56,6 +56,7 @@ func main() {
 		Flags:   command.GlobalFlags(),
 		Commands: append(append(command.Commands(), command.CredentialCommands()...),
 			synccli.Command(),
+			synccli.ChatCommand(),
 			&cli.Command{
 				Name:   "gui",
 				Usage:  "run the desktop application: the tray, the windows and the prompts",

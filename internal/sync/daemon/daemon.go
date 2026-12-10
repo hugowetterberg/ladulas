@@ -22,6 +22,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/hugowetterberg/ladulas/internal/sync/activity"
+	"github.com/hugowetterberg/ladulas/internal/sync/chat"
 	"github.com/hugowetterberg/ladulas/internal/sync/config"
 	"github.com/hugowetterberg/ladulas/internal/sync/db"
 	"github.com/hugowetterberg/ladulas/internal/sync/filesync"
@@ -126,6 +127,8 @@ type Daemon struct {
 	// holds asks about agent machines' updates to git configuration; nil
 	// when the options name no decider, and the holds then wait.
 	holds *githold.Manager
+	// chat is the projects' chat rooms (decision BK).
+	chat *chat.Engine
 
 	activity *activity.Manager
 
@@ -322,6 +325,21 @@ func Open(ctx context.Context, opts Options) (_ *Daemon, outErr error) {
 	}
 
 	d.peers.HandleApproved(d.sync.Handler())
+
+	// A project's chat: its members are the machines file sync says take
+	// part in the project (decision BK).
+	d.chat = chat.New(chat.Options{
+		DB: conn, Members: d.sync, Peers: d.peers, Logger: logger,
+		Names: func(ctx context.Context, id string) string {
+			p, err := d.peers.Store().Get(ctx, id)
+			if err != nil {
+				return ""
+			}
+
+			return p.Name
+		},
+	})
+	d.peers.HandleApproved(d.chat.Handler())
 
 	ruleOpts := opts.RuleSync
 	ruleOpts.DB = conn
@@ -656,6 +674,7 @@ func (d *Daemon) listen(ctx context.Context) error {
 	adminSvc := localapi.NewAdminService(d.peers, d.audit)
 	conflictSvc := localapi.NewConflictService(d.sync, d.index, d.db)
 	trashSvc := localapi.NewTrashService(d.sync, d.index)
+	chatSvc := localapi.NewChatService(d.chat, d.peers.ID())
 
 	// The local API is mounted twice: on the socket, and as the admin
 	// mount on the peer listener, where peers this machine granted admin
@@ -671,6 +690,7 @@ func (d *Daemon) listen(ctx context.Context) error {
 		mux.Handle(localv1connect.NewAdminServiceHandler(adminSvc, opts...))
 		mux.Handle(localv1connect.NewConflictServiceHandler(conflictSvc, opts...))
 		mux.Handle(localv1connect.NewTrashServiceHandler(trashSvc, opts...))
+		mux.Handle(localv1connect.NewChatServiceHandler(chatSvc, opts...))
 
 		return mux
 	}
@@ -855,6 +875,17 @@ func (d *Daemon) Serve(ctx context.Context) error {
 		}
 	}()
 
+	chatDone := make(chan struct{})
+
+	go func() {
+		defer close(chatDone)
+
+		err := d.chat.Run(peerCtx)
+		if err != nil {
+			d.logger.Error("chat delivery stopped", "err", err)
+		}
+	}()
+
 	holdsDone := make(chan struct{})
 
 	go func() {
@@ -920,6 +951,7 @@ func (d *Daemon) Serve(ctx context.Context) error {
 	// Git's watch streams are requests on the peer listener too.
 	<-gitDone
 	<-holdsDone
+	<-chatDone
 
 	if d.git != nil {
 		_ = d.git.Close()
