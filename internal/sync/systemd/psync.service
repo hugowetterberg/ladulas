@@ -1,0 +1,33 @@
+# psync systemd user unit.
+#
+# Install with:
+#
+#   psync systemd unit > ~/.config/systemd/user/psync.service
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now psync
+#
+# On a headless machine, let the unit run without a login session:
+#
+#   loginctl enable-linger
+#
+# Logs: journalctl --user -u psync
+[Unit]
+Description=psync project sync daemon
+Documentation=https://github.com/hugowetterberg/psync
+
+[Service]
+Type=notify
+NotifyAccess=main
+ExecStart={{.ExecStart}}
+{{- range .Environment}}
+Environment={{.}}
+{{- end}}
+Restart=on-failure
+RestartSec=5s
+# Exit status 3 means the state database was written by a newer psync.
+# Restarting cannot fix that, so don't.
+RestartPreventExitStatus=3
+TimeoutStopSec=30s
+
+[Install]
+WantedBy=default.target

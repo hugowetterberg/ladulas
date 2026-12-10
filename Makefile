@@ -14,7 +14,8 @@ tools:
 .PHONY: generate
 generate:
 	$(BUF) lint
-	$(BUF) generate
+	$(BUF) generate --exclude-path proto/ladulas/sync
+	$(BUF) generate --template buf.gen.sync.yaml --path proto/ladulas/sync
 	go mod tidy
 
 .PHONY: lint

@@ -1,0 +1,216 @@
+syntax = "proto3";
+
+package ladulas.sync.local.v1;
+
+option go_package = "github.com/hugowetterberg/ladulas/internal/sync/gen/local/v1;localv1";
+
+import "google/protobuf/timestamp.proto";
+
+// RuleService manages ignore and demotion rules and large-file approvals.
+// Rules are replicated to every peer; every change, made here or received
+// from a peer, is recorded in a history that can be undone.
+service RuleService {
+  // ListRules lists the rules, in evaluation order within each scope.
+  rpc ListRules(ListRulesRequest) returns (ListRulesResponse);
+  // AddRule adds a rule at the end of its scope, where it takes precedence
+  // over the rules already there.
+  rpc AddRule(AddRuleRequest) returns (AddRuleResponse);
+  // UpdateRule changes a rule's pattern.
+  rpc UpdateRule(UpdateRuleRequest) returns (UpdateRuleResponse);
+  // PromoteRule moves a rule to a broader tier, keeping its ID, kind and
+  // pattern: a project rule to its parent folder or to global, a parent
+  // folder rule to global. The rule goes to the end of the target scope,
+  // where it takes precedence over the rules already there. It is recorded
+  // as an edit, which can be undone.
+  rpc PromoteRule(PromoteRuleRequest) returns (PromoteRuleResponse);
+  // DeleteRule deletes a rule.
+  rpc DeleteRule(DeleteRuleRequest) returns (DeleteRuleResponse);
+  // ListRuleHistory lists changes to rules and approvals, newest first.
+  rpc ListRuleHistory(ListRuleHistoryRequest) returns (ListRuleHistoryResponse);
+  // UndoRuleChange puts a rule back to what it was before a change in the
+  // history. It fails if the rule has changed again since.
+  rpc UndoRuleChange(UndoRuleChangeRequest) returns (UndoRuleChangeResponse);
+  // ListPendingLargeFiles lists the files over the large-file limit that
+  // are not synced because no approval matches them.
+  rpc ListPendingLargeFiles(ListPendingLargeFilesRequest) returns (ListPendingLargeFilesResponse);
+}
+
+enum RuleKind {
+  RULE_KIND_UNSPECIFIED = 0;
+  // Ignored paths are not synced.
+  RULE_KIND_IGNORE = 1;
+  // Demoted directories are polled instead of watched.
+  RULE_KIND_DEMOTE = 2;
+  // Large-file approvals: a file over the limit is synced only when one
+  // matches it. Project tier only.
+  RULE_KIND_APPROVE = 3;
+}
+
+enum RuleTier {
+  RULE_TIER_UNSPECIFIED = 0;
+  RULE_TIER_GLOBAL = 1;
+  RULE_TIER_PARENT = 2;
+  RULE_TIER_PROJECT = 3;
+}
+
+// RuleScope is where a rule applies.
+message RuleScope {
+  RuleTier tier = 1;
+  // The parent folder, for the parent and project tiers: its shared ID or
+  // its local path.
+  string folder = 2;
+  // The project name, for the project tier.
+  string project = 3;
+}
+
+message Rule {
+  string id = 1;
+  RuleKind kind = 2;
+  RuleTier tier = 3;
+  // The shared parent folder ID, for the parent and project tiers.
+  string folder_id = 4;
+  // The project name, for the project tier.
+  string project = 5;
+  int64 position = 6;
+  string pattern = 7;
+  // When and by which peer the current version was made.
+  google.protobuf.Timestamp modified = 8;
+  string modified_by = 9;
+}
+
+message ListRulesRequest {
+  // Only rules of this kind; all kinds when unspecified.
+  RuleKind kind = 1;
+  // Only the rules that apply to this scope's folder or project, all
+  // tiers included; every rule when unset.
+  RuleScope applies_to = 2;
+}
+
+message ListRulesResponse {
+  repeated Rule rules = 1;
+}
+
+message AddRuleRequest {
+  RuleKind kind = 1;
+  RuleScope scope = 2;
+  string pattern = 3;
+  // Who makes the change, for the history: "cli", "app" or "mcp".
+  string actor = 4;
+}
+
+message AddRuleResponse {
+  Rule rule = 1;
+}
+
+message UpdateRuleRequest {
+  // The rule's ID, or a prefix of it that only it has.
+  string id = 1;
+  string pattern = 2;
+  string actor = 3;
+}
+
+message UpdateRuleResponse {
+  Rule rule = 1;
+}
+
+message PromoteRuleRequest {
+  // The rule's ID, or a prefix of it that only it has.
+  string id = 1;
+  // The tier to move it to: RULE_TIER_PARENT for a project rule,
+  // RULE_TIER_GLOBAL for a project or parent folder rule.
+  RuleTier tier = 2;
+  string actor = 3;
+}
+
+message PromoteRuleResponse {
+  Rule rule = 1;
+}
+
+message DeleteRuleRequest {
+  // The rule's ID, or a prefix of it that only it has.
+  string id = 1;
+  string actor = 2;
+}
+
+message DeleteRuleResponse {}
+
+// RuleSnapshot is a rule as it was before or after a change.
+message RuleSnapshot {
+  RuleKind kind = 1;
+  RuleTier tier = 2;
+  string folder_id = 3;
+  string project = 4;
+  int64 position = 5;
+  string pattern = 6;
+}
+
+enum RuleAction {
+  RULE_ACTION_UNSPECIFIED = 0;
+  RULE_ACTION_ADD = 1;
+  RULE_ACTION_EDIT = 2;
+  RULE_ACTION_DELETE = 3;
+  RULE_ACTION_UNDO = 4;
+}
+
+message RuleChange {
+  int64 id = 1;
+  google.protobuf.Timestamp at = 2;
+  string rule_id = 3;
+  RuleAction action = 4;
+  // True for a change a peer sent; actor is then that peer's ID.
+  bool from_peer = 5;
+  string actor = 6;
+  // The peer whose version of the rule this is.
+  string modified_by = 7;
+  // Unset when the rule did not exist before the change, or was deleted
+  // by it.
+  RuleSnapshot before = 8;
+  RuleSnapshot after = 9;
+  // The change this one undid, and the change that undid this one; 0
+  // when there is none.
+  int64 undoes = 10;
+  int64 undone_by = 11;
+}
+
+message ListRuleHistoryRequest {
+  // Only changes to this rule (full ID).
+  string rule_id = 1;
+  // Only changes older than this ID, for paging.
+  int64 before = 2;
+  // At most this many; 100 when 0.
+  int32 limit = 3;
+}
+
+message ListRuleHistoryResponse {
+  repeated RuleChange changes = 1;
+}
+
+message UndoRuleChangeRequest {
+  int64 id = 1;
+  string actor = 2;
+}
+
+message UndoRuleChangeResponse {
+  // The change that undid it.
+  RuleChange change = 1;
+}
+
+message ListPendingLargeFilesRequest {
+  // Only in this parent folder (shared ID or local path), and only in
+  // this project of it.
+  string folder = 1;
+  string project = 2;
+}
+
+message PendingLargeFile {
+  string folder_id = 1;
+  string project = 2;
+  string path = 3;
+  int64 size = 4;
+}
+
+message ListPendingLargeFilesResponse {
+  repeated PendingLargeFile files = 1;
+  // Files larger than this need an approval.
+  int64 limit_bytes = 2;
+}

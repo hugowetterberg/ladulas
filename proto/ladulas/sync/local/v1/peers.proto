@@ -1,0 +1,125 @@
+syntax = "proto3";
+
+package ladulas.sync.local.v1;
+
+option go_package = "github.com/hugowetterberg/ladulas/internal/sync/gen/local/v1;localv1";
+
+import "google/protobuf/timestamp.proto";
+
+// PeerService manages this machine's peers. Approving a peer (AddPeer and
+// AcceptPeer) also needs an interactive confirmation, which the CLI asks for
+// on a TTY and the desktop app with a click; the daemon cannot check that
+// itself, so it is a speed bump for processes running as the user, not a
+// wall.
+service PeerService {
+  // ProbePeer connects to the first address that answers and reports the
+  // certificate fingerprint found there, without sending a pairing request
+  // or storing anything. It lets the caller show the fingerprint before
+  // AddPeer pins it.
+  rpc ProbePeer(ProbePeerRequest) returns (ProbePeerResponse);
+  // AddPeer pins the peer's fingerprint, which approves it on this machine,
+  // and sends it a pairing request. Every address is tried, and the one
+  // that worked is remembered.
+  rpc AddPeer(AddPeerRequest) returns (AddPeerResponse);
+  // AcceptPeer approves a pending pairing request.
+  rpc AcceptPeer(AcceptPeerRequest) returns (AcceptPeerResponse);
+  // ForgetPeer removes a peer, approved or pending.
+  rpc ForgetPeer(ForgetPeerRequest) returns (ForgetPeerResponse);
+  // ListPeers lists every known peer, pending requests included.
+  rpc ListPeers(ListPeersRequest) returns (ListPeersResponse);
+}
+
+enum PeerState {
+  PEER_STATE_UNSPECIFIED = 0;
+  // The peer asked to pair, and waits for approval on this machine.
+  PEER_STATE_PENDING = 1;
+  // This machine approved the peer, which has not approved this machine
+  // yet, or has forgotten it since.
+  PEER_STATE_REQUESTED = 2;
+  // Both machines approved each other.
+  PEER_STATE_PAIRED = 3;
+}
+
+message Peer {
+  // Certificate fingerprint, the peer's identity.
+  string id = 1;
+  // Name the peer announced.
+  string name = 2;
+  PeerState state = 3;
+  // Every known address, those added here first, then those the peer
+  // announced.
+  repeated string addresses = 4;
+  // The address that last worked.
+  string last_address = 5;
+  // When the peer last answered or called.
+  google.protobuf.Timestamp last_seen = 6;
+  // Protocol versions the peer announced; 0 when not known yet.
+  uint32 protocol_min = 7;
+  uint32 protocol_max = 8;
+  // The version both sides use; 0 when not known or when there is none.
+  uint32 protocol_version = 9;
+  // True when the protocol ranges do not overlap. Compare protocol_min and
+  // protocol_max with this machine's range to see which side is behind.
+  bool needs_upgrade = 10;
+  // Why the last connection attempt failed, if it did.
+  string last_error = 11;
+  // When the pairing request was made or received.
+  google.protobuf.Timestamp requested_at = 12;
+  // This machine accepts remote admin calls from the peer (see
+  // AdminService.GrantAdmin).
+  bool admin = 13;
+}
+
+message ProbePeerRequest {
+  repeated string addresses = 1;
+}
+
+message ProbePeerResponse {
+  // Fingerprint of the certificate presented at address.
+  string id = 1;
+  // The address that answered.
+  string address = 2;
+}
+
+message AddPeerRequest {
+  repeated string addresses = 1;
+  // The fingerprint to pin, as ProbePeer reported it and the user
+  // confirmed. The peer is refused if it presents another certificate.
+  string id = 2;
+  // Also grant the peer admin on this machine. Only honoured on a call
+  // made on this machine's own socket: a forwarded call that sets it is
+  // refused, so that an admin peer cannot mint further admins.
+  bool grant_admin = 3;
+}
+
+message AddPeerResponse {
+  Peer peer = 1;
+}
+
+message AcceptPeerRequest {
+  string id = 1;
+  // Also grant the peer admin on this machine; as for AddPeerRequest, a
+  // forwarded call that sets it is refused.
+  bool grant_admin = 2;
+}
+
+message AcceptPeerResponse {
+  Peer peer = 1;
+}
+
+message ForgetPeerRequest {
+  string id = 1;
+}
+
+message ForgetPeerResponse {}
+
+message ListPeersRequest {}
+
+message ListPeersResponse {
+  repeated Peer peers = 1;
+  // This machine's fingerprint.
+  string id = 2;
+  // This machine's protocol range.
+  uint32 protocol_min = 3;
+  uint32 protocol_max = 4;
+}

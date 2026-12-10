@@ -1,0 +1,89 @@
+syntax = "proto3";
+
+package ladulas.sync.local.v1;
+
+option go_package = "github.com/hugowetterberg/ladulas/internal/sync/gen/local/v1;localv1";
+
+// FolderService manages this machine's parent folders and which of their
+// projects it takes part in.
+service FolderService {
+  // AddFolder makes a directory a new parent folder, with a new shared ID
+  // that peers join with JoinFolder.
+  rpc AddFolder(AddFolderRequest) returns (AddFolderResponse);
+  // JoinFolder makes a directory this machine's copy of a parent folder
+  // that already exists on other machines, by its shared ID.
+  rpc JoinFolder(JoinFolderRequest) returns (JoinFolderResponse);
+  // ListFolders lists the parent folders.
+  rpc ListFolders(ListFoldersRequest) returns (ListFoldersResponse);
+  // OptOutProject moves the local copy of a project to the trash and stops
+  // syncing it. The peers keep theirs.
+  rpc OptOutProject(OptOutProjectRequest) returns (OptOutProjectResponse);
+  // OptInProject takes part in a project again, restoring it from the trash
+  // when it is still there.
+  rpc OptInProject(OptInProjectRequest) returns (OptInProjectResponse);
+  // PauseProject stops syncing a project on this machine while keeping its
+  // copy. The peers keep theirs, and wait for this machine's changes until
+  // it resumes.
+  rpc PauseProject(PauseProjectRequest) returns (PauseProjectResponse);
+  // ResumeProject syncs a paused project again: changes made on either side
+  // meanwhile are exchanged, and edits to the same file become conflicts.
+  rpc ResumeProject(ResumeProjectRequest) returns (ResumeProjectResponse);
+}
+
+message Folder {
+  string folder_id = 1;
+  string path = 2;
+}
+
+message AddFolderRequest {
+  // Absolute path of an existing directory.
+  string path = 1;
+}
+
+message AddFolderResponse {
+  Folder folder = 1;
+}
+
+message JoinFolderRequest {
+  string folder_id = 1;
+  // Absolute path of the directory; created if it does not exist.
+  string path = 2;
+}
+
+message JoinFolderResponse {
+  Folder folder = 1;
+}
+
+message ListFoldersRequest {}
+
+message ListFoldersResponse {
+  repeated Folder folders = 1;
+}
+
+message OptOutProjectRequest {
+  string folder_id = 1;
+  string project = 2;
+}
+
+message OptOutProjectResponse {}
+
+message OptInProjectRequest {
+  string folder_id = 1;
+  string project = 2;
+}
+
+message OptInProjectResponse {}
+
+message PauseProjectRequest {
+  string folder_id = 1;
+  string project = 2;
+}
+
+message PauseProjectResponse {}
+
+message ResumeProjectRequest {
+  string folder_id = 1;
+  string project = 2;
+}
+
+message ResumeProjectResponse {}

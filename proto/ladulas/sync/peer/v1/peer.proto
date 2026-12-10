@@ -1,0 +1,83 @@
+syntax = "proto3";
+
+package ladulas.sync.peer.v1;
+
+option go_package = "github.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1;peerv1";
+
+// PairingService is the only service a peer with an unknown certificate can
+// reach. The peer listener accepts any client certificate at TLS, so that a
+// machine can see a pairing request from a peer it does not know yet, and
+// authorizes at the RPC layer: every other service requires an approved
+// certificate.
+//
+// This service must stay stable across protocol versions, because it is how
+// two peers that cannot talk otherwise learn of each other.
+service PairingService {
+  // RequestPairing asks the receiving machine to approve the caller, whose
+  // identity is the fingerprint of the certificate it presented at TLS.
+  // The request is recorded as pending until someone accepts it on the
+  // receiving machine. It is rate limited, and fails with
+  // RESOURCE_EXHAUSTED when too many requests are pending.
+  rpc RequestPairing(RequestPairingRequest) returns (RequestPairingResponse);
+}
+
+// ProtocolRange is the inclusive range of peer protocol versions a machine
+// speaks. Two peers use the highest version they share.
+message ProtocolRange {
+  uint32 min = 1;
+  uint32 max = 2;
+}
+
+message RequestPairingRequest {
+  // Name of the requesting machine, for display.
+  string name = 1;
+  // Protocol versions the requesting machine speaks.
+  ProtocolRange protocols = 2;
+  // Addresses (host:port) the requesting machine's peer listener can be
+  // reached on. The receiving machine uses them only once the request has
+  // been accepted, and always checks the certificate it finds there against
+  // the requester's fingerprint.
+  repeated string addresses = 3;
+}
+
+enum PairingStatus {
+  PAIRING_STATUS_UNSPECIFIED = 0;
+  // The request waits for approval on the receiving machine.
+  PAIRING_STATUS_PENDING = 1;
+  // The receiving machine has already approved the caller.
+  PAIRING_STATUS_APPROVED = 2;
+}
+
+message RequestPairingResponse {
+  PairingStatus status = 1;
+  // Name of the receiving machine.
+  string name = 2;
+  // Protocol versions the receiving machine speaks.
+  ProtocolRange protocols = 3;
+}
+
+// PeerService is served to approved peers only. Peers call Hello when they
+// connect, to negotiate a protocol version and exchange addresses.
+service PeerService {
+  // Hello announces the caller's name, protocol range and addresses, and
+  // returns the same for the receiving machine together with the
+  // negotiated protocol version.
+  rpc Hello(HelloRequest) returns (HelloResponse);
+}
+
+message HelloRequest {
+  string name = 1;
+  ProtocolRange protocols = 2;
+  // Addresses (host:port) the caller's peer listener can be reached on.
+  repeated string addresses = 3;
+}
+
+message HelloResponse {
+  string name = 1;
+  ProtocolRange protocols = 2;
+  // The highest protocol version both sides speak, or 0 when the ranges do
+  // not overlap and one side needs an upgrade.
+  uint32 version = 3;
+  // Addresses (host:port) the receiving machine can be reached on.
+  repeated string addresses = 4;
+}

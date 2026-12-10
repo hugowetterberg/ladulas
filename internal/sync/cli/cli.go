@@ -1,0 +1,350 @@
+// Package cli is the psync command line: the daemon itself and the commands
+// that talk to it.
+//
+// Flags that locate an instance (--state-dir, --config-dir, --socket) are
+// global, and every flag has a PSYNC_* environment variable, so that a test
+// or a second instance can be pointed elsewhere wholesale.
+package cli
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/signal"
+	"slices"
+	"syscall"
+	"time"
+
+	"github.com/hugowetterberg/ladulas/internal/sync/config"
+	"github.com/hugowetterberg/ladulas/internal/sync/daemon"
+	"github.com/hugowetterberg/ladulas/internal/sync/db"
+	localv1 "github.com/hugowetterberg/ladulas/internal/sync/gen/local/v1"
+	"github.com/hugowetterberg/ladulas/internal/sync/gitsync"
+	"github.com/hugowetterberg/ladulas/internal/sync/identity"
+	"github.com/hugowetterberg/ladulas/internal/sync/logging"
+	"github.com/hugowetterberg/ladulas/internal/sync/peering"
+	"github.com/hugowetterberg/ladulas/internal/sync/systemd"
+	"github.com/hugowetterberg/ladulas/internal/sync/version"
+	"github.com/urfave/cli/v3"
+)
+
+// Names shared by several commands.
+const (
+	// addCommand and listCommand name the subcommands that add to and
+	// list a command group.
+	addCommand  = "add"
+	listCommand = "list"
+	// idArgs is the usage of a command that takes one ID.
+	idArgs = "<id>"
+	// limitFlag caps how many entries a listing shows.
+	limitFlag = "limit"
+	// projectFlag names a project within --folder.
+	projectFlag = "project"
+)
+
+// Main runs the command line and returns the process exit status.
+func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	return MainWithInput(ctx, args, os.Stdin, stdout, stderr)
+}
+
+// MainWithInput is Main with standard input given explicitly. Commands
+// that approve a peer confirm on stdin, and only if it is a terminal.
+func MainWithInput(
+	ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer,
+) int {
+	cmd := Command()
+	cmd.Reader = stdin
+	cmd.Writer = stdout
+	cmd.ErrWriter = stderr
+
+	err := cmd.Run(ctx, args)
+	if err == nil {
+		return 0
+	}
+
+	_, _ = fmt.Fprintf(stderr, "psync: %v\n", err)
+
+	if errors.Is(err, db.ErrSchemaTooNew) {
+		return systemd.ExitIncompatibleState
+	}
+
+	return 1
+}
+
+// Command builds the psync command tree.
+func Command() *cli.Command {
+	return &cli.Command{
+		Name:    "psync",
+		Usage:   "sync parent folders of projects between machines",
+		Version: version.Get(),
+		Flags: []cli.Flag{
+			&cli.StringFlag{
+				Name:    "state-dir",
+				Usage:   "state directory (default $XDG_STATE_HOME/psync)",
+				Sources: cli.EnvVars(config.EnvStateDir),
+			},
+			&cli.StringFlag{
+				Name:    "config-dir",
+				Usage:   "configuration directory (default ~/.config/psync)",
+				Sources: cli.EnvVars(config.EnvConfigDir),
+			},
+			&cli.StringFlag{
+				Name:    "socket",
+				Usage:   "local API socket (default $XDG_RUNTIME_DIR/psync/psync.sock)",
+				Sources: cli.EnvVars(config.EnvSocket),
+			},
+			&cli.StringFlag{
+				Name: "remote",
+				Usage: "run the command on this peer (an ID prefix, as 'psync peer list' shows it) " +
+					"instead of this machine; the peer must have granted this machine admin",
+				Sources: cli.EnvVars("PSYNC_REMOTE"),
+			},
+		},
+		ExitErrHandler: func(context.Context, *cli.Command, error) {
+			// Main reports errors and picks the exit status.
+		},
+		Commands: []*cli.Command{
+			auditCommand(),
+			conflictCommand(),
+			daemonCommand(),
+			folderCommand(),
+			historyCommand(),
+			infoCommand(),
+			peerCommand(),
+			projectCommand(),
+			rulesCommand(),
+			statusCommand(),
+			systemdCommand(),
+		},
+	}
+}
+
+// resolveConfig reads the global location flags.
+func resolveConfig(cmd *cli.Command) (config.Config, error) {
+	cfg := config.Config{
+		StateDir:   cmd.String("state-dir"),
+		ConfigDir:  cmd.String("config-dir"),
+		SocketPath: cmd.String("socket"),
+	}
+
+	cfg, err := cfg.Resolve()
+	if err != nil {
+		return config.Config{}, fmt.Errorf("resolve locations: %w", err)
+	}
+
+	return cfg, nil
+}
+
+func daemonCommand() *cli.Command {
+	return &cli.Command{
+		Name:  "daemon",
+		Usage: "run the psync daemon",
+		Flags: []cli.Flag{
+			&cli.StringFlag{
+				Name:    "peer-addr",
+				Usage:   "address the peer listener binds",
+				Value:   config.DefaultPeerAddr,
+				Sources: cli.EnvVars(config.EnvPeerAddr),
+			},
+			&cli.StringFlag{
+				Name:    "mcp-addr",
+				Usage:   "loopback address the MCP server binds",
+				Value:   config.DefaultMCPAddr,
+				Sources: cli.EnvVars(config.EnvMCPAddr),
+			},
+			&cli.StringFlag{
+				Name:    "name",
+				Usage:   "name announced to peers (default: the host name)",
+				Sources: cli.EnvVars("PSYNC_NAME"),
+			},
+			&cli.StringSliceFlag{
+				Name: "peer-announce",
+				Usage: "addresses (host:port) announced to peers instead of the " +
+					"listener's interface addresses",
+				Sources: cli.EnvVars("PSYNC_PEER_ANNOUNCE"),
+			},
+			&cli.StringFlag{
+				Name:    "git",
+				Usage:   "git binary used for syncing repositories",
+				Value:   "git",
+				Sources: cli.EnvVars("PSYNC_GIT"),
+			},
+			&cli.StringFlag{
+				Name:    "log-format",
+				Usage:   "auto, journal, text or json; auto uses the journal under systemd",
+				Value:   string(logging.FormatAuto),
+				Sources: cli.EnvVars("PSYNC_LOG_FORMAT"),
+			},
+			&cli.StringFlag{
+				Name:    "log-level",
+				Usage:   "debug, info, warn or error",
+				Value:   "info",
+				Sources: cli.EnvVars("PSYNC_LOG_LEVEL"),
+			},
+		},
+		Action: runDaemon,
+	}
+}
+
+func runDaemon(ctx context.Context, cmd *cli.Command) (outErr error) {
+	level, err := logging.ParseLevel(cmd.String("log-level"))
+	if err != nil {
+		return fmt.Errorf("parse --log-level: %w", err)
+	}
+
+	logger, closeLog, err := logging.New(logging.Options{
+		Format: logging.Format(cmd.String("log-format")),
+		Level:  level,
+		Stderr: cmd.Root().ErrWriter,
+	})
+	if err != nil {
+		return fmt.Errorf("set up logging: %w", err)
+	}
+
+	defer func() { _ = closeLog() }()
+
+	defer func() {
+		if outErr != nil {
+			logger.Error("daemon failed", "err", outErr)
+		}
+	}()
+
+	cfg, err := resolveConfig(cmd)
+	if err != nil {
+		return err
+	}
+
+	cfg.PeerAddr = cmd.String("peer-addr")
+	cfg.MCPAddr = cmd.String("mcp-addr")
+
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	d, err := daemon.Open(ctx, daemon.Options{
+		Config: cfg,
+		Logger: logger,
+		Peering: peering.Options{
+			Name:     cmd.String("name"),
+			Announce: cmd.StringSlice("peer-announce"),
+		},
+		Git: gitsync.Options{Git: cmd.String("git")},
+	})
+	if err != nil {
+		return fmt.Errorf("open daemon: %w", err)
+	}
+
+	err = systemd.Notify("READY=1")
+	if err != nil {
+		logger.Warn("could not notify systemd of readiness", "err", err)
+	}
+
+	err = d.Serve(ctx)
+
+	_ = systemd.Notify("STOPPING=1")
+
+	if err != nil {
+		return fmt.Errorf("serve: %w", err)
+	}
+
+	return nil
+}
+
+func infoCommand() *cli.Command {
+	return &cli.Command{
+		Name:  "info",
+		Usage: "show what the running daemon reports about itself",
+		Action: func(ctx context.Context, cmd *cli.Command) error {
+			client, err := clients(cmd)
+			if err != nil {
+				return err
+			}
+
+			info, err := client.Daemon.GetInfo(ctx, &localv1.GetInfoRequest{})
+			if err != nil {
+				return fmt.Errorf("ask the daemon: %w", err)
+			}
+
+			w := cmd.Root().Writer
+
+			_, err = fmt.Fprintf(w,
+				"version:        %s\npid:            %d\nstate dir:      %s\nconfig dir:     %s\n"+
+					"schema version: %s\nstarted:        %s\n"+
+					"name:           %s\nfingerprint:    %s\npeer address:   %s\nprotocol:       %s\n",
+				info.GetVersion(), info.GetPid(), info.GetStateDir(),
+				info.GetConfigDir(), info.GetSchemaVersion(),
+				info.GetStarted().AsTime().Local().Format(time.RFC3339),
+				info.GetName(), identity.Format(info.GetId()), info.GetPeerAddress(),
+				protocolRange(info.GetProtocolMin(), info.GetProtocolMax()))
+			if err != nil {
+				return fmt.Errorf("write output: %w", err)
+			}
+
+			return nil
+		},
+	}
+}
+
+func systemdCommand() *cli.Command {
+	return &cli.Command{
+		Name:  "systemd",
+		Usage: "systemd integration",
+		Commands: []*cli.Command{
+			{
+				Name:  "unit",
+				Usage: "print the systemd user unit for the daemon",
+				Description: "Install it with:\n\n" +
+					"   psync systemd unit > ~/.config/systemd/user/psync.service\n" +
+					"   systemctl --user daemon-reload\n" +
+					"   systemctl --user enable --now psync\n\n" +
+					"Global location flags given to this command are written into the unit.\n" +
+					"On a headless machine, run 'loginctl enable-linger' so the unit runs\n" +
+					"without a login session.",
+				Flags: []cli.Flag{
+					&cli.StringFlag{
+						Name:  "exec",
+						Usage: "path of the psync binary (default: this binary)",
+					},
+				},
+				Action: func(_ context.Context, cmd *cli.Command) error {
+					exe := cmd.String("exec")
+					if exe == "" {
+						p, err := os.Executable()
+						if err != nil {
+							return fmt.Errorf("find own executable: %w", err)
+						}
+
+						exe = p
+					}
+
+					cfg, err := resolveConfig(cmd)
+					if err != nil {
+						return err
+					}
+
+					var args []string
+
+					for name, value := range map[string]string{
+						"state-dir":  cfg.StateDir,
+						"config-dir": cfg.ConfigDir,
+						"socket":     cfg.SocketPath,
+					} {
+						if cmd.IsSet(name) {
+							args = append(args, fmt.Sprintf("--%s=%s", name, value))
+						}
+					}
+
+					slices.Sort(args)
+
+					// Location flags are global, so they go before
+					// the subcommand.
+					return systemd.WriteUnit(cmd.Root().Writer, systemd.UnitOptions{
+						Exec:       exe,
+						GlobalArgs: args,
+					})
+				},
+			},
+		},
+	}
+}

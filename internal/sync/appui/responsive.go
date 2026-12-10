@@ -1,0 +1,469 @@
+package appui
+
+import (
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/theme"
+	"fyne.io/fyne/v2/widget"
+)
+
+// Fyne lays a container out at whatever width it is given and has no
+// breakpoints, so the window adapts through two layouts of its own: a row
+// that gives up what matters least when it runs out of room (fitRow),
+// and groups that stack when they do not fit side by side (adaptive).
+
+// Priorities of a row's items: what has the lowest is dropped first.
+const (
+	prioDetail = 1  // a note, such as which folder a project is in
+	prioInfo   = 2  // a state or a count
+	prioKeep   = 99 // dots, icons and buttons: never dropped
+)
+
+// fitItem is one item of a fitRow.
+type fitItem struct {
+	obj fyne.CanvasObject
+	// alt is a shorter form, shown before the item is dropped.
+	alt fyne.CanvasObject
+	// prio is how much the item matters; see the prio constants.
+	prio int
+	// main is the item that names the row. It takes the room the rest
+	// leave, and is cut short with an ellipsis only once nothing else
+	// can go.
+	main bool
+	// right puts the item at the row's right end.
+	right bool
+}
+
+// fitRow is a row of items, left and right, that keeps to its width: when
+// the items do not fit, the least important one is swapped for its
+// shorter form, or dropped, until they do. It never overlaps.
+type fitRow struct {
+	items []fitItem
+	gap   float32
+}
+
+func newFitRow(items ...fitItem) fyne.CanvasObject {
+	r := fitRow{items: items, gap: theme.Padding()}
+
+	objs := make([]fyne.CanvasObject, 0, 2*len(items))
+	for _, it := range items {
+		objs = append(objs, it.obj)
+		if it.alt != nil {
+			objs = append(objs, it.alt)
+		}
+	}
+
+	return container.New(&r, objs...)
+}
+
+// natural is the width an item would like: for the main item its whole
+// text, though its minimum is the ellipsis.
+func natural(o fyne.CanvasObject) float32 {
+	switch l := o.(type) {
+	case *widget.Label:
+		return labelWidth(l)
+	case *tapLabel:
+		return labelWidth(&l.Label)
+	}
+
+	return o.MinSize().Width
+}
+
+func labelWidth(l *widget.Label) float32 {
+	size := theme.TextSize()
+	if l.SizeName != "" {
+		size = theme.Size(l.SizeName)
+	}
+
+	// Two pixels over: the label cuts its text short when it is wider
+	// than its room by any fraction, and the rendered width is rounded.
+	return fyne.MeasureText(l.Text, size, l.TextStyle).Width + 2*theme.InnerPadding() + 2
+}
+
+// Layout implements fyne.Layout.
+func (r *fitRow) Layout(_ []fyne.CanvasObject, size fyne.Size) {
+	// How each item is shown: 0 in full, 1 by its shorter form, 2 not.
+	form := make([]int, len(r.items))
+
+	width := func(i int) float32 {
+		it := r.items[i]
+
+		switch {
+		case form[i] == 2:
+			return 0
+		case form[i] == 1:
+			return it.alt.MinSize().Width
+		case it.main:
+			return natural(it.obj)
+		}
+
+		return it.obj.MinSize().Width
+	}
+
+	total := func() float32 {
+		var w float32
+
+		n := 0
+
+		for i := range r.items {
+			if form[i] != 2 {
+				w += width(i)
+				n++
+			}
+		}
+
+		return w + r.gap*float32(max(n-1, 0))
+	}
+
+	for total() > size.Width {
+		// The least important item still shown in full or short.
+		pick := -1
+
+		for i, it := range r.items {
+			if it.main || it.prio >= prioKeep || form[i] == 2 {
+				continue
+			}
+
+			if pick < 0 || it.prio < r.items[pick].prio ||
+				(it.prio == r.items[pick].prio && i > pick) {
+				pick = i
+			}
+		}
+
+		if pick < 0 {
+			break
+		}
+
+		if form[pick] == 0 && r.items[pick].alt != nil {
+			form[pick] = 1
+		} else {
+			form[pick] = 2
+		}
+	}
+
+	// What the items leave, negative when even the shortest forms do not
+	// fit: the main item is then cut short by that much.
+	spare := size.Width - total()
+
+	x, right := float32(0), size.Width
+
+	place := func(o fyne.CanvasObject, w float32, atRight bool) {
+		h := min(o.MinSize().Height, size.Height)
+		y := (size.Height - h) / 2
+
+		if atRight {
+			right -= w
+			o.Move(fyne.NewPos(right, y))
+			right -= r.gap
+		} else {
+			o.Move(fyne.NewPos(x, y))
+			x += w + r.gap
+		}
+
+		o.Resize(fyne.NewSize(w, h))
+	}
+
+	// Right items from the right end inwards.
+	for i := len(r.items) - 1; i >= 0; i-- {
+		it := r.items[i]
+		if it.right {
+			r.show(it, form[i])
+
+			if form[i] != 2 {
+				place(r.shown(it, form[i]), width(i), true)
+			}
+		}
+	}
+
+	for i, it := range r.items {
+		if it.right {
+			continue
+		}
+
+		r.show(it, form[i])
+
+		if form[i] == 2 {
+			continue
+		}
+
+		w := width(i)
+		if it.main {
+			// Its whole text when there is room, else what is left; the
+			// room it does not need stays between left and right.
+			w = min(w+min(spare, 0), right-x)
+			w = max(w, it.obj.MinSize().Width)
+		}
+
+		place(r.shown(it, form[i]), w, false)
+	}
+}
+
+func (r *fitRow) shown(it fitItem, form int) fyne.CanvasObject {
+	if form == 1 {
+		return it.alt
+	}
+
+	return it.obj
+}
+
+func (r *fitRow) show(it fitItem, form int) {
+	showIf(it.obj, form == 0)
+
+	if it.alt != nil {
+		showIf(it.alt, form == 1)
+	}
+}
+
+// MinSize implements fyne.Layout: what the row needs with everything
+// that may go gone and the main item cut to its ellipsis.
+func (r *fitRow) MinSize([]fyne.CanvasObject) fyne.Size {
+	var (
+		w, h float32
+		n    int
+	)
+
+	for _, it := range r.items {
+		m := it.obj.MinSize()
+		if it.alt != nil {
+			h = max(h, it.alt.MinSize().Height)
+		}
+
+		h = max(h, m.Height)
+
+		if it.main || it.prio >= prioKeep {
+			w += m.Width
+			n++
+		}
+	}
+
+	return fyne.NewSize(w+r.gap*float32(max(n-1, 0)), h)
+}
+
+// adaptive lays its objects out side by side while they fit, and stacks
+// them when they do not. Side by side, equal gives them equal columns, as
+// for cards; otherwise the first takes what the others leave, as a title
+// beside its controls.
+type adaptive struct {
+	gap   float32
+	equal bool
+	// need is the width a column must have when equal; 0 means its
+	// minimum.
+	need float32
+	// stacked is how it was laid out last, which its minimum size
+	// follows.
+	stacked bool
+}
+
+func newAdaptive(equal bool, gap, need float32, objs ...fyne.CanvasObject) *fyne.Container {
+	return container.New(&adaptive{gap: gap, equal: equal, need: need}, objs...)
+}
+
+func (a *adaptive) needs(objs []fyne.CanvasObject) float32 {
+	var w float32
+
+	for _, o := range objs {
+		if a.equal && a.need > 0 {
+			w += max(a.need, o.MinSize().Width)
+		} else {
+			w += preferredWidth(o)
+		}
+	}
+
+	return w + a.gap*float32(max(len(objs)-1, 0))
+}
+
+// Layout implements fyne.Layout.
+func (a *adaptive) Layout(objs []fyne.CanvasObject, size fyne.Size) {
+	// Not laid out yet, as while the window is being built: nothing to
+	// decide.
+	if size.Width <= 0 {
+		return
+	}
+
+	stacked := size.Width < a.needs(objs)
+	if stacked != a.stacked {
+		a.stacked = stacked
+		// The height it needs changed: lay the page out again.
+		relayout()
+	}
+
+	if stacked {
+		y := float32(0)
+
+		for _, o := range objs {
+			h := o.MinSize().Height
+			o.Move(fyne.NewPos(0, y))
+			o.Resize(fyne.NewSize(size.Width, h))
+			y += h + a.gap
+		}
+
+		return
+	}
+
+	if a.equal {
+		w := (size.Width - a.gap*float32(len(objs)-1)) / float32(len(objs))
+
+		for i, o := range objs {
+			o.Move(fyne.NewPos(float32(i)*(w+a.gap), 0))
+			o.Resize(fyne.NewSize(w, size.Height))
+		}
+
+		return
+	}
+
+	x := size.Width
+
+	for i := len(objs) - 1; i > 0; i-- {
+		m := objs[i].MinSize()
+		w := preferredWidth(objs[i])
+		x -= w
+		objs[i].Move(fyne.NewPos(x, (size.Height-m.Height)/2))
+		objs[i].Resize(fyne.NewSize(w, m.Height))
+
+		x -= a.gap
+	}
+
+	m := objs[0].MinSize()
+	objs[0].Move(fyne.NewPos(0, (size.Height-m.Height)/2))
+	objs[0].Resize(fyne.NewSize(max(x, 0), m.Height))
+}
+
+// MinSize implements fyne.Layout. Its width is always the stacked one:
+// asking for the side-by-side width would make a scrolling page give it
+// that, and it would never stack. Its height follows how it was laid out
+// last.
+func (a *adaptive) MinSize(objs []fyne.CanvasObject) fyne.Size {
+	var out fyne.Size
+
+	for _, o := range objs {
+		m := o.MinSize()
+		out.Width = max(out.Width, m.Width)
+
+		if a.stacked {
+			out.Height += m.Height
+		} else {
+			out.Height = max(out.Height, m.Height)
+		}
+	}
+
+	if a.stacked {
+		out.Height += a.gap * float32(max(len(objs)-1, 0))
+	}
+
+	return out
+}
+
+// relayout lays the page out again, after a layout found that the height
+// it needs changed. The window sets it; it runs after the layout pass.
+var relayout = func() {}
+
+// metaColumn lays out a quiet note, such as who changed something and
+// when, in a column beside its text while there is room for both, and
+// above it when there is not.
+type metaColumn struct {
+	width, below float32
+	above        bool
+}
+
+// Layout implements fyne.Layout.
+func (m *metaColumn) Layout(objs []fyne.CanvasObject, size fyne.Size) {
+	if size.Width <= 0 {
+		return
+	}
+
+	above := size.Width < m.below
+	if above != m.above {
+		m.above = above
+
+		relayout()
+	}
+
+	meta, text := objs[0], objs[1]
+
+	if above {
+		h := meta.MinSize().Height
+		meta.Move(fyne.NewPos(0, 0))
+		meta.Resize(fyne.NewSize(size.Width, h))
+		text.Move(fyne.NewPos(0, h-theme.InnerPadding()))
+		text.Resize(fyne.NewSize(size.Width, size.Height-h+theme.InnerPadding()))
+
+		return
+	}
+
+	meta.Move(fyne.NewPos(0, 0))
+	meta.Resize(fyne.NewSize(m.width, meta.MinSize().Height))
+	text.Move(fyne.NewPos(m.width, 0))
+	text.Resize(fyne.NewSize(size.Width-m.width, size.Height))
+}
+
+// MinSize implements fyne.Layout.
+func (m *metaColumn) MinSize(objs []fyne.CanvasObject) fyne.Size {
+	meta, text := objs[0].MinSize(), objs[1].MinSize()
+
+	if m.above {
+		return fyne.NewSize(max(meta.Width, text.Width), meta.Height+text.Height-theme.InnerPadding())
+	}
+
+	return fyne.NewSize(m.width+text.Width, max(meta.Height, text.Height))
+}
+
+// preferred holds its one object at the size it is given, but tells
+// adaptive the width it would like beside others, which may be more than
+// it needs.
+type preferred struct {
+	width float32
+}
+
+// Layout implements fyne.Layout.
+func (p *preferred) Layout(objs []fyne.CanvasObject, size fyne.Size) {
+	for _, o := range objs {
+		o.Move(fyne.NewPos(0, 0))
+		o.Resize(size)
+	}
+}
+
+// MinSize implements fyne.Layout.
+func (p *preferred) MinSize(objs []fyne.CanvasObject) fyne.Size {
+	var out fyne.Size
+	for _, o := range objs {
+		out = out.Max(o.MinSize())
+	}
+
+	return out
+}
+
+// preferredWidth is the width an object would like beside others.
+func preferredWidth(o fyne.CanvasObject) float32 {
+	if c, ok := o.(*fyne.Container); ok {
+		if p, ok := c.Layout.(*preferred); ok {
+			return max(p.width, o.MinSize().Width)
+		}
+	}
+
+	return o.MinSize().Width
+}
+
+// shrinkable holds its one object at the size it is given, and asks for
+// no more width than it says, however wide the object would like to be:
+// an entry's minimum follows its placeholder.
+type shrinkable struct {
+	width float32
+}
+
+// Layout implements fyne.Layout.
+func (s *shrinkable) Layout(objs []fyne.CanvasObject, size fyne.Size) {
+	for _, o := range objs {
+		o.Move(fyne.NewPos(0, 0))
+		o.Resize(size)
+	}
+}
+
+// MinSize implements fyne.Layout.
+func (s *shrinkable) MinSize(objs []fyne.CanvasObject) fyne.Size {
+	var h float32
+	for _, o := range objs {
+		h = max(h, o.MinSize().Height)
+	}
+
+	return fyne.NewSize(s.width, h)
+}

@@ -1,0 +1,93 @@
+syntax = "proto3";
+
+package ladulas.sync.peer.v1;
+
+option go_package = "github.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1;peerv1";
+
+// GitService replicates git repositories between approved peers: objects
+// as packs, refs as logical values. It needs peer protocol version 3.
+//
+// It is pull-based. A peer watches the other's repositories, and when one
+// changes it reads the refs, fetches the objects it lacks, and merges the
+// refs into its own repository.
+service GitService {
+  // WatchRepos streams the state of every repository the sender has in
+  // the parent folders both peers share: once when the stream opens, and
+  // again whenever any of them changes.
+  rpc WatchRepos(WatchReposRequest) returns (stream WatchReposResponse);
+  // GetRefs reads the refs of one repository.
+  rpc GetRefs(GetRefsRequest) returns (GetRefsResponse);
+  // FetchPack builds a pack with the objects the caller wants and does
+  // not have.
+  rpc FetchPack(FetchPackRequest) returns (stream FetchPackResponse);
+}
+
+message WatchReposRequest {
+  // The parent folders the caller has, by their shared IDs.
+  repeated string folder_ids = 1;
+}
+
+// WatchReposResponse is the complete list of the sender's repositories. A
+// repository that is not in it is gone.
+message WatchReposResponse {
+  repeated RepoState repos = 1;
+}
+
+// RepoRef names a repository.
+message RepoRef {
+  string folder_id = 1;
+  string project = 2;
+  // The path of the repository's .git directory within the project,
+  // slash-separated: ".git", or "sub/dir/.git" for a nested one.
+  string git_dir = 3;
+}
+
+message RepoState {
+  RepoRef repo = 1;
+  // A digest of everything GetRefs returns. Two repositories with the
+  // same digest hold the same refs.
+  bytes digest = 2;
+  // Why the repository cannot be replicated, such as "reftable"; empty
+  // when it can.
+  string unsupported = 3;
+}
+
+message GetRefsRequest {
+  RepoRef repo = 1;
+}
+
+// GitRef is a ref and its value: an object ID in hex, or "ref: <name>"
+// for a symbolic ref. HEAD is a ref like any other.
+message GitRef {
+  string name = 1;
+  string value = 2;
+}
+
+message GetRefsResponse {
+  // "sha1" or "sha256".
+  string object_format = 1;
+  // Every ref but refs/stash, HEAD included.
+  repeated GitRef refs = 2;
+  // The lines of the refs/stash reflog, oldest first.
+  repeated string stash = 3;
+  string unsupported = 4;
+  // The highest sequence number of the sender's index of the project
+  // when the refs were read. A receiver that has applied the sender's
+  // working tree up to it holds the files the refs belong to.
+  uint64 index_seq = 5;
+  bytes digest = 6;
+}
+
+message FetchPackRequest {
+  RepoRef repo = 1;
+  // Object IDs the caller needs, with everything reachable from them.
+  repeated string wants = 2;
+  // Commits the caller has. The sender leaves out what is reachable
+  // from the ones it has too, and may build deltas against it.
+  repeated string haves = 3;
+}
+
+// FetchPackResponse is a piece of the pack, in order.
+message FetchPackResponse {
+  bytes data = 1;
+}

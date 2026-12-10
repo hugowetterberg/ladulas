@@ -1,0 +1,385 @@
+syntax = "proto3";
+
+package ladulas.sync.local.v1;
+
+option go_package = "github.com/hugowetterberg/ladulas/internal/sync/gen/local/v1;localv1";
+
+import "google/protobuf/timestamp.proto";
+import "ladulas/sync/local/v1/peers.proto";
+
+// StatusService reports what the daemon is doing and what has happened to
+// the projects it syncs.
+service StatusService {
+  // GetStatus describes this machine, its peers, its parent folders and
+  // their projects, the unresolved conflicts and the stale locks.
+  rpc GetStatus(GetStatusRequest) returns (GetStatusResponse);
+  // ListHistory lists the changes applied to a project from peers, newest
+  // first, so that it can be seen which peer changed or deleted a path.
+  rpc ListHistory(ListHistoryRequest) returns (ListHistoryResponse);
+  // GetSyncSummary sums up the sync state in a few numbers, for the
+  // desktop app's tray icon. It is cheap enough to call every few
+  // seconds: unlike GetStatus it does not look for stale locks.
+  rpc GetSyncSummary(GetSyncSummaryRequest) returns (GetSyncSummaryResponse);
+  // WatchSyncSummary sends the sync summary at once, and again whenever
+  // it changes, until the caller hangs up. The daemon works it out only
+  // when something it is made from may have changed, at most once a
+  // second, so a tray follows the state without polling.
+  rpc WatchSyncSummary(WatchSyncSummaryRequest) returns (stream WatchSyncSummaryResponse);
+  // GetSyncActivity sums up what file sync moved, both ways, per project:
+  // the last hour in five-minute intervals, or the last day in hours. The
+  // intervals are on the clock, the last one is the current one, and every
+  // one is there, empty or not.
+  rpc GetSyncActivity(GetSyncActivityRequest) returns (GetSyncActivityResponse);
+  // WatchSyncActivity sends the activity at once, and again when more has
+  // moved or the window moves on to a new interval, until the caller hangs
+  // up.
+  rpc WatchSyncActivity(WatchSyncActivityRequest) returns (stream WatchSyncActivityResponse);
+  // ListTransfers lists the files that moved in a span of time, the most
+  // bytes first.
+  rpc ListTransfers(ListTransfersRequest) returns (ListTransfersResponse);
+}
+
+message GetStatusRequest {
+  // Leave out the search for stale git locks. It walks every project's
+  // .git directory, and is most of what the call costs on a machine with
+  // many repositories.
+  bool skip_stale_locks = 1;
+}
+
+message GetStatusResponse {
+  // This machine's fingerprint and name.
+  string id = 1;
+  string name = 2;
+  string version = 3;
+  // Every known peer, pending requests included.
+  repeated PeerStatus peers = 4;
+  repeated FolderStatus folders = 5;
+  // Unresolved conflicts, oldest first.
+  repeated ConflictStatus conflicts = 6;
+  // Lock files that have been there longer than the stale lock age.
+  repeated StaleLock stale_locks = 7;
+}
+
+message PeerStatus {
+  Peer peer = 1;
+  // Whether a sync stream with the peer is open.
+  bool connected = 2;
+}
+
+message FolderStatus {
+  // The ID shared with peers, and the local path.
+  string folder_id = 1;
+  string path = 2;
+  // False when the folder has no .psync directory, as when its disk is not
+  // mounted. Nothing is scanned or synced then.
+  bool prepared = 3;
+  repeated ProjectStatus projects = 4;
+  // This machine's first scan of the folder is still running. Until it is
+  // done the folder takes no part in sync, and no peer is in sync with its
+  // projects.
+  bool first_scan = 5;
+}
+
+enum ProjectState {
+  PROJECT_STATE_UNSPECIFIED = 0;
+  PROJECT_STATE_ACTIVE = 1;
+  PROJECT_STATE_INACTIVE = 2;
+  PROJECT_STATE_DORMANT = 3;
+  // This machine opted out of the project.
+  PROJECT_STATE_OPTED_OUT = 4;
+  // Known to the index, not yet seen by the activity manager.
+  PROJECT_STATE_UNKNOWN = 5;
+  // This machine paused the project: it keeps its copy, but sends and
+  // takes no changes for it.
+  PROJECT_STATE_PAUSED = 6;
+}
+
+message ProjectStatus {
+  string name = 1;
+  ProjectState state = 2;
+  // When the project entered its state, and when it last saw activity.
+  google.protobuf.Timestamp since = 3;
+  google.protobuf.Timestamp last_activity = 4;
+  // When a resting project is next scanned.
+  google.protobuf.Timestamp next_scan = 5;
+  // Directories polled instead of watched.
+  repeated DemotedDirectory demoted = 6;
+  // How many directories are watched, sentinels included.
+  int32 watches = 7;
+  // How far each paired peer is with the project.
+  repeated ProjectPeer peers = 8;
+  int32 open_conflicts = 9;
+  // When the last complete scan finished.
+  google.protobuf.Timestamp scanned = 10;
+}
+
+message DemotedDirectory {
+  // Relative to the project root.
+  string path = 1;
+  // "rule", "data-files" or "watch-limit".
+  string reason = 2;
+  // The matching rule, for "rule".
+  string rule = 3;
+  // How many data files the directory holds, for "data-files".
+  int32 data_files = 4;
+}
+
+message ProjectPeer {
+  string id = 1;
+  string name = 2;
+  bool connected = 3;
+  // The connected peer takes part in the project.
+  bool shares = 4;
+  // The peer has every local version of the project in place.
+  bool in_sync = 5;
+  // The peer's state with the project, the booleans above in one value
+  // plus the states they cannot tell apart, such as a first scan. A UI
+  // should show this rather than derive a state from the booleans. It is
+  // unspecified from a daemon that predates it.
+  ProjectPeerState state = 6;
+  // The connected peer paused the project.
+  bool paused = 7;
+}
+
+enum ProjectPeerState {
+  PROJECT_PEER_STATE_UNSPECIFIED = 0;
+  // No sync stream with the peer is open, so its state is not known.
+  PROJECT_PEER_STATE_OFFLINE = 1;
+  // Connected, but the peer does not take part in the project: it opted
+  // out, or does not have the parent folder.
+  PROJECT_PEER_STATE_NOT_SHARING = 2;
+  // The first scan of the project's parent folder is still running, on
+  // this machine or on the peer. Nothing is synced for the folder until
+  // both are done, so the peer is not in sync. shares is true and in_sync
+  // false.
+  PROJECT_PEER_STATE_FIRST_SCAN = 3;
+  // The peer is behind with the project.
+  PROJECT_PEER_STATE_SYNCING = 4;
+  // The peer has every local version of the project in place.
+  PROJECT_PEER_STATE_IN_SYNC = 5;
+  // Connected, but the peer paused the project: it keeps its copy and
+  // catches up when it resumes. shares is false.
+  PROJECT_PEER_STATE_PAUSED = 6;
+}
+
+message ConflictStatus {
+  string id = 1;
+  string folder_id = 2;
+  string project = 3;
+  string path = 4;
+  string reason = 5;
+  // The peers that made the losing and the winning version.
+  string loser_peer = 6;
+  string loser_peer_name = 7;
+  string winner_peer = 8;
+  string winner_peer_name = 9;
+  google.protobuf.Timestamp created = 10;
+}
+
+message StaleLock {
+  string folder_id = 1;
+  string project = 2;
+  // Relative to the project root.
+  string path = 3;
+  google.protobuf.Timestamp modified = 4;
+}
+
+message ListHistoryRequest {
+  string folder_id = 1;
+  string project = 2;
+  // Limits the listing to a path, relative to the project root.
+  string path = 3;
+  // Also list what is below the path.
+  bool prefix = 4;
+  // Page size; 100 when zero.
+  int32 limit = 5;
+  // The next_page_token of the previous page.
+  int64 page_token = 6;
+}
+
+message ListHistoryResponse {
+  repeated HistoryEntry entries = 1;
+  // Pass as page_token to get the next page; 0 when there is none.
+  int64 next_page_token = 2;
+}
+
+enum ChangeOp {
+  CHANGE_OP_UNSPECIFIED = 0;
+  CHANGE_OP_CREATE = 1;
+  CHANGE_OP_MODIFY = 2;
+  CHANGE_OP_DELETE = 3;
+}
+
+message HistoryEntry {
+  int64 id = 1;
+  string path = 2;
+  // "file", "dir" or "symlink".
+  string kind = 3;
+  ChangeOp op = 4;
+  int64 size = 5;
+  // The peer that made the change, and the peer it was received from. They
+  // differ when the change travelled through a third machine. The names are
+  // empty for a peer that has been forgotten.
+  string changed_by = 6;
+  string changed_by_name = 7;
+  string received_from = 8;
+  string received_from_name = 9;
+  google.protobuf.Timestamp at = 10;
+}
+
+message GetSyncSummaryRequest {}
+
+enum SyncState {
+  SYNC_STATE_UNSPECIFIED = 0;
+  // Every connected peer has every project in place.
+  SYNC_STATE_SYNCED = 1;
+  // A connected peer is behind with a project it shares, or in its first
+  // scan of the project's parent folder, or this machine's first scan of a
+  // parent folder is still running.
+  SYNC_STATE_SYNCING = 2;
+  // There are unresolved conflicts. Takes precedence over syncing.
+  SYNC_STATE_CONFLICTS = 3;
+}
+
+message GetSyncSummaryResponse {
+  SyncState state = 1;
+  // Unresolved file conflicts.
+  int32 conflicts = 2;
+  // Projects that a connected peer shares and is not in sync with, a first
+  // scan on either side included.
+  int32 syncing_projects = 3;
+  // Pairing requests waiting for approval on this machine.
+  int32 pending_peers = 4;
+  // Files over the large-file limit that wait for an approval.
+  int32 pending_large_files = 5;
+  // Paired peers, and how many of them are connected.
+  int32 paired_peers = 6;
+  int32 connected_peers = 7;
+  // Peers whose protocol range does not overlap this machine's.
+  int32 peers_needing_upgrade = 8;
+  // Parent folders without their .psync directory, as when a disk is not
+  // mounted.
+  int32 unprepared_folders = 9;
+  // Directories polled instead of watched, across every project.
+  int32 demoted_directories = 10;
+  // Parent folders whose first scan on this machine is still running.
+  // They take no part in sync until it is done; the state is syncing
+  // while there are any.
+  int32 first_scan_folders = 11;
+}
+
+message WatchSyncSummaryRequest {}
+
+message WatchSyncSummaryResponse {
+  GetSyncSummaryResponse summary = 1;
+}
+
+
+enum ActivityWindow {
+  ACTIVITY_WINDOW_UNSPECIFIED = 0;
+  // The last hour, in five-minute intervals. The default.
+  ACTIVITY_WINDOW_HOUR = 1;
+  // The last day, in hours.
+  ACTIVITY_WINDOW_DAY = 2;
+}
+
+// ActivityDirection picks which way the transfers went.
+enum ActivityDirection {
+  // Both ways.
+  ACTIVITY_DIRECTION_UNSPECIFIED = 0;
+  // Received from peers.
+  ACTIVITY_DIRECTION_INCOMING = 1;
+  // Sent to peers.
+  ACTIVITY_DIRECTION_OUTGOING = 2;
+}
+
+message GetSyncActivityRequest {
+  ActivityWindow window = 1;
+  // Only this parent folder, by its shared ID, and only this project in
+  // it, when set.
+  string folder_id = 2;
+  string project = 3;
+  ActivityDirection direction = 4;
+}
+
+// ProjectActivity is what moved in one project in one interval.
+message ProjectActivity {
+  string folder_id = 1;
+  string project = 2;
+  // Bytes that crossed the wire, the ways asked for: for a large file of
+  // which a few chunks changed, those chunks.
+  int64 bytes = 3;
+  // Files that moved; a file counts once however many peers it went to.
+  int64 files = 4;
+}
+
+message ActivityInterval {
+  google.protobuf.Timestamp start = 1;
+  repeated ProjectActivity projects = 2;
+}
+
+message GetSyncActivityResponse {
+  // The length of an interval.
+  int64 step_seconds = 1;
+  // Oldest first; the last is the current one.
+  repeated ActivityInterval intervals = 2;
+  // How quickly changes reconcile, in the folder or project and the
+  // direction asked for: outgoing is this machine's changes reaching
+  // peers, incoming peers' changes reaching this machine, as they report
+  // it; whatever the window.
+  ReconcileTime reconcile = 3;
+}
+
+// ReconcileTime is how long a change takes to be in place on the other
+// machine: from when the machine that made it noticed it to when the other
+// acknowledged it, on the clock of the machine that made it. Means are
+// weighted by the changes each acknowledgement covered.
+message ReconcileTime {
+  // The mean over the last minute, and the samples it is taken from; 0
+  // with none.
+  int64 current_ms = 1;
+  int32 samples = 2;
+  // The means of the last 60 minutes, oldest first, -1 for a minute
+  // without samples.
+  repeated int64 minute_ms = 3;
+  // When the latest sample was taken; unset with none in the last hour.
+  google.protobuf.Timestamp last = 4;
+}
+
+message WatchSyncActivityRequest {
+  ActivityWindow window = 1;
+  string folder_id = 2;
+  string project = 3;
+  ActivityDirection direction = 4;
+}
+
+message WatchSyncActivityResponse {
+  GetSyncActivityResponse activity = 1;
+}
+
+message ListTransfersRequest {
+  google.protobuf.Timestamp from = 1;
+  google.protobuf.Timestamp to = 2;
+  string folder_id = 3;
+  string project = 4;
+  // At most this many; 200 when unset.
+  int32 limit = 5;
+  ActivityDirection direction = 6;
+}
+
+// Transfer is a file that moved, added up per direction and peer.
+message Transfer {
+  string folder_id = 1;
+  string project = 2;
+  string path = 3;
+  // Sent to the peer, rather than received from it.
+  bool sent = 4;
+  string peer_id = 5;
+  int64 bytes = 6;
+  // When it last moved.
+  google.protobuf.Timestamp at = 7;
+}
+
+message ListTransfersResponse {
+  repeated Transfer transfers = 1;
+}

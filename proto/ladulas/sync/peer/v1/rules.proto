@@ -1,0 +1,82 @@
+syntax = "proto3";
+
+package ladulas.sync.peer.v1;
+
+option go_package = "github.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1;peerv1";
+
+// RuleSyncService replicates ignore and demotion rules and large-file
+// approvals between approved peers. Each peer follows every other peer's
+// rules with one long-lived Follow stream, and acknowledges what it has
+// merged with Ack, which is what lets the followed peer release the
+// tombstones of deleted rules. A peer that does not serve it answers
+// Unimplemented, and is asked again later.
+service RuleSyncService {
+  // Follow sends the caller every rule row, tombstones included, that
+  // changed after the given sequence number, then keeps the stream open
+  // and sends later changes as they happen.
+  rpc Follow(FollowRequest) returns (stream FollowResponse);
+  // Ack tells the followed peer how far the caller has merged its rules.
+  rpc Ack(AckRequest) returns (AckResponse);
+}
+
+message FollowRequest {
+  // The index of the followed peer that after_seq refers to. When it is
+  // not the followed peer's current index, everything is sent.
+  string index_id = 1;
+  uint64 after_seq = 2;
+}
+
+// FollowResponse is a batch of rule rows in sequence order.
+message FollowResponse {
+  // The sender's index, which the sequence numbers belong to.
+  string index_id = 1;
+  repeated RuleRow rules = 2;
+  // The rows cover the sender's changes up to this sequence number; the
+  // receiver resumes after it.
+  uint64 up_to_seq = 3;
+}
+
+// RuleRow is one rule as the sender has it.
+message RuleRow {
+  string id = 1;
+  // "ignore", "demote" or "approve". A kind the receiver does not know is
+  // kept and passed on, but not applied.
+  string kind = 2;
+  // "global", "parent" or "project".
+  string tier = 3;
+  // The shared parent folder ID, for the parent and project tiers.
+  string folder_id = 4;
+  // The project name, for the project tier.
+  string project = 5;
+  // Order within the tier; later rules win.
+  int64 position = 6;
+  // The pattern, in gitignore syntax.
+  string pattern = 7;
+  // A tombstone: the rule was deleted.
+  bool deleted = 8;
+  // Version vector: peer ID to counter.
+  map<string, uint64> version = 9;
+  // When, in Unix nanoseconds, and by which peer the version was made.
+  // They decide between concurrent versions.
+  int64 modified_ns = 10;
+  string modified_by = 11;
+  // The sender's sequence number of the row.
+  uint64 seq = 12;
+}
+
+message AckRequest {
+  // The followed peer's index the sequence number belongs to.
+  string index_id = 1;
+  // The caller has merged every row up to this sequence number.
+  uint64 seq = 2;
+  // The caller's own rule index and its highest sequence number when it
+  // acknowledged: the rows it merged get sequence numbers of its own and
+  // are sent back. The followed peer releases a tombstone only once it has
+  // received the caller's rows that far, so that an older version of the
+  // rule still on its way cannot come back as a new rule. 0 from a peer
+  // that predates the field.
+  string own_index_id = 3;
+  uint64 own_seq = 4;
+}
+
+message AckResponse {}

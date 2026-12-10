@@ -1,0 +1,13 @@
+# The sync protos (internal/sync, from psync) are generated with connect's
+# simple handlers, as psync wrote them, so they have a template of their own.
+# buf.gen.yaml leaves them out; `make generate` runs both.
+version: v2
+plugins:
+  - local: ["go", "tool", "protoc-gen-go"]
+    out: .
+    opt: module=github.com/hugowetterberg/ladulas
+  - local: ["go", "tool", "protoc-gen-connect-go"]
+    out: .
+    opt:
+      - module=github.com/hugowetterberg/ladulas
+      - simple

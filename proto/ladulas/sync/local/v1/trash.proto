@@ -1,0 +1,61 @@
+syntax = "proto3";
+
+package ladulas.sync.local.v1;
+
+option go_package = "github.com/hugowetterberg/ladulas/internal/sync/gen/local/v1;localv1";
+
+import "google/protobuf/timestamp.proto";
+
+// TrashService lists and restores what psync moved to the trash: files a
+// peer deleted or overwrote, versions replaced when a conflict was
+// resolved, and opted-out projects. Items are kept for 30 days.
+service TrashService {
+  // ListTrash lists the trash, oldest first.
+  rpc ListTrash(ListTrashRequest) returns (ListTrashResponse);
+  // RestoreTrash moves an item back to where it was. It fails with
+  // ALREADY_EXISTS if something is there now. The restored file syncs to
+  // every peer as a local change.
+  rpc RestoreTrash(RestoreTrashRequest) returns (RestoreTrashResponse);
+}
+
+message TrashItem {
+  string id = 1;
+  string folder_id = 2;
+  string project = 3;
+  // Relative to the project root; empty for a whole project.
+  string path = 4;
+  // "file", "dir" or "symlink".
+  string kind = 5;
+  int64 size = 6;
+  // "overwritten", "deleted", "deleted-with-directory", "opt-out",
+  // "conflict-resolved" or "recovered".
+  string reason = 7;
+  // The peer whose change put it here; empty for a local action.
+  string peer = 8;
+  google.protobuf.Timestamp trashed = 9;
+  // When it is purged.
+  google.protobuf.Timestamp expires = 10;
+  // Absolute path it is restored to.
+  string restore_path = 11;
+}
+
+message ListTrashRequest {
+  // Only items of this parent folder (shared ID), and of this project
+  // of it.
+  string folder_id = 1;
+  string project = 2;
+}
+
+message ListTrashResponse {
+  repeated TrashItem items = 1;
+}
+
+message RestoreTrashRequest {
+  // The item's ID, or a prefix of it that only it has.
+  string id = 1;
+}
+
+message RestoreTrashResponse {
+  // Absolute path it was restored to.
+  string restored_path = 1;
+}

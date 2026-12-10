@@ -1,0 +1,103 @@
+syntax = "proto3";
+
+package ladulas.sync.local.v1;
+
+option go_package = "github.com/hugowetterberg/ladulas/internal/sync/gen/local/v1;localv1";
+
+import "google/protobuf/timestamp.proto";
+
+// ConflictService lists and resolves file sync conflicts on this machine.
+service ConflictService {
+  // ListConflicts lists conflicts, oldest first.
+  rpc ListConflicts(ListConflictsRequest) returns (ListConflictsResponse);
+  // ResolveConflict resolves one conflict.
+  rpc ResolveConflict(ResolveConflictRequest) returns (ResolveConflictResponse);
+  // GetConflict shows a conflict: both versions of the file, and a
+  // unified diff from the version in place to the loser.
+  rpc GetConflict(GetConflictRequest) returns (GetConflictResponse);
+}
+
+message Conflict {
+  string id = 1;
+  string folder_id = 2;
+  string project = 3;
+  // Relative to the project root.
+  string path = 4;
+  // "concurrent-edit", "edit-delete", "dir-file" or "local-edit".
+  string reason = 5;
+  // The loser's content is kept, and can be restored or kept beside the
+  // file.
+  bool stored = 6;
+  // The peers that made the losing and the winning version.
+  string loser_peer = 7;
+  string winner_peer = 8;
+  bool resolved = 9;
+  google.protobuf.Timestamp created = 10;
+  // "file", "dir" or "symlink": the kind of the losing version.
+  string kind = 11;
+}
+
+message ListConflictsRequest {
+  // Also list resolved conflicts.
+  bool include_resolved = 1;
+}
+
+message ListConflictsResponse {
+  repeated Conflict conflicts = 1;
+}
+
+enum ConflictResolution {
+  CONFLICT_RESOLUTION_UNSPECIFIED = 0;
+  // Keep the version in the tree; the loser moves to the trash.
+  CONFLICT_RESOLUTION_KEEP_CURRENT = 1;
+  // Put the loser back in place; the version in the tree moves to the
+  // trash.
+  CONFLICT_RESOLUTION_RESTORE_LOSER = 2;
+  // Write the loser next to the file, for a manual merge.
+  CONFLICT_RESOLUTION_KEEP_BOTH = 3;
+}
+
+message ResolveConflictRequest {
+  string id = 1;
+  ConflictResolution resolution = 2;
+}
+
+message ResolveConflictResponse {
+  // For KEEP_BOTH, where the loser was written, relative to the project
+  // root.
+  string written = 1;
+}
+
+message GetConflictRequest {
+  // The conflict's ID, or a prefix of it that only it has.
+  string id = 1;
+}
+
+// ConflictVersion describes one version of a conflicting file.
+message ConflictVersion {
+  bool exists = 1;
+  // "file", "dir", "symlink" or "other".
+  string kind = 2;
+  int64 size = 3;
+  // The start of the file looks like something other than text.
+  bool binary = 4;
+  // The BLAKE3 hash, hex encoded, where it is known.
+  string blake3 = 5;
+  string symlink_target = 6;
+}
+
+message GetConflictResponse {
+  Conflict conflict = 1;
+  // The version in place, and the losing version.
+  ConflictVersion current = 2;
+  ConflictVersion loser = 3;
+  // A unified diff from the version in place to the loser. Empty when
+  // either is binary or not a file, or when they are equal.
+  string diff = 4;
+  // A version was larger than the diff limit, and only its start was
+  // compared.
+  bool truncated = 5;
+  // Absolute path of the file in the tree, on the machine that has the
+  // conflict.
+  string current_path = 6;
+}
