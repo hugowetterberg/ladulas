@@ -32,6 +32,9 @@ type conflictsView struct {
 	// while there are none.
 	holds    *widget.Label
 	holdsBox fyne.CanvasObject
+	// declined lists this machine's updates a trusted machine declined.
+	declined    *widget.Label
+	declinedBox fyne.CanvasObject
 }
 
 var (
@@ -106,7 +109,16 @@ func newConflictsView(u *UI) *conflictsView {
 	)))
 	v.holdsBox.Hide()
 
-	top := container.NewVBox(pad(0, 12, 0, 0, heading("Conflicts")), v.holdsBox)
+	v.declined = wrapped("")
+	v.declinedBox = pad(0, 12, 0, 0, banner(container.NewVBox(
+		bold("Git configuration a trusted machine declined"),
+		muted("This machine changed these hooks, config or info files, and a trusted machine kept "+
+			"its own version. The copies differ until it approves a later change."),
+		v.declined,
+	)))
+	v.declinedBox.Hide()
+
+	top := container.NewVBox(pad(0, 12, 0, 0, heading("Conflicts")), v.holdsBox, v.declinedBox)
 	v.obj = pad(24, 0, 36, 36, container.NewBorder(top, nil, nil, nil, split))
 
 	return &v
@@ -132,9 +144,28 @@ func (v *conflictsView) load(ctx context.Context, s *app.Session, snap *snapshot
 	return func() {
 		v.names = names
 		v.list.set(list)
-		v.holds.SetText(holdLines(holds, names))
-		showIf(v.holdsBox, len(holds) > 0)
+		v.holds.SetText(holdLines(holds.GetHolds(), names))
+		showIf(v.holdsBox, len(holds.GetHolds()) > 0)
+		v.declined.SetText(declinedLines(holds.GetDeclined()))
+		showIf(v.declinedBox, len(holds.GetDeclined()) > 0)
 	}, nil
+}
+
+// declinedLines is this machine's declined updates, a line each.
+func declinedLines(declined []*localv1.DeclinedGitUpdate) string {
+	lines := make([]string, 0, len(declined))
+
+	for _, d := range declined {
+		line := fmt.Sprintf("%s/%s, declined by %s", d.GetProject(), d.GetPath(),
+			nameOr(d.GetPeerName(), shortID(d.GetPeer())))
+		if d.GetReason() != "" {
+			line += ": " + d.GetReason()
+		}
+
+		lines = append(lines, line)
+	}
+
+	return strings.Join(lines, "\n")
 }
 
 // holdLines is the held updates, a line each.

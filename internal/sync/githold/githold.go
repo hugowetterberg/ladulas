@@ -29,6 +29,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/hugowetterberg/ladulas/internal/sync/conflictview"
+	peerv1 "github.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1"
 	"github.com/hugowetterberg/ladulas/internal/sync/pathsafe"
 	"github.com/hugowetterberg/ladulas/internal/sync/treefs"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
@@ -84,6 +85,10 @@ type Options struct {
 	// Retry is how long an unanswered hold waits before it is asked about
 	// again. Zero is an hour.
 	Retry time.Duration
+	// Settled, if set, tells the agent machine a hold came from what
+	// became of it: declined, or applied (which clears an earlier
+	// decline). It is best effort, and runs beside the manager.
+	Settled func(ctx context.Context, peer string, req *peerv1.SettledRequest) error
 }
 
 // Manager asks about and applies held updates.
@@ -120,6 +125,8 @@ func (m *Manager) Wake() {
 type Hold struct {
 	ProjectID  int64
 	FolderPath string
+	// FolderID is the parent folder's shared ID.
+	FolderID   string
 	Project    string
 	Path       string
 	Peer       string
@@ -190,7 +197,7 @@ func (m *Manager) Run(ctx context.Context) error {
 	}
 }
 
-const holdColumns = `h.project, f.path, p.name, h.path, h.peer, h.kind, h.deleted, h.exec,
+const holdColumns = `h.project, f.path, f.folder_id, p.name, h.path, h.peer, h.kind, h.deleted, h.exec,
 h.content, h.generation, h.state, h.reason, h.received_ns`
 
 func scanHold(rows interface{ Scan(dest ...any) error }) (Hold, error) {
@@ -199,7 +206,7 @@ func scanHold(rows interface{ Scan(dest ...any) error }) (Hold, error) {
 		received int64
 	)
 
-	err := rows.Scan(&h.ProjectID, &h.FolderPath, &h.Project, &h.Path, &h.Peer, &h.Kind,
+	err := rows.Scan(&h.ProjectID, &h.FolderPath, &h.FolderID, &h.Project, &h.Path, &h.Peer, &h.Kind,
 		&h.Deleted, &h.Exec, &h.Content, &h.Generation, &h.State, &h.Reason, &received)
 	h.ReceivedAt = time.Unix(0, received)
 
@@ -411,6 +418,7 @@ func (m *Manager) handle(ctx context.Context, h Hold) error {
 			"peer", h.Peer, "project", h.Project, "path", h.Path, "reason", d.Reason)
 
 		m.setState(ctx, h, StateDeclined, d.Reason)
+		m.settle(h, true, d.Reason)
 
 		return nil
 	}
@@ -422,8 +430,38 @@ func (m *Manager) handle(ctx context.Context, h Hold) error {
 
 	m.log.Info("applied an agent machine's update to git configuration",
 		"peer", h.Peer, "project", h.Project, "path", h.Path)
+	m.settle(h, false, "")
 
 	return m.remove(ctx, h)
+}
+
+// settleTimeout bounds telling the agent machine; one that is away hears
+// nothing, and its copy and this one differ as before.
+const settleTimeout = 30 * time.Second
+
+// settle tells the agent machine the hold came from what became of it
+// (decision BJ: "the agent machine is told"), without holding up the next
+// hold.
+func (m *Manager) settle(h Hold, declined bool, reason string) {
+	if m.opts.Settled == nil {
+		return
+	}
+
+	req := &peerv1.SettledRequest{
+		FolderId: h.FolderID, Project: h.Project, Path: h.Path,
+		Declined: declined, Reason: reason,
+	}
+
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), settleTimeout)
+		defer cancel()
+
+		err := m.opts.Settled(ctx, h.Peer, req)
+		if err != nil {
+			m.log.Info("tell the agent machine about its held git update",
+				"peer", h.Peer, "path", h.Path, "err", err)
+		}
+	}()
 }
 
 func (m *Manager) generation(ctx context.Context, h Hold) (int64, bool, error) {

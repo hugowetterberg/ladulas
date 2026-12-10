@@ -60,6 +60,23 @@ func (s *ConflictService) ListGitHolds(
 		})
 	}
 
+	declined, err := githold.ListDeclined(ctx, s.db)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+
+	for _, d := range declined {
+		res.Declined = append(res.Declined, &localv1.DeclinedGitUpdate{
+			FolderId:   d.FolderID,
+			Project:    d.Project,
+			Path:       d.Path,
+			Peer:       d.Peer,
+			PeerName:   d.PeerName,
+			Reason:     d.Reason,
+			DeclinedAt: timestamppb.New(d.DeclinedAt),
+		})
+	}
+
 	return &res, nil
 }
 

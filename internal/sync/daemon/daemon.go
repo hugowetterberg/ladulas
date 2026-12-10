@@ -27,6 +27,8 @@ import (
 	"github.com/hugowetterberg/ladulas/internal/sync/db"
 	"github.com/hugowetterberg/ladulas/internal/sync/filesync"
 	"github.com/hugowetterberg/ladulas/internal/sync/gen/local/v1/localv1connect"
+	peerv1 "github.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1"
+	"github.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1/peerv1connect"
 	"github.com/hugowetterberg/ladulas/internal/sync/githold"
 	"github.com/hugowetterberg/ladulas/internal/sync/gitsync"
 	"github.com/hugowetterberg/ladulas/internal/sync/history"
@@ -307,6 +309,14 @@ func Open(ctx context.Context, opts Options) (_ *Daemon, outErr error) {
 			Decider:     opts.Holds,
 			Logger:      logger,
 			ExpectWrite: d.activity.ExpectWrite,
+			Settled: func(ctx context.Context, peer string, req *peerv1.SettledRequest) error {
+				client := peerv1connect.NewGitHoldServiceClient(
+					d.peers.StreamClient(peer), peering.BaseURL(peering.RouteAddress))
+
+				_, err := client.Settled(ctx, req)
+
+				return err //nolint:wrapcheck // the manager logs it with the hold
+			},
 		})
 
 		onHeld := syncOpts.OnHeld
@@ -340,6 +350,10 @@ func Open(ctx context.Context, opts Options) (_ *Daemon, outErr error) {
 		},
 	})
 	d.peers.HandleApproved(d.chat.Handler())
+
+	// A trusted machine's word on an update of this machine's that it held
+	// (decision BJ).
+	d.peers.HandleApproved(githold.Handler(conn, d.sync, logger))
 
 	ruleOpts := opts.RuleSync
 	ruleOpts.DB = conn

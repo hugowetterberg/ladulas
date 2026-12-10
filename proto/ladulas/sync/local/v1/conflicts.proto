@@ -18,7 +18,8 @@ service ConflictService {
   // ListGitHolds lists the updates an agent machine made to a project's
   // .git/hooks, .git/config or .git/info that wait here for a person's
   // approval through Ladulås (decision BJ), oldest first. They are answered
-  // on the approval card, never here.
+  // on the approval card, never here. On an agent machine it lists the
+  // updates of its own that a trusted machine declined.
   rpc ListGitHolds(ListGitHoldsRequest) returns (ListGitHoldsResponse);
 }
 
@@ -46,6 +47,24 @@ message ListGitHoldsRequest {}
 
 message ListGitHoldsResponse {
   repeated GitHold holds = 1;
+  // This machine's updates that a trusted machine held and declined, as
+  // that machine reported it (decision BJ): its copy keeps what it had.
+  repeated DeclinedGitUpdate declined = 2;
+}
+
+// DeclinedGitUpdate is an update this machine made to a project's git
+// configuration that a trusted machine declined to apply.
+message DeclinedGitUpdate {
+  string folder_id = 1;
+  string project = 2;
+  // Relative to the project root.
+  string path = 3;
+  // The trusted machine that declined it, and its name as this machine
+  // paired it.
+  string peer = 4;
+  string peer_name = 5;
+  string reason = 6;
+  google.protobuf.Timestamp declined_at = 7;
 }
 
 message Conflict {

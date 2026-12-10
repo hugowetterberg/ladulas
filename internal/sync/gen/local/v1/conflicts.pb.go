@@ -231,8 +231,11 @@ func (*ListGitHoldsRequest) Descriptor() ([]byte, []int) {
 }
 
 type ListGitHoldsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Holds         []*GitHold             `protobuf:"bytes,1,rep,name=holds,proto3" json:"holds,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Holds []*GitHold             `protobuf:"bytes,1,rep,name=holds,proto3" json:"holds,omitempty"`
+	// This machine's updates that a trusted machine held and declined, as
+	// that machine reported it (decision BJ): its copy keeps what it had.
+	Declined      []*DeclinedGitUpdate `protobuf:"bytes,2,rep,name=declined,proto3" json:"declined,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -274,6 +277,110 @@ func (x *ListGitHoldsResponse) GetHolds() []*GitHold {
 	return nil
 }
 
+func (x *ListGitHoldsResponse) GetDeclined() []*DeclinedGitUpdate {
+	if x != nil {
+		return x.Declined
+	}
+	return nil
+}
+
+// DeclinedGitUpdate is an update this machine made to a project's git
+// configuration that a trusted machine declined to apply.
+type DeclinedGitUpdate struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	FolderId string                 `protobuf:"bytes,1,opt,name=folder_id,json=folderId,proto3" json:"folder_id,omitempty"`
+	Project  string                 `protobuf:"bytes,2,opt,name=project,proto3" json:"project,omitempty"`
+	// Relative to the project root.
+	Path string `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
+	// The trusted machine that declined it, and its name as this machine
+	// paired it.
+	Peer          string                 `protobuf:"bytes,4,opt,name=peer,proto3" json:"peer,omitempty"`
+	PeerName      string                 `protobuf:"bytes,5,opt,name=peer_name,json=peerName,proto3" json:"peer_name,omitempty"`
+	Reason        string                 `protobuf:"bytes,6,opt,name=reason,proto3" json:"reason,omitempty"`
+	DeclinedAt    *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=declined_at,json=declinedAt,proto3" json:"declined_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeclinedGitUpdate) Reset() {
+	*x = DeclinedGitUpdate{}
+	mi := &file_ladulas_sync_local_v1_conflicts_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeclinedGitUpdate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeclinedGitUpdate) ProtoMessage() {}
+
+func (x *DeclinedGitUpdate) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_sync_local_v1_conflicts_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeclinedGitUpdate.ProtoReflect.Descriptor instead.
+func (*DeclinedGitUpdate) Descriptor() ([]byte, []int) {
+	return file_ladulas_sync_local_v1_conflicts_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *DeclinedGitUpdate) GetFolderId() string {
+	if x != nil {
+		return x.FolderId
+	}
+	return ""
+}
+
+func (x *DeclinedGitUpdate) GetProject() string {
+	if x != nil {
+		return x.Project
+	}
+	return ""
+}
+
+func (x *DeclinedGitUpdate) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *DeclinedGitUpdate) GetPeer() string {
+	if x != nil {
+		return x.Peer
+	}
+	return ""
+}
+
+func (x *DeclinedGitUpdate) GetPeerName() string {
+	if x != nil {
+		return x.PeerName
+	}
+	return ""
+}
+
+func (x *DeclinedGitUpdate) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *DeclinedGitUpdate) GetDeclinedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.DeclinedAt
+	}
+	return nil
+}
+
 type Conflict struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Id       string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -299,7 +406,7 @@ type Conflict struct {
 
 func (x *Conflict) Reset() {
 	*x = Conflict{}
-	mi := &file_ladulas_sync_local_v1_conflicts_proto_msgTypes[3]
+	mi := &file_ladulas_sync_local_v1_conflicts_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -311,7 +418,7 @@ func (x *Conflict) String() string {
 func (*Conflict) ProtoMessage() {}
 
 func (x *Conflict) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_conflicts_proto_msgTypes[3]
+	mi := &file_ladulas_sync_local_v1_conflicts_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -324,7 +431,7 @@ func (x *Conflict) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Conflict.ProtoReflect.Descriptor instead.
 func (*Conflict) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_conflicts_proto_rawDescGZIP(), []int{3}
+	return file_ladulas_sync_local_v1_conflicts_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *Conflict) GetId() string {
@@ -414,7 +521,7 @@ type ListConflictsRequest struct {
 
 func (x *ListConflictsRequest) Reset() {
 	*x = ListConflictsRequest{}
-	mi := &file_ladulas_sync_local_v1_conflicts_proto_msgTypes[4]
+	mi := &file_ladulas_sync_local_v1_conflicts_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -426,7 +533,7 @@ func (x *ListConflictsRequest) String() string {
 func (*ListConflictsRequest) ProtoMessage() {}
 
 func (x *ListConflictsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_conflicts_proto_msgTypes[4]
+	mi := &file_ladulas_sync_local_v1_conflicts_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -439,7 +546,7 @@ func (x *ListConflictsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListConflictsRequest.ProtoReflect.Descriptor instead.
 func (*ListConflictsRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_conflicts_proto_rawDescGZIP(), []int{4}
+	return file_ladulas_sync_local_v1_conflicts_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ListConflictsRequest) GetIncludeResolved() bool {
@@ -458,7 +565,7 @@ type ListConflictsResponse struct {
 
 func (x *ListConflictsResponse) Reset() {
 	*x = ListConflictsResponse{}
-	mi := &file_ladulas_sync_local_v1_conflicts_proto_msgTypes[5]
+	mi := &file_ladulas_sync_local_v1_conflicts_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -470,7 +577,7 @@ func (x *ListConflictsResponse) String() string {
 func (*ListConflictsResponse) ProtoMessage() {}
 
 func (x *ListConflictsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_conflicts_proto_msgTypes[5]
+	mi := &file_ladulas_sync_local_v1_conflicts_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -483,7 +590,7 @@ func (x *ListConflictsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListConflictsResponse.ProtoReflect.Descriptor instead.
 func (*ListConflictsResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_conflicts_proto_rawDescGZIP(), []int{5}
+	return file_ladulas_sync_local_v1_conflicts_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ListConflictsResponse) GetConflicts() []*Conflict {
@@ -503,7 +610,7 @@ type ResolveConflictRequest struct {
 
 func (x *ResolveConflictRequest) Reset() {
 	*x = ResolveConflictRequest{}
-	mi := &file_ladulas_sync_local_v1_conflicts_proto_msgTypes[6]
+	mi := &file_ladulas_sync_local_v1_conflicts_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -515,7 +622,7 @@ func (x *ResolveConflictRequest) String() string {
 func (*ResolveConflictRequest) ProtoMessage() {}
 
 func (x *ResolveConflictRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_conflicts_proto_msgTypes[6]
+	mi := &file_ladulas_sync_local_v1_conflicts_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -528,7 +635,7 @@ func (x *ResolveConflictRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveConflictRequest.ProtoReflect.Descriptor instead.
 func (*ResolveConflictRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_conflicts_proto_rawDescGZIP(), []int{6}
+	return file_ladulas_sync_local_v1_conflicts_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ResolveConflictRequest) GetId() string {
@@ -556,7 +663,7 @@ type ResolveConflictResponse struct {
 
 func (x *ResolveConflictResponse) Reset() {
 	*x = ResolveConflictResponse{}
-	mi := &file_ladulas_sync_local_v1_conflicts_proto_msgTypes[7]
+	mi := &file_ladulas_sync_local_v1_conflicts_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -568,7 +675,7 @@ func (x *ResolveConflictResponse) String() string {
 func (*ResolveConflictResponse) ProtoMessage() {}
 
 func (x *ResolveConflictResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_conflicts_proto_msgTypes[7]
+	mi := &file_ladulas_sync_local_v1_conflicts_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -581,7 +688,7 @@ func (x *ResolveConflictResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveConflictResponse.ProtoReflect.Descriptor instead.
 func (*ResolveConflictResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_conflicts_proto_rawDescGZIP(), []int{7}
+	return file_ladulas_sync_local_v1_conflicts_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ResolveConflictResponse) GetWritten() string {
@@ -601,7 +708,7 @@ type GetConflictRequest struct {
 
 func (x *GetConflictRequest) Reset() {
 	*x = GetConflictRequest{}
-	mi := &file_ladulas_sync_local_v1_conflicts_proto_msgTypes[8]
+	mi := &file_ladulas_sync_local_v1_conflicts_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -613,7 +720,7 @@ func (x *GetConflictRequest) String() string {
 func (*GetConflictRequest) ProtoMessage() {}
 
 func (x *GetConflictRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_conflicts_proto_msgTypes[8]
+	mi := &file_ladulas_sync_local_v1_conflicts_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -626,7 +733,7 @@ func (x *GetConflictRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetConflictRequest.ProtoReflect.Descriptor instead.
 func (*GetConflictRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_conflicts_proto_rawDescGZIP(), []int{8}
+	return file_ladulas_sync_local_v1_conflicts_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GetConflictRequest) GetId() string {
@@ -654,7 +761,7 @@ type ConflictVersion struct {
 
 func (x *ConflictVersion) Reset() {
 	*x = ConflictVersion{}
-	mi := &file_ladulas_sync_local_v1_conflicts_proto_msgTypes[9]
+	mi := &file_ladulas_sync_local_v1_conflicts_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -666,7 +773,7 @@ func (x *ConflictVersion) String() string {
 func (*ConflictVersion) ProtoMessage() {}
 
 func (x *ConflictVersion) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_conflicts_proto_msgTypes[9]
+	mi := &file_ladulas_sync_local_v1_conflicts_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -679,7 +786,7 @@ func (x *ConflictVersion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConflictVersion.ProtoReflect.Descriptor instead.
 func (*ConflictVersion) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_conflicts_proto_rawDescGZIP(), []int{9}
+	return file_ladulas_sync_local_v1_conflicts_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ConflictVersion) GetExists() bool {
@@ -745,7 +852,7 @@ type GetConflictResponse struct {
 
 func (x *GetConflictResponse) Reset() {
 	*x = GetConflictResponse{}
-	mi := &file_ladulas_sync_local_v1_conflicts_proto_msgTypes[10]
+	mi := &file_ladulas_sync_local_v1_conflicts_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -757,7 +864,7 @@ func (x *GetConflictResponse) String() string {
 func (*GetConflictResponse) ProtoMessage() {}
 
 func (x *GetConflictResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_conflicts_proto_msgTypes[10]
+	mi := &file_ladulas_sync_local_v1_conflicts_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -770,7 +877,7 @@ func (x *GetConflictResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetConflictResponse.ProtoReflect.Descriptor instead.
 func (*GetConflictResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_conflicts_proto_rawDescGZIP(), []int{10}
+	return file_ladulas_sync_local_v1_conflicts_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *GetConflictResponse) GetConflict() *Conflict {
@@ -832,9 +939,19 @@ const file_ladulas_sync_local_v1_conflicts_proto_rawDesc = "" +
 	"\x06reason\x18\b \x01(\tR\x06reason\x12;\n" +
 	"\vreceived_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"receivedAt\"\x15\n" +
-	"\x13ListGitHoldsRequest\"L\n" +
+	"\x13ListGitHoldsRequest\"\x92\x01\n" +
 	"\x14ListGitHoldsResponse\x124\n" +
-	"\x05holds\x18\x01 \x03(\v2\x1e.ladulas.sync.local.v1.GitHoldR\x05holds\"\xbb\x02\n" +
+	"\x05holds\x18\x01 \x03(\v2\x1e.ladulas.sync.local.v1.GitHoldR\x05holds\x12D\n" +
+	"\bdeclined\x18\x02 \x03(\v2(.ladulas.sync.local.v1.DeclinedGitUpdateR\bdeclined\"\xe4\x01\n" +
+	"\x11DeclinedGitUpdate\x12\x1b\n" +
+	"\tfolder_id\x18\x01 \x01(\tR\bfolderId\x12\x18\n" +
+	"\aproject\x18\x02 \x01(\tR\aproject\x12\x12\n" +
+	"\x04path\x18\x03 \x01(\tR\x04path\x12\x12\n" +
+	"\x04peer\x18\x04 \x01(\tR\x04peer\x12\x1b\n" +
+	"\tpeer_name\x18\x05 \x01(\tR\bpeerName\x12\x16\n" +
+	"\x06reason\x18\x06 \x01(\tR\x06reason\x12;\n" +
+	"\vdeclined_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"declinedAt\"\xbb\x02\n" +
 	"\bConflict\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tfolder_id\x18\x02 \x01(\tR\bfolderId\x12\x18\n" +
@@ -901,44 +1018,47 @@ func file_ladulas_sync_local_v1_conflicts_proto_rawDescGZIP() []byte {
 }
 
 var file_ladulas_sync_local_v1_conflicts_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_ladulas_sync_local_v1_conflicts_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_ladulas_sync_local_v1_conflicts_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_ladulas_sync_local_v1_conflicts_proto_goTypes = []any{
 	(ConflictResolution)(0),         // 0: ladulas.sync.local.v1.ConflictResolution
 	(*GitHold)(nil),                 // 1: ladulas.sync.local.v1.GitHold
 	(*ListGitHoldsRequest)(nil),     // 2: ladulas.sync.local.v1.ListGitHoldsRequest
 	(*ListGitHoldsResponse)(nil),    // 3: ladulas.sync.local.v1.ListGitHoldsResponse
-	(*Conflict)(nil),                // 4: ladulas.sync.local.v1.Conflict
-	(*ListConflictsRequest)(nil),    // 5: ladulas.sync.local.v1.ListConflictsRequest
-	(*ListConflictsResponse)(nil),   // 6: ladulas.sync.local.v1.ListConflictsResponse
-	(*ResolveConflictRequest)(nil),  // 7: ladulas.sync.local.v1.ResolveConflictRequest
-	(*ResolveConflictResponse)(nil), // 8: ladulas.sync.local.v1.ResolveConflictResponse
-	(*GetConflictRequest)(nil),      // 9: ladulas.sync.local.v1.GetConflictRequest
-	(*ConflictVersion)(nil),         // 10: ladulas.sync.local.v1.ConflictVersion
-	(*GetConflictResponse)(nil),     // 11: ladulas.sync.local.v1.GetConflictResponse
-	(*timestamppb.Timestamp)(nil),   // 12: google.protobuf.Timestamp
+	(*DeclinedGitUpdate)(nil),       // 4: ladulas.sync.local.v1.DeclinedGitUpdate
+	(*Conflict)(nil),                // 5: ladulas.sync.local.v1.Conflict
+	(*ListConflictsRequest)(nil),    // 6: ladulas.sync.local.v1.ListConflictsRequest
+	(*ListConflictsResponse)(nil),   // 7: ladulas.sync.local.v1.ListConflictsResponse
+	(*ResolveConflictRequest)(nil),  // 8: ladulas.sync.local.v1.ResolveConflictRequest
+	(*ResolveConflictResponse)(nil), // 9: ladulas.sync.local.v1.ResolveConflictResponse
+	(*GetConflictRequest)(nil),      // 10: ladulas.sync.local.v1.GetConflictRequest
+	(*ConflictVersion)(nil),         // 11: ladulas.sync.local.v1.ConflictVersion
+	(*GetConflictResponse)(nil),     // 12: ladulas.sync.local.v1.GetConflictResponse
+	(*timestamppb.Timestamp)(nil),   // 13: google.protobuf.Timestamp
 }
 var file_ladulas_sync_local_v1_conflicts_proto_depIdxs = []int32{
-	12, // 0: ladulas.sync.local.v1.GitHold.received_at:type_name -> google.protobuf.Timestamp
+	13, // 0: ladulas.sync.local.v1.GitHold.received_at:type_name -> google.protobuf.Timestamp
 	1,  // 1: ladulas.sync.local.v1.ListGitHoldsResponse.holds:type_name -> ladulas.sync.local.v1.GitHold
-	12, // 2: ladulas.sync.local.v1.Conflict.created:type_name -> google.protobuf.Timestamp
-	4,  // 3: ladulas.sync.local.v1.ListConflictsResponse.conflicts:type_name -> ladulas.sync.local.v1.Conflict
-	0,  // 4: ladulas.sync.local.v1.ResolveConflictRequest.resolution:type_name -> ladulas.sync.local.v1.ConflictResolution
-	4,  // 5: ladulas.sync.local.v1.GetConflictResponse.conflict:type_name -> ladulas.sync.local.v1.Conflict
-	10, // 6: ladulas.sync.local.v1.GetConflictResponse.current:type_name -> ladulas.sync.local.v1.ConflictVersion
-	10, // 7: ladulas.sync.local.v1.GetConflictResponse.loser:type_name -> ladulas.sync.local.v1.ConflictVersion
-	5,  // 8: ladulas.sync.local.v1.ConflictService.ListConflicts:input_type -> ladulas.sync.local.v1.ListConflictsRequest
-	7,  // 9: ladulas.sync.local.v1.ConflictService.ResolveConflict:input_type -> ladulas.sync.local.v1.ResolveConflictRequest
-	9,  // 10: ladulas.sync.local.v1.ConflictService.GetConflict:input_type -> ladulas.sync.local.v1.GetConflictRequest
-	2,  // 11: ladulas.sync.local.v1.ConflictService.ListGitHolds:input_type -> ladulas.sync.local.v1.ListGitHoldsRequest
-	6,  // 12: ladulas.sync.local.v1.ConflictService.ListConflicts:output_type -> ladulas.sync.local.v1.ListConflictsResponse
-	8,  // 13: ladulas.sync.local.v1.ConflictService.ResolveConflict:output_type -> ladulas.sync.local.v1.ResolveConflictResponse
-	11, // 14: ladulas.sync.local.v1.ConflictService.GetConflict:output_type -> ladulas.sync.local.v1.GetConflictResponse
-	3,  // 15: ladulas.sync.local.v1.ConflictService.ListGitHolds:output_type -> ladulas.sync.local.v1.ListGitHoldsResponse
-	12, // [12:16] is the sub-list for method output_type
-	8,  // [8:12] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	4,  // 2: ladulas.sync.local.v1.ListGitHoldsResponse.declined:type_name -> ladulas.sync.local.v1.DeclinedGitUpdate
+	13, // 3: ladulas.sync.local.v1.DeclinedGitUpdate.declined_at:type_name -> google.protobuf.Timestamp
+	13, // 4: ladulas.sync.local.v1.Conflict.created:type_name -> google.protobuf.Timestamp
+	5,  // 5: ladulas.sync.local.v1.ListConflictsResponse.conflicts:type_name -> ladulas.sync.local.v1.Conflict
+	0,  // 6: ladulas.sync.local.v1.ResolveConflictRequest.resolution:type_name -> ladulas.sync.local.v1.ConflictResolution
+	5,  // 7: ladulas.sync.local.v1.GetConflictResponse.conflict:type_name -> ladulas.sync.local.v1.Conflict
+	11, // 8: ladulas.sync.local.v1.GetConflictResponse.current:type_name -> ladulas.sync.local.v1.ConflictVersion
+	11, // 9: ladulas.sync.local.v1.GetConflictResponse.loser:type_name -> ladulas.sync.local.v1.ConflictVersion
+	6,  // 10: ladulas.sync.local.v1.ConflictService.ListConflicts:input_type -> ladulas.sync.local.v1.ListConflictsRequest
+	8,  // 11: ladulas.sync.local.v1.ConflictService.ResolveConflict:input_type -> ladulas.sync.local.v1.ResolveConflictRequest
+	10, // 12: ladulas.sync.local.v1.ConflictService.GetConflict:input_type -> ladulas.sync.local.v1.GetConflictRequest
+	2,  // 13: ladulas.sync.local.v1.ConflictService.ListGitHolds:input_type -> ladulas.sync.local.v1.ListGitHoldsRequest
+	7,  // 14: ladulas.sync.local.v1.ConflictService.ListConflicts:output_type -> ladulas.sync.local.v1.ListConflictsResponse
+	9,  // 15: ladulas.sync.local.v1.ConflictService.ResolveConflict:output_type -> ladulas.sync.local.v1.ResolveConflictResponse
+	12, // 16: ladulas.sync.local.v1.ConflictService.GetConflict:output_type -> ladulas.sync.local.v1.GetConflictResponse
+	3,  // 17: ladulas.sync.local.v1.ConflictService.ListGitHolds:output_type -> ladulas.sync.local.v1.ListGitHoldsResponse
+	14, // [14:18] is the sub-list for method output_type
+	10, // [10:14] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_ladulas_sync_local_v1_conflicts_proto_init() }
@@ -952,7 +1072,7 @@ func file_ladulas_sync_local_v1_conflicts_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ladulas_sync_local_v1_conflicts_proto_rawDesc), len(file_ladulas_sync_local_v1_conflicts_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   11,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

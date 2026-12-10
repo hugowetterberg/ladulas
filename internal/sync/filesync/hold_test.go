@@ -8,12 +8,31 @@ import (
 	"sync"
 	"testing"
 
+	connectrpc "connectrpc.com/connect"
+
 	"github.com/hugowetterberg/ladulas/internal/sync/daemontest"
 	"github.com/hugowetterberg/ladulas/internal/sync/filesync"
 	localv1 "github.com/hugowetterberg/ladulas/internal/sync/gen/local/v1"
+	peerv1 "github.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1"
+	"github.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1/peerv1connect"
 	"github.com/hugowetterberg/ladulas/internal/sync/githold"
+	"github.com/hugowetterberg/ladulas/internal/sync/peering"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 )
+
+// firstFolderID is the shared ID of the peer's first parent folder.
+func firstFolderID(t *testing.T, p *peer) string {
+	t.Helper()
+
+	res, err := p.Client.Folders.ListFolders(t.Context(), &localv1.ListFoldersRequest{})
+	must(t, err)
+
+	if len(res.GetFolders()) == 0 {
+		t.Fatal("no parent folder")
+	}
+
+	return res.GetFolders()[0].GetFolderId()
+}
 
 // fakeEngine answers git holds by path, as a person at ladulasd's engine
 // would, and remembers what it was shown.
@@ -132,6 +151,36 @@ func TestAgentGitConfigurationIsHeld(t *testing.T) {
 			h.GetProject() == "proj" && h.GetPeer() == agent.ID()
 	}) {
 		t.Errorf("ListGitHolds: %v", listed.GetHolds())
+	}
+
+	// The agent machine is told, and its own list says so.
+	eventually(t, "the agent machine to hear of the decline", func() bool {
+		res, err := agent.Client.Conflicts.ListGitHolds(t.Context(), &localv1.ListGitHoldsRequest{})
+		must(t, err)
+
+		return slices.ContainsFunc(res.GetDeclined(), func(d *localv1.DeclinedGitUpdate) bool {
+			return d.GetPath() == ".git/config" && d.GetProject() == "proj" &&
+				d.GetPeer() == trusted.ID()
+		})
+	})
+
+	// An agent machine holds nothing, so it reports on nothing.
+	fromAgent := peerv1connect.NewGitHoldServiceClient(
+		agent.Daemon.Peers().StreamClient(trusted.ID()), peering.BaseURL(peering.RouteAddress))
+
+	_, err = fromAgent.Settled(t.Context(), &peerv1.SettledRequest{
+		FolderId: firstFolderID(t, trusted), Project: "proj", Path: ".git/config", Declined: true,
+	})
+	if connectrpc.CodeOf(err) != connectrpc.CodePermissionDenied {
+		t.Errorf("an agent machine's report: %v", err)
+	}
+
+	// The approved hook is not reported as declined.
+	res, err := agent.Client.Conflicts.ListGitHolds(t.Context(), &localv1.ListGitHoldsRequest{})
+	must(t, err)
+
+	if len(res.GetDeclined()) != 1 {
+		t.Errorf("the agent machine lists %v as declined", res.GetDeclined())
 	}
 
 	req := engine.request(".git/config")

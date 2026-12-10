@@ -3344,9 +3344,20 @@ own tree and points `core.hooksPath` at, as husky's `.husky/` does: the
 agent machine's edit to a file in that directory is an ordinary file of
 the project and fires on the next commit. Holding the directory a
 receiving machine's own `core.hooksPath` names is the extension, not yet
-made. The agent machine is not yet told that its
-update was declined; its copy and the trusted one differ, and the trusted
-machine's hold row says why.
+made.
+
+**The agent machine is told.** After an answer the trusted machine calls
+the agent machine's `GitHoldService.Settled` (sync's peer service, through
+both `ladulasd`s, best effort): a decline is recorded there in
+`git_hold_declined` with the reason and the declining machine's name from
+the agent machine's own pairing record, and listed by `ListGitHolds` and
+on the Sync page's Conflicts, so its copy and the trusted one are visibly
+different rather than silently so; an approval of a later update clears
+it. The receiver refuses a report from a machine it did not record as
+trusted, or that does not share the project. A machine that is away when
+the answer comes hears nothing, and the trusted machine's hold row still
+says why. Until 2026-12-10 nothing was sent, which BJ had decided
+against.
 
 ## 10. Keys and key storage
 

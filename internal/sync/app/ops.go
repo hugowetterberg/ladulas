@@ -80,14 +80,15 @@ func (s *Session) Conflicts(ctx context.Context, includeResolved bool) ([]*local
 }
 
 // GitHolds lists the agent machines' updates to git configuration that wait
-// for a person's approval through Ladulås (decision BJ).
-func (s *Session) GitHolds(ctx context.Context) ([]*localv1.GitHold, error) {
+// for a person's approval through Ladulås, and this machine's own that a
+// trusted machine declined (decision BJ).
+func (s *Session) GitHolds(ctx context.Context) (*localv1.ListGitHoldsResponse, error) {
 	res, err := s.c.Conflicts.ListGitHolds(ctx, &localv1.ListGitHoldsRequest{})
 	if err != nil {
 		return nil, fmt.Errorf("list git holds: %w", err)
 	}
 
-	return res.GetHolds(), nil
+	return res, nil
 }
 
 // Conflict shows both versions of a conflict and their diff.

@@ -1,0 +1,30 @@
+syntax = "proto3";
+
+package ladulas.sync.peer.v1;
+
+option go_package = "github.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1;peerv1";
+
+// GitHoldService tells an agent machine what a trusted machine did with the
+// update to git configuration it held from it (decision BJ): declined, so
+// that the two copies are visibly different rather than silently so, or
+// applied after all, which clears that.
+service GitHoldService {
+  // Settled reports one held update's answer to the machine it came from.
+  // The caller is the trusted machine, as ladulasd identified it; a caller
+  // that is not a trusted machine, or does not share the project, is
+  // refused.
+  rpc Settled(SettledRequest) returns (SettledResponse);
+}
+
+message SettledRequest {
+  string folder_id = 1;
+  string project = 2;
+  // Relative to the project root, such as ".git/hooks/pre-commit".
+  string path = 3;
+  // Declined; false is applied.
+  bool declined = 4;
+  // Why, when it was declined.
+  string reason = 5;
+}
+
+message SettledResponse {}

@@ -59,7 +59,8 @@ type ConflictServiceClient interface {
 	// ListGitHolds lists the updates an agent machine made to a project's
 	// .git/hooks, .git/config or .git/info that wait here for a person's
 	// approval through Ladulås (decision BJ), oldest first. They are answered
-	// on the approval card, never here.
+	// on the approval card, never here. On an agent machine it lists the
+	// updates of its own that a trusted machine declined.
 	ListGitHolds(context.Context, *v1.ListGitHoldsRequest) (*v1.ListGitHoldsResponse, error)
 }
 
@@ -157,7 +158,8 @@ type ConflictServiceHandler interface {
 	// ListGitHolds lists the updates an agent machine made to a project's
 	// .git/hooks, .git/config or .git/info that wait here for a person's
 	// approval through Ladulås (decision BJ), oldest first. They are answered
-	// on the approval card, never here.
+	// on the approval card, never here. On an agent machine it lists the
+	// updates of its own that a trusted machine declined.
 	ListGitHolds(context.Context, *v1.ListGitHoldsRequest) (*v1.ListGitHoldsResponse, error)
 }
 

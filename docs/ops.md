@@ -1114,6 +1114,13 @@ state: `declined` stays declined (the next update to the file asks
 again), and `unanswered` — nobody answered, or no approver was reachable
 — is asked about again within the hour and at every start.
 
+On the agent machine, a declined update is listed on the Sync page's
+Conflicts and in its `git_hold_declined` table, with the trusted machine
+that declined it; its journal says "a trusted machine declined this
+machine's update to git configuration". Nothing is listed when the agent
+machine was unreachable at the moment of the answer: the report is not
+retried, and the trusted machine's `git_hold` row is the record then.
+
 ### Moving a machine from psync to `ladulas-sync`
 
 Stop psync first (`systemctl --user stop psync`), then run `ladulas-sync
