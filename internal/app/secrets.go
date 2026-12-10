@@ -172,6 +172,11 @@ func (a *App) resolveEnv(
 		return out, nil
 	}
 
+	// The references are read with this machine's own credentials — the
+	// store's local:// secrets, the operator's Vault token, api:// — and the
+	// values go to the requester, an agent machine included. Safe only
+	// because the engine has just approved this resolution, with every
+	// reference on the card; nothing is read before that (decision BD).
 	entries, err := env.Resolve(ctx)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)

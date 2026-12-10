@@ -215,6 +215,13 @@ func (s *Service) Exec(
 		return nil
 	}
 
+	// Runs with this machine's own environment and credentials on a
+	// requester's behalf (an agent machine's, when relayed), which is safe
+	// only because of what came before: the command is one this machine
+	// publishes, the directory is inside its cwd_allow, and ladulasd has
+	// approved this exact argv for this agent — a rule (not while away) or
+	// a person. The agent on the request is the channel's, not the asker's
+	// word (peer.asked). Nothing here runs without that approval.
 	exit, err := Run(ctx, RunSpec{
 		Command:        msg.GetCommand(),
 		Args:           msg.GetArgv(),

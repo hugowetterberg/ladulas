@@ -429,6 +429,10 @@ func (p *proxied) readClient(ctx context.Context) error {
 			continue
 		}
 
+		// Forwarded unasked to a server holding this machine's credentials:
+		// safe only for the methods that describe the server (initialize,
+		// the lists, ping, notifications), which mcpproxy names one by one;
+		// anything else, an unknown method included, goes to decide.
 		if !call.NeedsApproval() {
 			if err := p.session.Send(call.Raw); err != nil {
 				return fmt.Errorf("write to the %s server: %w", p.open.GetServer(), err)
@@ -462,6 +466,10 @@ func (p *proxied) decide(ctx context.Context, call mcpproxy.Call) {
 		decision = mcpproxy.Deny("", mcpproxy.SourceNoApprover,
 			fmt.Sprintf("ladulasd could not be asked: %v", err))
 	case resp.Msg.GetDecision() == ladulasv1.Decision_DECISION_APPROVE:
+		// The call reaches a server running with this machine's
+		// credentials (its environment, or the store's OAuth token) on
+		// the requester's behalf; ladulasd has just approved this call,
+		// tool and arguments for this agent, which is what makes it safe.
 		if err := p.session.Send(call.Raw); err != nil {
 			p.service.logf()("%s: forward an approved call: %v", p.open.GetServer(), err)
 		}
