@@ -2,9 +2,11 @@ package desktopui
 
 import (
 	"errors"
+	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
+	fynedesktop "fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/hugowetterberg/ladulas/internal/desktop"
@@ -53,7 +55,17 @@ type popup struct {
 	// closed says the window is gone and the queue has been told, which
 	// happens once whatever closed it.
 	closed bool
+	// hideFirst says the window is a real one, on GLFW, and is hidden
+	// before it is destroyed (see closeWindow). The test driver's windows
+	// close at once.
+	hideFirst bool
 }
+
+// keyReleaseGrace is how long a closed popup stays hidden before its window
+// is destroyed. It only has to outlast the
+// compositor's keyboard leave for the hidden surface, which is one round
+// trip; a second is generous and nobody sees it.
+const keyReleaseGrace = time.Second
 
 // OpenPopup implements desktop.Popups: a window for the request, loaded off
 // the UI goroutine and drawn on it.
@@ -98,6 +110,8 @@ func (u *UI) openPopup(id, title string) {
 			p.dismiss()
 		}
 	})
+
+	_, p.hideFirst = w.Canvas().(fynedesktop.Canvas)
 
 	w.SetContent(kit.Pad(24, 24, kit.PageMargin, kit.PageMargin, kit.Muted("Reading the request…")))
 
@@ -198,7 +212,7 @@ func (p *popup) dismiss() {
 	}
 
 	p.closed = true
-	p.win.Close()
+	p.closeWindow()
 
 	if p.u.popup == p {
 		p.u.popup = nil
@@ -206,6 +220,45 @@ func (p *popup) dismiss() {
 
 	p.u.Go(func() {
 		p.u.host.Queue().Closed(p.id)
+	})
+}
+
+// closeWindow takes the popup's window down: hidden now, destroyed a moment
+// later.
+//
+// GLFW's Wayland backend (3.4, as vendored by Fyne 2.8) arms its key-repeat
+// timer on a key press and disarms it on the release or on keyboard leave.
+// Destroying the focused window clears its keyboard focus without
+// disarming the timer, and the release that follows is dropped because no
+// window has the focus. So answering with Escape or Enter and destroying
+// the window on that key-down left the timer armed, and when it fired it
+// handed the key to no window at all: `_glfwInputKey: Assertion
+// window != NULL failed`, and the application aborted.
+//
+// Hiding first unmaps the surface, the compositor sends keyboard leave to
+// a window that still exists, and leave disarms the timer. The window is
+// destroyed once that has had time to arrive. Every popup goes this way,
+// not only one answered from the keyboard: Fyne hands a key to the focused
+// widget rather than to the canvas, so the window cannot tell reliably
+// whether a key is down, and a hidden window that lingers for a second
+// costs nothing. The queue is told at once either way.
+func (p *popup) closeWindow() {
+	if !p.hideFirst {
+		p.win.Close()
+
+		return
+	}
+
+	win := p.win
+	win.Hide()
+
+	p.u.Go(func() {
+		select {
+		case <-time.After(keyReleaseGrace):
+		case <-p.u.ctx.Done():
+		}
+
+		p.u.do(win.Close)
 	})
 }
 
