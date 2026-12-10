@@ -16,6 +16,7 @@ import (
 	peerv1 "github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1"
 	"github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1/peerv1connect"
 	"github.com/hugowetterberg/ladulas/pkg/replica"
+	"lukechampine.com/blake3"
 )
 
 // replicaPaths lists what a replica holds of a project.
@@ -232,4 +233,163 @@ func sendIndexAsReplica(ctx context.Context, phone *daemontest.Phone) error {
 			}
 		}
 	})
+}
+
+// A replica is served content only at a path its filter matches, whatever
+// it asks for: outside its patterns nothing, and under .git nothing even
+// for a project it takes in full. The replica in pkg/replica never asks for
+// such a path, so this speaks the stream by hand.
+func TestReplicaIsServedOnlyWhatItsFilterMatches(t *testing.T) {
+	t.Parallel()
+
+	a := startPeer(t, "a", filesync.Options{})
+
+	files := map[string]string{
+		"README.md":   "# docs\n",
+		"main.go":     "package main\n",
+		".git/config": "[core]\n",
+	}
+
+	for p, content := range files {
+		a.write("docs/"+p, content)
+	}
+
+	a.scan()
+
+	phone := daemontest.PairPhone(t, a.Instance, "phone")
+
+	for _, tc := range []struct {
+		full bool
+		want map[string]bool
+	}{
+		{full: false, want: map[string]bool{"README.md": true, "main.go": false, ".git/config": false}},
+		{full: true, want: map[string]bool{"README.md": true, "main.go": true, ".git/config": false}},
+	} {
+		ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+
+		var (
+			got map[string]bool
+			err error
+		)
+
+		// Until the engine has seen the pairing and finished its first
+		// scan it turns a stream away, or closes it to open it again.
+		for ctx.Err() == nil {
+			got, err = askAsReplica(ctx, phone, tc.full, files)
+			if err == nil {
+				break
+			}
+
+			time.Sleep(20 * time.Millisecond)
+		}
+
+		cancel()
+
+		if err != nil {
+			t.Fatalf("full=%v: %v", tc.full, err)
+		}
+
+		for p, want := range tc.want {
+			if got[p] != want {
+				t.Errorf("full=%v: %s served: %v, want %v", tc.full, p, got[p], want)
+			}
+		}
+	}
+}
+
+// askAsReplica opens a stream as a replica and asks for every file whole,
+// returning which were served with their content.
+func askAsReplica(
+	ctx context.Context, phone *daemontest.Phone, full bool, files map[string]string,
+) (map[string]bool, error) {
+	served := make(map[string]bool)
+
+	err := phone.Call(ctx, false, func(ctx context.Context, hc *http.Client, base string) error {
+		st, err := peerv1connect.NewSyncServiceClient(hc, base).Sync(ctx)
+		if err != nil {
+			return err
+		}
+
+		defer func() { _ = st.CloseResponse() }()
+
+		theirs, err := st.Receive()
+		if err != nil {
+			return err
+		}
+
+		listed := false
+
+		for _, f := range theirs.GetMessage().GetHello().GetFolders() {
+			if f.GetFolderId() != folderID {
+				continue
+			}
+
+			for _, p := range f.GetProjects() {
+				listed = listed || p.GetName() == "docs"
+			}
+		}
+
+		if !listed {
+			return errors.New("the project is not listed yet")
+		}
+
+		req := &peerv1.GetFiles{RequestId: 7, FolderId: folderID, Project: "docs"}
+		paths := make([]string, 0, len(files))
+
+		for p, content := range files {
+			sum := blake3.Sum256([]byte(content))
+			req.Files = append(req.Files, &peerv1.FileRef{Path: p, Hash: sum[:]})
+			paths = append(paths, p)
+		}
+
+		for _, m := range []*peerv1.SyncMessage{
+			{Message: &peerv1.SyncMessage_Hello{Hello: &peerv1.SyncHello{
+				IndexId: "phone-index",
+				Folders: []*peerv1.FolderState{{
+					FolderId: folderID,
+					Projects: []*peerv1.ProjectState{{Name: "docs", Full: full}},
+				}},
+				Replica: &peerv1.Replica{},
+			}}},
+			{Message: &peerv1.SyncMessage_GetFiles{GetFiles: req}},
+		} {
+			err := st.Send(&peerv1.SyncRequest{Message: m})
+			if err != nil {
+				return err
+			}
+		}
+
+		data := make(map[string][]byte)
+
+		for {
+			m, err := st.Receive()
+			if err != nil {
+				return err
+			}
+
+			batch := m.GetMessage().GetFileBatch()
+			if batch == nil || batch.GetRequestId() != 7 {
+				continue
+			}
+
+			for _, fd := range batch.GetFiles() {
+				if fd.GetStatus() == peerv1.FileStatus_FILE_STATUS_OK {
+					p := paths[fd.GetIndex()]
+					data[p] = append(data[p], fd.GetData()...)
+				}
+			}
+
+			if batch.GetDone() {
+				break
+			}
+		}
+
+		for p, content := range data {
+			served[p] = string(content) == files[p]
+		}
+
+		return nil
+	})
+
+	return served, err
 }
