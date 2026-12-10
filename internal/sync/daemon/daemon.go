@@ -752,6 +752,11 @@ func (d *Daemon) listenMCP(ctx context.Context) error {
 	return nil
 }
 
+// Chat is the projects' chat rooms (decision BK).
+func (d *Daemon) Chat() *chat.Engine {
+	return d.chat
+}
+
 // DB is the state database.
 func (d *Daemon) DB() *sql.DB {
 	return d.db

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io/fs"
 	"log/slog"
@@ -205,7 +206,18 @@ func (p *peer) tree() map[string]string {
 
 	out := make(map[string]string)
 
+	// A file sync renames or removes while the walk is under way is left
+	// out, as it is not there: the callers compare trees until they agree,
+	// and a tree read mid-change is only one that does not yet.
+	gone := func(err error) bool {
+		return errors.Is(err, fs.ErrNotExist)
+	}
+
 	err := filepath.WalkDir(p.root, func(path string, d fs.DirEntry, err error) error {
+		if gone(err) {
+			return nil
+		}
+
 		if err != nil {
 			return err
 		}
@@ -226,6 +238,10 @@ func (p *peer) tree() map[string]string {
 			out[rel] = "dir"
 		case d.Type() == fs.ModeSymlink:
 			target, err := os.Readlink(path)
+			if gone(err) {
+				return nil
+			}
+
 			if err != nil {
 				return err
 			}
@@ -233,11 +249,19 @@ func (p *peer) tree() map[string]string {
 			out[rel] = "link " + target
 		default:
 			data, err := os.ReadFile(path)
+			if gone(err) {
+				return nil
+			}
+
 			if err != nil {
 				return err
 			}
 
 			info, err := d.Info()
+			if gone(err) {
+				return nil
+			}
+
 			if err != nil {
 				return err
 			}

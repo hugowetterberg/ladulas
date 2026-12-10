@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hugowetterberg/ladulas/internal/sync/chat"
 	"github.com/hugowetterberg/ladulas/internal/sync/config"
 	"github.com/hugowetterberg/ladulas/internal/sync/daemon"
 	"github.com/hugowetterberg/ladulas/internal/sync/filesync"
@@ -164,6 +165,28 @@ func TestSyncRidesThePeerChannel(t *testing.T) {
 	if !p.Trusted || !p.Admin || p.Name != "desk" {
 		t.Errorf("the laptop sees the desk as %+v, want a trusted machine that administers it", p)
 	}
+
+	// The project's room rides the same route (decision BK): a message the
+	// desk posts reaches the laptop, written by the desk as ladulasd
+	// identified it.
+	room := chat.Room{FolderID: a.folder.FolderID, Project: "proj"}
+
+	waitFor(t, "the laptop to take part in the desk's project", func() bool {
+		members, _, err := a.daemon.Sync().Members(t.Context(), room.FolderID, room.Project)
+
+		return err == nil && len(members) == 1
+	})
+
+	if _, _, err := a.daemon.Chat().Post(t.Context(), room, "@laptop notes are in"); err != nil {
+		t.Fatal(err)
+	}
+
+	waitFor(t, "the message on the laptop", func() bool {
+		msgs, err := b.daemon.Chat().Read(t.Context(), room, chat.ReadOptions{OthersOnly: true})
+
+		return err == nil && len(msgs) == 1 && msgs[0].Author == desk.fingerprint() &&
+			msgs[0].Body == "@laptop notes are in"
+	})
 }
 
 // TestSealingStopsSync: a sealed instance has no peer channel, so nothing

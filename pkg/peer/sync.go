@@ -251,11 +251,11 @@ func (n *Node) ForwardSync(w http.ResponseWriter, r *http.Request, fingerprint s
 
 // watchRelayed cancels a sync call carried over a tunnel when the tunnel
 // falls back to a relay, and returns the function that stops watching.
-func watchRelayed(ctx context.Context, tunnel *tunnelPath, cancel context.CancelFunc) func() {
+func watchRelayed(ctx context.Context, tunnel *tunnelPath, cancel context.CancelFunc, every time.Duration) func() {
 	done := make(chan struct{})
 
 	go func() {
-		ticker := time.NewTicker(relayedCheck)
+		ticker := time.NewTicker(every)
 		defer ticker.Stop()
 
 		for {
@@ -361,7 +361,7 @@ func (t target) callBulkAware(
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
-	stop := watchRelayed(ctx, t.tunnel, cancel)
+	stop := watchRelayed(ctx, t.tunnel, cancel, relayedCheck)
 	defer stop()
 
 	return fn(ctx, client.HTTP(), baseURL)
