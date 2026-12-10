@@ -542,8 +542,8 @@ func (e *Engine) Handler() (string, http.Handler) {
 
 type peerHandler struct{ e *Engine }
 
-// Deliver implements peerv1connect.ChatServiceHandler. The author is the
-// caller ladulasd identified; a caller that does not take part in the
+// Deliver implements peerv1connect.ChatServiceHandler. The author, and the
+// name it is shown by, are the caller ladulasd identified; a caller that does not take part in the
 // project here is refused.
 func (h peerHandler) Deliver(ctx context.Context, req *peerv1.DeliverRequest) (*peerv1.DeliverResponse, error) {
 	caller, ok := peering.CallerFromContext(ctx)
@@ -560,9 +560,16 @@ func (h peerHandler) Deliver(ctx context.Context, req *peerv1.DeliverRequest) (*
 		return nil, connect.NewError(connect.CodePermissionDenied, ErrNotMember)
 	}
 
-	name := req.GetAuthorName()
-	if name == "" || !utf8.ValidString(name) || len(name) > 128 {
-		name = caller.Name
+	// The name shown is this machine's record of the caller, as the author
+	// is: a machine's own word for itself would let an agent machine speak
+	// in a room as the workstation. Its word is used only when the record
+	// has no name.
+	name := caller.Name
+	if name == "" {
+		name = req.GetAuthorName()
+		if !utf8.ValidString(name) || len(name) > 128 {
+			name = ""
+		}
 	}
 
 	now := h.e.opts.Now()

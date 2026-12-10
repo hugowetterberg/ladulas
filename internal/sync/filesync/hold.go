@@ -31,8 +31,13 @@ import (
 const maxHeldSize = 1 << 20
 
 // Holdable reports whether a path is git configuration that an agent
-// machine's update to is held: .git/config, and anything below .git/hooks or
-// .git/info, in a repository at any depth of the project.
+// machine's update to is held: .git/config, .git/hooks and .git/info
+// themselves, and anything below the last two, in a repository at any depth
+// of the project. The hooks and info entries are held as well as their
+// contents because one can be replaced by a symlink: a .git/hooks that
+// points at an ordinary directory of the project would make every file in
+// that directory a hook, and none of them is below .git. markHolds lets the
+// plain creation of either directory through.
 func Holdable(p string) bool {
 	parts := strings.Split(p, "/")
 
@@ -46,7 +51,7 @@ func Holdable(p string) bool {
 		switch {
 		case len(rest) == 1 && rest[0] == "config":
 			return true
-		case len(rest) >= 2 && (rest[0] == "hooks" || rest[0] == "info"):
+		case len(rest) >= 1 && (rest[0] == "hooks" || rest[0] == "info"):
 			return true
 		}
 	}

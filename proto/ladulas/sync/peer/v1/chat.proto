@@ -28,7 +28,8 @@ message ChatMessage {
 message DeliverRequest {
   string folder_id = 1;
   string project = 2;
-  // The caller's name, as it calls itself, for the members' logs.
+  // The caller's name, as it calls itself. A receiver shows its own
+  // record's name for the caller and uses this only when it has none.
   string author_name = 3;
   // In seq order.
   repeated ChatMessage messages = 4;

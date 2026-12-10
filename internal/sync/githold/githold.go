@@ -18,9 +18,10 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"log/slog"
-	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -29,6 +30,7 @@ import (
 
 	"github.com/hugowetterberg/ladulas/internal/sync/conflictview"
 	"github.com/hugowetterberg/ladulas/internal/sync/pathsafe"
+	"github.com/hugowetterberg/ladulas/internal/sync/treefs"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 )
 
@@ -257,9 +259,27 @@ ORDER BY h.received_ns`)
 	return out, nil
 }
 
-// abs is where the held path is on this machine.
-func (h Hold) abs() string {
-	return filepath.Join(h.FolderPath, h.Project, filepath.FromSlash(h.Path))
+// parent opens the directory that holds the held path, never following a
+// symlink below the parent folder: the agent machine whose update is held
+// could have replaced any directory of the project with a symlink by an
+// update that was not held, and the path a person approved must not land
+// outside the tree. With create, missing directories are made.
+func (h Hold) parent(create bool) (*treefs.Dir, string, error) {
+	folder, err := treefs.Open(h.FolderPath)
+	if err != nil {
+		return nil, "", fmt.Errorf("open the parent folder: %w", err)
+	}
+
+	defer func() { _ = folder.Close() }()
+
+	rel := path.Join(h.Project, h.Path)
+
+	dir, err := folder.OpenDir(path.Dir(rel), create)
+	if err != nil {
+		return nil, "", fmt.Errorf("open the directory of %s: %w", h.Path, err)
+	}
+
+	return dir, path.Base(rel), nil
 }
 
 // local is what this machine has at the path.
@@ -270,38 +290,58 @@ type local struct {
 	content []byte
 }
 
-func readLocal(path string) (local, error) {
-	info, err := os.Lstat(path)
+func (h Hold) readLocal() (local, error) {
+	dir, name, err := h.parent(false)
 
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		return local{}, nil
 	case err != nil:
-		return local{}, fmt.Errorf("look at %s: %w", path, err)
+		return local{}, err
+	}
+
+	defer func() { _ = dir.Close() }()
+
+	st, err := dir.Lstat(name)
+
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return local{}, nil
+	case err != nil:
+		return local{}, fmt.Errorf("look at %s: %w", h.Path, err)
 	}
 
 	l := local{exists: true}
 
 	switch {
-	case info.Mode()&fs.ModeSymlink != 0:
+	case st.Mode&fs.ModeSymlink != 0:
 		l.kind = "symlink"
 
-		target, err := os.Readlink(path)
+		target, err := dir.Readlink(name)
 		if err != nil {
-			return local{}, fmt.Errorf("read %s: %w", path, err)
+			return local{}, fmt.Errorf("read %s: %w", h.Path, err)
 		}
 
 		l.content = []byte(target)
-	case info.IsDir():
+	case st.IsDir():
 		l.kind = "dir"
+	case !st.Mode.IsRegular():
+		l.kind = "other"
 	default:
 		l.kind = "file"
-		l.exec = info.Mode()&0o100 != 0
+		l.exec = st.Mode&0o100 != 0
 
-		if info.Size() <= 1<<20 {
-			l.content, err = os.ReadFile(path) //nolint:gosec // a path in a synced tree
+		if st.Size <= 1<<20 {
+			f, err := dir.OpenFile(name)
 			if err != nil {
-				return local{}, fmt.Errorf("read %s: %w", path, err)
+				return local{}, fmt.Errorf("read %s: %w", h.Path, err)
+			}
+
+			l.content, err = io.ReadAll(io.LimitReader(f, 1<<20))
+			_ = f.Close()
+
+			if err != nil {
+				return local{}, fmt.Errorf("read %s: %w", h.Path, err)
 			}
 		}
 	}
@@ -324,7 +364,7 @@ func (m *Manager) handle(ctx context.Context, h Hold) error {
 		return m.drop(ctx, h, "the path is not one a tree may hold")
 	}
 
-	l, err := readLocal(h.abs())
+	l, err := h.readLocal()
 	if err != nil {
 		return err
 	}
@@ -431,51 +471,68 @@ func (m *Manager) drop(ctx context.Context, h Hold, why string) error {
 }
 
 // apply puts the held update into the tree: a file through a temporary
-// file beside it and a rename, so git never reads half a hook.
+// file beside it and a rename, so git never reads half a hook. It works
+// relative to open directories and follows no symlink in the tree (see
+// parent). What is at the path and is not what the update is, such as the
+// directory a symlinked .git/hooks replaces, goes first: that is what the
+// person approved.
 func (m *Manager) apply(h Hold) error {
-	path := h.abs()
-
 	if m.opts.ExpectWrite != nil {
-		done := m.opts.ExpectWrite(path)
+		done := m.opts.ExpectWrite(filepath.Join(
+			h.FolderPath, h.Project, filepath.FromSlash(h.Path)))
 		defer done()
 	}
 
+	dir, name, err := h.parent(!h.Deleted)
+	if err != nil {
+		if h.Deleted && errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+
+		return err
+	}
+
+	defer func() { _ = dir.Close() }()
+
 	if h.Deleted {
-		err := os.RemoveAll(path)
+		err := dir.RemoveAll(name)
 		if err != nil {
-			return fmt.Errorf("delete %s: %w", path, err)
+			return fmt.Errorf("delete %s: %w", h.Path, err)
 		}
 
 		return nil
 	}
 
-	err := os.MkdirAll(filepath.Dir(path), 0o755) //nolint:gosec // git's own directories
-	if err != nil {
-		return fmt.Errorf("make the directory of %s: %w", path, err)
+	st, err := dir.Lstat(name)
+	if err == nil && (st.IsDir() != (h.Kind == "dir")) {
+		err = dir.RemoveAll(name)
+		if err != nil {
+			return fmt.Errorf("replace %s: %w", h.Path, err)
+		}
 	}
 
 	switch h.Kind {
 	case "dir":
-		err := os.MkdirAll(path, 0o755) //nolint:gosec // git's own directories
-		if err != nil {
-			return fmt.Errorf("make %s: %w", path, err)
+		err := dir.Mkdir(name, 0o755)
+		if err != nil && !errors.Is(err, fs.ErrExist) {
+			return fmt.Errorf("make %s: %w", h.Path, err)
 		}
 
 		return nil
 	case "symlink":
-		tmp := path + ".ladulas-hold"
+		tmp := "." + name + ".ladulas-hold"
 
-		_ = os.Remove(tmp)
+		_ = dir.Remove(tmp)
 
-		err := os.Symlink(string(h.Content), tmp)
+		err := dir.Symlink(string(h.Content), tmp)
 		if err == nil {
-			err = os.Rename(tmp, path)
+			err = treefs.Rename(dir, tmp, dir, name)
 		}
 
 		if err != nil {
-			_ = os.Remove(tmp)
+			_ = dir.Remove(tmp)
 
-			return fmt.Errorf("write %s: %w", path, err)
+			return fmt.Errorf("write %s: %w", h.Path, err)
 		}
 
 		return nil
@@ -487,20 +544,29 @@ func (m *Manager) apply(h Hold) error {
 	}
 
 	// The temporary file goes in the parent folder's own directory, which
-	// the scanner does not index, so that a peer never sees it.
-	f, err := os.CreateTemp(filepath.Join(h.FolderPath, pathsafe.PsyncDir, "tmp"), "hold-*")
+	// the scanner does not index, so that a peer never sees it; beside the
+	// target when that cannot be had.
+	tmpDir, err := treefs.Open(filepath.Join(h.FolderPath, pathsafe.PsyncDir, "tmp"))
 	if err != nil {
-		f, err = os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".ladulas-hold-*")
+		tmpDir, err = dir.OpenDir("", false)
 	}
 
 	if err != nil {
-		return fmt.Errorf("write %s: %w", path, err)
+		return fmt.Errorf("write %s: %w", h.Path, err)
 	}
 
-	tmp := f.Name()
+	defer func() { _ = tmpDir.Close() }()
+
+	tmp := fmt.Sprintf(".%s.ladulas-hold-%d", name, time.Now().UnixNano())
+
+	f, err := tmpDir.Create(tmp, perm)
+	if err != nil {
+		return fmt.Errorf("write %s: %w", h.Path, err)
+	}
 
 	_, err = f.Write(h.Content)
 	if err == nil {
+		// Create's mode is filtered by the umask; the hook's is not.
 		err = f.Chmod(perm)
 	}
 
@@ -513,13 +579,13 @@ func (m *Manager) apply(h Hold) error {
 	}
 
 	if err == nil {
-		err = os.Rename(tmp, path)
+		err = treefs.Rename(tmpDir, tmp, dir, name)
 	}
 
 	if err != nil {
-		_ = os.Remove(tmp)
+		_ = tmpDir.Remove(tmp)
 
-		return fmt.Errorf("write %s: %w", path, err)
+		return fmt.Errorf("write %s: %w", h.Path, err)
 	}
 
 	return nil

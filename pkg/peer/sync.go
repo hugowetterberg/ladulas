@@ -75,13 +75,23 @@ var ErrRelayedOnly = errors.New("peer: the only path is a relayed tunnel, which 
 // paired machine with a tier does, trusted or agent, and a phone is a trusted
 // machine that has no sync process to answer (step 5 of the merge), which
 // its calls simply say.
+//
+// A record paired before tiers existed syncs as an agent machine, whatever
+// its flags read as, for the reason trust.Administers refuses it: an old
+// mutual pairing was not a decision to hand that machine a shell, and a
+// trusted machine's git hooks are applied unheld (decision BJ). Re-pairing
+// into a tier is what makes it trusted.
 func SyncTier(record *storepb.TrustRecord) (string, bool) {
-	switch trust.RecordTier(record) {
+	switch trust.TierFromWire(record.GetTier()) {
 	case trust.TierTrusted, trust.TierThisAgent:
 		return SyncTrusted, true
 	case trust.TierPeerAgent:
 		return SyncAgent, true
 	case trust.TierUnspecified:
+	}
+
+	if trust.RecordTier(record) != trust.TierUnspecified {
+		return SyncAgent, true
 	}
 
 	return "", false

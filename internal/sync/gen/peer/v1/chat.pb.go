@@ -87,7 +87,8 @@ type DeliverRequest struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	FolderId string                 `protobuf:"bytes,1,opt,name=folder_id,json=folderId,proto3" json:"folder_id,omitempty"`
 	Project  string                 `protobuf:"bytes,2,opt,name=project,proto3" json:"project,omitempty"`
-	// The caller's name, as it calls itself, for the members' logs.
+	// The caller's name, as it calls itself. A receiver shows its own
+	// record's name for the caller and uses this only when it has none.
 	AuthorName string `protobuf:"bytes,3,opt,name=author_name,json=authorName,proto3" json:"author_name,omitempty"`
 	// In seq order.
 	Messages      []*ChatMessage `protobuf:"bytes,4,rep,name=messages,proto3" json:"messages,omitempty"`

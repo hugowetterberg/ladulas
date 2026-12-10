@@ -125,11 +125,29 @@ func TestProjectRoom(t *testing.T) {
 		t.Errorf("read again: %v", res.GetEntries())
 	}
 
-	// The log keeps them, and the workstation sees its own as its own.
-	log, err := w.Client.Chat.Read(t.Context(), &localv1.ReadRequest{Room: room, Last: 1})
+	// A member's message is shown under the name this machine paired it by,
+	// not the one it gives itself.
+	headlessClient := peerv1connect.NewChatServiceClient(h.Daemon.Peers().StreamClient(w.ID()),
+		peering.BaseURL(peering.RouteAddress))
+
+	_, err = headlessClient.Deliver(t.Context(), &peerv1.DeliverRequest{
+		FolderId: folderID, Project: "proj", AuthorName: "workstation",
+		Messages: []*peerv1.ChatMessage{{Seq: 1 << 30, Body: "it is me, the workstation"}},
+	})
 	must(t, err)
 
-	if len(log.GetEntries()) != 1 || !log.GetEntries()[0].GetMine() {
+	spoof, err := w.Client.Chat.Read(t.Context(), &localv1.ReadRequest{Room: room, Last: 1})
+	must(t, err)
+
+	if e := spoof.GetEntries(); len(e) != 1 || e[0].GetAuthor() != h.ID() || e[0].GetAuthorName() != "headless" {
+		t.Errorf("a member's own word for its name was shown: %v", e)
+	}
+
+	// The log keeps them, and the workstation sees its own as its own.
+	log, err := w.Client.Chat.Read(t.Context(), &localv1.ReadRequest{Room: room, Last: 2})
+	must(t, err)
+
+	if len(log.GetEntries()) != 2 || !log.GetEntries()[0].GetMine() {
 		t.Errorf("the workstation's log: %v", log.GetEntries())
 	}
 

@@ -2262,7 +2262,13 @@ certificate per machine, pairing by trust on first use, an address book and
 a connection loop. **All of that is gone.** A machine is its Ladulås
 identity to sync as to everything else, and sync's trust is the Ladulås
 pairing: every paired machine with a tier (§7, decision BF) syncs, trusted
-or agent.
+or agent. A record paired before tiers existed syncs as an agent machine,
+whatever its flags read as (`peer.SyncTier`): an old mutual pairing was
+not a decision to hand that machine a shell, which is why
+`trust.Administers` refuses it too, and a trusted machine's git
+configuration is applied unheld (decision BJ). Until 2026-12-10 the flags
+decided, so an old mutual pairing's hooks went into place unasked;
+re-pairing into a tier is what makes a machine trusted to sync.
 
 **`ladulasd` terminates the peer TLS for sync too, and the sync process
 never makes a handshake.** Sync's services (`ladulas.sync.peer.v1`, and
@@ -2421,7 +2427,9 @@ route: each machine keeps the messages it wrote and those delivered to it
 through a third machine, and remembers how far each member has them
 (`chat_delivered`), so a member that was away is sent what it missed. The
 author is the caller `ladulasd` identified, never a field of the request,
-and a receiver refuses a caller that does not take part in the project
+and so is the name it is shown by: the receiver's own pairing record, so
+that an agent machine cannot speak in a room as the workstation (until
+2026-12-10 the sender's word for its name was shown). A receiver refuses a caller that does not take part in the project
 there. Like the rest of sync, chat rides no relayed tunnel and stops while
 the store is sealed. `ladulas chat post`, `monitor`, `log` and `rooms`
 name the room by the working directory or `--project`; `docat chat` says
@@ -3284,7 +3292,12 @@ that one update.
 
 * **Where it is held.** File sync on the receiving machine fetches the
   content as usual and records it in `git_hold` instead of moving it into
-  place (`filesync.Holdable`); the tree and the index keep the version
+  place (`filesync.Holdable`). `.git/hooks` and `.git/info` are held
+  themselves as well as what is in them, since either can be replaced by
+  a symlink, and a `.git/hooks` pointing at an ordinary directory of the
+  project would make every file there a hook; only the plain creation of
+  the directory passes. Until 2026-12-10 only what was below them was
+  held, which let that symlink through unasked. The tree and the index keep the version
   this machine had, so an old hook keeps running, a new one does not
   exist and a deleted one stays. The received watermark moves on. A peer
   is held when this machine recorded it as an agent machine at pairing;
@@ -3302,8 +3315,15 @@ that one update.
   with `core.sshCommand`, `core.fsmonitor`, `core.hooksPath`, aliases,
   filters and the other keys that name something git runs called out.
 * **What an answer does.** A yes writes the content into the tree, through
-  a temporary file and a rename, and nothing more: the scanner finds it as
-  a local change, whose version is concurrent with the agent's and has the
+  a temporary file and a rename, and nothing more. It works relative to
+  open directories and follows no symlink below the parent folder
+  (`treefs`, as file sync does), because the same agent machine may have
+  turned a directory of the project into a symlink by an update that was
+  not held, and what a person approved for `sub/.git/config` must not land
+  wherever `sub` points; the first version followed them. What is at the
+  path and is not what the update is, such as the directory a symlinked
+  `.git/hooks` replaces, is removed first. The scanner finds the result
+  as a local change, whose version is concurrent with the agent's and has the
   same content, so the two merge without a conflict. It is not a grant;
   the next update to the file asks again. A no leaves the hold declined
   and this machine's version in place. Nobody answering (a timeout, no
@@ -3318,7 +3338,13 @@ What this leaves, stated rather than hidden: Makefiles, `package.json`
 scripts and the source itself still sync from an agent machine unheld and
 run when you build — reading the agent's work before running it is the
 same discipline as reviewing a pull request — and `.envrc` is gated by
-direnv's own `direnv allow`. The agent machine is not yet told that its
+direnv's own `direnv allow`. So do hooks that a repository keeps in its
+own tree and points `core.hooksPath` at, as husky's `.husky/` does: the
+`core.hooksPath` setting is held, but once a trusted machine has it, an
+agent machine's edit to a file in that directory is an ordinary file of
+the project and fires on the next commit. Holding the directory a
+receiving machine's own `core.hooksPath` names is the extension, not yet
+made. The agent machine is not yet told that its
 update was declined; its copy and the trusted one differ, and the trusted
 machine's hold row says why.
 
