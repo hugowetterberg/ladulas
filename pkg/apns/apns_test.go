@@ -157,7 +157,7 @@ func TestAnAlertPushCarriesTheFixedSentenceAndNothingElse(t *testing.T) {
 	// relay exists to have is that nothing about the request leaves this
 	// process, and a test that looked for particular leaks would pass the day
 	// somebody added a field nobody thought to look for (§11).
-	const expected = `{"aps":{"alert":{"body":"Signing request pending — tap to review",` +
+	const expected = `{"aps":{"alert":{"body":"A request is awaiting your approval",` +
 		`"title":"Ladulås"},"category":"LADULAS_PENDING","sound":"default"}}`
 
 	if body != expected {

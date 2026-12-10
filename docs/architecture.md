@@ -4390,8 +4390,11 @@ Wake-up options, all opt-in:
 Platform notes: Android pushes are high-priority data-only FCM messages →
 notification with **Approve/Deny action buttons** where the context fits,
 full UI on tap (deep-Doze delivery is historically flaky; poll-on-open
-covers it). iOS uses visible alert pushes ("Signing request pending — tap
-to review"); `content-available` background pushes are explicitly
+covers it). iOS uses visible alert pushes ("A request is awaiting your
+approval" — until 2026-12 it said "Signing request pending — tap to
+review", which stopped being true once a wake-up could be for a login, a
+secret, a command or a held git change, and named the kind of request on
+a lock screen besides); `content-available` background pushes are explicitly
 throttled and wrong for this. APNs requires the Apple Developer Program
 ($99/yr) — needed for the iOS app anyway.
 
@@ -4432,7 +4435,7 @@ anything a caller composes, so what the relay can say is still a list and
 never a message. What it costs is exactly one bit about the event — the
 relay knew when, and now knows which of two kinds — and what it buys is a
 phone that is not lied to. The alternative was a notification saying
-"Signing request pending" when a key was waiting, which is the kind of
+a request awaiting approval when a key was waiting, which is the kind of
 small dishonesty that teaches somebody to stop reading notifications. A
 relay that predates the subject sends the sentence it always sent.
 
@@ -4443,7 +4446,7 @@ check a caller against and deliberately never acquires one, so the
 identifier is the whole of the authorization and the signature is what
 makes an abusive caller countable rather than anonymous. Stated plainly,
 because it is the one place this design trades a property away: somebody
-who learns an identifier can make a phone show "Signing request pending"
+who learns an identifier can make a phone show "A request is awaiting your approval"
 as often as the relay's throttle allows, and the phone opens, polls,
 finds nothing, and closes.
 

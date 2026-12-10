@@ -179,9 +179,9 @@ func (WakeStyle) EnumDescriptor() ([]byte, []int) {
 // WakeSubject is which of the two fixed sentences the relay should send.
 //
 // It is the one thing beyond timing a relay learns about what is happening, and
-// it is one bit: somebody is being asked to sign, or somebody is being handed a
+// it is one bit: somebody is being asked to approve, or somebody is being handed a
 // key (§10, decision S). The alternative was worse in both directions — a phone
-// told "Signing request pending" when a key is waiting is being lied to, and a
+// told a request is awaiting approval when a key is waiting is being lied to, and a
 // key handover that could only be collected the next time the app happened to
 // open is a feature that works when nobody is watching for it.
 //

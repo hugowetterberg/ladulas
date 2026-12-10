@@ -70,8 +70,11 @@ const (
 type Subject int
 
 const (
-	// Approval is somebody waiting for a signature, and is what every wake-up
-	// was before there was anything else to be woken for.
+	// Approval is a request waiting for somebody's answer — a signature, a
+	// login, a secret, a command, a held git change — and is what every
+	// wake-up was before there was anything else to be woken for. It says
+	// none of which: the relay is not told, and a lock screen is no place
+	// to say it.
 	Approval Subject = iota
 	// KeyOffer is a paired instance handing over a portable key (§10,
 	// decision S).
@@ -84,7 +87,7 @@ const (
 // template: the relay is not told what the request was (§11).
 const (
 	alertTitle   = "Ladulås"
-	approvalBody = "Signing request pending — tap to review"
+	approvalBody = "A request is awaiting your approval"
 	keyOfferBody = "A key is waiting for you — tap to review"
 )
 
