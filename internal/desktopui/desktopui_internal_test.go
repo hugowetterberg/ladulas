@@ -941,8 +941,9 @@ func TestStart(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 
 	u, err := Start(ctx, a, Options{
-		Client: localapi.NewClient(filepath.Join(t.TempDir(), "control.sock")),
-		Logger: quiet(),
+		SyncSocket: "off",
+		Client:     localapi.NewClient(filepath.Join(t.TempDir(), "control.sock")),
+		Logger:     quiet(),
 	})
 	if err != nil {
 		t.Fatalf("start: %v", err)

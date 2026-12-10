@@ -61,7 +61,9 @@ type Desktop struct {
 	lock     bridge.LockView
 	// away is the daemon's word that nobody is here, so its tool rules are
 	// not answering (decision BC).
-	away  bool
+	away bool
+	// sync is ladulas-sync's part of the tray, from SetSync.
+	sync  TrayPart
 	tray  Tray
 	drawn bool
 }
@@ -245,7 +247,7 @@ func (d *Desktop) refreshTray() {
 
 	d.mu.Lock()
 
-	tray := Combine(CoreTray(d.attached, d.lock, d.away, waiting))
+	tray := Combine(CoreTray(d.attached, d.lock, d.away, waiting), d.sync)
 	same := d.drawn && trayEqual(tray, d.tray)
 
 	d.tray = tray

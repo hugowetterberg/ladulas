@@ -41,8 +41,9 @@ func TestTheFynePagePairsTwoDaemons(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 
 	u, err := desktopui.Start(ctx, a, desktopui.Options{
-		Client: localapi.NewClient(desk.control),
-		Do:     onUI,
+		SyncSocket: "off",
+		Client:     localapi.NewClient(desk.control),
+		Do:         onUI,
 	})
 	if err != nil {
 		t.Fatalf("start the shell: %v", err)

@@ -4951,7 +4951,14 @@ decision it needs was moved into `internal/desktop` first.
   "the desktop is unchanged". The bundle stays for the phones' diff, and
   shrank to it (§12).
 * **The tray label.** Fyne's tray has none; the icon carries a dot coloured
-  by `desktop.Rank` and the menu's first item says it in words.
+  by `desktop.Rank` and the menu's first item says it in words. Since step
+  4 of the merge the one tray carries sync too: `ladulas gui` watches
+  `ladulas-sync`'s local API as psync's tray did and folds its state into
+  `desktop.Combine` as `desktop.SyncTray`, by the decided precedence — an
+  approval waiting, then a sealed or unattached store, then a sync
+  conflict, then a peer behind, then a soft lock, then all well. A sync
+  process that is not running adds nothing: a machine without sync is not
+  a machine with a problem.
 * **Screen-reader access.** Fyne has no AT-SPI.
 * **Text selection in the diff.** `widget.TextGrid` cannot select; each
   file has a Copy button that copies all its rows as a unified diff.

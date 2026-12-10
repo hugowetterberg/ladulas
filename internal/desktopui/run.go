@@ -12,6 +12,7 @@ import (
 
 	"github.com/hugowetterberg/ladulas/internal/desktop"
 	"github.com/hugowetterberg/ladulas/internal/localapi"
+	syncapp "github.com/hugowetterberg/ladulas/internal/sync/app"
 )
 
 // Options configure Run and Start.
@@ -28,6 +29,10 @@ type Options struct {
 	// from several passes a serialiser here, as the package's own tests
 	// do.
 	Do func(func())
+	// SyncSocket is ladulas-sync's local API, which the tray watches for
+	// conflicts and peers that are behind. Empty is the default socket;
+	// "off" watches nothing, as the package's tests do.
+	SyncSocket string
 }
 
 // Run starts the desktop application and blocks until it quits.
@@ -134,6 +139,21 @@ func Start(ctx context.Context, a fyne.App, opts Options) (*UI, error) {
 	}
 
 	opts.Handover.attach(u.ShowMain)
+
+	// One tray (decided 2026-12-08): sync's state joins the approvals' on
+	// it, ranked below an approval waiting and a sealed store.
+	if opts.SyncSocket != "off" {
+		socket := opts.SyncSocket
+		if socket == "" {
+			socket = localapi.DefaultSyncSocketPath()
+		}
+
+		monitor := syncapp.NewMonitor(syncapp.NewBackend(socket), 0)
+
+		go monitor.Run(ctx, func(t syncapp.Tray) {
+			d.SetSync(desktop.SyncTray(t))
+		})
+	}
 
 	done := make(chan struct{})
 	u.stopped = func() {

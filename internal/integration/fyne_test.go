@@ -42,8 +42,9 @@ func TestTheFynePopupApproves(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 
 	u, err := desktopui.Start(ctx, a, desktopui.Options{
-		Client: localapi.NewClient(box.control),
-		Do:     onUI,
+		SyncSocket: "off",
+		Client:     localapi.NewClient(box.control),
+		Do:         onUI,
 	})
 	if err != nil {
 		t.Fatalf("start the shell: %v", err)
