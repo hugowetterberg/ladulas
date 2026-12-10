@@ -16,6 +16,10 @@ var ErrUndoStale = errors.New("the rule has changed since; undo the later change
 // ErrAlreadyUndone is returned when undoing a change a second time.
 var ErrAlreadyUndone = errors.New("the change has been undone already")
 
+// ErrUnprotect is returned when undoing the change that made a rule a
+// person's. A person's rule stays a person's; delete it instead.
+var ErrUnprotect = errors.New("a rule made a person's stays a person's; delete it instead")
+
 // Action is what a change in the history did.
 type Action string
 
@@ -45,6 +49,8 @@ type Snapshot struct {
 	Project  string `json:"project,omitempty"`
 	Position int64  `json:"position"`
 	Pattern  string `json:"pattern"`
+	// Owner is empty in a change recorded before rules had owners.
+	Owner Owner `json:"owner,omitempty"`
 }
 
 // Scope is the snapshot's scope.
@@ -64,15 +70,35 @@ func snapshotOf(r *Row) *Snapshot {
 		Project:  r.Scope.Project,
 		Position: r.Position,
 		Pattern:  r.Pattern,
+		Owner:    r.Owner,
 	}
 }
 
+// sameSnapshot compares two snapshots, owners aside: who touched a rule
+// last does not make undoing an earlier change of it stale, and a change
+// recorded before rules had owners has none.
 func sameSnapshot(a, b *Snapshot) bool {
 	if a == nil || b == nil {
 		return a == nil && b == nil
 	}
 
-	return *a == *b
+	x, y := *a, *b
+	x.Owner, y.Owner = "", ""
+
+	return x == y
+}
+
+// protection reports whether a change did nothing but make a rule a
+// person's.
+func protection(h HistoryEntry) bool {
+	if h.Before == nil || h.After == nil {
+		return false
+	}
+
+	before, after := *h.Before, *h.After
+	before.Owner, after.Owner = "", ""
+
+	return h.Before.Owner == OwnerAgent && h.After.Owner == OwnerPerson && before == after
 }
 
 func actionFor(old, next *Row) Action {
@@ -287,9 +313,24 @@ func (s *Store) Undo(ctx context.Context, actor Actor, historyID int64) (History
 			return fmt.Errorf("%w (by change %d)", ErrAlreadyUndone, h.UndoneBy)
 		}
 
+		// A person's rule is not handed back to the agents: that would
+		// be the edit an agent may not make, done the long way round.
+		if protection(h) {
+			return ErrUnprotect
+		}
+
 		cur, ok, err := getRow(ctx, w.tx, h.RuleID)
 		if err != nil {
 			return err
+		}
+
+		owner := s.OwnerOf(actor)
+
+		if ok {
+			err = guard(cur, owner)
+			if err != nil {
+				return err
+			}
 		}
 
 		var curSnap *Snapshot
@@ -333,6 +374,8 @@ func (s *Store) Undo(ctx context.Context, actor Actor, historyID int64) (History
 				Created:  s.now().UTC(),
 			}
 		}
+
+		next.Owner = owner
 
 		if !next.Deleted {
 			next.Position, err = restoredPosition(ctx, w.tx, next)

@@ -294,7 +294,7 @@ func (e *Engine) followPeers() {
 // the stream ends.
 func (e *Engine) follow(ctx context.Context, p peering.Peer) {
 	for _, addr := range p.DialOrder() {
-		received, err := e.followAt(ctx, p.ID, addr)
+		received, err := e.followAt(ctx, p, addr)
 		if ctx.Err() != nil {
 			return
 		}
@@ -314,7 +314,8 @@ func (e *Engine) follow(ctx context.Context, p peering.Peer) {
 
 // followAt follows a peer at one address. It reports whether anything was
 // received, which means the address works.
-func (e *Engine) followAt(ctx context.Context, peer, addr string) (bool, error) {
+func (e *Engine) followAt(ctx context.Context, p peering.Peer, addr string) (bool, error) {
+	peer := p.ID
 	hc := e.peers.StreamClient(peer)
 	defer hc.CloseIdleConnections()
 
@@ -341,7 +342,7 @@ func (e *Engine) followAt(ctx context.Context, peer, addr string) (bool, error) 
 	for st.Receive() {
 		received = true
 
-		err := e.receive(ctx, client, peer, st.Msg())
+		err := e.receive(ctx, client, p, st.Msg())
 		if err != nil {
 			return true, err
 		}
@@ -351,11 +352,15 @@ func (e *Engine) followAt(ctx context.Context, peer, addr string) (bool, error) 
 }
 
 // receive merges one batch from a followed peer, moves the cursor on and
-// acknowledges it.
+// acknowledges it. What the peer's rows say about their owners is worth
+// what the peer's tier makes it (decision BM): an agent machine's rows are
+// the agent's.
 func (e *Engine) receive(
-	ctx context.Context, client peerv1connect.RuleSyncServiceClient, peer string,
+	ctx context.Context, client peerv1connect.RuleSyncServiceClient, p peering.Peer,
 	msg *peerv1.FollowResponse,
 ) error {
+	peer := p.ID
+
 	if e.opts.BeforeMerge != nil {
 		e.opts.BeforeMerge(peer)
 	}
@@ -367,13 +372,14 @@ func (e *Engine) receive(
 	}
 
 	if len(rows) > 0 {
-		res, err := e.rules.Merge(ctx, peer, rows)
+		res, err := e.rules.Merge(ctx, peer, p.Trusted, rows)
 		if err != nil {
 			return fmt.Errorf("merge rules: %w", err)
 		}
 
 		e.log.Debug("merged rules", "peer", peer, "rows", len(rows),
-			"applied", res.Applied, "merged", res.Merged, "skipped", res.Skipped)
+			"applied", res.Applied, "merged", res.Merged, "skipped", res.Skipped,
+			"refused", res.Refused)
 	}
 
 	upTo := int64(min(msg.GetUpToSeq(), math.MaxInt64))
@@ -702,6 +708,7 @@ func rowToProto(r rules.Row) *peerv1.RuleRow {
 		Version:    r.Version,
 		ModifiedNs: r.ModifiedNS,
 		ModifiedBy: r.ModifiedBy,
+		Owner:      string(r.Owner),
 		Seq:        uint64(r.Seq), //nolint:gosec // never negative
 	}
 }
@@ -722,6 +729,7 @@ func rowFromProto(p *peerv1.RuleRow) rules.Row {
 		Version:    rules.Version(p.GetVersion()),
 		ModifiedNS: p.GetModifiedNs(),
 		ModifiedBy: p.GetModifiedBy(),
+		Owner:      rules.Owner(p.GetOwner()),
 	}
 }
 

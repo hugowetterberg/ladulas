@@ -11,6 +11,7 @@ import (
 	"time"
 
 	localv1 "github.com/hugowetterberg/ladulas/internal/sync/gen/local/v1"
+	"github.com/hugowetterberg/ladulas/internal/sync/localapi"
 	"github.com/urfave/cli/v3"
 )
 
@@ -29,7 +30,11 @@ func rulesCommand() *cli.Command {
 			"Rules replicate to every peer. Every change, made here or on a peer, is\n" +
 			"recorded in a history, and 'ladulas sync rules undo' undoes one.\n\n" +
 			"A file larger than the large-file limit is synced only when an approval\n" +
-			"in its project matches it; 'ladulas sync rules pending' lists those waiting.",
+			"in its project matches it; 'ladulas sync rules pending' lists those waiting.\n\n" +
+			"Every rule is a person's or an agent's. An agent cannot edit, move or\n" +
+			"delete a person's ignore rule, and no rule an agent adds re-includes what\n" +
+			"one ignores. This command is a person on a trusted machine and the agent\n" +
+			"on an agent machine; 'ladulas sync rules protect' makes a rule a person's.",
 		Commands: []*cli.Command{
 			rulesListCommand(),
 			rulesAddCommand(),
@@ -37,6 +42,7 @@ func rulesCommand() *cli.Command {
 			rulesEditCommand(),
 			rulesPromoteCommand(),
 			rulesRemoveCommand(),
+			rulesProtectCommand(),
 			rulesHistoryCommand(),
 			rulesUndoCommand(),
 			rulesPendingCommand(),
@@ -179,17 +185,31 @@ func writeRules(w io.Writer, rs []*localv1.Rule) error {
 
 	tw := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
 
-	_, _ = fmt.Fprintln(tw, "ID\tKIND\tTIER\tFOLDER\tPROJECT\tPATTERN\tMODIFIED")
+	_, _ = fmt.Fprintln(tw, "ID\tKIND\tTIER\tFOLDER\tPROJECT\tPATTERN\tOWNER\tMODIFIED")
 
 	for _, r := range rs {
-		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s by %s\n",
+		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s by %s\n",
 			shortRuleID(r.GetId()), kindName(r.GetKind()), tierName(r.GetTier()),
 			orDash(r.GetFolderId()), orDash(r.GetProject()), r.GetPattern(),
+			ownerName(r.GetOwner()),
 			r.GetModified().AsTime().Local().Format(time.DateTime),
 			shortID(r.GetModifiedBy()))
 	}
 
 	return writeErr(tw.Flush())
+}
+
+func ownerName(o localv1.RuleOwner) string {
+	switch o {
+	case localv1.RuleOwner_RULE_OWNER_PERSON:
+		return "person"
+	case localv1.RuleOwner_RULE_OWNER_AGENT:
+		return "agent"
+	case localv1.RuleOwner_RULE_OWNER_UNSPECIFIED:
+		fallthrough
+	default:
+		return "-"
+	}
 }
 
 func writeErr(err error) error {
@@ -233,10 +253,68 @@ func addRule(ctx context.Context, cmd *cli.Command, kind localv1.RuleKind) error
 		return fmt.Errorf("add rule: %w", err)
 	}
 
-	_, err = fmt.Fprintf(cmd.Root().Writer, "Added %s rule %s.\n",
-		kindName(res.GetRule().GetKind()), shortRuleID(res.GetRule().GetId()))
+	_, err = fmt.Fprintf(cmd.Root().Writer, "Added %s rule %s, %s.\n",
+		kindName(res.GetRule().GetKind()), shortRuleID(res.GetRule().GetId()),
+		ownerPhrase(res.GetRule().GetOwner()))
+	if err != nil {
+		return writeErr(err)
+	}
+
+	if !cmd.Bool(protectFlag) || res.GetRule().GetOwner() == localv1.RuleOwner_RULE_OWNER_PERSON {
+		return nil
+	}
+
+	return protectRule(ctx, cmd, c, res.GetRule().GetId())
+}
+
+// protectFlag asks for the rule added to be made a person's.
+const protectFlag = "protect"
+
+func ownerPhrase(o localv1.RuleOwner) string {
+	switch o {
+	case localv1.RuleOwner_RULE_OWNER_PERSON:
+		return "a person's"
+	case localv1.RuleOwner_RULE_OWNER_AGENT:
+		return "the agent's"
+	case localv1.RuleOwner_RULE_OWNER_UNSPECIFIED:
+		fallthrough
+	default:
+		return "nobody's"
+	}
+}
+
+func protectRule(ctx context.Context, cmd *cli.Command, c localapi.Clients, id string) error {
+	res, err := c.Rules.ProtectRule(ctx, &localv1.ProtectRuleRequest{Id: id, Actor: cliActor})
+	if err != nil {
+		return fmt.Errorf("protect rule: %w", err)
+	}
+
+	_, err = fmt.Fprintf(cmd.Root().Writer, "Rule %s is a person's.\n", shortRuleID(res.GetRule().GetId()))
 
 	return writeErr(err)
+}
+
+func rulesProtectCommand() *cli.Command {
+	return &cli.Command{
+		Name:      protectFlag,
+		Usage:     "make a rule a person's, which no agent can change or undo",
+		ArgsUsage: idArgs,
+		Description: "On a trusted machine this command is a person, and the rule becomes\n" +
+			"theirs at once. A person's ignore rule cannot be edited, moved or deleted\n" +
+			"by an agent, and no rule an agent adds re-includes what it ignores.",
+		Action: func(ctx context.Context, cmd *cli.Command) error {
+			if cmd.Args().Len() != 1 {
+				return errors.New("give a rule ID")
+			}
+
+			c, err := clients(cmd)
+			if err != nil {
+				return err
+			}
+
+			return protectRule(ctx, cmd, c, cmd.Args().First())
+		},
+	}
 }
 
 func rulesAddCommand() *cli.Command {
@@ -244,7 +322,10 @@ func rulesAddCommand() *cli.Command {
 		Name:      addCommand,
 		Usage:     "add a rule at the end of its tier",
 		ArgsUsage: "<pattern>",
-		Flags:     append(scopeFlags(), kindFlag(kindIgnore)),
+		Flags: append(scopeFlags(), kindFlag(kindIgnore), &cli.BoolFlag{
+			Name:  protectFlag,
+			Usage: "make the rule a person's, where this command is the agent",
+		}),
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			kind, err := parseKind(cmd.String("kind"))
 			if err != nil {

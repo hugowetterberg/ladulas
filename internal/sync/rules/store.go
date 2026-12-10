@@ -32,6 +32,17 @@ var ErrInvalidRule = errors.New("invalid rule")
 // broader than the rule's own.
 var ErrInvalidPromotion = errors.New("invalid rule promotion")
 
+// ErrPersonsRule is returned when an agent tries to edit, move, delete or
+// undo a person's ignore rule (decision BM).
+var ErrPersonsRule = errors.New(
+	"this ignore rule is a person's, and an agent cannot edit, move or delete it; " +
+		"a person can change it in the Ladulås app")
+
+// ErrNotAPerson is returned when an agent tries to make a rule a person's.
+var ErrNotAPerson = errors.New(
+	"only a person can make a rule a person's: protect it in the Ladulås app, " +
+		"or with the CLI on a trusted machine")
+
 // DefaultLargeFileLimit is the size above which a file is synced only when
 // an approval in its project matches it.
 const DefaultLargeFileLimit int64 = 100 << 20
@@ -136,8 +147,41 @@ type StoredRule struct {
 // "cli", "app" or "mcp". It is recorded in the history.
 type Actor string
 
-// ActorLocal is the actor of changes that name none.
-const ActorLocal Actor = "local"
+// The actors the store knows. Any other is an agent.
+const (
+	// ActorLocal is the actor of changes that name none. It counts as the
+	// CLI does.
+	ActorLocal Actor = "local"
+	// ActorCLI is the command line: a person on a trusted machine, the
+	// agent on an agent machine.
+	ActorCLI Actor = "cli"
+	// ActorApp is the desktop application: a person.
+	ActorApp Actor = "app"
+	// ActorMCP is sync's MCP server: always the agent.
+	ActorMCP Actor = "mcp"
+	// ActorApproval is a change a person approved on a card, such as an
+	// agent machine's request to protect a rule: a person.
+	ActorApproval Actor = "approval"
+)
+
+// OwnerOf is who a local change by actor belongs to, on a trusted machine
+// or an agent machine (decision BM). The desktop application and an
+// approved card are a person; MCP is the agent; the CLI is a person on a
+// trusted machine and the agent on an agent machine. An actor this does
+// not know is the agent.
+func OwnerOf(actor Actor, trustedMachine bool) Owner {
+	switch actor {
+	case ActorApp, ActorApproval:
+		return OwnerPerson
+	case ActorCLI, ActorLocal:
+		if trustedMachine {
+			return OwnerPerson
+		}
+	case ActorMCP:
+	}
+
+	return OwnerAgent
+}
 
 // ChangeEvent is what a committed change touched: the scopes whose rules
 // of each kind changed. A listener reloads the rules of the projects the
@@ -172,6 +216,14 @@ func WithLargeFileLimit(n int64) Option {
 	}
 }
 
+// WithMachineTrusted says whether this machine is a trusted machine, which
+// decides whether the CLI is a person (see OwnerOf). It is asked at every
+// change, since the answer follows the pairings. Without it the machine is
+// taken for an agent machine.
+func WithMachineTrusted(fn func() bool) Option {
+	return func(s *Store) { s.trusted = fn }
+}
+
 // WithClock sets the clock that stamps local changes. For tests.
 func WithClock(now func() time.Time) Option {
 	return func(s *Store) { s.now = now }
@@ -191,11 +243,12 @@ func WithLogger(l *slog.Logger) Option {
 // approvals, as replicated rows with version vectors and tombstones, and
 // the history of their changes.
 type Store struct {
-	db    *sql.DB
-	self  string
-	limit int64
-	now   func() time.Time
-	log   *slog.Logger
+	db      *sql.DB
+	self    string
+	limit   int64
+	now     func() time.Time
+	log     *slog.Logger
+	trusted func() bool
 
 	mu        sync.Mutex
 	changed   chan struct{}
@@ -221,6 +274,30 @@ func NewStore(db *sql.DB, opts ...Option) *Store {
 
 // Self is the peer ID local changes are made under.
 func (s *Store) Self() string { return s.self }
+
+// MachineTrusted reports whether this machine is a trusted machine, as far
+// as the store has been told.
+func (s *Store) MachineTrusted() bool {
+	return s.trusted != nil && s.trusted()
+}
+
+// OwnerOf is who a local change by actor belongs to on this machine.
+func (s *Store) OwnerOf(actor Actor) Owner {
+	return OwnerOf(actor, s.MachineTrusted())
+}
+
+// guard refuses an agent's change to a person's ignore rule.
+func guard(old Row, owner Owner) error {
+	if owner != OwnerPerson && old.guards() {
+		return fmt.Errorf("%w (rule %s, %q)", ErrPersonsRule, shortID(old.ID), old.Pattern)
+	}
+
+	return nil
+}
+
+func shortID(id string) string {
+	return id[:min(8, len(id))]
+}
 
 // LargeFileLimit is the size above which a file needs an approval.
 func (s *Store) LargeFileLimit() int64 { return s.limit }
@@ -307,6 +384,7 @@ func (s *Store) AddBy(
 			Position: pos,
 			Pattern:  pattern,
 			Created:  s.now().UTC(),
+			Owner:    s.OwnerOf(actor),
 		}
 
 		return w.localChange(nil, &out, actor, 0)
@@ -339,8 +417,16 @@ func (s *Store) Update(
 			return fmt.Errorf("%w: %s", ErrNotFound, id)
 		}
 
+		owner := s.OwnerOf(actor)
+
+		err = guard(old, owner)
+		if err != nil {
+			return err
+		}
+
 		out = old
 		out.Pattern = pattern
+		out.Owner = owner
 
 		return w.localChange(&old, &out, actor, 0)
 	})
@@ -373,6 +459,13 @@ func (s *Store) Promote(
 			return fmt.Errorf("%w: %s", ErrNotFound, id)
 		}
 
+		owner := s.OwnerOf(actor)
+
+		err = guard(old, owner)
+		if err != nil {
+			return err
+		}
+
 		scope, err := promotedScope(old.Scope, to)
 		if err != nil {
 			return err
@@ -391,6 +484,7 @@ func (s *Store) Promote(
 		out = old
 		out.Scope = scope
 		out.Position = pos
+		out.Owner = owner
 
 		return w.localChange(&old, &out, actor, 0)
 	})
@@ -473,11 +567,59 @@ func (s *Store) DeleteBy(ctx context.Context, actor Actor, id string) error {
 			return fmt.Errorf("%w: %s", ErrNotFound, id)
 		}
 
+		owner := s.OwnerOf(actor)
+
+		err = guard(old, owner)
+		if err != nil {
+			return err
+		}
+
 		next := old
 		next.Deleted = true
+		next.Owner = owner
 
 		return w.localChange(&old, &next, actor, 0)
 	})
+}
+
+// Protect makes a rule a person's (decision BM): for an ignore rule, no
+// agent can then edit, move or delete it, and no agent's rule undoes it. It
+// is a person's act, so an actor that is not a person is refused with
+// ErrNotAPerson; on an agent machine that includes the CLI, which asks a
+// trusted machine instead. A rule that is a person's already is returned as
+// it is.
+func (s *Store) Protect(ctx context.Context, actor Actor, id string) (StoredRule, error) {
+	if s.OwnerOf(actor) != OwnerPerson {
+		return StoredRule{}, ErrNotAPerson
+	}
+
+	var out Row
+
+	err := s.write(ctx, func(w *writer) error {
+		old, ok, err := getRow(ctx, w.tx, id)
+		if err != nil {
+			return err
+		}
+
+		if !ok || old.Deleted {
+			return fmt.Errorf("%w: %s", ErrNotFound, id)
+		}
+
+		out = old
+
+		if old.Owner == OwnerPerson {
+			return nil
+		}
+
+		out.Owner = OwnerPerson
+
+		return w.localChange(&old, &out, actor, 0)
+	})
+	if err != nil {
+		return StoredRule{}, err
+	}
+
+	return out.stored()
 }
 
 // Get returns a rule that is not deleted.
@@ -596,8 +738,16 @@ type Row struct {
 	Version    Version
 	ModifiedNS int64
 	ModifiedBy string
+	// Owner is who made the current version: a person or an agent.
+	Owner Owner
 	// Seq is the row's sequence number on the machine that holds it.
 	Seq int64
+}
+
+// guards reports whether the row is a live ignore rule of a person's,
+// which no agent may change.
+func (r Row) guards() bool {
+	return !r.Deleted && r.Kind == Ignore && r.Owner == OwnerPerson
 }
 
 func (r Row) stored() (StoredRule, error) {
@@ -607,7 +757,7 @@ func (r Row) stored() (StoredRule, error) {
 	}
 
 	return StoredRule{
-		Rule:       Rule{ID: r.ID, Kind: r.Kind, Tier: r.Scope.Tier, Pattern: p},
+		Rule:       Rule{ID: r.ID, Kind: r.Kind, Tier: r.Scope.Tier, Pattern: p, Owner: r.Owner},
 		Scope:      r.Scope,
 		Position:   r.Position,
 		Created:    r.Created,
@@ -618,8 +768,14 @@ func (r Row) stored() (StoredRule, error) {
 }
 
 // sameContent reports whether two rows say the same thing, versions
-// aside.
+// aside. The owner is part of what a rule says: it changes what the rule
+// overrules.
 func (r Row) sameContent(o Row) bool {
+	return r.sameRule(o) && (r.Deleted || r.Owner == o.Owner)
+}
+
+// sameRule is sameContent with the owner aside.
+func (r Row) sameRule(o Row) bool {
 	if r.Deleted || o.Deleted {
 		return r.Deleted == o.Deleted
 	}
@@ -634,7 +790,7 @@ type querier interface {
 }
 
 const rowColumns = `id, kind, tier, folder_id, project, position, pattern,
-created_at, deleted, version, modified_ns, modified_by, seq`
+created_at, deleted, version, modified_ns, modified_by, owner, seq`
 
 type rowScanner interface {
 	Scan(dest ...any) error
@@ -649,7 +805,7 @@ func scanRow(rs rowScanner) (Row, error) {
 	)
 
 	err := rs.Scan(&r.ID, &r.Kind, &r.Scope.Tier, &folder, &project, &r.Position,
-		&r.Pattern, &created, &deleted, &version, &r.ModifiedNS, &r.ModifiedBy, &r.Seq)
+		&r.Pattern, &created, &deleted, &version, &r.ModifiedNS, &r.ModifiedBy, &r.Owner, &r.Seq)
 	if err != nil {
 		return Row{}, fmt.Errorf("read rule: %w", err)
 	}
@@ -711,18 +867,18 @@ func getRow(ctx context.Context, q querier, id string) (Row, bool, error) {
 func putRow(ctx context.Context, tx *sql.Tx, r Row) error {
 	_, err := tx.ExecContext(ctx, `
 INSERT INTO rule(id, kind, tier, folder_id, project, position, pattern,
-                 created_at, deleted, version, modified_ns, modified_by, seq)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 created_at, deleted, version, modified_ns, modified_by, owner, seq)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET
        kind = excluded.kind, tier = excluded.tier,
        folder_id = excluded.folder_id, project = excluded.project,
        position = excluded.position, pattern = excluded.pattern,
        deleted = excluded.deleted, version = excluded.version,
        modified_ns = excluded.modified_ns, modified_by = excluded.modified_by,
-       seq = excluded.seq`,
+       owner = excluded.owner, seq = excluded.seq`,
 		r.ID, r.Kind, r.Scope.Tier, nullable(r.Scope.FolderID), nullable(r.Scope.Project),
 		r.Position, r.Pattern, r.Created.UTC().Format(time.RFC3339Nano),
-		boolInt(r.Deleted), r.Version.Encode(), r.ModifiedNS, r.ModifiedBy, r.Seq)
+		boolInt(r.Deleted), r.Version.Encode(), r.ModifiedNS, r.ModifiedBy, ownerOrAgent(r.Owner), r.Seq)
 	if err != nil {
 		return fmt.Errorf("write rule %s: %w", r.ID, err)
 	}
@@ -985,6 +1141,16 @@ SELECT id FROM rule WHERE deleted = 0 AND substr(id, 1, ?) = ? LIMIT 2`,
 	default:
 		return "", fmt.Errorf("%w: %s", ErrAmbiguousID, prefix)
 	}
+}
+
+// ownerOrAgent is the owner a row is stored with: one that is not known is
+// the agent's.
+func ownerOrAgent(o Owner) Owner {
+	if o.Valid() {
+		return o
+	}
+
+	return OwnerAgent
 }
 
 func nullable(s string) any {

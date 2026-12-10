@@ -98,6 +98,24 @@ func (m *meshState) view(self string) (peering.View, <-chan struct{}) {
 
 	v := peering.View{Self: peering.Machine{ID: self, Name: m.names[self]}}
 
+	// This machine is a trusted one when every machine paired with it
+	// recorded it as one, and at least one is (decision BM): ladulasd reads
+	// it from its own pairings, which the mesh keeps per machine.
+	for owner, links := range m.links {
+		l, ok := links[self]
+		if !ok || owner == self {
+			continue
+		}
+
+		if !l.trusted {
+			v.Self.Trusted = false
+
+			break
+		}
+
+		v.Self.Trusted = true
+	}
+
 	for id, l := range m.links[self] {
 		v.Peers = append(v.Peers, peering.Machine{
 			ID: id, Name: m.names[id], Trusted: l.trusted, Administers: l.administers,

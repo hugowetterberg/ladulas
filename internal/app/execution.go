@@ -254,6 +254,31 @@ func isAgentMachine(records []*storepb.TrustRecord) bool {
 	return agent
 }
 
+// isTrustedMachine reads whether this instance is a trusted machine from its
+// pairings, for sync's owners of rules (decision BM), where the safe answer
+// is the opposite of isAgentMachine's. An instance is trusted when it is
+// the trusted side of a pairing made with a tier and the agent side of
+// none. One with no pairings, or only pairings older than tiers, cannot
+// tell, and is not trusted: the CLI there counts as the agent, and a person
+// protects its rules from the app.
+func isTrustedMachine(records []*storepb.TrustRecord) bool {
+	trusted := false
+
+	for _, record := range records {
+		if trust.RecordTier(record) == trust.TierThisAgent {
+			return false
+		}
+
+		switch trust.TierFromWire(record.GetTier()) {
+		case trust.TierTrusted, trust.TierPeerAgent:
+			trusted = true
+		case trust.TierThisAgent, trust.TierUnspecified:
+		}
+	}
+
+	return trusted
+}
+
 // remoteResolve asks the executing machine to resolve an env file.
 func (a *App) remoteResolve(
 	ctx context.Context, req *ladulasv1.ResolveEnvRequest,

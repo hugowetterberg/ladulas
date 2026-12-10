@@ -3440,6 +3440,113 @@ the answer comes hears nothing, and the trusted machine's hold row still
 says why. Until 2026-12-10 nothing was sent, which BJ had decided
 against.
 
+### A person's ignore rules are not an agent's to overrule — **decision BM** (2026-12-10)
+
+Sync's rules — ignore, demotion, large-file approvals — replicate between
+every pair of machines, and psync always let an agent change them: its
+MCP tools add, edit, promote and delete rules, and so does the CLI an
+agent runs. That stays. Agents keep adjusting sync's rules for their own
+convenience — demoting a build directory, approving a dataset, ignoring a
+cache — and Hugo's call is that a certain level of trust is what keeps
+that reasonably convenient. **The line is an ignore rule a person set.**
+An ignore rule on a trusted machine is what keeps a file there and away
+from every machine it syncs with, an agent machine included: remove it,
+or out-rank it, and the trusted machine sends the agent machine what it
+held back — `.env` files, keys, a `secrets/` directory, whatever someone
+decided an agent should not have. An agent that wants those files only
+has to ask sync nicely. So:
+
+* **Every rule has an owner, a person or an agent**, recorded on the row
+  as the owner of its current version (`rule.owner`), replicated with it
+  (`RuleRow.owner`), and shown in `ladulas sync rules list`, MCP's
+  `list_rules` and the Sync page's rules.
+* **Who a local change belongs to** (`rules.OwnerOf`): the desktop
+  application is a person; MCP is always the agent; the CLI is a person
+  on a trusted machine and the agent on an agent machine. An actor the
+  store does not know is the agent. An agent running the CLI on a trusted
+  machine therefore counts as a person, which is accepted: trusted
+  machines are where Hugo works, and a CLI that asked there would be
+  asking him about his own typing. The local API takes the actor as the
+  caller says it, as psync's always did; something running as the user on
+  a machine can write that machine's database anyway, and what protects
+  the trusted machines is the next point, not the actor string.
+* **A machine knows its own tier from its own pairings**, which ladulasd
+  reads and hands the sync process as the sync route's
+  `WatchSyncPeersResponse.self.trusted`: trusted when it is the trusted
+  side of a pairing made with a tier (both trusted, or the one that
+  answers for an agent machine) and the agent side of none. A machine
+  with no pairings, or with only pairings older than tiers, cannot tell,
+  and **is not trusted** — the CLI there is the agent, and a person
+  protects its rules from the app. That is the opposite default from
+  `isAgentMachine`'s (BE, where resolving here is the safe guess); the
+  safe guess here is that the CLI might be an agent.
+* **A receiver believes "person" only from a trusted machine.** A row from
+  a machine recorded as an agent machine at pairing is the agent's,
+  whatever it says, and so is a trusted machine's row whose owner this
+  binary does not know. The tier is the receiver's own record of the
+  sender, never the sender's word.
+* **An agent cannot edit, move or delete a person's ignore rule.** Locally
+  the store refuses (`rules.ErrPersonsRule`, `PermissionDenied` on the
+  local API), with a message saying it is a person's and that a person
+  can change it in the Ladulås app; undoing a person's change by an agent
+  is refused the same way. On the replica path, an agent's row that would
+  change a person's ignore rule is refused and left out
+  (`MergeResult.Refused`, logged): an edit, a delete, a move to another
+  tier and a change of kind alike. Refusing rather than answering with a
+  newer version of the person's rule keeps a trusted machine from fighting
+  an agent machine version for version; the agent machine keeps its copy,
+  which governs only what it indexes itself. An agent's row that says the
+  same as the person's rule merges its version and leaves the rule the
+  person's.
+* **A rule an agent adds cannot undo one.** Later rules win, as in
+  gitignore — except that a negation that is not a person's does not
+  re-include a path the person's ignore rules exclude, read from the
+  person's rules alone in the same order (`Matcher.Self`). So an agent's
+  `!secrets/` in the project tier does not undo a person's global
+  `secrets/`, and `!deploy/key.pem` does not undo their `*.pem`; a
+  person's own `!keep.log` still re-includes what their `*.log` ignores.
+  The ancestor rule applies as it always did, through the same check: a
+  directory a person excluded stays excluded, so nothing inside it can
+  be re-included by anybody's negation of a file in it. The agent may
+  still add the negation (it is not refused: it may undo a default, or
+  an agent's own ignore); a status explanation names the person's rule
+  and the negation it set aside. The second pass runs only when the
+  deciding rule is a negation that is not a person's, so ordinary paths
+  are matched once.
+* **A person's rule that reached a machine as an agent's first** — passed
+  on by an agent machine before the trusted machine that made it was
+  heard from — is corrected when the trusted machine's row arrives: a
+  trusted machine's word that an ignore rule is a person's wins over a
+  local copy that is an agent's, whatever the versions say. Nothing
+  legitimate makes an agent's version of a person's ignore rule, so the
+  only way the local copy is newer is that an agent changed the copy it
+  was handed.
+* **Protecting** (`ProtectRule`, `ladulas sync rules protect`, "Protect
+  from agents" on the Sync page) makes an agent's rule a person's. It is
+  a person's act: MCP cannot, and neither can the CLI on an agent
+  machine. It is recorded as an edit, and it is not undone — a person's
+  rule handed back to the agents would be the change an agent may not
+  make, done the long way round (`rules.ErrUnprotect`); a person who no
+  longer wants it deletes it.
+* **What existed before this is a person's.** The migration that adds
+  `owner` defaults every row to `person`, and psync's rules, imported
+  after it, take the default too: they were set before anything recorded
+  who set them, and taking them for an agent's would have handed every
+  existing ignore rule to the agents.
+* **Demotion rules and large-file approvals stay open to agents.** Their
+  owner is recorded, and becomes the agent's when an agent changes one,
+  but nothing is refused and nothing is set aside: a demotion costs
+  inotify budget, not secrecy, and an approval only lets through a file
+  that is already not ignored.
+
+What this leaves: a person's rule on an agent machine is only that
+machine's — anything there can write its own database, and its rows reach
+the trusted machines as the agent's — so the rules that hold are the ones
+a person sets or protects from a trusted machine. A person's rule made on
+a trusted machine reaches another trusted machine only from a trusted
+machine; two trusted machines that are connected through nothing but an
+agent machine hear each other's rules as an agent's.
+
 ## 10. Keys and key storage
 
 ### Where keys live
@@ -6263,6 +6370,7 @@ Added 2026-12-10:
 | BJ | Whether an agent machine's updates to git's own configuration are applied on a trusted machine | **Not until a person approves that one update.** `.git/hooks`, `.git/config`, `.git/info` and the receiving machine's own `core.hooksPath` directory from an agent machine are synced and held, and the agent machine is told of a decline; a card of its own kind goes through the engine, answered by a person only (no rule, grant or away mode); a yes applies the content and nothing more, a newer update supersedes a waiting one. Rationale in §9 |
 | BK | What a project is, across the merged programs | **psync's project: a directory directly inside a parent folder, identified by the folder's shared ID and its name.** A git card names the synced project as the asker's claim, with the caution that the approver's copy came from the asker and is no second witness; `ladulas exec` sends its directory as (project, path) and the executing machine runs in its own copy; `cwd_allow` can name projects; a chat room is a project, its members the machines that sync it, with nothing to join. Rationale in §8 |
 | BL | How a phone syncs | **As a read-only replica over sync's own stream, filtered by the serving side.** `*.md` by default and a project in full on request; nothing under `.git/`; a replica that announces an index loses its stream; the phone dials through its node and never listens; a full stream takes no relayed tunnel and falls back to the patterns. The protocol and `pkg/replica` (filter, SQLite index, verified fetch) are portable; the two-way engine stays Linux-only. Rationale in §8 |
+| BM | Whether an agent may change sync's rules | **Yes, except a person's ignore rules.** Every rule has an owner, a person or an agent, replicated with it and believed as "person" only from a trusted machine; the app is a person, MCP the agent, the CLI a person on a trusted machine and the agent elsewhere, a machine's tier read from its own pairings and "not trusted" when they do not say; an agent cannot edit, move or delete a person's ignore rule, locally or on the replica path, and its negations do not re-include what one excludes; rules at migration and psync's are a person's; demotions and approvals stay open. Rationale in §9 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the

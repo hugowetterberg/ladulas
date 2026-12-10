@@ -172,6 +172,7 @@ func (a *App) syncView() *ladulasv1.WatchSyncPeersResponse {
 		Self: &ladulasv1.SyncMachine{
 			Fingerprint: self.Fingerprint(),
 			Name:        self.Name(),
+			Trusted:     isTrustedMachine(current.vault.Peers()),
 		},
 	}
 

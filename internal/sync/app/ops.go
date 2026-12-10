@@ -209,6 +209,17 @@ func (s *Session) DeleteRule(ctx context.Context, id string) error {
 	return nil
 }
 
+// ProtectRule makes a rule a person's (decision BM): an agent cannot then
+// change an ignore rule, and no rule of an agent's undoes it.
+func (s *Session) ProtectRule(ctx context.Context, id string) (*localv1.Rule, error) {
+	res, err := s.c.Rules.ProtectRule(ctx, &localv1.ProtectRuleRequest{Id: id, Actor: Actor})
+	if err != nil {
+		return nil, fmt.Errorf("protect rule: %w", err)
+	}
+
+	return res.GetRule(), nil
+}
+
 // RuleHistory lists changes to rules and approvals, newest first.
 func (s *Session) RuleHistory(ctx context.Context, limit int) ([]*localv1.RuleChange, error) {
 	res, err := s.c.Rules.ListRuleHistory(ctx, &localv1.ListRuleHistoryRequest{

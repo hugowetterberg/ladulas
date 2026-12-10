@@ -52,6 +52,8 @@ const (
 	// RuleServiceListPendingLargeFilesProcedure is the fully-qualified name of the RuleService's
 	// ListPendingLargeFiles RPC.
 	RuleServiceListPendingLargeFilesProcedure = "/ladulas.sync.local.v1.RuleService/ListPendingLargeFiles"
+	// RuleServiceProtectRuleProcedure is the fully-qualified name of the RuleService's ProtectRule RPC.
+	RuleServiceProtectRuleProcedure = "/ladulas.sync.local.v1.RuleService/ProtectRule"
 )
 
 // RuleServiceClient is a client for the ladulas.sync.local.v1.RuleService service.
@@ -79,6 +81,11 @@ type RuleServiceClient interface {
 	// ListPendingLargeFiles lists the files over the large-file limit that
 	// are not synced because no approval matches them.
 	ListPendingLargeFiles(context.Context, *v1.ListPendingLargeFilesRequest) (*v1.ListPendingLargeFilesResponse, error)
+	// ProtectRule makes a rule a person's (decision BM): no agent can then
+	// edit, move or delete it if it is an ignore rule, and no rule an agent
+	// adds undoes it. It is a person's act: the app's, or the CLI's on a
+	// trusted machine. Anything else is refused with PermissionDenied.
+	ProtectRule(context.Context, *v1.ProtectRuleRequest) (*v1.ProtectRuleResponse, error)
 }
 
 // NewRuleServiceClient constructs a client for the ladulas.sync.local.v1.RuleService service. By
@@ -140,6 +147,12 @@ func NewRuleServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(ruleServiceMethods.ByName("ListPendingLargeFiles")),
 			connect.WithClientOptions(opts...),
 		),
+		protectRule: connect.NewClient[v1.ProtectRuleRequest, v1.ProtectRuleResponse](
+			httpClient,
+			baseURL+RuleServiceProtectRuleProcedure,
+			connect.WithSchema(ruleServiceMethods.ByName("ProtectRule")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -153,6 +166,7 @@ type ruleServiceClient struct {
 	listRuleHistory       *connect.Client[v1.ListRuleHistoryRequest, v1.ListRuleHistoryResponse]
 	undoRuleChange        *connect.Client[v1.UndoRuleChangeRequest, v1.UndoRuleChangeResponse]
 	listPendingLargeFiles *connect.Client[v1.ListPendingLargeFilesRequest, v1.ListPendingLargeFilesResponse]
+	protectRule           *connect.Client[v1.ProtectRuleRequest, v1.ProtectRuleResponse]
 }
 
 // ListRules calls ladulas.sync.local.v1.RuleService.ListRules.
@@ -227,6 +241,15 @@ func (c *ruleServiceClient) ListPendingLargeFiles(ctx context.Context, req *v1.L
 	return nil, err
 }
 
+// ProtectRule calls ladulas.sync.local.v1.RuleService.ProtectRule.
+func (c *ruleServiceClient) ProtectRule(ctx context.Context, req *v1.ProtectRuleRequest) (*v1.ProtectRuleResponse, error) {
+	response, err := c.protectRule.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
 // RuleServiceHandler is an implementation of the ladulas.sync.local.v1.RuleService service.
 type RuleServiceHandler interface {
 	// ListRules lists the rules, in evaluation order within each scope.
@@ -252,6 +275,11 @@ type RuleServiceHandler interface {
 	// ListPendingLargeFiles lists the files over the large-file limit that
 	// are not synced because no approval matches them.
 	ListPendingLargeFiles(context.Context, *v1.ListPendingLargeFilesRequest) (*v1.ListPendingLargeFilesResponse, error)
+	// ProtectRule makes a rule a person's (decision BM): no agent can then
+	// edit, move or delete it if it is an ignore rule, and no rule an agent
+	// adds undoes it. It is a person's act: the app's, or the CLI's on a
+	// trusted machine. Anything else is refused with PermissionDenied.
+	ProtectRule(context.Context, *v1.ProtectRuleRequest) (*v1.ProtectRuleResponse, error)
 }
 
 // NewRuleServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -309,6 +337,12 @@ func NewRuleServiceHandler(svc RuleServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(ruleServiceMethods.ByName("ListPendingLargeFiles")),
 		connect.WithHandlerOptions(opts...),
 	)
+	ruleServiceProtectRuleHandler := connect.NewUnaryHandlerSimple(
+		RuleServiceProtectRuleProcedure,
+		svc.ProtectRule,
+		connect.WithSchema(ruleServiceMethods.ByName("ProtectRule")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/ladulas.sync.local.v1.RuleService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case RuleServiceListRulesProcedure:
@@ -327,6 +361,8 @@ func NewRuleServiceHandler(svc RuleServiceHandler, opts ...connect.HandlerOption
 			ruleServiceUndoRuleChangeHandler.ServeHTTP(w, r)
 		case RuleServiceListPendingLargeFilesProcedure:
 			ruleServiceListPendingLargeFilesHandler.ServeHTTP(w, r)
+		case RuleServiceProtectRuleProcedure:
+			ruleServiceProtectRuleHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -366,4 +402,8 @@ func (UnimplementedRuleServiceHandler) UndoRuleChange(context.Context, *v1.UndoR
 
 func (UnimplementedRuleServiceHandler) ListPendingLargeFiles(context.Context, *v1.ListPendingLargeFilesRequest) (*v1.ListPendingLargeFilesResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.sync.local.v1.RuleService.ListPendingLargeFiles is not implemented"))
+}
+
+func (UnimplementedRuleServiceHandler) ProtectRule(context.Context, *v1.ProtectRuleRequest) (*v1.ProtectRuleResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.sync.local.v1.RuleService.ProtectRule is not implemented"))
 }

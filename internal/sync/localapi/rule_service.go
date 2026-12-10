@@ -211,6 +211,23 @@ func (s *RuleService) UndoRuleChange(
 	return &localv1.UndoRuleChangeResponse{Change: changeToProto(h)}, nil
 }
 
+// ProtectRule implements localv1connect.RuleServiceHandler.
+func (s *RuleService) ProtectRule(
+	ctx context.Context, req *localv1.ProtectRuleRequest,
+) (*localv1.ProtectRuleResponse, error) {
+	id, err := s.rules.ResolveID(ctx, req.GetId())
+	if err != nil {
+		return nil, ruleError(err)
+	}
+
+	r, err := s.rules.Protect(ctx, actor(req.GetActor()), id)
+	if err != nil {
+		return nil, ruleError(err)
+	}
+
+	return &localv1.ProtectRuleResponse{Rule: ruleToProto(r)}, nil
+}
+
 // ListPendingLargeFiles implements localv1connect.RuleServiceHandler.
 func (s *RuleService) ListPendingLargeFiles(
 	ctx context.Context, req *localv1.ListPendingLargeFilesRequest,
@@ -367,6 +384,18 @@ func ruleToProto(r rules.StoredRule) *localv1.Rule {
 		Pattern:    r.Pattern.Source,
 		Modified:   timestamppb.New(r.Modified),
 		ModifiedBy: r.ModifiedBy,
+		Owner:      ownerToProto(r.Owner),
+	}
+}
+
+func ownerToProto(o rules.Owner) localv1.RuleOwner {
+	switch o {
+	case rules.OwnerPerson:
+		return localv1.RuleOwner_RULE_OWNER_PERSON
+	case rules.OwnerAgent:
+		return localv1.RuleOwner_RULE_OWNER_AGENT
+	default:
+		return localv1.RuleOwner_RULE_OWNER_UNSPECIFIED
 	}
 }
 
@@ -382,6 +411,7 @@ func snapshotToProto(s *rules.Snapshot) *localv1.RuleSnapshot {
 		Project:  s.Project,
 		Position: s.Position,
 		Pattern:  s.Pattern,
+		Owner:    ownerToProto(s.Owner),
 	}
 }
 
@@ -422,8 +452,11 @@ func ruleError(err error) error {
 	case errors.Is(err, rules.ErrBadPattern), errors.Is(err, rules.ErrInvalidRule),
 		errors.Is(err, rules.ErrAmbiguousID), errors.Is(err, rules.ErrInvalidPromotion):
 		code = connect.CodeInvalidArgument
-	case errors.Is(err, rules.ErrUndoStale), errors.Is(err, rules.ErrAlreadyUndone):
+	case errors.Is(err, rules.ErrUndoStale), errors.Is(err, rules.ErrAlreadyUndone),
+		errors.Is(err, rules.ErrUnprotect):
 		code = connect.CodeFailedPrecondition
+	case errors.Is(err, rules.ErrPersonsRule), errors.Is(err, rules.ErrNotAPerson):
+		code = connect.CodePermissionDenied
 	}
 
 	return connect.NewError(code, err)

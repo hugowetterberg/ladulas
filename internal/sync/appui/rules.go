@@ -360,7 +360,7 @@ func joinRows(rows []fyne.CanvasObject) []fyne.CanvasObject {
 // for the scope's own rules, a menu to edit, promote or delete it.
 func (r *rulesPanel) ruleRow(rule *localv1.Rule, names map[string]string, snap *snapshot, own bool) fyne.CanvasObject {
 	who := actorName(rule.GetModifiedBy(), names)
-	note := muted(who + " · " + clock(rule.GetModified().AsTime(), snap.now))
+	note := muted(ownerLabel(rule.GetOwner()) + " · " + who + " · " + clock(rule.GetModified().AsTime(), snap.now))
 
 	if !own {
 		return fill(mono(rule.GetPattern()), muted(strings.ToLower(kindLabels[rule.GetKind()])), note)
@@ -371,6 +371,11 @@ func (r *rulesPanel) ruleRow(rule *localv1.Rule, names map[string]string, snap *
 	more = widget.NewButtonWithIcon("", themedIcon("more", theme.ColorNameForeground), func() {
 		items := []*fyne.MenuItem{fyne.NewMenuItem("Edit…", func() { r.editRule(rule) })}
 		items = append(items, r.promoteItems(rule)...)
+
+		if rule.GetOwner() != localv1.RuleOwner_RULE_OWNER_PERSON {
+			items = append(items, fyne.NewMenuItem("Protect from agents", func() { r.protectRule(rule) }))
+		}
+
 		items = append(items, fyne.NewMenuItem("Delete", func() { r.deleteRule(rule) }))
 
 		menu := fyne.NewMenu("", items...)
@@ -443,6 +448,34 @@ func (r *rulesPanel) promoteRule(rule *localv1.Rule, tier localv1.RuleTier, msg 
 		}
 
 		r.u.ruleChanged(ctx, s, rule.GetId(), msg)
+
+		return nil
+	})
+}
+
+// ownerLabel says whose a rule is (decision BM).
+func ownerLabel(o localv1.RuleOwner) string {
+	switch o {
+	case localv1.RuleOwner_RULE_OWNER_PERSON:
+		return "a person's"
+	case localv1.RuleOwner_RULE_OWNER_AGENT:
+		return "an agent's"
+	case localv1.RuleOwner_RULE_OWNER_UNSPECIFIED:
+	}
+
+	return "nobody's"
+}
+
+// protectRule makes an agent's rule a person's: for an ignore rule, no
+// agent can then change it or undo it with a rule of its own.
+func (r *rulesPanel) protectRule(rule *localv1.Rule) {
+	r.u.act(func(ctx context.Context, s *app.Session) error {
+		_, err := s.ProtectRule(ctx, rule.GetId())
+		if err != nil {
+			return err //nolint:wrapcheck // described by app.Describe
+		}
+
+		r.u.ruleChanged(ctx, s, rule.GetId(), "Protected the rule "+rule.GetPattern()+" from agents")
 
 		return nil
 	})

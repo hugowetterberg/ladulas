@@ -59,6 +59,8 @@ type MergeResult struct {
 	Merged int
 	// Skipped rows were equal to or older than what is here, or invalid.
 	Skipped int
+	// Refused rows were an agent's change to a person's ignore rule.
+	Refused int
 }
 
 // Merge merges rows a peer sent. A row newer than the local one replaces
@@ -67,11 +69,26 @@ type MergeResult struct {
 // takes the merged version, which every peer computes the same way.
 // Changes to what a rule says are recorded in the history as coming from
 // the peer.
-func (s *Store) Merge(ctx context.Context, from string, rows []Row) (MergeResult, error) {
+//
+// trusted is the peer's tier as this machine recorded it at pairing, and
+// decides what its rows' owners are worth (decision BM): a row from an
+// agent machine is the agent's whatever it says, and so is one from a
+// trusted machine that names no owner this binary knows. An agent's row
+// does not change a person's ignore rule: one that says something else is
+// refused and left out, and one that says the same only merges its
+// version. A trusted machine's word that an ignore rule is a person's wins
+// over this machine's copy that is an agent's, whatever the versions say,
+// since an agent's copy of a person's rule only exists here when an agent
+// machine passed it on before the trusted machine that made it did.
+func (s *Store) Merge(ctx context.Context, from string, trusted bool, rows []Row) (MergeResult, error) {
 	var res MergeResult
 
 	err := s.write(ctx, func(w *writer) error {
 		for _, r := range rows {
+			if !trusted || !r.Owner.Valid() {
+				r.Owner = OwnerAgent
+			}
+
 			err := w.merge(from, r, &res)
 			if err != nil {
 				return err
@@ -107,6 +124,32 @@ func (w *writer) merge(from string, r Row, res *MergeResult) error {
 	switch {
 	case !ok:
 		next = r
+	case local.guards() && r.Owner != OwnerPerson:
+		if !r.sameRule(local) {
+			w.s.log.Warn("refused an agent's change to a person's ignore rule",
+				"peer", from, "rule", r.ID, "pattern", local.Pattern)
+
+			res.Refused++
+
+			return nil
+		}
+
+		// The same rule under a version the agent made: the version is
+		// merged, and the rule stays the person's.
+		if o := r.Version.Compare(local.Version); o == Equal || o == Older {
+			res.Skipped++
+
+			return nil
+		}
+
+		next = local
+		next.Version = local.Version.Merge(r.Version)
+	case r.Owner == OwnerPerson && r.Kind == Ignore && local.Owner != OwnerPerson &&
+		r.Version.Compare(local.Version) != Newer:
+		// A person's ignore rule that reached this machine as an agent's
+		// first, through an agent machine: the person's word wins.
+		next = r
+		next.Version = local.Version.Merge(r.Version)
 	default:
 		switch r.Version.Compare(local.Version) {
 		case Equal, Older:

@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/hugowetterberg/ladulas/internal/sync/daemontest"
 )
@@ -16,7 +17,7 @@ func TestRulesCommands(t *testing.T) {
 		t.Fatalf("add: %+v", r)
 	}
 
-	id := strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(r.stdout), "Added ignore rule "), ".")
+	id := addedID(t, r.stdout)
 
 	r = run(t, a, nil, "rules", "approve", "--folder", "f", "--project", "p", "data/*.parquet")
 	if r.code != 0 {
@@ -33,7 +34,7 @@ func TestRulesCommands(t *testing.T) {
 		t.Fatalf("add a project rule: %+v", r)
 	}
 
-	pid := strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(r.stdout), "Added ignore rule "), ".")
+	pid := addedID(t, r.stdout)
 
 	r = run(t, a, nil, "rules", "promote", pid, "--to", "folder")
 	if r.code != 0 || !strings.Contains(r.stdout, "to the parent tier") {
@@ -111,4 +112,81 @@ func TestRulesCommands(t *testing.T) {
 	if r.code != 0 || !strings.Contains(r.stdout, "No large files are waiting (limit 100.0 MiB)") {
 		t.Fatalf("pending: %+v", r)
 	}
+}
+
+var addedRule = regexp.MustCompile(`Added \w+ rule ([0-9a-f]+)`)
+
+func addedID(t *testing.T, stdout string) string {
+	t.Helper()
+
+	m := addedRule.FindStringSubmatch(stdout)
+	if m == nil {
+		t.Fatalf("no rule ID in %q", stdout)
+	}
+
+	return m[1]
+}
+
+// TestRulesCommandIsAPersonOnATrustedMachine: the CLI is a person on a
+// trusted machine and the agent on an agent machine (decision BM), and the
+// list says whose each rule is.
+func TestRulesCommandIsAPersonOnATrustedMachine(t *testing.T) {
+	ws := daemontest.Start(t, "workstation")
+	box := daemontest.Start(t, "box")
+
+	daemontest.PairAgent(t, ws, box)
+
+	r := run(t, ws, nil, "rules", "add", "secrets/")
+	if r.code != 0 || !strings.Contains(r.stdout, "a person's") {
+		t.Fatalf("add on the trusted machine: %+v", r)
+	}
+
+	id := addedID(t, r.stdout)
+
+	r = run(t, ws, nil, "rules", "list")
+	if r.code != 0 || !regexp.MustCompile(`(?m)^`+id+`\s+ignore\s+global\s+-\s+-\s+secrets/\s+person\s`).MatchString(r.stdout) {
+		t.Fatalf("list: %+v", r)
+	}
+
+	r = run(t, box, nil, "rules", "add", "*.tmp")
+	if r.code != 0 || !strings.Contains(r.stdout, "the agent's") {
+		t.Fatalf("add on the agent machine: %+v", r)
+	}
+
+	// The agent machine has the person's rule, and its CLI cannot
+	// change it, nor protect its own.
+	waitForRule(t, box, id)
+
+	r = run(t, box, nil, "rules", "rm", id)
+	if r.code == 0 || !strings.Contains(r.stderr, "a person's") {
+		t.Fatalf("rm on the agent machine: %+v", r)
+	}
+
+	r = run(t, box, nil, "rules", "protect", addedID(t, run(t, box, nil, "rules", "add", "x/").stdout))
+	if r.code == 0 {
+		t.Fatalf("protect on the agent machine without an approval: %+v", r)
+	}
+
+	// On the trusted machine the CLI may change a person's rule.
+	r = run(t, ws, nil, "rules", "edit", id, "secret/")
+	if r.code != 0 {
+		t.Fatalf("edit on the trusted machine: %+v", r)
+	}
+}
+
+func waitForRule(t *testing.T, inst *daemontest.Instance, id string) {
+	t.Helper()
+
+	deadline := time.Now().Add(10 * time.Second)
+
+	for time.Now().Before(deadline) {
+		_, err := inst.Daemon.Rules().ResolveID(t.Context(), id)
+		if err == nil {
+			return
+		}
+
+		time.Sleep(50 * time.Millisecond)
+	}
+
+	t.Fatalf("rule %s never reached %s", id, inst.Name)
 }

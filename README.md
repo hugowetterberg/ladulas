@@ -745,8 +745,20 @@ ladulas sync folder add ~/Projects           # prints the folder's ID
 ladulas sync folder join <id> ~/Projects     # on the other machines
 ladulas sync status
 ladulas sync rules add 'node_modules/'
+ladulas sync rules protect <id>              # make an agent's rule a person's
 ladulas --on lazlo sync status               # lazlo's sync, through this one's
 ```
+
+Every sync rule is a person's or an agent's (decision BM), shown in the
+`OWNER` column of `ladulas sync rules list`. An agent cannot edit, move
+or delete a person's ignore rule, and no rule it adds re-includes what one
+ignores; the refusal points at the app. The desktop application is a
+person, sync's MCP tools are the agent, and `ladulas sync rules` is a
+person on a trusted machine and the agent on an agent machine, or on a
+machine whose pairings do not say which it is. `rules protect`, and
+`rules add --protect`, make a rule a person's where the command is a
+person; the Sync page's "Protect from agents" does the same. Rules that
+existed before owners, and psync's imported rules, are a person's.
 
 `ladulas sync mcp install` registers sync's MCP tools with Claude Code:
 the agent runs `ladulas sync mcp`, a stdio shim to the daemon's MCP

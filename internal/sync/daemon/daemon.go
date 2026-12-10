@@ -215,10 +215,17 @@ func Open(ctx context.Context, opts Options) (_ *Daemon, outErr error) {
 		return nil, errors.New("open sync: a route and this machine's identity are required")
 	}
 
+	// Whether the CLI is a person follows this machine's tier, which
+	// ladulasd reads from the pairings and the peer service keeps
+	// (decision BM). d.peers is set below, before anything can change a
+	// rule.
 	d.rules = rules.NewStore(conn,
 		rules.WithSelf(opts.Self.ID),
 		rules.WithLargeFileLimit(opts.LargeFileLimit),
-		rules.WithLogger(logger))
+		rules.WithLogger(logger),
+		rules.WithMachineTrusted(func() bool {
+			return d.peers != nil && d.peers.SelfTrusted()
+		}))
 	d.scanner = scanner.New(d.index, d.rules,
 		append([]scanner.Option{scanner.WithLogger(logger)}, opts.ScannerOptions...)...)
 

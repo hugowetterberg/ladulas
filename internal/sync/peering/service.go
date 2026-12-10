@@ -69,7 +69,9 @@ type Machine struct {
 	ID   string
 	Name string
 	// Trusted is a trusted machine, as this one recorded it at pairing; an
-	// agent machine otherwise (decision BF).
+	// agent machine otherwise (decision BF). For the view's Self, it is
+	// whether this machine is a trusted one, read from its own pairings,
+	// and false when they do not say (decision BM).
 	Trusted bool
 	// Administers is a machine that may administer this one, which admits
 	// it to sync's admin mount.
@@ -134,8 +136,9 @@ type Service struct {
 	mux *http.ServeMux
 	ew  *connect.ErrorWriter
 
-	mu     sync.Mutex
-	sealed bool
+	mu          sync.Mutex
+	sealed      bool
+	selfTrusted bool
 
 	hookMu      sync.Mutex
 	forgetHooks []func(id string)
@@ -154,6 +157,7 @@ func New(_ context.Context, opts Options) (*Service, error) {
 
 	s := Service{
 		self:            opts.Self,
+		selfTrusted:     opts.Self.Trusted,
 		store:           NewStore(opts.DB),
 		logger:          opts.Logger,
 		route:           opts.Route,
@@ -224,6 +228,17 @@ func (s *Service) Addr() net.Addr {
 // Store gives access to the peer rows.
 func (s *Service) Store() *Store {
 	return s.store
+}
+
+// SelfTrusted reports whether this machine is a trusted machine, as
+// ladulasd last read it from the pairings; false for an agent machine and
+// for one whose pairings do not say. It decides whether the CLI is a person
+// (decision BM).
+func (s *Service) SelfTrusted() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.selfTrusted
 }
 
 // Sealed reports whether ladulasd last said its store was sealed.
@@ -340,6 +355,10 @@ func (s *Service) apply(ctx context.Context, v View) {
 
 		return
 	}
+
+	s.mu.Lock()
+	s.selfTrusted = v.Self.Trusted
+	s.mu.Unlock()
 
 	listed := make([]Machine, 0, len(v.Peers))
 

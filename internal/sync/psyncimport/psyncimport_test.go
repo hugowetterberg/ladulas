@@ -205,7 +205,9 @@ LEFT JOIN project_pause z ON z.project = p.id ORDER BY 1`)
 	for _, r := range got {
 		ids = append(ids, r.ID)
 
-		if r.ModifiedBy != "SHA256:me" || r.ModifiedNS < 900 || r.Version["SHA256:me"] == 0 {
+		// psync's rules are a person's (decision BM).
+		if r.ModifiedBy != "SHA256:me" || r.ModifiedNS < 900 || r.Version["SHA256:me"] == 0 ||
+			r.Owner != rules.OwnerPerson {
 			t.Errorf("rule %s stamped as %+v", r.ID, r)
 		}
 	}

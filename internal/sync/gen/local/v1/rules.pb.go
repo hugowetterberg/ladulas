@@ -22,6 +22,60 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// RuleOwner is who a rule belongs to (decision BM).
+type RuleOwner int32
+
+const (
+	RuleOwner_RULE_OWNER_UNSPECIFIED RuleOwner = 0
+	// A person set it: the app, the CLI on a trusted machine, a protection a
+	// person approved, or psync's rules brought across.
+	RuleOwner_RULE_OWNER_PERSON RuleOwner = 1
+	// An agent set it: MCP, the CLI on an agent machine, or anything an
+	// agent machine sent.
+	RuleOwner_RULE_OWNER_AGENT RuleOwner = 2
+)
+
+// Enum value maps for RuleOwner.
+var (
+	RuleOwner_name = map[int32]string{
+		0: "RULE_OWNER_UNSPECIFIED",
+		1: "RULE_OWNER_PERSON",
+		2: "RULE_OWNER_AGENT",
+	}
+	RuleOwner_value = map[string]int32{
+		"RULE_OWNER_UNSPECIFIED": 0,
+		"RULE_OWNER_PERSON":      1,
+		"RULE_OWNER_AGENT":       2,
+	}
+)
+
+func (x RuleOwner) Enum() *RuleOwner {
+	p := new(RuleOwner)
+	*p = x
+	return p
+}
+
+func (x RuleOwner) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (RuleOwner) Descriptor() protoreflect.EnumDescriptor {
+	return file_ladulas_sync_local_v1_rules_proto_enumTypes[0].Descriptor()
+}
+
+func (RuleOwner) Type() protoreflect.EnumType {
+	return &file_ladulas_sync_local_v1_rules_proto_enumTypes[0]
+}
+
+func (x RuleOwner) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use RuleOwner.Descriptor instead.
+func (RuleOwner) EnumDescriptor() ([]byte, []int) {
+	return file_ladulas_sync_local_v1_rules_proto_rawDescGZIP(), []int{0}
+}
+
 type RuleKind int32
 
 const (
@@ -62,11 +116,11 @@ func (x RuleKind) String() string {
 }
 
 func (RuleKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_ladulas_sync_local_v1_rules_proto_enumTypes[0].Descriptor()
+	return file_ladulas_sync_local_v1_rules_proto_enumTypes[1].Descriptor()
 }
 
 func (RuleKind) Type() protoreflect.EnumType {
-	return &file_ladulas_sync_local_v1_rules_proto_enumTypes[0]
+	return &file_ladulas_sync_local_v1_rules_proto_enumTypes[1]
 }
 
 func (x RuleKind) Number() protoreflect.EnumNumber {
@@ -75,7 +129,7 @@ func (x RuleKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use RuleKind.Descriptor instead.
 func (RuleKind) EnumDescriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_rules_proto_rawDescGZIP(), []int{0}
+	return file_ladulas_sync_local_v1_rules_proto_rawDescGZIP(), []int{1}
 }
 
 type RuleTier int32
@@ -114,11 +168,11 @@ func (x RuleTier) String() string {
 }
 
 func (RuleTier) Descriptor() protoreflect.EnumDescriptor {
-	return file_ladulas_sync_local_v1_rules_proto_enumTypes[1].Descriptor()
+	return file_ladulas_sync_local_v1_rules_proto_enumTypes[2].Descriptor()
 }
 
 func (RuleTier) Type() protoreflect.EnumType {
-	return &file_ladulas_sync_local_v1_rules_proto_enumTypes[1]
+	return &file_ladulas_sync_local_v1_rules_proto_enumTypes[2]
 }
 
 func (x RuleTier) Number() protoreflect.EnumNumber {
@@ -127,7 +181,7 @@ func (x RuleTier) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use RuleTier.Descriptor instead.
 func (RuleTier) EnumDescriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_rules_proto_rawDescGZIP(), []int{1}
+	return file_ladulas_sync_local_v1_rules_proto_rawDescGZIP(), []int{2}
 }
 
 type RuleAction int32
@@ -169,11 +223,11 @@ func (x RuleAction) String() string {
 }
 
 func (RuleAction) Descriptor() protoreflect.EnumDescriptor {
-	return file_ladulas_sync_local_v1_rules_proto_enumTypes[2].Descriptor()
+	return file_ladulas_sync_local_v1_rules_proto_enumTypes[3].Descriptor()
 }
 
 func (RuleAction) Type() protoreflect.EnumType {
-	return &file_ladulas_sync_local_v1_rules_proto_enumTypes[2]
+	return &file_ladulas_sync_local_v1_rules_proto_enumTypes[3]
 }
 
 func (x RuleAction) Number() protoreflect.EnumNumber {
@@ -182,7 +236,7 @@ func (x RuleAction) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use RuleAction.Descriptor instead.
 func (RuleAction) EnumDescriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_rules_proto_rawDescGZIP(), []int{2}
+	return file_ladulas_sync_local_v1_rules_proto_rawDescGZIP(), []int{3}
 }
 
 // RuleScope is where a rule applies.
@@ -261,8 +315,11 @@ type Rule struct {
 	Position int64  `protobuf:"varint,6,opt,name=position,proto3" json:"position,omitempty"`
 	Pattern  string `protobuf:"bytes,7,opt,name=pattern,proto3" json:"pattern,omitempty"`
 	// When and by which peer the current version was made.
-	Modified      *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=modified,proto3" json:"modified,omitempty"`
-	ModifiedBy    string                 `protobuf:"bytes,9,opt,name=modified_by,json=modifiedBy,proto3" json:"modified_by,omitempty"`
+	Modified   *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=modified,proto3" json:"modified,omitempty"`
+	ModifiedBy string                 `protobuf:"bytes,9,opt,name=modified_by,json=modifiedBy,proto3" json:"modified_by,omitempty"`
+	// Who made the current version. A person's ignore rule is one no agent
+	// can change or undo.
+	Owner         RuleOwner `protobuf:"varint,10,opt,name=owner,proto3,enum=ladulas.sync.local.v1.RuleOwner" json:"owner,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -358,6 +415,13 @@ func (x *Rule) GetModifiedBy() string {
 		return x.ModifiedBy
 	}
 	return ""
+}
+
+func (x *Rule) GetOwner() RuleOwner {
+	if x != nil {
+		return x.Owner
+	}
+	return RuleOwner_RULE_OWNER_UNSPECIFIED
 }
 
 type ListRulesRequest struct {
@@ -875,13 +939,15 @@ func (*DeleteRuleResponse) Descriptor() ([]byte, []int) {
 
 // RuleSnapshot is a rule as it was before or after a change.
 type RuleSnapshot struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Kind          RuleKind               `protobuf:"varint,1,opt,name=kind,proto3,enum=ladulas.sync.local.v1.RuleKind" json:"kind,omitempty"`
-	Tier          RuleTier               `protobuf:"varint,2,opt,name=tier,proto3,enum=ladulas.sync.local.v1.RuleTier" json:"tier,omitempty"`
-	FolderId      string                 `protobuf:"bytes,3,opt,name=folder_id,json=folderId,proto3" json:"folder_id,omitempty"`
-	Project       string                 `protobuf:"bytes,4,opt,name=project,proto3" json:"project,omitempty"`
-	Position      int64                  `protobuf:"varint,5,opt,name=position,proto3" json:"position,omitempty"`
-	Pattern       string                 `protobuf:"bytes,6,opt,name=pattern,proto3" json:"pattern,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Kind     RuleKind               `protobuf:"varint,1,opt,name=kind,proto3,enum=ladulas.sync.local.v1.RuleKind" json:"kind,omitempty"`
+	Tier     RuleTier               `protobuf:"varint,2,opt,name=tier,proto3,enum=ladulas.sync.local.v1.RuleTier" json:"tier,omitempty"`
+	FolderId string                 `protobuf:"bytes,3,opt,name=folder_id,json=folderId,proto3" json:"folder_id,omitempty"`
+	Project  string                 `protobuf:"bytes,4,opt,name=project,proto3" json:"project,omitempty"`
+	Position int64                  `protobuf:"varint,5,opt,name=position,proto3" json:"position,omitempty"`
+	Pattern  string                 `protobuf:"bytes,6,opt,name=pattern,proto3" json:"pattern,omitempty"`
+	// Unspecified in a change recorded before rules had owners.
+	Owner         RuleOwner `protobuf:"varint,7,opt,name=owner,proto3,enum=ladulas.sync.local.v1.RuleOwner" json:"owner,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -956,6 +1022,13 @@ func (x *RuleSnapshot) GetPattern() string {
 		return x.Pattern
 	}
 	return ""
+}
+
+func (x *RuleSnapshot) GetOwner() RuleOwner {
+	if x != nil {
+		return x.Owner
+	}
+	return RuleOwner_RULE_OWNER_UNSPECIFIED
 }
 
 type RuleChange struct {
@@ -1292,6 +1365,103 @@ func (x *UndoRuleChangeResponse) GetChange() *RuleChange {
 	return nil
 }
 
+type ProtectRuleRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The rule's ID, or a prefix of it that only it has.
+	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Actor         string `protobuf:"bytes,2,opt,name=actor,proto3" json:"actor,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProtectRuleRequest) Reset() {
+	*x = ProtectRuleRequest{}
+	mi := &file_ladulas_sync_local_v1_rules_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProtectRuleRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProtectRuleRequest) ProtoMessage() {}
+
+func (x *ProtectRuleRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_sync_local_v1_rules_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProtectRuleRequest.ProtoReflect.Descriptor instead.
+func (*ProtectRuleRequest) Descriptor() ([]byte, []int) {
+	return file_ladulas_sync_local_v1_rules_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *ProtectRuleRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ProtectRuleRequest) GetActor() string {
+	if x != nil {
+		return x.Actor
+	}
+	return ""
+}
+
+type ProtectRuleResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Rule          *Rule                  `protobuf:"bytes,1,opt,name=rule,proto3" json:"rule,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProtectRuleResponse) Reset() {
+	*x = ProtectRuleResponse{}
+	mi := &file_ladulas_sync_local_v1_rules_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProtectRuleResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProtectRuleResponse) ProtoMessage() {}
+
+func (x *ProtectRuleResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_sync_local_v1_rules_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProtectRuleResponse.ProtoReflect.Descriptor instead.
+func (*ProtectRuleResponse) Descriptor() ([]byte, []int) {
+	return file_ladulas_sync_local_v1_rules_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *ProtectRuleResponse) GetRule() *Rule {
+	if x != nil {
+		return x.Rule
+	}
+	return nil
+}
+
 type ListPendingLargeFilesRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Only in this parent folder (shared ID or local path), and only in
@@ -1304,7 +1474,7 @@ type ListPendingLargeFilesRequest struct {
 
 func (x *ListPendingLargeFilesRequest) Reset() {
 	*x = ListPendingLargeFilesRequest{}
-	mi := &file_ladulas_sync_local_v1_rules_proto_msgTypes[18]
+	mi := &file_ladulas_sync_local_v1_rules_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1316,7 +1486,7 @@ func (x *ListPendingLargeFilesRequest) String() string {
 func (*ListPendingLargeFilesRequest) ProtoMessage() {}
 
 func (x *ListPendingLargeFilesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_rules_proto_msgTypes[18]
+	mi := &file_ladulas_sync_local_v1_rules_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1329,7 +1499,7 @@ func (x *ListPendingLargeFilesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPendingLargeFilesRequest.ProtoReflect.Descriptor instead.
 func (*ListPendingLargeFilesRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_rules_proto_rawDescGZIP(), []int{18}
+	return file_ladulas_sync_local_v1_rules_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ListPendingLargeFilesRequest) GetFolder() string {
@@ -1358,7 +1528,7 @@ type PendingLargeFile struct {
 
 func (x *PendingLargeFile) Reset() {
 	*x = PendingLargeFile{}
-	mi := &file_ladulas_sync_local_v1_rules_proto_msgTypes[19]
+	mi := &file_ladulas_sync_local_v1_rules_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1370,7 +1540,7 @@ func (x *PendingLargeFile) String() string {
 func (*PendingLargeFile) ProtoMessage() {}
 
 func (x *PendingLargeFile) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_rules_proto_msgTypes[19]
+	mi := &file_ladulas_sync_local_v1_rules_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1383,7 +1553,7 @@ func (x *PendingLargeFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PendingLargeFile.ProtoReflect.Descriptor instead.
 func (*PendingLargeFile) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_rules_proto_rawDescGZIP(), []int{19}
+	return file_ladulas_sync_local_v1_rules_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *PendingLargeFile) GetFolderId() string {
@@ -1425,7 +1595,7 @@ type ListPendingLargeFilesResponse struct {
 
 func (x *ListPendingLargeFilesResponse) Reset() {
 	*x = ListPendingLargeFilesResponse{}
-	mi := &file_ladulas_sync_local_v1_rules_proto_msgTypes[20]
+	mi := &file_ladulas_sync_local_v1_rules_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1437,7 +1607,7 @@ func (x *ListPendingLargeFilesResponse) String() string {
 func (*ListPendingLargeFilesResponse) ProtoMessage() {}
 
 func (x *ListPendingLargeFilesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_rules_proto_msgTypes[20]
+	mi := &file_ladulas_sync_local_v1_rules_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1450,7 +1620,7 @@ func (x *ListPendingLargeFilesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPendingLargeFilesResponse.ProtoReflect.Descriptor instead.
 func (*ListPendingLargeFilesResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_rules_proto_rawDescGZIP(), []int{20}
+	return file_ladulas_sync_local_v1_rules_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ListPendingLargeFilesResponse) GetFiles() []*PendingLargeFile {
@@ -1475,7 +1645,7 @@ const file_ladulas_sync_local_v1_rules_proto_rawDesc = "" +
 	"\tRuleScope\x123\n" +
 	"\x04tier\x18\x01 \x01(\x0e2\x1f.ladulas.sync.local.v1.RuleTierR\x04tier\x12\x16\n" +
 	"\x06folder\x18\x02 \x01(\tR\x06folder\x12\x18\n" +
-	"\aproject\x18\x03 \x01(\tR\aproject\"\xc6\x02\n" +
+	"\aproject\x18\x03 \x01(\tR\aproject\"\xfe\x02\n" +
 	"\x04Rule\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x123\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1f.ladulas.sync.local.v1.RuleKindR\x04kind\x123\n" +
@@ -1486,7 +1656,9 @@ const file_ladulas_sync_local_v1_rules_proto_rawDesc = "" +
 	"\apattern\x18\a \x01(\tR\apattern\x126\n" +
 	"\bmodified\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\bmodified\x12\x1f\n" +
 	"\vmodified_by\x18\t \x01(\tR\n" +
-	"modifiedBy\"\x88\x01\n" +
+	"modifiedBy\x126\n" +
+	"\x05owner\x18\n" +
+	" \x01(\x0e2 .ladulas.sync.local.v1.RuleOwnerR\x05owner\"\x88\x01\n" +
 	"\x10ListRulesRequest\x123\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1f.ladulas.sync.local.v1.RuleKindR\x04kind\x12?\n" +
 	"\n" +
@@ -1515,14 +1687,15 @@ const file_ladulas_sync_local_v1_rules_proto_rawDesc = "" +
 	"\x11DeleteRuleRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05actor\x18\x02 \x01(\tR\x05actor\"\x14\n" +
-	"\x12DeleteRuleResponse\"\xe5\x01\n" +
+	"\x12DeleteRuleResponse\"\x9d\x02\n" +
 	"\fRuleSnapshot\x123\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1f.ladulas.sync.local.v1.RuleKindR\x04kind\x123\n" +
 	"\x04tier\x18\x02 \x01(\x0e2\x1f.ladulas.sync.local.v1.RuleTierR\x04tier\x12\x1b\n" +
 	"\tfolder_id\x18\x03 \x01(\tR\bfolderId\x12\x18\n" +
 	"\aproject\x18\x04 \x01(\tR\aproject\x12\x1a\n" +
 	"\bposition\x18\x05 \x01(\x03R\bposition\x12\x18\n" +
-	"\apattern\x18\x06 \x01(\tR\apattern\"\x9d\x03\n" +
+	"\apattern\x18\x06 \x01(\tR\apattern\x126\n" +
+	"\x05owner\x18\a \x01(\x0e2 .ladulas.sync.local.v1.RuleOwnerR\x05owner\"\x9d\x03\n" +
 	"\n" +
 	"RuleChange\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12*\n" +
@@ -1548,7 +1721,12 @@ const file_ladulas_sync_local_v1_rules_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x14\n" +
 	"\x05actor\x18\x02 \x01(\tR\x05actor\"S\n" +
 	"\x16UndoRuleChangeResponse\x129\n" +
-	"\x06change\x18\x01 \x01(\v2!.ladulas.sync.local.v1.RuleChangeR\x06change\"P\n" +
+	"\x06change\x18\x01 \x01(\v2!.ladulas.sync.local.v1.RuleChangeR\x06change\":\n" +
+	"\x12ProtectRuleRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05actor\x18\x02 \x01(\tR\x05actor\"F\n" +
+	"\x13ProtectRuleResponse\x12/\n" +
+	"\x04rule\x18\x01 \x01(\v2\x1b.ladulas.sync.local.v1.RuleR\x04rule\"P\n" +
 	"\x1cListPendingLargeFilesRequest\x12\x16\n" +
 	"\x06folder\x18\x01 \x01(\tR\x06folder\x12\x18\n" +
 	"\aproject\x18\x02 \x01(\tR\aproject\"q\n" +
@@ -1560,7 +1738,11 @@ const file_ladulas_sync_local_v1_rules_proto_rawDesc = "" +
 	"\x1dListPendingLargeFilesResponse\x12=\n" +
 	"\x05files\x18\x01 \x03(\v2'.ladulas.sync.local.v1.PendingLargeFileR\x05files\x12\x1f\n" +
 	"\vlimit_bytes\x18\x02 \x01(\x03R\n" +
-	"limitBytes*h\n" +
+	"limitBytes*T\n" +
+	"\tRuleOwner\x12\x1a\n" +
+	"\x16RULE_OWNER_UNSPECIFIED\x10\x00\x12\x15\n" +
+	"\x11RULE_OWNER_PERSON\x10\x01\x12\x14\n" +
+	"\x10RULE_OWNER_AGENT\x10\x02*h\n" +
 	"\bRuleKind\x12\x19\n" +
 	"\x15RULE_KIND_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10RULE_KIND_IGNORE\x10\x01\x12\x14\n" +
@@ -1577,7 +1759,7 @@ const file_ladulas_sync_local_v1_rules_proto_rawDesc = "" +
 	"\x0fRULE_ACTION_ADD\x10\x01\x12\x14\n" +
 	"\x10RULE_ACTION_EDIT\x10\x02\x12\x16\n" +
 	"\x12RULE_ACTION_DELETE\x10\x03\x12\x14\n" +
-	"\x10RULE_ACTION_UNDO\x10\x042\xd9\x06\n" +
+	"\x10RULE_ACTION_UNDO\x10\x042\xbf\a\n" +
 	"\vRuleService\x12^\n" +
 	"\tListRules\x12'.ladulas.sync.local.v1.ListRulesRequest\x1a(.ladulas.sync.local.v1.ListRulesResponse\x12X\n" +
 	"\aAddRule\x12%.ladulas.sync.local.v1.AddRuleRequest\x1a&.ladulas.sync.local.v1.AddRuleResponse\x12a\n" +
@@ -1588,7 +1770,8 @@ const file_ladulas_sync_local_v1_rules_proto_rawDesc = "" +
 	"DeleteRule\x12(.ladulas.sync.local.v1.DeleteRuleRequest\x1a).ladulas.sync.local.v1.DeleteRuleResponse\x12p\n" +
 	"\x0fListRuleHistory\x12-.ladulas.sync.local.v1.ListRuleHistoryRequest\x1a..ladulas.sync.local.v1.ListRuleHistoryResponse\x12m\n" +
 	"\x0eUndoRuleChange\x12,.ladulas.sync.local.v1.UndoRuleChangeRequest\x1a-.ladulas.sync.local.v1.UndoRuleChangeResponse\x12\x82\x01\n" +
-	"\x15ListPendingLargeFiles\x123.ladulas.sync.local.v1.ListPendingLargeFilesRequest\x1a4.ladulas.sync.local.v1.ListPendingLargeFilesResponseBFZDgithub.com/hugowetterberg/ladulas/internal/sync/gen/local/v1;localv1b\x06proto3"
+	"\x15ListPendingLargeFiles\x123.ladulas.sync.local.v1.ListPendingLargeFilesRequest\x1a4.ladulas.sync.local.v1.ListPendingLargeFilesResponse\x12d\n" +
+	"\vProtectRule\x12).ladulas.sync.local.v1.ProtectRuleRequest\x1a*.ladulas.sync.local.v1.ProtectRuleResponseBFZDgithub.com/hugowetterberg/ladulas/internal/sync/gen/local/v1;localv1b\x06proto3"
 
 var (
 	file_ladulas_sync_local_v1_rules_proto_rawDescOnce sync.Once
@@ -1602,79 +1785,87 @@ func file_ladulas_sync_local_v1_rules_proto_rawDescGZIP() []byte {
 	return file_ladulas_sync_local_v1_rules_proto_rawDescData
 }
 
-var file_ladulas_sync_local_v1_rules_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_ladulas_sync_local_v1_rules_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
+var file_ladulas_sync_local_v1_rules_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
+var file_ladulas_sync_local_v1_rules_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_ladulas_sync_local_v1_rules_proto_goTypes = []any{
-	(RuleKind)(0),                         // 0: ladulas.sync.local.v1.RuleKind
-	(RuleTier)(0),                         // 1: ladulas.sync.local.v1.RuleTier
-	(RuleAction)(0),                       // 2: ladulas.sync.local.v1.RuleAction
-	(*RuleScope)(nil),                     // 3: ladulas.sync.local.v1.RuleScope
-	(*Rule)(nil),                          // 4: ladulas.sync.local.v1.Rule
-	(*ListRulesRequest)(nil),              // 5: ladulas.sync.local.v1.ListRulesRequest
-	(*ListRulesResponse)(nil),             // 6: ladulas.sync.local.v1.ListRulesResponse
-	(*AddRuleRequest)(nil),                // 7: ladulas.sync.local.v1.AddRuleRequest
-	(*AddRuleResponse)(nil),               // 8: ladulas.sync.local.v1.AddRuleResponse
-	(*UpdateRuleRequest)(nil),             // 9: ladulas.sync.local.v1.UpdateRuleRequest
-	(*UpdateRuleResponse)(nil),            // 10: ladulas.sync.local.v1.UpdateRuleResponse
-	(*PromoteRuleRequest)(nil),            // 11: ladulas.sync.local.v1.PromoteRuleRequest
-	(*PromoteRuleResponse)(nil),           // 12: ladulas.sync.local.v1.PromoteRuleResponse
-	(*DeleteRuleRequest)(nil),             // 13: ladulas.sync.local.v1.DeleteRuleRequest
-	(*DeleteRuleResponse)(nil),            // 14: ladulas.sync.local.v1.DeleteRuleResponse
-	(*RuleSnapshot)(nil),                  // 15: ladulas.sync.local.v1.RuleSnapshot
-	(*RuleChange)(nil),                    // 16: ladulas.sync.local.v1.RuleChange
-	(*ListRuleHistoryRequest)(nil),        // 17: ladulas.sync.local.v1.ListRuleHistoryRequest
-	(*ListRuleHistoryResponse)(nil),       // 18: ladulas.sync.local.v1.ListRuleHistoryResponse
-	(*UndoRuleChangeRequest)(nil),         // 19: ladulas.sync.local.v1.UndoRuleChangeRequest
-	(*UndoRuleChangeResponse)(nil),        // 20: ladulas.sync.local.v1.UndoRuleChangeResponse
-	(*ListPendingLargeFilesRequest)(nil),  // 21: ladulas.sync.local.v1.ListPendingLargeFilesRequest
-	(*PendingLargeFile)(nil),              // 22: ladulas.sync.local.v1.PendingLargeFile
-	(*ListPendingLargeFilesResponse)(nil), // 23: ladulas.sync.local.v1.ListPendingLargeFilesResponse
-	(*timestamppb.Timestamp)(nil),         // 24: google.protobuf.Timestamp
+	(RuleOwner)(0),                        // 0: ladulas.sync.local.v1.RuleOwner
+	(RuleKind)(0),                         // 1: ladulas.sync.local.v1.RuleKind
+	(RuleTier)(0),                         // 2: ladulas.sync.local.v1.RuleTier
+	(RuleAction)(0),                       // 3: ladulas.sync.local.v1.RuleAction
+	(*RuleScope)(nil),                     // 4: ladulas.sync.local.v1.RuleScope
+	(*Rule)(nil),                          // 5: ladulas.sync.local.v1.Rule
+	(*ListRulesRequest)(nil),              // 6: ladulas.sync.local.v1.ListRulesRequest
+	(*ListRulesResponse)(nil),             // 7: ladulas.sync.local.v1.ListRulesResponse
+	(*AddRuleRequest)(nil),                // 8: ladulas.sync.local.v1.AddRuleRequest
+	(*AddRuleResponse)(nil),               // 9: ladulas.sync.local.v1.AddRuleResponse
+	(*UpdateRuleRequest)(nil),             // 10: ladulas.sync.local.v1.UpdateRuleRequest
+	(*UpdateRuleResponse)(nil),            // 11: ladulas.sync.local.v1.UpdateRuleResponse
+	(*PromoteRuleRequest)(nil),            // 12: ladulas.sync.local.v1.PromoteRuleRequest
+	(*PromoteRuleResponse)(nil),           // 13: ladulas.sync.local.v1.PromoteRuleResponse
+	(*DeleteRuleRequest)(nil),             // 14: ladulas.sync.local.v1.DeleteRuleRequest
+	(*DeleteRuleResponse)(nil),            // 15: ladulas.sync.local.v1.DeleteRuleResponse
+	(*RuleSnapshot)(nil),                  // 16: ladulas.sync.local.v1.RuleSnapshot
+	(*RuleChange)(nil),                    // 17: ladulas.sync.local.v1.RuleChange
+	(*ListRuleHistoryRequest)(nil),        // 18: ladulas.sync.local.v1.ListRuleHistoryRequest
+	(*ListRuleHistoryResponse)(nil),       // 19: ladulas.sync.local.v1.ListRuleHistoryResponse
+	(*UndoRuleChangeRequest)(nil),         // 20: ladulas.sync.local.v1.UndoRuleChangeRequest
+	(*UndoRuleChangeResponse)(nil),        // 21: ladulas.sync.local.v1.UndoRuleChangeResponse
+	(*ProtectRuleRequest)(nil),            // 22: ladulas.sync.local.v1.ProtectRuleRequest
+	(*ProtectRuleResponse)(nil),           // 23: ladulas.sync.local.v1.ProtectRuleResponse
+	(*ListPendingLargeFilesRequest)(nil),  // 24: ladulas.sync.local.v1.ListPendingLargeFilesRequest
+	(*PendingLargeFile)(nil),              // 25: ladulas.sync.local.v1.PendingLargeFile
+	(*ListPendingLargeFilesResponse)(nil), // 26: ladulas.sync.local.v1.ListPendingLargeFilesResponse
+	(*timestamppb.Timestamp)(nil),         // 27: google.protobuf.Timestamp
 }
 var file_ladulas_sync_local_v1_rules_proto_depIdxs = []int32{
-	1,  // 0: ladulas.sync.local.v1.RuleScope.tier:type_name -> ladulas.sync.local.v1.RuleTier
-	0,  // 1: ladulas.sync.local.v1.Rule.kind:type_name -> ladulas.sync.local.v1.RuleKind
-	1,  // 2: ladulas.sync.local.v1.Rule.tier:type_name -> ladulas.sync.local.v1.RuleTier
-	24, // 3: ladulas.sync.local.v1.Rule.modified:type_name -> google.protobuf.Timestamp
-	0,  // 4: ladulas.sync.local.v1.ListRulesRequest.kind:type_name -> ladulas.sync.local.v1.RuleKind
-	3,  // 5: ladulas.sync.local.v1.ListRulesRequest.applies_to:type_name -> ladulas.sync.local.v1.RuleScope
-	4,  // 6: ladulas.sync.local.v1.ListRulesResponse.rules:type_name -> ladulas.sync.local.v1.Rule
-	0,  // 7: ladulas.sync.local.v1.AddRuleRequest.kind:type_name -> ladulas.sync.local.v1.RuleKind
-	3,  // 8: ladulas.sync.local.v1.AddRuleRequest.scope:type_name -> ladulas.sync.local.v1.RuleScope
-	4,  // 9: ladulas.sync.local.v1.AddRuleResponse.rule:type_name -> ladulas.sync.local.v1.Rule
-	4,  // 10: ladulas.sync.local.v1.UpdateRuleResponse.rule:type_name -> ladulas.sync.local.v1.Rule
-	1,  // 11: ladulas.sync.local.v1.PromoteRuleRequest.tier:type_name -> ladulas.sync.local.v1.RuleTier
-	4,  // 12: ladulas.sync.local.v1.PromoteRuleResponse.rule:type_name -> ladulas.sync.local.v1.Rule
-	0,  // 13: ladulas.sync.local.v1.RuleSnapshot.kind:type_name -> ladulas.sync.local.v1.RuleKind
-	1,  // 14: ladulas.sync.local.v1.RuleSnapshot.tier:type_name -> ladulas.sync.local.v1.RuleTier
-	24, // 15: ladulas.sync.local.v1.RuleChange.at:type_name -> google.protobuf.Timestamp
-	2,  // 16: ladulas.sync.local.v1.RuleChange.action:type_name -> ladulas.sync.local.v1.RuleAction
-	15, // 17: ladulas.sync.local.v1.RuleChange.before:type_name -> ladulas.sync.local.v1.RuleSnapshot
-	15, // 18: ladulas.sync.local.v1.RuleChange.after:type_name -> ladulas.sync.local.v1.RuleSnapshot
-	16, // 19: ladulas.sync.local.v1.ListRuleHistoryResponse.changes:type_name -> ladulas.sync.local.v1.RuleChange
-	16, // 20: ladulas.sync.local.v1.UndoRuleChangeResponse.change:type_name -> ladulas.sync.local.v1.RuleChange
-	22, // 21: ladulas.sync.local.v1.ListPendingLargeFilesResponse.files:type_name -> ladulas.sync.local.v1.PendingLargeFile
-	5,  // 22: ladulas.sync.local.v1.RuleService.ListRules:input_type -> ladulas.sync.local.v1.ListRulesRequest
-	7,  // 23: ladulas.sync.local.v1.RuleService.AddRule:input_type -> ladulas.sync.local.v1.AddRuleRequest
-	9,  // 24: ladulas.sync.local.v1.RuleService.UpdateRule:input_type -> ladulas.sync.local.v1.UpdateRuleRequest
-	11, // 25: ladulas.sync.local.v1.RuleService.PromoteRule:input_type -> ladulas.sync.local.v1.PromoteRuleRequest
-	13, // 26: ladulas.sync.local.v1.RuleService.DeleteRule:input_type -> ladulas.sync.local.v1.DeleteRuleRequest
-	17, // 27: ladulas.sync.local.v1.RuleService.ListRuleHistory:input_type -> ladulas.sync.local.v1.ListRuleHistoryRequest
-	19, // 28: ladulas.sync.local.v1.RuleService.UndoRuleChange:input_type -> ladulas.sync.local.v1.UndoRuleChangeRequest
-	21, // 29: ladulas.sync.local.v1.RuleService.ListPendingLargeFiles:input_type -> ladulas.sync.local.v1.ListPendingLargeFilesRequest
-	6,  // 30: ladulas.sync.local.v1.RuleService.ListRules:output_type -> ladulas.sync.local.v1.ListRulesResponse
-	8,  // 31: ladulas.sync.local.v1.RuleService.AddRule:output_type -> ladulas.sync.local.v1.AddRuleResponse
-	10, // 32: ladulas.sync.local.v1.RuleService.UpdateRule:output_type -> ladulas.sync.local.v1.UpdateRuleResponse
-	12, // 33: ladulas.sync.local.v1.RuleService.PromoteRule:output_type -> ladulas.sync.local.v1.PromoteRuleResponse
-	14, // 34: ladulas.sync.local.v1.RuleService.DeleteRule:output_type -> ladulas.sync.local.v1.DeleteRuleResponse
-	18, // 35: ladulas.sync.local.v1.RuleService.ListRuleHistory:output_type -> ladulas.sync.local.v1.ListRuleHistoryResponse
-	20, // 36: ladulas.sync.local.v1.RuleService.UndoRuleChange:output_type -> ladulas.sync.local.v1.UndoRuleChangeResponse
-	23, // 37: ladulas.sync.local.v1.RuleService.ListPendingLargeFiles:output_type -> ladulas.sync.local.v1.ListPendingLargeFilesResponse
-	30, // [30:38] is the sub-list for method output_type
-	22, // [22:30] is the sub-list for method input_type
-	22, // [22:22] is the sub-list for extension type_name
-	22, // [22:22] is the sub-list for extension extendee
-	0,  // [0:22] is the sub-list for field type_name
+	2,  // 0: ladulas.sync.local.v1.RuleScope.tier:type_name -> ladulas.sync.local.v1.RuleTier
+	1,  // 1: ladulas.sync.local.v1.Rule.kind:type_name -> ladulas.sync.local.v1.RuleKind
+	2,  // 2: ladulas.sync.local.v1.Rule.tier:type_name -> ladulas.sync.local.v1.RuleTier
+	27, // 3: ladulas.sync.local.v1.Rule.modified:type_name -> google.protobuf.Timestamp
+	0,  // 4: ladulas.sync.local.v1.Rule.owner:type_name -> ladulas.sync.local.v1.RuleOwner
+	1,  // 5: ladulas.sync.local.v1.ListRulesRequest.kind:type_name -> ladulas.sync.local.v1.RuleKind
+	4,  // 6: ladulas.sync.local.v1.ListRulesRequest.applies_to:type_name -> ladulas.sync.local.v1.RuleScope
+	5,  // 7: ladulas.sync.local.v1.ListRulesResponse.rules:type_name -> ladulas.sync.local.v1.Rule
+	1,  // 8: ladulas.sync.local.v1.AddRuleRequest.kind:type_name -> ladulas.sync.local.v1.RuleKind
+	4,  // 9: ladulas.sync.local.v1.AddRuleRequest.scope:type_name -> ladulas.sync.local.v1.RuleScope
+	5,  // 10: ladulas.sync.local.v1.AddRuleResponse.rule:type_name -> ladulas.sync.local.v1.Rule
+	5,  // 11: ladulas.sync.local.v1.UpdateRuleResponse.rule:type_name -> ladulas.sync.local.v1.Rule
+	2,  // 12: ladulas.sync.local.v1.PromoteRuleRequest.tier:type_name -> ladulas.sync.local.v1.RuleTier
+	5,  // 13: ladulas.sync.local.v1.PromoteRuleResponse.rule:type_name -> ladulas.sync.local.v1.Rule
+	1,  // 14: ladulas.sync.local.v1.RuleSnapshot.kind:type_name -> ladulas.sync.local.v1.RuleKind
+	2,  // 15: ladulas.sync.local.v1.RuleSnapshot.tier:type_name -> ladulas.sync.local.v1.RuleTier
+	0,  // 16: ladulas.sync.local.v1.RuleSnapshot.owner:type_name -> ladulas.sync.local.v1.RuleOwner
+	27, // 17: ladulas.sync.local.v1.RuleChange.at:type_name -> google.protobuf.Timestamp
+	3,  // 18: ladulas.sync.local.v1.RuleChange.action:type_name -> ladulas.sync.local.v1.RuleAction
+	16, // 19: ladulas.sync.local.v1.RuleChange.before:type_name -> ladulas.sync.local.v1.RuleSnapshot
+	16, // 20: ladulas.sync.local.v1.RuleChange.after:type_name -> ladulas.sync.local.v1.RuleSnapshot
+	17, // 21: ladulas.sync.local.v1.ListRuleHistoryResponse.changes:type_name -> ladulas.sync.local.v1.RuleChange
+	17, // 22: ladulas.sync.local.v1.UndoRuleChangeResponse.change:type_name -> ladulas.sync.local.v1.RuleChange
+	5,  // 23: ladulas.sync.local.v1.ProtectRuleResponse.rule:type_name -> ladulas.sync.local.v1.Rule
+	25, // 24: ladulas.sync.local.v1.ListPendingLargeFilesResponse.files:type_name -> ladulas.sync.local.v1.PendingLargeFile
+	6,  // 25: ladulas.sync.local.v1.RuleService.ListRules:input_type -> ladulas.sync.local.v1.ListRulesRequest
+	8,  // 26: ladulas.sync.local.v1.RuleService.AddRule:input_type -> ladulas.sync.local.v1.AddRuleRequest
+	10, // 27: ladulas.sync.local.v1.RuleService.UpdateRule:input_type -> ladulas.sync.local.v1.UpdateRuleRequest
+	12, // 28: ladulas.sync.local.v1.RuleService.PromoteRule:input_type -> ladulas.sync.local.v1.PromoteRuleRequest
+	14, // 29: ladulas.sync.local.v1.RuleService.DeleteRule:input_type -> ladulas.sync.local.v1.DeleteRuleRequest
+	18, // 30: ladulas.sync.local.v1.RuleService.ListRuleHistory:input_type -> ladulas.sync.local.v1.ListRuleHistoryRequest
+	20, // 31: ladulas.sync.local.v1.RuleService.UndoRuleChange:input_type -> ladulas.sync.local.v1.UndoRuleChangeRequest
+	24, // 32: ladulas.sync.local.v1.RuleService.ListPendingLargeFiles:input_type -> ladulas.sync.local.v1.ListPendingLargeFilesRequest
+	22, // 33: ladulas.sync.local.v1.RuleService.ProtectRule:input_type -> ladulas.sync.local.v1.ProtectRuleRequest
+	7,  // 34: ladulas.sync.local.v1.RuleService.ListRules:output_type -> ladulas.sync.local.v1.ListRulesResponse
+	9,  // 35: ladulas.sync.local.v1.RuleService.AddRule:output_type -> ladulas.sync.local.v1.AddRuleResponse
+	11, // 36: ladulas.sync.local.v1.RuleService.UpdateRule:output_type -> ladulas.sync.local.v1.UpdateRuleResponse
+	13, // 37: ladulas.sync.local.v1.RuleService.PromoteRule:output_type -> ladulas.sync.local.v1.PromoteRuleResponse
+	15, // 38: ladulas.sync.local.v1.RuleService.DeleteRule:output_type -> ladulas.sync.local.v1.DeleteRuleResponse
+	19, // 39: ladulas.sync.local.v1.RuleService.ListRuleHistory:output_type -> ladulas.sync.local.v1.ListRuleHistoryResponse
+	21, // 40: ladulas.sync.local.v1.RuleService.UndoRuleChange:output_type -> ladulas.sync.local.v1.UndoRuleChangeResponse
+	26, // 41: ladulas.sync.local.v1.RuleService.ListPendingLargeFiles:output_type -> ladulas.sync.local.v1.ListPendingLargeFilesResponse
+	23, // 42: ladulas.sync.local.v1.RuleService.ProtectRule:output_type -> ladulas.sync.local.v1.ProtectRuleResponse
+	34, // [34:43] is the sub-list for method output_type
+	25, // [25:34] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_ladulas_sync_local_v1_rules_proto_init() }
@@ -1687,8 +1878,8 @@ func file_ladulas_sync_local_v1_rules_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ladulas_sync_local_v1_rules_proto_rawDesc), len(file_ladulas_sync_local_v1_rules_proto_rawDesc)),
-			NumEnums:      3,
-			NumMessages:   21,
+			NumEnums:      4,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

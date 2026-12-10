@@ -62,6 +62,11 @@ message RuleRow {
   string modified_by = 11;
   // The sender's sequence number of the row.
   uint64 seq = 12;
+  // Who made the version: "person" or "agent" (decision BM). The receiver
+  // believes "person" only from a machine it paired with as a trusted
+  // one; from an agent machine, and when it is anything else, the row is
+  // the agent's.
+  string owner = 13;
 }
 
 message AckRequest {

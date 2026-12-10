@@ -165,7 +165,12 @@ type RuleRow struct {
 	ModifiedNs int64  `protobuf:"varint,10,opt,name=modified_ns,json=modifiedNs,proto3" json:"modified_ns,omitempty"`
 	ModifiedBy string `protobuf:"bytes,11,opt,name=modified_by,json=modifiedBy,proto3" json:"modified_by,omitempty"`
 	// The sender's sequence number of the row.
-	Seq           uint64 `protobuf:"varint,12,opt,name=seq,proto3" json:"seq,omitempty"`
+	Seq uint64 `protobuf:"varint,12,opt,name=seq,proto3" json:"seq,omitempty"`
+	// Who made the version: "person" or "agent" (decision BM). The receiver
+	// believes "person" only from a machine it paired with as a trusted
+	// one; from an agent machine, and when it is anything else, the row is
+	// the agent's.
+	Owner         string `protobuf:"bytes,13,opt,name=owner,proto3" json:"owner,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -282,6 +287,13 @@ func (x *RuleRow) GetSeq() uint64 {
 		return x.Seq
 	}
 	return 0
+}
+
+func (x *RuleRow) GetOwner() string {
+	if x != nil {
+		return x.Owner
+	}
+	return ""
 }
 
 type AckRequest struct {
@@ -407,7 +419,7 @@ const file_ladulas_sync_peer_v1_rules_proto_rawDesc = "" +
 	"\x0eFollowResponse\x12\x19\n" +
 	"\bindex_id\x18\x01 \x01(\tR\aindexId\x123\n" +
 	"\x05rules\x18\x02 \x03(\v2\x1d.ladulas.sync.peer.v1.RuleRowR\x05rules\x12\x1a\n" +
-	"\tup_to_seq\x18\x03 \x01(\x04R\aupToSeq\"\x9e\x03\n" +
+	"\tup_to_seq\x18\x03 \x01(\x04R\aupToSeq\"\xb4\x03\n" +
 	"\aRuleRow\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x12\n" +
@@ -423,7 +435,8 @@ const file_ladulas_sync_peer_v1_rules_proto_rawDesc = "" +
 	"modifiedNs\x12\x1f\n" +
 	"\vmodified_by\x18\v \x01(\tR\n" +
 	"modifiedBy\x12\x10\n" +
-	"\x03seq\x18\f \x01(\x04R\x03seq\x1a:\n" +
+	"\x03seq\x18\f \x01(\x04R\x03seq\x12\x14\n" +
+	"\x05owner\x18\r \x01(\tR\x05owner\x1a:\n" +
 	"\fVersionEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x04R\x05value:\x028\x01\"t\n" +

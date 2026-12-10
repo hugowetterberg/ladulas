@@ -19,20 +19,39 @@ type replica struct {
 	clock time.Time
 	// cursor is how far the other replicas have pulled from this one.
 	pulled map[string]int64
+	// agent is an agent machine: its CLI is the agent, and the others
+	// merge its rows as an agent machine's.
+	agent bool
 }
 
+// newReplica is a trusted machine's store.
 func newReplica(t *testing.T, id string, opts ...rules.Option) *replica {
+	t.Helper()
+
+	return openReplica(t, id, false, opts...)
+}
+
+// newAgentReplica is an agent machine's store.
+func newAgentReplica(t *testing.T, id string, opts ...rules.Option) *replica {
+	t.Helper()
+
+	return openReplica(t, id, true, opts...)
+}
+
+func openReplica(t *testing.T, id string, agent bool, opts ...rules.Option) *replica {
 	t.Helper()
 
 	r := &replica{
 		t: t, name: id, db: openDB(t),
 		clock:  time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC),
 		pulled: make(map[string]int64),
+		agent:  agent,
 	}
 
 	r.store = rules.NewStore(r.db, append([]rules.Option{
 		rules.WithSelf(id),
 		rules.WithClock(func() time.Time { return r.clock }),
+		rules.WithMachineTrusted(func() bool { return !agent }),
 	}, opts...)...)
 
 	return r
@@ -51,7 +70,7 @@ func (r *replica) pull(src *replica) rules.MergeResult {
 		r.t.Fatalf("rows after: %v (more %v)", err, more)
 	}
 
-	res, err := r.store.Merge(ctx, src.name, rows)
+	res, err := r.store.Merge(ctx, src.name, !src.agent, rows)
 	if err != nil {
 		r.t.Fatalf("%s merges from %s: %v", r.name, src.name, err)
 	}

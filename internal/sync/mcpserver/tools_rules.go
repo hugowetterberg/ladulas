@@ -22,6 +22,7 @@ type RuleInfo struct {
 	Pattern    string    `json:"pattern"`
 	Modified   time.Time `json:"modified"`
 	ModifiedBy PeerRef   `json:"modified_by"`
+	Owner      string    `json:"owner" jsonschema:"person or agent: a person's ignore rule cannot be edited, moved or deleted over MCP, and no rule added here undoes it"` //nolint:lll // a struct tag cannot be split across lines
 }
 
 // DefaultRule is a rule of the built-in defaults layer, which sits below
@@ -106,7 +107,9 @@ func (s *Server) addRuleTools() {
 		Description: "List ignore, demotion and large-file approval rules. Rules use gitignore " +
 			"syntax and sit in three tiers: global, per parent folder and per project, " +
 			"above a built-in defaults layer. With a path or a project, lists the rules " +
-			"that apply there.",
+			"that apply there. Each rule's owner is person or agent: an ignore rule a " +
+			"person set cannot be changed here, and a negation added here does not " +
+			"re-include what it ignores; ask the user to change it in the Ladulås app.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, s.listRules)
 
@@ -407,5 +410,6 @@ func ruleInfo(r rules.StoredRule, names map[string]string) RuleInfo {
 		Pattern:    r.Pattern.Source,
 		Modified:   r.Modified,
 		ModifiedBy: PeerRef{ID: r.ModifiedBy, Name: names[r.ModifiedBy]},
+		Owner:      string(r.Owner),
 	}
 }

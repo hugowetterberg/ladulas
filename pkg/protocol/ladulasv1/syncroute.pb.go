@@ -245,8 +245,10 @@ type SyncMachine struct {
 	Fingerprint string `protobuf:"bytes,1,opt,name=fingerprint,proto3" json:"fingerprint,omitempty"`
 	Name        string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	// A trusted machine, rather than an agent machine, as this one recorded
-	// it at pairing. Unset for self: a machine's tier is what its peers
-	// recorded about it.
+	// it at pairing. For self, whether this machine is a trusted one, read
+	// from its own pairings: the trusted side of one made with a tier and
+	// the agent side of none. False when they do not say, which makes the
+	// CLI there the agent rather than a person (decision BM).
 	Trusted bool `protobuf:"varint,3,opt,name=trusted,proto3" json:"trusted,omitempty"`
 	// The machine may administer this one (a trusted machine paired with its
 	// tier), which admits it to sync's admin mount.
