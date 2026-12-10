@@ -184,4 +184,22 @@ func TestRulesPageTakesExecution(t *testing.T) {
 	if got := rules.takes(); len(got) != 1 || !got[0] {
 		t.Errorf("claims %v, want [true]", got)
 	}
+
+	// And handed back: the same call, claim false.
+	eventually(t, "the buttons are enabled again", func() bool {
+		return read(onUI, func() bool {
+			return !button(u.page, desktop.ReleaseExecutionLabel).Disabled()
+		})
+	})
+
+	tap(t, u, onUI, read(onUI, func() *widget.Button { return button(u.page, desktop.ReleaseExecutionLabel) }))
+
+	eventually(t, "the hand-back is shown", func() bool {
+		return strings.Contains(read(onUI, func() string { return texts(u.page) }),
+			"Presence decides again for agentbox")
+	})
+
+	if got := rules.takes(); len(got) != 2 || !got[0] || got[1] {
+		t.Errorf("claims %v, want [true false]", got)
+	}
 }
