@@ -2834,8 +2834,9 @@ delete every rule written by hand, the deny rules among them.
 the desktop application's Rules page and rule sheet, which checks the
 rule being written against the request in front of you as it is typed,
 `A` on a tool card in `ladulas tui`, which shows the proposed rule
-and saves it on a second press, and `e` there, docat's rule editor with
-the same live check (decision BH). Never from a phone. The rule RPCs are on
+and saves it on a second press, `e` there, docat's rule editor with
+the same live check (decision BH), and `ladulas rules` on the command
+line, docat's `hpc rules`. Never from a phone. The rule RPCs are on
 the control socket and nowhere else — not the peer channel, and not
 `pkg/bridge`, which a phone serves — so a phone can approve a request
 once and cannot write a rule, which is the right asymmetry for a pocket.
@@ -4947,8 +4948,9 @@ dropped, deny marked at a glance, a rename taking the old id with it. Two
 things changed on the way. **The daemon owns the rules**: every list, save,
 delete and the read-only toggle is a `ControlService` call (`ToolRules`,
 `SaveToolRule`, `DeleteToolRule`, `SetReadOnlyAutoApprove`), which is the
-same surface the desktop's Rules page uses and, after decision BF, the same
-one `--on` reaches on another trusted machine. And **the live check is the
+same surface the desktop's Rules page uses. `--on` reaches only the list
+on another trusted machine, not the writes (decision BC, and BF's
+correction in §14). And **the live check is the
 daemon's**: opened over a tool card, the list marks the rules that match
 that request, a new rule starts from the one "always allow this" would
 save, and every change to the form asks `ToolRules` again with the rule as
@@ -5126,11 +5128,23 @@ this machine" for: `init`, `unlock`, the keychain, generating, importing,
 removing and sending keys, pairing, deciding a request as a local one
 (`RequestDecision`), watching and answering approvals as a front end,
 resolving an env file into the caller's hands, writing and deleting
-secrets, and running a command. Status, lock and seal, listening and the
-tunnel, enabling keys, grants and delegations, renaming and revoking
-peers, settings, tool rules, secret names, the import record and the
-executing holder are administered remotely. Every forwarded call is
-logged on the administered machine with the caller's name.
+secrets, running a command, and writing tool rules. Status, lock and
+seal, listening and the tunnel, enabling keys, grants and delegations,
+renaming and revoking peers, settings, reading the tool rules, secret
+names, the import record and the executing holder are administered
+remotely. Every forwarded call is logged on the administered machine with
+the caller's name.
+
+**Tool rules are read remotely and written only at the machine**
+(*2026-12-10*). The first cut of BF put `SaveToolRule`, `DeleteToolRule`
+and `SetReadOnlyAutoApprove` on the list, which contradicted decision BC:
+the phone is a trusted machine, a trust record carries nothing that tells
+a phone from a laptop, and so any trusted peer — a phone in a pocket
+included — could plant an allow rule that then answered for every agent
+machine with nobody asked. A review caught it before it was pushed. **Not
+to be reintroduced** without something written at pairing that keeps the
+phone out; the cost is that a headless box's rules are written over SSH
+with `ladulas tui` or by hand, as its signing policy always was.
 
 **Decision K, and what it cost.** K (2026-08-09) made the control socket
 the *complete* management surface and remote administration "SSH + CLI,
@@ -5874,7 +5888,7 @@ Added 2026-12-09:
 | BC | Requests that are not signatures | **Tool-use and secret-resolution kinds, asked over `RequestDecision`, decided by rules of their own.** docat's rule engine, written from the desktop and the terminal and never from a phone; no grants; away mode suspends allow rules whenever no front end is attached. Rationale in §9 |
 | BD | Where env files are resolved | **`ladulasd`, from secrets in the store, after the engine has decided.** ttrun's pipeline as `internal/resolve`; `ResolveEnv` on the control socket; nothing read before approval; a local resolution decided like a remote one; the Vault cache in memory. Rationale in §9 |
 | BE | Which trusted machine runs and resolves for an agent machine | **Computed per request: the pinned one, then the ones somebody is at, then any that is up; an undecided request moves when the pin does, keeping its deadline.** docat's election replaced rather than ported; `CredentialService` on the peer channel; the agent named from the channel's proof. Rationale in §9 |
-| BF | What a pairing decides, and who may administer whom | **A tier: trusted or agent machine, said once on the side displaying the code.** Replaces AD's intents with the same three pairings named for what the machines are (`PairingTier`, same numbers); trusted pairings lend every key; trusted machines administer each other and agent machines over the peer channel, reversing K, behind a tier written at pairing and a list of procedures; a record older than tiers is never administered. Rationale in §7 and §14 |
+| BF | What a pairing decides, and who may administer whom | **A tier: trusted or agent machine, said once on the side displaying the code.** Replaces AD's intents with the same three pairings named for what the machines are (`PairingTier`, same numbers); trusted pairings lend every key; trusted machines administer each other and agent machines over the peer channel, reversing K, behind a tier written at pairing and a list of procedures that leaves out writing tool rules (BC: never from a phone, and a phone is a trusted machine); a record older than tiers is never administered. Rationale in §7 and §14 |
 | BG | How an agent uses an MCP server that needs the operator's credentials | **A stdio shim on the agent's side; the server runs on the machine that publishes it, one per session, and the broker there asks the engine about every call that acts.** docat's shim and executor moved in; sessions are bidirectional Connect streams, so the sockets speak HTTP/2 too; a session moves by ending and being reopened with the recorded handshake. Rationale in §9 |
 | BH | What the terminal is drawn with, and how it writes tool rules | **Bubble Tea v2, and docat's rule editor asking the daemon.** `ladulas tui` is the one terminal program; `e` opens the tool rules and a form over one, every save and delete is a control call, and the check of the rule being written against the request on the card is `ToolRules` with a candidate. docat's session-lifetime rules are not carried. Rationale in §12 |
 

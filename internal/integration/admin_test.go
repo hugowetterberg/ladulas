@@ -100,6 +100,33 @@ func TestATrustedMachineAdministersAnother(t *testing.T) {
 		t.Errorf("an unlock over the peer channel answered %v", err)
 	}
 
+	// The rules may be read from another trusted machine but not written:
+	// a phone is a trusted machine too, and decision BC keeps rule writing
+	// off the peer channel.
+	if _, err := onBox.ToolRules(ctx, connect.NewRequest(
+		&ladulasv1.ToolRulesRequest{})); err != nil {
+		t.Errorf("reading the box's tool rules over the peer channel: %v", err)
+	}
+
+	_, err = onBox.SaveToolRule(ctx, connect.NewRequest(&ladulasv1.SaveToolRuleRequest{
+		Rule: &ladulasv1.ToolRule{Id: "planted", Effect: "allow", MatchJson: `{"tool":"**"}`},
+	}))
+	if connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Errorf("a tool rule saved over the peer channel answered %v", err)
+	}
+
+	_, err = onBox.DeleteToolRule(ctx, connect.NewRequest(
+		&ladulasv1.DeleteToolRuleRequest{Id: "anything"}))
+	if connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Errorf("a tool rule deleted over the peer channel answered %v", err)
+	}
+
+	_, err = onBox.SetReadOnlyAutoApprove(ctx, connect.NewRequest(
+		&ladulasv1.SetReadOnlyAutoApproveRequest{Enabled: true}))
+	if connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Errorf("read-only auto-approval set over the peer channel answered %v", err)
+	}
+
 	// The agent machine asks the desk to administer it: refused there.
 	waitFor(t, "the agent's link to the desk", func() bool {
 		_, err := localapi.NewClientOn(agent.control, "desk").Control().Status(ctx,

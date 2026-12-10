@@ -46,35 +46,39 @@ const maxAdminBytes = 8 << 20
 
 // adminProcedures are the control calls a trusted peer may make.
 var adminProcedures = map[string]bool{
-	ladulasv1connect.ControlServiceStatusProcedure:                 true,
-	ladulasv1connect.ControlServiceLockProcedure:                   true,
-	ladulasv1connect.ControlServicePeerListenProcedure:             true,
-	ladulasv1connect.ControlServiceSetPeerListenProcedure:          true,
-	ladulasv1connect.ControlServiceTunnelProcedure:                 true,
-	ladulasv1connect.ControlServiceSetTunnelProcedure:              true,
-	ladulasv1connect.ControlServiceListStoredKeysProcedure:         true,
-	ladulasv1connect.ControlServiceSetKeyEnabledProcedure:          true,
-	ladulasv1connect.ControlServiceSetKeyAgentUseProcedure:         true,
-	ladulasv1connect.ControlServiceListGrantsProcedure:             true,
-	ladulasv1connect.ControlServiceRevokeGrantProcedure:            true,
-	ladulasv1connect.ControlServiceListDelegationsProcedure:        true,
-	ladulasv1connect.ControlServiceListEndorsementsProcedure:       true,
-	ladulasv1connect.ControlServiceListPendingPairingsProcedure:    true,
-	ladulasv1connect.ControlServiceRenamePeerProcedure:             true,
-	ladulasv1connect.ControlServiceRevokePeerProcedure:             true,
-	ladulasv1connect.ControlServiceSetPeerDirectionsProcedure:      true,
-	ladulasv1connect.ControlServiceSettingsProcedure:               true,
-	ladulasv1connect.ControlServiceSetSignTimeoutProcedure:         true,
-	ladulasv1connect.ControlServiceReloadProcedure:                 true,
-	ladulasv1connect.ControlServiceToolRulesProcedure:              true,
-	ladulasv1connect.ControlServiceSaveToolRuleProcedure:           true,
-	ladulasv1connect.ControlServiceDeleteToolRuleProcedure:         true,
-	ladulasv1connect.ControlServiceSetReadOnlyAutoApproveProcedure: true,
-	ladulasv1connect.ControlServiceListSecretsProcedure:            true,
-	ladulasv1connect.ControlServiceCredentialImportsProcedure:      true,
-	ladulasv1connect.ControlServiceExecutingHoldersProcedure:       true,
-	ladulasv1connect.ControlServicePinExecutingHolderProcedure:     true,
-	ladulasv1connect.ControlServiceTakeExecutionProcedure:          true,
+	ladulasv1connect.ControlServiceStatusProcedure:              true,
+	ladulasv1connect.ControlServiceLockProcedure:                true,
+	ladulasv1connect.ControlServicePeerListenProcedure:          true,
+	ladulasv1connect.ControlServiceSetPeerListenProcedure:       true,
+	ladulasv1connect.ControlServiceTunnelProcedure:              true,
+	ladulasv1connect.ControlServiceSetTunnelProcedure:           true,
+	ladulasv1connect.ControlServiceListStoredKeysProcedure:      true,
+	ladulasv1connect.ControlServiceSetKeyEnabledProcedure:       true,
+	ladulasv1connect.ControlServiceSetKeyAgentUseProcedure:      true,
+	ladulasv1connect.ControlServiceListGrantsProcedure:          true,
+	ladulasv1connect.ControlServiceRevokeGrantProcedure:         true,
+	ladulasv1connect.ControlServiceListDelegationsProcedure:     true,
+	ladulasv1connect.ControlServiceListEndorsementsProcedure:    true,
+	ladulasv1connect.ControlServiceListPendingPairingsProcedure: true,
+	ladulasv1connect.ControlServiceRenamePeerProcedure:          true,
+	ladulasv1connect.ControlServiceRevokePeerProcedure:          true,
+	ladulasv1connect.ControlServiceSetPeerDirectionsProcedure:   true,
+	ladulasv1connect.ControlServiceSettingsProcedure:            true,
+	ladulasv1connect.ControlServiceSetSignTimeoutProcedure:      true,
+	ladulasv1connect.ControlServiceReloadProcedure:              true,
+	// Reading the tool rules, never writing them. Decision BC keeps the
+	// rule writes (SaveToolRule, DeleteToolRule, SetReadOnlyAutoApprove)
+	// on the socket: the phone is a trusted machine, nothing on a record
+	// tells it from a laptop, and a phone may approve once but never write
+	// a rule. The first cut of BF listed all three here, which let any
+	// trusted peer, a phone included, plant an allow rule; do not put them
+	// back without a way to keep the phone out.
+	ladulasv1connect.ControlServiceToolRulesProcedure:          true,
+	ladulasv1connect.ControlServiceListSecretsProcedure:        true,
+	ladulasv1connect.ControlServiceCredentialImportsProcedure:  true,
+	ladulasv1connect.ControlServiceExecutingHoldersProcedure:   true,
+	ladulasv1connect.ControlServicePinExecutingHolderProcedure: true,
+	ladulasv1connect.ControlServiceTakeExecutionProcedure:      true,
 }
 
 // MayAdminister reports whether a control procedure is one a trusted peer may

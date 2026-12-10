@@ -553,9 +553,24 @@ Those requests have rules of their own in `~/.config/ladulas/tools.json`,
 which is docat's `rules.json` with one setting beside the list, and which —
 unlike `policy.json` — the screens write: the desktop application's **Rules**
 page and its rule sheet, which checks the rule against the request in front of
-you as you type, and `A` and `e` in `ladulas tui`. A phone answers a request once and
-writes no rule. Deny wins over allow; a rule whose glob does not compile
-denies until it is fixed.
+you as you type, `A` and `e` in `ladulas tui`, and `ladulas rules` (docat's
+`hpc rules`). A phone answers a request once and writes no rule. Deny wins over
+allow; a rule whose glob does not compile denies until it is fixed.
+
+```
+ladulas rules ls
+ladulas rules set gh-pr-view --allow --for 8h \
+    --match '{"kind":"run","argv":["gh","pr","view","**"]}'
+ladulas rules set no-repo-delete --deny --match '{"argv":["gh","repo","delete","**"]}'
+ladulas rules show gh-pr-view
+ladulas rules rm gh-pr-view
+ladulas rules read-only on
+```
+
+`--match` is the rule's match object as `tools.json` spells it, and the daemon
+checks it as it does a rule written from a screen. `set` replaces a rule with
+the same id. With `--on` only `ls` and `show` work: rules are not written over
+the peer channel.
 
 **Away.** While no desktop application or `ladulas tui` is attached, or the
 desk is soft-locked, rules that allow and read-only auto-approval stop
@@ -678,8 +693,10 @@ ladulas --on build-box holders pin horatio
 local daemon forwards each control call, and the other machine admits it
 only from a machine whose pairing made it trusted — a pairing older than
 the tiers is not admitted until it is re-paired — and only for
-administration: unlocking, keys, pairing, secrets' values and running
-commands stay with somebody at that machine.
+administration: unlocking, keys, pairing, secrets' values, running
+commands and writing tool rules stay with somebody at that machine. `rules
+ls` works with `--on`; adding, changing or removing a rule does not, since
+a phone is a trusted machine too and never writes a rule (decision BC).
 
 `make install-aliases` links `ttrun` and `docat` to the installed
 `ladulas`, which answers to either name: `ttrun -- cmd`, `ttrun set`, `ttrun

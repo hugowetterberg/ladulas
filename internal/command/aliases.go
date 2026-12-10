@@ -142,8 +142,8 @@ func docatAlias() *cli.Command {
 			moved("hpc", "gone: see the message",
 				"docat hpc is gone (`docat hpc login` is `ladulas mcp login`): a trusted machine's ladulasd answers and "+
 					"executes, with nothing to keep open. Requests reach the desktop "+
-					"application, `ladulas tui` and the phone, and the rules are the "+
-					"desktop's Rules page and ~/.config/ladulas/tools.json."),
+					"application, `ladulas tui` and the phone, and the rules are "+
+					"`ladulas rules`, the desktop's Rules page and ~/.config/ladulas/tools.json."),
 			moved("cpc", "gone: see the message",
 				"docat cpc is gone: an agent machine runs ladulasd, and what the "+
 					"daemon did is the Ladulås peer channel. Pair it with a trusted "+

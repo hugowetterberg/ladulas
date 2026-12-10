@@ -337,6 +337,7 @@ func CredentialCommands() []*cli.Command {
 		secretsCommand(),
 		execCommand(),
 		commandsCommand(),
+		rulesCommand(),
 		mcpCommand(),
 		holdersCommand(),
 	}
