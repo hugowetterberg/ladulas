@@ -57,9 +57,17 @@ func TestPairedThroughTheRoute(t *testing.T) {
 	b := daemontest.Start(t, "b")
 	daemontest.Pair(t, a, b)
 
-	p := findPeer(t, a, b.ID())
-	if p.GetName() != "b" || p.GetLastAddress() != peering.RouteAddress {
-		t.Errorf("a sees b as %v", p)
+	// Whichever side says Hello first, a knows b by name, paired. Only the
+	// side that dialled records the route as the last address, and which
+	// side that is is a race, so the address is not what this checks.
+	eventually(t, "a to see b paired", func() bool {
+		p := findPeer(t, a, b.ID())
+
+		return p.GetName() == "b" && p.GetState() == localv1.PeerState_PEER_STATE_PAIRED
+	})
+
+	if p := findPeer(t, a, b.ID()); p.GetLastAddress() != "" && p.GetLastAddress() != peering.RouteAddress {
+		t.Errorf("a reached b at %q, not through the route", p.GetLastAddress())
 	}
 }
 

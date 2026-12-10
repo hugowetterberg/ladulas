@@ -632,6 +632,14 @@ Output streams back as it is produced and the exit status is the command's.
 A command that is not published, a `--cwd` outside `cwd_allow`, or standard
 input over 1 MiB is refused without asking anybody.
 
+Run from inside a synced project, `ladulas exec` offers its directory as the
+project and the path in it, and the executing machine runs in its own copy of
+that project, wherever it keeps it (decision BK). A `cwd_allow` entry can name
+a project instead of a directory: `--cwd-allow project:ladulas` allows the
+project called ladulas in any parent folder this machine syncs.
+`ladulas-broker` finds the sync process at `--sync-socket`, by default
+`sync.sock` beside the control socket.
+
 ### MCP servers: `ladulas mcp`
 
 The broker also proxies the MCP servers in

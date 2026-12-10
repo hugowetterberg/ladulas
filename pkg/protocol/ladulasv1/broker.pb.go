@@ -94,7 +94,13 @@ type ExecRequest struct {
 	Agent *AgentContext `protobuf:"bytes,6,opt,name=agent,proto3" json:"agent,omitempty"`
 	// How long the caller will wait for the decision. Zero takes the signing
 	// budget.
-	Timeout       *durationpb.Duration `protobuf:"bytes,7,opt,name=timeout,proto3" json:"timeout,omitempty"`
+	Timeout *durationpb.Duration `protobuf:"bytes,7,opt,name=timeout,proto3" json:"timeout,omitempty"`
+	// The synced project cwd is in on the caller's machine, and where in it
+	// (decision BK). The executing machine resolves it against its own copy of
+	// the project and runs there, whatever path the caller keeps it at; cwd is
+	// used as it stands only when the executing machine does not sync the
+	// project. cwd_implicit applies to it as to cwd.
+	Project       *SyncedProject `protobuf:"bytes,8,opt,name=project,proto3" json:"project,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -174,6 +180,13 @@ func (x *ExecRequest) GetAgent() *AgentContext {
 func (x *ExecRequest) GetTimeout() *durationpb.Duration {
 	if x != nil {
 		return x.Timeout
+	}
+	return nil
+}
+
+func (x *ExecRequest) GetProject() *SyncedProject {
+	if x != nil {
+		return x.Project
 	}
 	return nil
 }
@@ -1084,7 +1097,7 @@ var File_ladulas_v1_broker_proto protoreflect.FileDescriptor
 const file_ladulas_v1_broker_proto_rawDesc = "" +
 	"\n" +
 	"\x17ladulas/v1/broker.proto\x12\n" +
-	"ladulas.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x19ladulas/v1/approval.proto\"\xeb\x01\n" +
+	"ladulas.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x19ladulas/v1/approval.proto\"\xa0\x02\n" +
 	"\vExecRequest\x12\x18\n" +
 	"\acommand\x18\x01 \x01(\tR\acommand\x12\x12\n" +
 	"\x04argv\x18\x02 \x03(\tR\x04argv\x12\x10\n" +
@@ -1092,7 +1105,8 @@ const file_ladulas_v1_broker_proto_rawDesc = "" +
 	"\fcwd_implicit\x18\x04 \x01(\bR\vcwdImplicit\x12\x14\n" +
 	"\x05stdin\x18\x05 \x01(\fR\x05stdin\x12.\n" +
 	"\x05agent\x18\x06 \x01(\v2\x18.ladulas.v1.AgentContextR\x05agent\x123\n" +
-	"\atimeout\x18\a \x01(\v2\x19.google.protobuf.DurationR\atimeout\"\xad\x01\n" +
+	"\atimeout\x18\a \x01(\v2\x19.google.protobuf.DurationR\atimeout\x123\n" +
+	"\aproject\x18\b \x01(\v2\x19.ladulas.v1.SyncedProjectR\aproject\"\xad\x01\n" +
 	"\fExecResponse\x126\n" +
 	"\bdecision\x18\x01 \x01(\v2\x18.ladulas.v1.ExecDecisionH\x00R\bdecision\x120\n" +
 	"\x06output\x18\x02 \x01(\v2\x16.ladulas.v1.ExecOutputH\x00R\x06output\x12*\n" +
@@ -1191,35 +1205,37 @@ var file_ladulas_v1_broker_proto_goTypes = []any{
 	(*MCPSessionRefused)(nil),         // 14: ladulas.v1.MCPSessionRefused
 	(*AgentContext)(nil),              // 15: ladulas.v1.AgentContext
 	(*durationpb.Duration)(nil),       // 16: google.protobuf.Duration
-	(Decision)(0),                     // 17: ladulas.v1.Decision
-	(DecisionSource)(0),               // 18: ladulas.v1.DecisionSource
+	(*SyncedProject)(nil),             // 17: ladulas.v1.SyncedProject
+	(Decision)(0),                     // 18: ladulas.v1.Decision
+	(DecisionSource)(0),               // 19: ladulas.v1.DecisionSource
 }
 var file_ladulas_v1_broker_proto_depIdxs = []int32{
 	15, // 0: ladulas.v1.ExecRequest.agent:type_name -> ladulas.v1.AgentContext
 	16, // 1: ladulas.v1.ExecRequest.timeout:type_name -> google.protobuf.Duration
-	3,  // 2: ladulas.v1.ExecResponse.decision:type_name -> ladulas.v1.ExecDecision
-	4,  // 3: ladulas.v1.ExecResponse.output:type_name -> ladulas.v1.ExecOutput
-	5,  // 4: ladulas.v1.ExecResponse.exit:type_name -> ladulas.v1.ExecExit
-	17, // 5: ladulas.v1.ExecDecision.decision:type_name -> ladulas.v1.Decision
-	18, // 6: ladulas.v1.ExecDecision.source:type_name -> ladulas.v1.DecisionSource
-	0,  // 7: ladulas.v1.ExecOutput.stream:type_name -> ladulas.v1.ExecOutput.Stream
-	7,  // 8: ladulas.v1.PublishedCommandsResponse.commands:type_name -> ladulas.v1.PublishedCommand
-	9,  // 9: ladulas.v1.PublishedCommandsResponse.servers:type_name -> ladulas.v1.PublishedServer
-	11, // 10: ladulas.v1.MCPSessionRequest.open:type_name -> ladulas.v1.MCPSessionOpen
-	15, // 11: ladulas.v1.MCPSessionOpen.agent:type_name -> ladulas.v1.AgentContext
-	13, // 12: ladulas.v1.MCPSessionResponse.opened:type_name -> ladulas.v1.MCPSessionOpened
-	14, // 13: ladulas.v1.MCPSessionResponse.refused:type_name -> ladulas.v1.MCPSessionRefused
-	1,  // 14: ladulas.v1.BrokerService.Exec:input_type -> ladulas.v1.ExecRequest
-	6,  // 15: ladulas.v1.BrokerService.PublishedCommands:input_type -> ladulas.v1.PublishedCommandsRequest
-	10, // 16: ladulas.v1.BrokerService.MCPSession:input_type -> ladulas.v1.MCPSessionRequest
-	2,  // 17: ladulas.v1.BrokerService.Exec:output_type -> ladulas.v1.ExecResponse
-	8,  // 18: ladulas.v1.BrokerService.PublishedCommands:output_type -> ladulas.v1.PublishedCommandsResponse
-	12, // 19: ladulas.v1.BrokerService.MCPSession:output_type -> ladulas.v1.MCPSessionResponse
-	17, // [17:20] is the sub-list for method output_type
-	14, // [14:17] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	17, // 2: ladulas.v1.ExecRequest.project:type_name -> ladulas.v1.SyncedProject
+	3,  // 3: ladulas.v1.ExecResponse.decision:type_name -> ladulas.v1.ExecDecision
+	4,  // 4: ladulas.v1.ExecResponse.output:type_name -> ladulas.v1.ExecOutput
+	5,  // 5: ladulas.v1.ExecResponse.exit:type_name -> ladulas.v1.ExecExit
+	18, // 6: ladulas.v1.ExecDecision.decision:type_name -> ladulas.v1.Decision
+	19, // 7: ladulas.v1.ExecDecision.source:type_name -> ladulas.v1.DecisionSource
+	0,  // 8: ladulas.v1.ExecOutput.stream:type_name -> ladulas.v1.ExecOutput.Stream
+	7,  // 9: ladulas.v1.PublishedCommandsResponse.commands:type_name -> ladulas.v1.PublishedCommand
+	9,  // 10: ladulas.v1.PublishedCommandsResponse.servers:type_name -> ladulas.v1.PublishedServer
+	11, // 11: ladulas.v1.MCPSessionRequest.open:type_name -> ladulas.v1.MCPSessionOpen
+	15, // 12: ladulas.v1.MCPSessionOpen.agent:type_name -> ladulas.v1.AgentContext
+	13, // 13: ladulas.v1.MCPSessionResponse.opened:type_name -> ladulas.v1.MCPSessionOpened
+	14, // 14: ladulas.v1.MCPSessionResponse.refused:type_name -> ladulas.v1.MCPSessionRefused
+	1,  // 15: ladulas.v1.BrokerService.Exec:input_type -> ladulas.v1.ExecRequest
+	6,  // 16: ladulas.v1.BrokerService.PublishedCommands:input_type -> ladulas.v1.PublishedCommandsRequest
+	10, // 17: ladulas.v1.BrokerService.MCPSession:input_type -> ladulas.v1.MCPSessionRequest
+	2,  // 18: ladulas.v1.BrokerService.Exec:output_type -> ladulas.v1.ExecResponse
+	8,  // 19: ladulas.v1.BrokerService.PublishedCommands:output_type -> ladulas.v1.PublishedCommandsResponse
+	12, // 20: ladulas.v1.BrokerService.MCPSession:output_type -> ladulas.v1.MCPSessionResponse
+	18, // [18:21] is the sub-list for method output_type
+	15, // [15:18] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_ladulas_v1_broker_proto_init() }

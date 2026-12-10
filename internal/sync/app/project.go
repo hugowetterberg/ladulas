@@ -61,3 +61,69 @@ func ProjectOf(ctx context.Context, b *Backend, path string) (*ladulasv1.SyncedP
 
 	return p, ok, nil
 }
+
+// Locator finds synced projects on this machine for the broker (decision
+// BK), asking the sync process behind it each time: a project added or a
+// folder moved is seen by the next run.
+type Locator struct {
+	Backend *Backend
+}
+
+// Locate is where the project of that name in the parent folder with that
+// shared ID is on this machine. A folder this machine has not joined, or a
+// project it opted out of, is not here.
+func (l Locator) Locate(ctx context.Context, folderID, name string) (string, bool, error) {
+	if !projectName(name) {
+		return "", false, nil
+	}
+
+	st, err := l.Backend.Session(Local).Status(ctx, false)
+	if err != nil {
+		return "", false, fmt.Errorf("ask sync for its folders: %w", err)
+	}
+
+	for _, f := range st.Report.GetFolders() {
+		if f.GetFolderId() != folderID {
+			continue
+		}
+
+		for _, p := range f.GetProjects() {
+			if p.GetName() == name && p.GetState() != localv1.ProjectState_PROJECT_STATE_OPTED_OUT {
+				return filepath.Join(f.GetPath(), name), true, nil
+			}
+		}
+	}
+
+	return "", false, nil
+}
+
+// Named lists every directory here that holds a synced project of that
+// name, in any parent folder, opted-out ones left out.
+func (l Locator) Named(ctx context.Context, name string) ([]string, error) {
+	if !projectName(name) {
+		return nil, nil
+	}
+
+	st, err := l.Backend.Session(Local).Status(ctx, false)
+	if err != nil {
+		return nil, fmt.Errorf("ask sync for its folders: %w", err)
+	}
+
+	var out []string
+
+	for _, f := range st.Report.GetFolders() {
+		for _, p := range f.GetProjects() {
+			if p.GetName() == name && p.GetState() != localv1.ProjectState_PROJECT_STATE_OPTED_OUT {
+				out = append(out, filepath.Join(f.GetPath(), name))
+			}
+		}
+	}
+
+	return out, nil
+}
+
+// projectName says name can be a directory directly inside a parent folder,
+// so that joining it to the folder's path stays inside the folder.
+func projectName(name string) bool {
+	return name != "" && name != "." && name != ".." && !strings.ContainsAny(name, `/\`)
+}

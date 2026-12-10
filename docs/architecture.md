@@ -2392,6 +2392,21 @@ signed.** It is better context, not verification, and like every
 requester-asserted field it is disclosed rather than trusted (decision
 X). Nothing matches on it: no grant scope or policy rule reads it.
 
+**docat's working directory becomes (project, path).** docat carried the
+requester's cwd across on the assumption that the operator keeps
+checkouts at the same paths, rewriting `~/` to make it mostly true.
+`ladulas exec` now sends the synced project its directory is in beside
+the path (`ExecRequest.project`), and the executing broker asks its own
+`ladulas-sync` where that project is here (`broker.Projects`, matched by
+the folder's ID and the project's name) and runs in its copy, at the same
+place inside it. Only a project the executing machine does not sync falls
+back to the path as sent, and the path inside a project cannot climb out
+of it. A published command's `cwd_allow` can name projects —
+`project:ladulas` allows that project in whichever parent folder holds it
+here — beside the directory roots it always had. Whether a directory is
+allowed is still checked after it is resolved, and the card shows the
+directory that was checked.
+
 ## 9. Approval engine and policies
 
 One engine serves both local prompts and remote requests; local GUI
@@ -6105,7 +6120,7 @@ Added 2026-12-10:
 |---|----------|------------|
 | BI | How sync reaches its peers | **Through `ladulasd`, which terminates the peer TLS and routes sync's services to the sync process over unix sockets.** One identity, one pairing, one listener; sync trusts the paired machines with a tier; the sync process holds no key and never signs a handshake; sealing stops sync; bulk sync takes no relayed tunnel. Rationale in §8 |
 | BJ | Whether an agent machine's updates to git's own configuration are applied on a trusted machine | **Not until a person approves that one update.** `.git/hooks`, `.git/config` and `.git/info` from an agent machine are synced and held; a card of its own kind goes through the engine, answered by a person only (no rule, grant or away mode); a yes applies the content and nothing more, a newer update supersedes a waiting one. Rationale in §9 |
-| BK | What a project is, across the merged programs | **psync's project: a directory directly inside a parent folder, identified by the folder's shared ID and its name.** A git card names the synced project as the asker's claim, with the caution that the approver's copy came from the asker and is no second witness. Rationale in §8 |
+| BK | What a project is, across the merged programs | **psync's project: a directory directly inside a parent folder, identified by the folder's shared ID and its name.** A git card names the synced project as the asker's claim, with the caution that the approver's copy came from the asker and is no second witness; `ladulas exec` sends its directory as (project, path) and the executing machine runs in its own copy; `cwd_allow` can name projects. Rationale in §8 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the

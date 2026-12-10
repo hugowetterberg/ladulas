@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/hugowetterberg/ladulas/internal/sync/app"
 	"github.com/hugowetterberg/ladulas/internal/sync/daemontest"
@@ -80,5 +81,44 @@ func TestProjectOf(t *testing.T) {
 
 	if _, _, err := app.ProjectOf(t.Context(), app.NewBackend(filepath.Join(t.TempDir(), "none.sock")), root); err == nil {
 		t.Error("no sync process is not an error")
+	}
+
+	// The broker's locator places the project by the folder's ID and its
+	// name, once the sync process has seen it.
+	l := app.Locator{Backend: b}
+	folderID := f.GetFolder().GetFolderId()
+
+	deadline := time.Now().Add(10 * time.Second)
+
+	for {
+		path, ok, err := l.Locate(t.Context(), folderID, "proj")
+		if err != nil {
+			t.Fatalf("locate: %v", err)
+		}
+
+		if ok {
+			if path != filepath.Join(root, "proj") {
+				t.Errorf("located at %q", path)
+			}
+
+			break
+		}
+
+		if time.Now().After(deadline) {
+			t.Fatal("the project was never located")
+		}
+
+		time.Sleep(50 * time.Millisecond)
+	}
+
+	named, err := l.Named(t.Context(), "proj")
+	if err != nil || !slices.Equal(named, []string{filepath.Join(root, "proj")}) {
+		t.Errorf("Named: %v %v", named, err)
+	}
+
+	for _, bad := range []string{"", "..", "a/b"} {
+		if _, ok, _ := l.Locate(t.Context(), folderID, bad); ok {
+			t.Errorf("located %q", bad)
+		}
 	}
 }

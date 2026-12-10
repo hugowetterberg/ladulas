@@ -59,6 +59,10 @@ type Service struct {
 	// Name is this machine's instance name, which the decision reports as the
 	// executor.
 	Name string
+	// Projects resolves synced projects (decision BK): a request's project
+	// to this machine's copy, and cwd_allow's project: entries. Nil knows
+	// none, and a request's cwd is taken as it stands.
+	Projects Projects
 }
 
 var _ ladulasv1connect.BrokerServiceHandler = (*Service)(nil)
@@ -176,7 +180,7 @@ func (s *Service) Exec(
 		return s.refuse(ctx, stream, fmt.Sprintf("standard input is over %d bytes", MaxStdin))
 	}
 
-	cwd, err := ResolveCwd(cmd, s.Home, msg.GetCwd(), msg.GetCwdImplicit())
+	cwd, err := ResolveCwd(s.withProjects(ctx, cmd), s.Home, s.requestedCwd(ctx, msg), msg.GetCwdImplicit())
 	if errors.Is(err, ErrCwdNotAllowed) {
 		return s.refuse(ctx, stream, err.Error())
 	}

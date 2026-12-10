@@ -34,7 +34,9 @@ const CommandsFile = "commands.json"
 type Command struct {
 	// Description tells an agent what the command is for.
 	Description string `json:"description,omitempty"`
-	// CwdAllow are the directories under which a requested cwd is valid.
+	// CwdAllow are the directories under which a requested cwd is valid. An
+	// entry "project:<name>" is the synced project of that name, wherever
+	// this machine keeps it (decision BK).
 	CwdAllow []string `json:"cwd_allow,omitempty"`
 	// CwdDefault is where the command runs when no cwd was requested.
 	CwdDefault string `json:"cwd_default,omitempty"`

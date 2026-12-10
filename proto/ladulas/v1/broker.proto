@@ -47,6 +47,12 @@ message ExecRequest {
   // How long the caller will wait for the decision. Zero takes the signing
   // budget.
   google.protobuf.Duration timeout = 7;
+  // The synced project cwd is in on the caller's machine, and where in it
+  // (decision BK). The executing machine resolves it against its own copy of
+  // the project and runs there, whatever path the caller keeps it at; cwd is
+  // used as it stands only when the executing machine does not sync the
+  // project. cwd_implicit applies to it as to cwd.
+  SyncedProject project = 8;
 }
 
 // ExecResponse is one event of a run: the decision, a chunk of output, the

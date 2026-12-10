@@ -24,6 +24,7 @@ import (
 
 	"github.com/hugowetterberg/ladulas/internal/broker"
 	"github.com/hugowetterberg/ladulas/internal/localapi"
+	syncapp "github.com/hugowetterberg/ladulas/internal/sync/app"
 	"github.com/hugowetterberg/ladulas/internal/version"
 	"github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1/ladulasv1connect"
 )
@@ -48,6 +49,11 @@ func main() {
 				Name:    "socket",
 				Usage:   "where the broker listens",
 				Sources: cli.EnvVars(localapi.BrokerSocketEnv),
+			},
+			&cli.StringFlag{
+				Name: "sync-socket",
+				Usage: "ladulas-sync's local API, which places a requester's project on this " +
+					"machine; the default when empty",
 			},
 		},
 		Action: run,
@@ -85,6 +91,15 @@ func run(ctx context.Context, cmd *cli.Command) error {
 	service := broker.NewService(filepath.Join(configDir, "broker"), control, name)
 	service.Log = log
 	service.RemoteMCP = localapi.NewStreamingControlClient(controlSocket).RemoteMCPSession
+
+	// A requester's working directory is its project, placed on this
+	// machine by its own ladulas-sync (decision BK).
+	syncSocket := cmd.String("sync-socket")
+	if syncSocket == "" {
+		syncSocket = localapi.DefaultSyncSocketPath()
+	}
+
+	service.Projects = syncapp.Locator{Backend: syncapp.NewBackend(syncSocket)}
 
 	mux := http.NewServeMux()
 	path, handler := ladulasv1connect.NewBrokerServiceHandler(service,

@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"text/tabwriter"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/urfave/cli/v3"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/hugowetterberg/ladulas/internal/broker"
 	"github.com/hugowetterberg/ladulas/internal/localapi"
+	syncapp "github.com/hugowetterberg/ladulas/internal/sync/app"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 )
 
@@ -48,6 +50,23 @@ func execCommand() *cli.Command {
 	}
 }
 
+// projectLookup bounds asking ladulas-sync for the project: a sync process
+// that is slow or absent leaves the request with its path alone.
+const projectLookup = 2 * time.Second
+
+// projectOf is the synced project dir is in here, or nil.
+func projectOf(ctx context.Context, socket, dir string) *ladulasv1.SyncedProject {
+	ctx, cancel := context.WithTimeout(ctx, projectLookup)
+	defer cancel()
+
+	project, ok, err := syncapp.ProjectOf(ctx, syncapp.NewBackend(socket), dir)
+	if err != nil || !ok {
+		return nil
+	}
+
+	return project
+}
+
 func runExec(ctx context.Context, cmd *cli.Command) error {
 	args := cmd.Args().Slice()
 	if len(args) == 0 {
@@ -68,6 +87,9 @@ func runExec(ctx context.Context, cmd *cli.Command) error {
 
 		req.Cwd = homeRelative(cwd)
 		req.CwdImplicit = true
+		// The directory is also offered as the synced project it is in,
+		// which the executing machine places on its own copy (decision BK).
+		req.Project = projectOf(ctx, localapi.DefaultSyncSocketPath(), cwd)
 	}
 
 	stdin, err := readPipedStdin()
