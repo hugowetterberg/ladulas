@@ -14,6 +14,7 @@ import (
 
 	"github.com/hugowetterberg/ladulas/internal/sync/index"
 	"github.com/hugowetterberg/ladulas/internal/sync/pathsafe"
+	"github.com/hugowetterberg/ladulas/internal/sync/rules"
 	"github.com/hugowetterberg/ladulas/internal/sync/treefs"
 	peerv1 "github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1"
 	"github.com/hugowetterberg/ladulas/pkg/replica"
@@ -92,6 +93,9 @@ type source struct {
 	s    *session
 	ref  projectRef
 	proj *treefs.Dir
+	// rules are this machine's rules for the project, read when the
+	// source was opened: an ignored path is never served.
+	rules *rules.Engine
 	// The directory last read from, kept open because requests list
 	// files in index order, directory by directory.
 	dirPath string
@@ -144,7 +148,14 @@ func (s *session) openSource(folderID, project string) (*source, error) {
 		return nil, errNoSource
 	}
 
-	return &source{s: s, ref: ref, proj: proj}, nil
+	eng, err := s.e.rules.Engine(s.ctx, ref.Folder.FolderID, ref.Project.Name)
+	if err != nil {
+		_ = proj.Close()
+
+		return nil, fmt.Errorf("load rules: %w", err)
+	}
+
+	return &source{s: s, ref: ref, proj: proj, rules: eng}, nil
 }
 
 func (src *source) Close() {
@@ -166,6 +177,16 @@ func (src *source) open(p string) (*os.File, treefs.Stat, error) {
 	}
 
 	if pathsafe.CheckPath(p) != nil || gitLocal(p, index.File) {
+		return nil, treefs.Stat{}, fs.ErrNotExist
+	}
+
+	// What this machine ignores is never served, whatever the peer asks
+	// for: the peer only knows to ask for what this machine announced,
+	// and an ignored path is never announced, so a request for one is a
+	// peer that went looking. An ignore rule is what keeps a file away
+	// from an agent machine (decision BM), and it has to hold where the
+	// bytes leave, not only in what the index offers.
+	if src.rules.Ignored(p, false) {
 		return nil, treefs.Stat{}, fs.ErrNotExist
 	}
 

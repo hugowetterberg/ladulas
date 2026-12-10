@@ -13,6 +13,7 @@ import (
 
 	"github.com/hugowetterberg/ladulas/internal/sync/daemontest"
 	"github.com/hugowetterberg/ladulas/internal/sync/filesync"
+	"github.com/hugowetterberg/ladulas/internal/sync/rules"
 	peerv1 "github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1"
 	"github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1/peerv1connect"
 	"github.com/hugowetterberg/ladulas/pkg/replica"
@@ -381,6 +382,167 @@ func askAsReplica(
 
 			if batch.GetDone() {
 				break
+			}
+		}
+
+		for p, content := range data {
+			served[p] = string(content) == files[p]
+		}
+
+		return nil
+	})
+
+	return served, err
+}
+
+// What a machine ignores is not served to anybody who asks for it, whole by
+// its hash or in ranges by its path alone: the ignore rule is what keeps a
+// file away from an agent machine (decision BM), and a peer that asks for a
+// path it was never offered has gone looking.
+func TestAnIgnoredPathIsNotServed(t *testing.T) {
+	t.Parallel()
+
+	a := startPeer(t, "a", filesync.Options{})
+
+	files := map[string]string{
+		"README.md":       "# docs\n",
+		".env":            "TOKEN=hunter2\n",
+		"secrets/key.pem": "-----BEGIN KEY-----\n",
+	}
+
+	for p, content := range files {
+		a.write("docs/"+p, content)
+	}
+
+	st := a.Daemon.Rules()
+
+	for _, pattern := range []string{".env", "secrets/"} {
+		_, err := st.AddBy(t.Context(), rules.ActorApp, rules.Ignore,
+			rules.Scope{Tier: rules.TierGlobal}, pattern)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	a.scan()
+
+	phone := daemontest.PairPhone(t, a.Instance, "phone")
+
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+
+	var (
+		whole, ranges map[string]bool
+		err           error
+	)
+
+	for ctx.Err() == nil {
+		whole, err = askAsReplica(ctx, phone, true, files)
+		if err == nil {
+			ranges, err = askRangesAsReplica(ctx, phone, files)
+		}
+
+		if err == nil {
+			break
+		}
+
+		time.Sleep(20 * time.Millisecond)
+	}
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := map[string]bool{"README.md": true, ".env": false, "secrets/key.pem": false}
+
+	for p, w := range want {
+		if whole[p] != w {
+			t.Errorf("%s served whole: %v, want %v", p, whole[p], w)
+		}
+
+		if ranges[p] != w {
+			t.Errorf("%s served in ranges: %v, want %v", p, ranges[p], w)
+		}
+	}
+}
+
+// askRangesAsReplica opens a stream as a full replica and asks for every
+// file as one range, by its path alone, returning which were served with
+// their content.
+func askRangesAsReplica(
+	ctx context.Context, phone *daemontest.Phone, files map[string]string,
+) (map[string]bool, error) {
+	served := make(map[string]bool)
+
+	err := phone.Call(ctx, false, func(ctx context.Context, hc *http.Client, base string) error {
+		st, err := peerv1connect.NewSyncServiceClient(hc, base).Sync(ctx)
+		if err != nil {
+			return err
+		}
+
+		defer func() { _ = st.CloseResponse() }()
+
+		_, err = st.Receive()
+		if err != nil {
+			return err
+		}
+
+		hello := &peerv1.SyncMessage{Message: &peerv1.SyncMessage_Hello{Hello: &peerv1.SyncHello{
+			IndexId: "phone-index",
+			Folders: []*peerv1.FolderState{{
+				FolderId: folderID,
+				Projects: []*peerv1.ProjectState{{Name: "docs", Full: true}},
+			}},
+			Replica: &peerv1.Replica{},
+		}}}
+
+		err = st.Send(&peerv1.SyncRequest{Message: hello})
+		if err != nil {
+			return err
+		}
+
+		ids := make(map[uint64]string)
+		id := uint64(100)
+
+		for p, content := range files {
+			id++
+			ids[id] = p
+
+			err := st.Send(&peerv1.SyncRequest{Message: &peerv1.SyncMessage{
+				Message: &peerv1.SyncMessage_GetRanges{GetRanges: &peerv1.GetRanges{
+					RequestId: id, FolderId: folderID, Project: "docs",
+					File:   &peerv1.FileRef{Path: p},
+					Ranges: []*peerv1.Range{{Offset: 0, Length: int64(len(content))}},
+				}},
+			}})
+			if err != nil {
+				return err
+			}
+		}
+
+		data := make(map[string][]byte)
+
+		for len(ids) > 0 {
+			m, err := st.Receive()
+			if err != nil {
+				return err
+			}
+
+			batch := m.GetMessage().GetFileBatch()
+			p, ok := ids[batch.GetRequestId()]
+
+			if batch == nil || !ok {
+				continue
+			}
+
+			for _, fd := range batch.GetFiles() {
+				if fd.GetStatus() == peerv1.FileStatus_FILE_STATUS_OK {
+					data[p] = append(data[p], fd.GetData()...)
+				}
+			}
+
+			if batch.GetDone() {
+				delete(ids, batch.GetRequestId())
 			}
 		}
 

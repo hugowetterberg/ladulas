@@ -3513,6 +3513,18 @@ has to ask sync nicely. So:
   and the negation it set aside. The second pass runs only when the
   deciding rule is a negation that is not a person's, so ordinary paths
   are matched once.
+* **What a machine ignores is never served**, whoever asks and however
+  (`source.open` in `filesync`, checking the path and its ancestors
+  against the serving machine's own rules). An ignored path is never
+  announced, so a peer only asks for one when it went looking — and until
+  the review of this decision it would have been answered: a range
+  request names a path and offsets and nothing else, and was served
+  whatever was on disk, and a whole-file request was served to anybody
+  who knew the content hash, such as a machine that had the file before
+  the rule. Every rule above governs what the trusted machine's index
+  offers; this is what makes it govern what leaves the machine. An agent
+  machine's own copy of the rules decides only what it takes, never what
+  a trusted machine gives it.
 * **A person's rule that reached a machine as an agent's first** — passed
   on by an agent machine before the trusted machine that made it was
   heard from — is corrected when the trusted machine's row arrives: a
