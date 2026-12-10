@@ -2341,6 +2341,20 @@ lazlo by the tier, as every other `--on` is (decision BF). psync's
 `systemd unit` command went with psync's own unit; the unit is
 `contrib/ladulas-sync.service`.
 
+**psync's configuration comes across at the first `ladulas-sync migrate`,
+and its history does not.** The migrate that creates the database reads
+psync's (read-only, under psync's lock, so psync is not running) and
+copies the parent folders, the rules that stand, and the projects this
+machine opted out of or paused; it lists psync's pairings for re-pairing,
+and stops and disables `psync.service` and `docat.service`, because two
+syncers on one parent folder lose data. Rules keep psync's IDs and
+modification times and arrive unstamped, as rows from before rule
+replication did, so the daemon stamps them as its own at start-up and
+every machine's copy of a rule meets the others' as one rule. It runs in
+the migrate rather than at daemon start because migrate is already the
+deliberate step every migrating machine takes with the daemon stopped,
+and it records itself, so it happens once.
+
 ## 9. Approval engine and policies
 
 One engine serves both local prompts and remote requests; local GUI

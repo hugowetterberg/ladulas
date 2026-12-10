@@ -1102,6 +1102,21 @@ running `ladulas-sync` (a phone is expected to be one) or reachable only
 over a relayed tunnel, which sync does not use; the peer's `last_error`
 says which.
 
+### Moving a machine from psync to `ladulas-sync`
+
+Stop psync first (`systemctl --user stop psync`), then run `ladulas-sync
+migrate`. The first migrate creates the database and imports psync's
+parent folders, rules, opt-outs and pauses from
+`~/.local/state/psync/psync.db`, which it reads and never writes; it lists
+the machines psync was paired with, which have to be paired again with
+`ladulas pair` into their tiers; and it stops and disables `psync.service`
+and `docat.service`, saying so. The import records itself in the `meta`
+table (`psync_import`), so a second migrate imports nothing. History does
+not come across: the first scan rebuilds the index, and each folder's
+`.psync/` keeps psync's conflicts and trash on disk, unmanaged.
+`--no-import` skips all of it. A database that already has parent folders
+is not imported into, and says so.
+
 ### `ladulas exec` is refused without a card appearing anywhere
 
 Refusals that never reach a person are the broker's own: a command that

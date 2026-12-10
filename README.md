@@ -1281,8 +1281,9 @@ no doc browser anywhere, and the `ladulas projects` verbs are gone.
 **Sync is half moved in.** `ladulas-sync` runs psync's daemon behind
 `ladulasd` (decision BI), under `contrib/ladulas-sync.service`, with
 `ladulas-sync migrate` as its schema step, and `ladulas sync` drives it.
-There is no importer of psync's configuration and there are no sync pages
-in the window yet: the rest of step 4 of the merge. psync itself keeps running
+The first `ladulas-sync migrate` imports psync's configuration
+([ops](docs/ops.md#moving-a-machine-from-psync-to-ladulas-sync)). There are
+no sync pages in the window yet: the rest of step 4 of the merge. psync itself keeps running
 until then, and `ladulas-sync` refuses to start beside it.
 
 **Socket activation.** The unit starts the daemon directly, so the agent

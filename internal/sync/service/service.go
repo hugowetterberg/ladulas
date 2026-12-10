@@ -15,6 +15,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 
 	"github.com/urfave/cli/v3"
@@ -25,6 +26,7 @@ import (
 	"github.com/hugowetterberg/ladulas/internal/sync/gitsync"
 	"github.com/hugowetterberg/ladulas/internal/sync/logging"
 	"github.com/hugowetterberg/ladulas/internal/sync/peering"
+	"github.com/hugowetterberg/ladulas/internal/sync/psyncimport"
 	"github.com/hugowetterberg/ladulas/internal/sync/systemd"
 	"github.com/hugowetterberg/ladulas/internal/sync/version"
 )
@@ -239,14 +241,33 @@ func migrateCommand() *cli.Command {
 			"one at start-up turns every restart into a schema change. Run this after\n" +
 			"installing a new version, and before the first start, with the daemon\n" +
 			"stopped; it takes the daemon's locks, so it refuses while one is serving.\n" +
-			"An existing database is backed up first.",
+			"An existing database is backed up first.\n\n" +
+			"The first time, it also brings psync's configuration across from\n" +
+			"psync's state directory — parent folders, rules, opt-outs and pauses,\n" +
+			"not history — lists the machines psync was paired with so they can be\n" +
+			"re-paired, and stops and disables psync.service and docat.service.\n" +
+			"psync's own files are read and never changed.",
+		Flags: []cli.Flag{
+			&cli.BoolFlag{
+				Name:  "no-import",
+				Usage: "do not import psync's configuration or disable the old units",
+			},
+		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			cfg, err := resolveConfig(cmd)
 			if err != nil {
 				return err
 			}
 
-			res, err := daemon.Migrate(ctx, daemon.Options{Config: cfg})
+			opts := daemon.Options{Config: cfg}
+			if !cmd.Bool("no-import") {
+				opts.Import = &psyncimport.Options{
+					PsyncStateDir: cfg.PsyncStateDir,
+					Units:         psyncimport.Systemctl{},
+				}
+			}
+
+			res, err := daemon.Migrate(ctx, opts)
 			if err != nil {
 				return err //nolint:wrapcheck // already says what it was doing
 			}
@@ -264,6 +285,10 @@ func migrateCommand() *cli.Command {
 				_, err = fmt.Fprintf(w, "The database before migrating is in %s.\n", res.BackupPath)
 			}
 
+			if err == nil && res.Import != nil {
+				err = writeImport(w, res.Import)
+			}
+
 			if err != nil {
 				return fmt.Errorf("write output: %w", err)
 			}
@@ -271,4 +296,39 @@ func migrateCommand() *cli.Command {
 			return nil
 		},
 	}
+}
+
+// writeImport says what the psync import did, and what is left to a person.
+func writeImport(w io.Writer, res *psyncimport.Result) error {
+	var b strings.Builder
+
+	switch res.Outcome {
+	case psyncimport.AlreadyDone, psyncimport.NoPsync:
+		return nil
+	case psyncimport.NotEmpty:
+		b.WriteString("psync's configuration was not imported: this database already has parent folders.\n")
+	case psyncimport.Imported:
+		fmt.Fprintf(&b, "Imported from psync: %d parent folders, %d rules, %d opted-out and %d paused projects.\n",
+			len(res.Folders), res.Rules, len(res.OptedOut), len(res.Paused))
+
+		for _, f := range res.Folders {
+			fmt.Fprintf(&b, "  folder %s\n", f)
+		}
+	}
+
+	if len(res.OldPeers) > 0 {
+		b.WriteString("psync's pairings do not carry over; pair these machines with `ladulas pair`:\n")
+
+		for _, p := range res.OldPeers {
+			fmt.Fprintf(&b, "  %s (%s)\n", p.Name, p.ID)
+		}
+	}
+
+	for _, u := range res.Disabled {
+		fmt.Fprintf(&b, "Stopped and disabled %s.\n", u)
+	}
+
+	_, err := io.WriteString(w, b.String())
+
+	return err //nolint:wrapcheck // the caller says it was writing output
 }

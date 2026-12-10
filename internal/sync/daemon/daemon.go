@@ -32,6 +32,7 @@ import (
 	"github.com/hugowetterberg/ladulas/internal/sync/localapi"
 	"github.com/hugowetterberg/ladulas/internal/sync/mcpserver"
 	"github.com/hugowetterberg/ladulas/internal/sync/peering"
+	"github.com/hugowetterberg/ladulas/internal/sync/psyncimport"
 	"github.com/hugowetterberg/ladulas/internal/sync/remoteadmin"
 	"github.com/hugowetterberg/ladulas/internal/sync/rules"
 	"github.com/hugowetterberg/ladulas/internal/sync/rulesync"
@@ -59,6 +60,9 @@ type Options struct {
 	Logger *slog.Logger
 	// Migrations replaces the embedded schema migrations, for tests.
 	Migrations fs.FS
+	// Import, for Migrate, brings psync's configuration in once the schema
+	// is current (see psyncimport). Nil imports nothing.
+	Import *psyncimport.Options
 	// ScannerOptions configure the scanner, such as its rate limits.
 	ScannerOptions []scanner.Option
 	// Peering tunes the peer service: protocol range and intervals. DB,
@@ -524,7 +528,7 @@ func flockFile(path string) (*os.File, error) {
 // under the same locks the daemon takes, so it cannot run under a daemon
 // that is serving. It is the deliberate step the daemon never takes itself
 // (Open fails with db.ErrMigrationsPending instead).
-func Migrate(ctx context.Context, opts Options) (*db.MigrateResult, error) {
+func Migrate(ctx context.Context, opts Options) (*MigrateResult, error) {
 	cfg := opts.Config
 
 	logger := opts.Logger
@@ -561,12 +565,35 @@ func Migrate(ctx context.Context, opts Options) (*db.MigrateResult, error) {
 		return nil, fmt.Errorf("migrate the sync database: %w", err)
 	}
 
+	out := &MigrateResult{MigrateResult: res}
+
+	// The import runs under the same locks, so psync cannot be running
+	// while its database is read, and nothing else is writing this one.
+	if opts.Import != nil {
+		imp, err := psyncimport.Import(ctx, conn, *opts.Import)
+		if err != nil {
+			_ = conn.Close()
+
+			return nil, fmt.Errorf("import psync's configuration: %w", err)
+		}
+
+		out.Import = &imp
+	}
+
 	err = conn.Close()
 	if err != nil {
 		return nil, fmt.Errorf("close the sync database: %w", err)
 	}
 
-	return res, nil
+	return out, nil
+}
+
+// MigrateResult is what Migrate did: the schema migration, and the import
+// of psync's configuration when it was asked for.
+type MigrateResult struct {
+	*db.MigrateResult
+
+	Import *psyncimport.Result
 }
 
 func (d *Daemon) listen(ctx context.Context) error {

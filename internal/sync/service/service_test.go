@@ -49,7 +49,7 @@ func TestDaemonAndInfo(t *testing.T) {
 	}
 
 	// The daemon does not migrate its own schema; the operator does, first.
-	if code := service.Main(t.Context(), append(append([]string{}, global...), "migrate"),
+	if code := service.Main(t.Context(), append(append([]string{}, global...), "migrate", "--no-import"),
 		io.Discard, io.Discard); code != 0 {
 		t.Fatalf("migrate: exit %d", code)
 	}
