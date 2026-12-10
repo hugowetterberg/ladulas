@@ -25,6 +25,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/hugowetterberg/ladulas/internal/localapi"
 	"github.com/hugowetterberg/ladulas/internal/signcli"
 )
 
@@ -37,5 +38,9 @@ func main() {
 		context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	os.Exit(signcli.Run(ctx, args, signcli.Options{}))
+	os.Exit(signcli.Run(ctx, args, signcli.Options{
+		// The card names the synced project the repository is in, when
+		// ladulas-sync is running here (decision BK).
+		SyncSocket: localapi.DefaultSyncSocketPath(),
+	}))
 }

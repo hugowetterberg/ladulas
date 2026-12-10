@@ -328,6 +328,11 @@ message GitContext {
   // requester published. Publishing is gone (§6), and nothing reads it.
   reserved 6;
   reserved "project_id";
+  // Requester-asserted: the synced project the repository is in, as the
+  // requester's ladulas-sync sees it (decision BK). It is context and never a
+  // second witness: the approver's own copy of the project came from the
+  // requester through sync, so it cannot confirm what is being signed.
+  SyncedProject synced_project = 7;
 
   // The raw object, exactly as signed. "commit" or "tag" in object_type.
   string object_type = 10;
@@ -342,6 +347,21 @@ message GitContext {
   // request whose context describes a different commit from the one it signs is
   // exactly the attack the check exists for.
   string verification_error = 14;
+}
+
+// SyncedProject is a project as sync knows it (decision BK): a directory
+// directly inside a parent folder, matched across machines by the folder's
+// shared ID and the project's name.
+message SyncedProject {
+  // The project's name, the same on every machine that syncs it.
+  string name = 1;
+  // The parent folder's ID, shared between the machines that sync it.
+  string folder_id = 2;
+  // Where the repository sits inside the project, slash-separated; empty
+  // when the project is the repository.
+  string path = 3;
+  // The names of the other machines that take part in the project.
+  repeated string synced_with = 4;
 }
 
 // SshsigRequest is an SSHSIG signature request. Namespace "git" is a commit or

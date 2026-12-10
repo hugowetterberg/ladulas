@@ -409,7 +409,14 @@ func gitCard(card *Card, view bridge.RequestView) {
 	card.ClaimsHeading = "The machine that asked says"
 	card.Claims = appendFact(card.Claims,
 		Fact{Label: "Repository", Value: git.Repository, Mono: true, Claim: claimed},
+		Fact{Label: "Project", Value: git.Project, Claim: claimed},
 		Fact{Label: "Branch", Value: git.Branch, Claim: claimed})
+
+	// The synced project is better context than a path, and no more than
+	// that: the approver's copy came from the asker (decision BK).
+	if git.ProjectCaution != "" {
+		card.Notes = append(card.Notes, git.ProjectCaution)
+	}
 
 	card.Diff = git.Diff
 

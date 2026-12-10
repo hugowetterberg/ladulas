@@ -253,6 +253,7 @@ func renderGitSign(p *Prompt, req *ladulasv1.ApprovalRequest) {
 
 	details := []Detail{
 		{Label: "Repository", Value: git.GetRepositoryPath(), Asserted: true},
+		{Label: "Project", Value: SyncedProjectLine(git.GetSyncedProject()), Asserted: true},
 		{Label: "Branch", Value: git.GetBranch(), Asserted: true},
 		{Label: "Author", Value: GitIdentityString(object.GetAuthor()), Asserted: proven},
 		{Label: "Committer", Value: committerIfDifferent(object), Asserted: proven},
@@ -274,6 +275,38 @@ func renderGitSign(p *Prompt, req *ladulasv1.ApprovalRequest) {
 	// that had nothing alarming in it, and pushed the commit off the screen.
 	if problem := git.GetVerificationError(); problem != "" {
 		p.Warnings = append(p.Warnings, problem)
+	}
+}
+
+// SyncedProjectCaution goes with a synced project wherever a card names one
+// (decision BK). The approver's own copy of the project came from the asking
+// machine through sync, so finding the same project there confirms nothing
+// about what is being signed; it is better context than a bare path on a
+// machine the approver may never have seen, and only that.
+const SyncedProjectCaution = "The project is the asking machine's word. Your copy of it came from " +
+	"that machine through sync, so it is context, not a second witness to what is signed."
+
+// SyncedProjectLine is the synced project a repository is in, as a card says
+// it: "ladulas, synced with lazlo and guppy". Empty for none.
+func SyncedProjectLine(p *ladulasv1.SyncedProject) string {
+	if p.GetName() == "" {
+		return ""
+	}
+
+	line := p.GetName()
+	if p.GetPath() != "" {
+		line += " (in " + p.GetPath() + ")"
+	}
+
+	with := p.GetSyncedWith()
+
+	switch len(with) {
+	case 0:
+		return line + ", synced with no other machine"
+	case 1:
+		return line + ", synced with " + with[0]
+	default:
+		return line + ", synced with " + strings.Join(with[:len(with)-1], ", ") + " and " + with[len(with)-1]
 	}
 }
 

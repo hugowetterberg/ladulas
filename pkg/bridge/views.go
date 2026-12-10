@@ -272,6 +272,12 @@ type GitView struct {
 	Repository string `json:"repository,omitempty"`
 	OriginURL  string `json:"originUrl,omitempty"`
 	Branch     string `json:"branch,omitempty"`
+	// Project is the synced project the repository is in, as one line
+	// (approval.SyncedProjectLine), and ProjectCaution the sentence that
+	// goes with it wherever it is shown (decision BK). Both empty for a
+	// repository sync does not know.
+	Project        string `json:"project,omitempty"`
+	ProjectCaution string `json:"projectCaution,omitempty"`
 
 	// Derived from the signed bytes.
 	Subject string `json:"subject,omitempty"`
@@ -1620,6 +1626,7 @@ func gitView(git *ladulasv1.GitContext) *GitView {
 		Repository:        git.GetRepositoryPath(),
 		OriginURL:         git.GetOriginUrl(),
 		Branch:            git.GetBranch(),
+		Project:           approval.SyncedProjectLine(git.GetSyncedProject()),
 		Subject:           object.GetSubject(),
 		Message:           object.GetMessage(),
 		Body:              messageBody(object.GetMessage()),
@@ -1632,6 +1639,10 @@ func gitView(git *ladulasv1.GitContext) *GitView {
 		Tree:              object.GetTree(),
 		Parents:           object.GetParents(),
 		Diff:              diffView(git.GetDiff()),
+	}
+
+	if view.Project != "" {
+		view.ProjectCaution = approval.SyncedProjectCaution
 	}
 
 	for _, header := range object.GetExtraHeaders() {

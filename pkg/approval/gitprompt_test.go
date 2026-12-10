@@ -419,3 +419,40 @@ func TestGitPromptTitleNamesTheMachineAndTheRepository(t *testing.T) {
 		t.Errorf("local title is %q, want %q", got, want)
 	}
 }
+
+// The synced project is one line, and a requester-asserted detail
+// (decision BK).
+func TestSyncedProjectLine(t *testing.T) {
+	cases := map[string]*ladulasv1.SyncedProject{
+		"":                                      nil,
+		"ladulas, synced with no other machine": {Name: "ladulas"},
+		"ladulas, synced with lazlo":            {Name: "ladulas", SyncedWith: []string{"lazlo"}},
+		"ladulas, synced with lazlo and guppy":  {Name: "ladulas", SyncedWith: []string{"lazlo", "guppy"}},
+		"ladulas (in vendor/x), synced with a, b and c": {
+			Name: "ladulas", Path: "vendor/x", SyncedWith: []string{"a", "b", "c"},
+		},
+	}
+
+	for want, p := range cases {
+		if got := approval.SyncedProjectLine(p); got != want {
+			t.Errorf("SyncedProjectLine(%v) = %q, want %q", p, got, want)
+		}
+	}
+
+	req := gitSignWithContext([]byte(testCommit), &ladulasv1.GitContext{
+		RepositoryPath: "/home/hugo/Projects/ladulas",
+		SyncedProject:  &ladulasv1.SyncedProject{Name: "ladulas", SyncedWith: []string{"lazlo"}},
+	})
+
+	var found bool
+
+	for _, d := range approval.RenderPrompt(req).Details {
+		if d.Label == "Project" && d.Value == "ladulas, synced with lazlo" && d.Asserted {
+			found = true
+		}
+	}
+
+	if !found {
+		t.Errorf("the prompt does not name the project: %+v", approval.RenderPrompt(req).Details)
+	}
+}

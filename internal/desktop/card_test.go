@@ -1,10 +1,12 @@
 package desktop_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/hugowetterberg/ladulas/internal/desktop"
+	"github.com/hugowetterberg/ladulas/pkg/approval"
 	"github.com/hugowetterberg/ladulas/pkg/bridge"
 )
 
@@ -553,5 +555,38 @@ func TestDiffHelpers(t *testing.T) {
 
 	if got := desktop.FilePath(bridge.DiffFileView{OldPath: "a", NewPath: "b"}); got != "a → b" {
 		t.Errorf("a rename: %q", got)
+	}
+}
+
+// A commit in a synced project names it among the asker's claims, with the
+// caution that the approver's copy is no second witness (decision BK).
+func TestCardOfNamesTheSyncedProject(t *testing.T) {
+	plain := desktop.CardOf(gitRequest(true, localRequester()))
+	for _, note := range plain.Notes {
+		if note == approval.SyncedProjectCaution {
+			t.Error("a repository sync does not know carries the caution")
+		}
+	}
+
+	view := gitRequest(false, remoteRequester())
+	view.Git.Project = "ladulas, synced with lazlo and guppy"
+	view.Git.ProjectCaution = approval.SyncedProjectCaution
+
+	card := desktop.CardOf(view)
+
+	var named bool
+
+	for _, fact := range card.Claims {
+		if fact.Label == "Project" && fact.Value == view.Git.Project && strings.Contains(fact.Claim, "buildbox") {
+			named = true
+		}
+	}
+
+	if !named {
+		t.Errorf("the project is not among the asker's claims: %+v", card.Claims)
+	}
+
+	if !slices.Contains(card.Notes, approval.SyncedProjectCaution) {
+		t.Errorf("the card does not carry the caution: %v", card.Notes)
 	}
 }

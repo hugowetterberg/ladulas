@@ -17,6 +17,7 @@ import (
 	"google.golang.org/protobuf/types/known/durationpb"
 
 	"github.com/hugowetterberg/ladulas/internal/localapi"
+	syncapp "github.com/hugowetterberg/ladulas/internal/sync/app"
 	"github.com/hugowetterberg/ladulas/pkg/gitctx"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 	"github.com/hugowetterberg/ladulas/pkg/sshsig"
@@ -68,6 +69,10 @@ type Options struct {
 	Exec func(path string, argv []string) error
 	// Env is the environment for the git subprocesses. Empty means inheriting.
 	Env []string
+	// SyncSocket is ladulas-sync's local API, asked which synced project the
+	// repository is in (decision BK). Empty asks nothing; the real program
+	// passes the default socket.
+	SyncSocket string
 }
 
 func (o Options) withDefaults() Options {
@@ -248,13 +253,40 @@ func collectContext(
 		return nil
 	}
 
-	return gitctx.Collect(ctx, payload, gitctx.Options{
+	git := gitctx.Collect(ctx, payload, gitctx.Options{
 		Dir:       opts.Dir,
 		Operation: operationName(payload),
 		Limits:    opts.Limits,
 		SkipDiff:  opts.NoDiff,
 		Env:       opts.Env,
 	})
+
+	git.SyncedProject = syncedProject(ctx, git.GetRepositoryPath(), opts.SyncSocket)
+
+	return git
+}
+
+// syncLookup bounds asking ladulas-sync for the project: it is context for
+// the card, and a sync process that is slow or absent must not hold up a
+// commit.
+const syncLookup = 2 * time.Second
+
+// syncedProject is the synced project the repository is in, or nil when
+// there is no sync process to ask, or it does not sync the repository.
+func syncedProject(ctx context.Context, repository, socket string) *ladulasv1.SyncedProject {
+	if repository == "" || socket == "" {
+		return nil
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, syncLookup)
+	defer cancel()
+
+	project, ok, err := syncapp.ProjectOf(ctx, syncapp.NewBackend(socket), repository)
+	if err != nil || !ok {
+		return nil
+	}
+
+	return project
 }
 
 func operationName(payload []byte) string {

@@ -2371,6 +2371,27 @@ the migrate rather than at daemon start because migrate is already the
 deliberate step every migrating machine takes with the daemon stopped,
 and it records itself, so it happens once.
 
+### The project is the shared noun — **Decision BK** (2026-12-10)
+
+Three of the merged programs had a notion of a project and only psync's was
+a real identity across machines: a directory directly inside a parent
+folder, matched by the folder's shared ID and the directory's name, at
+whatever path each machine keeps it. **That is the project, everywhere.**
+
+**A git card names the synced project.** `ladulas-sign` asks the
+`ladulas-sync` beside it which project the repository is in
+(`GetStatus`, resolved by `app.ProjectAt`, two seconds at most, nothing
+when sync is absent) and sends it as `GitContext.synced_project`: the
+name, the folder's ID, where the repository sits inside the project, and
+the machines that take part in it. The card shows it among the asker's
+claims — "ladulas, synced with lazlo and guppy" — instead of only a path
+on a machine the approver may never have seen, and always with the
+caution `approval.SyncedProjectCaution`: **the approver's own copy came
+from the asker through sync, so it is no second witness to what is being
+signed.** It is better context, not verification, and like every
+requester-asserted field it is disclosed rather than trusted (decision
+X). Nothing matches on it: no grant scope or policy rule reads it.
+
 ## 9. Approval engine and policies
 
 One engine serves both local prompts and remote requests; local GUI
@@ -6084,6 +6105,7 @@ Added 2026-12-10:
 |---|----------|------------|
 | BI | How sync reaches its peers | **Through `ladulasd`, which terminates the peer TLS and routes sync's services to the sync process over unix sockets.** One identity, one pairing, one listener; sync trusts the paired machines with a tier; the sync process holds no key and never signs a handshake; sealing stops sync; bulk sync takes no relayed tunnel. Rationale in §8 |
 | BJ | Whether an agent machine's updates to git's own configuration are applied on a trusted machine | **Not until a person approves that one update.** `.git/hooks`, `.git/config` and `.git/info` from an agent machine are synced and held; a card of its own kind goes through the engine, answered by a person only (no rule, grant or away mode); a yes applies the content and nothing more, a newer update supersedes a waiting one. Rationale in §9 |
+| BK | What a project is, across the merged programs | **psync's project: a directory directly inside a parent folder, identified by the folder's shared ID and its name.** A git card names the synced project as the asker's claim, with the caution that the approver's copy came from the asker and is no second witness. Rationale in §8 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the
