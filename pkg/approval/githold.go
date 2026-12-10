@@ -100,19 +100,21 @@ func renderGitHold(p *Prompt, req *ladulasv1.ApprovalRequest) {
 		"approving applies this update only; the next change to the file asks again")
 }
 
-// isHookPath reports whether a held path is a repository's hooks directory
-// or something in it, at any depth of the project: a nested repository's
-// hooks run as well, and .git/hooks itself may be turning into a symlink.
+// isHookPath reports whether a held path is a hook, or a hooks directory:
+// everything held but a repository's .git/config and what is in .git/info.
+// That takes in a nested repository's hooks, .git/hooks itself turning into
+// a symlink, and a file in the directory the receiving machine's
+// core.hooksPath names, such as husky's, which is not below .git at all.
 func isHookPath(p string) bool {
 	parts := strings.Split(p, "/")
 
 	for i := range len(parts) - 1 {
-		if parts[i] == ".git" && parts[i+1] == "hooks" {
-			return true
+		if parts[i] == ".git" {
+			return parts[i+1] == "hooks"
 		}
 	}
 
-	return false
+	return true
 }
 
 func projectLine(hold *ladulasv1.GitHoldRequest) string {

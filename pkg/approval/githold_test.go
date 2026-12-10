@@ -78,10 +78,12 @@ func TestGitHoldCard(t *testing.T) {
 	}
 }
 
-// A nested repository's hook, and a hooks directory turning into a symlink,
-// carry the hook warning as the top-level hooks do.
+// A nested repository's hook, a hooks directory turning into a symlink and
+// a file in a hooksPath directory carry the hook warning as the top-level
+// hooks do; a config does not.
 func TestGitHoldCardWarnsOfEveryHook(t *testing.T) {
-	for _, path := range []string{".git/hooks/pre-commit", "sub/.git/hooks/pre-commit", ".git/hooks"} {
+	for _, path := range []string{".git/hooks/pre-commit", "sub/.git/hooks/pre-commit", ".git/hooks",
+		".husky/pre-commit"} {
 		msg := gitHoldRequest()
 		hold := msg.GetGitHold()
 		hold.Path = path
@@ -91,5 +93,11 @@ func TestGitHoldCardWarnsOfEveryHook(t *testing.T) {
 		if text := approval.RenderPrompt(msg).Text(); !strings.Contains(text, "a hook runs on this machine") {
 			t.Errorf("%s: no hook warning:\n%s", path, text)
 		}
+	}
+}
+
+func TestGitHoldCardDoesNotCallAConfigAHook(t *testing.T) {
+	if text := approval.RenderPrompt(gitHoldRequest()).Text(); strings.Contains(text, "a hook runs") {
+		t.Errorf("a config change carries the hook warning:\n%s", text)
 	}
 }

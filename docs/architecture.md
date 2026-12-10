@@ -3338,13 +3338,23 @@ What this leaves, stated rather than hidden: Makefiles, `package.json`
 scripts and the source itself still sync from an agent machine unheld and
 run when you build — reading the agent's work before running it is the
 same discipline as reviewing a pull request — and `.envrc` is gated by
-direnv's own `direnv allow`. So do hooks that a repository keeps in its
-own tree and points `core.hooksPath` at, as husky's `.husky/` does: the
-`core.hooksPath` setting is held, but once a trusted machine has it, an
-agent machine's edit to a file in that directory is an ordinary file of
-the project and fires on the next commit. Holding the directory a
-receiving machine's own `core.hooksPath` names is the extension, not yet
-made.
+direnv's own `direnv allow`.
+
+**Hooks a repository keeps in its own tree are held too.** A repository
+that points `core.hooksPath` at a directory of the project, as husky's
+`.husky/` does, makes every file there a hook, though none is below
+`.git`. So an agent machine's update to anything in the directory that
+the *receiving* machine's own `.git/config` names — relative to the
+working tree, or an absolute path inside the project — is held like one
+in `.git/hooks` (`filesync.hooksDirs`, reading the config through
+`treefs`); the agent machine's config has no say in what runs here. A
+`core.hooksPath` outside the project is not sync's to carry, and one that
+is the whole project is not taken as a reason to hold every file. Two
+edges remain: a global or included `core.hooksPath` is not read, and when
+one batch both sets `core.hooksPath` and adds the files, the files arrive
+before the setting is approved, so the card for the setting is where they
+are looked at. Until 2026-12-10, the day BJ landed, such a file was an
+ordinary file of the project and fired on the next commit.
 
 **The agent machine is told.** After an answer the trusted machine calls
 the agent machine's `GitHoldService.Settled` (sync's peer service, through
@@ -6176,7 +6186,7 @@ Added 2026-12-10:
 | # | Decision | Resolution |
 |---|----------|------------|
 | BI | How sync reaches its peers | **Through `ladulasd`, which terminates the peer TLS and routes sync's services to the sync process over unix sockets.** One identity, one pairing, one listener; sync trusts the paired machines with a tier; the sync process holds no key and never signs a handshake; sealing stops sync; bulk sync takes no relayed tunnel. Rationale in §8 |
-| BJ | Whether an agent machine's updates to git's own configuration are applied on a trusted machine | **Not until a person approves that one update.** `.git/hooks`, `.git/config` and `.git/info` from an agent machine are synced and held; a card of its own kind goes through the engine, answered by a person only (no rule, grant or away mode); a yes applies the content and nothing more, a newer update supersedes a waiting one. Rationale in §9 |
+| BJ | Whether an agent machine's updates to git's own configuration are applied on a trusted machine | **Not until a person approves that one update.** `.git/hooks`, `.git/config`, `.git/info` and the receiving machine's own `core.hooksPath` directory from an agent machine are synced and held, and the agent machine is told of a decline; a card of its own kind goes through the engine, answered by a person only (no rule, grant or away mode); a yes applies the content and nothing more, a newer update supersedes a waiting one. Rationale in §9 |
 | BK | What a project is, across the merged programs | **psync's project: a directory directly inside a parent folder, identified by the folder's shared ID and its name.** A git card names the synced project as the asker's claim, with the caution that the approver's copy came from the asker and is no second witness; `ladulas exec` sends its directory as (project, path) and the executing machine runs in its own copy; `cwd_allow` can name projects; a chat room is a project, its members the machines that sync it, with nothing to join. Rationale in §8 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K

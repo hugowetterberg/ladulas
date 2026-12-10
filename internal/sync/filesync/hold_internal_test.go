@@ -39,3 +39,20 @@ func TestHoldable(t *testing.T) {
 		}
 	}
 }
+
+func TestHooksPath(t *testing.T) {
+	cases := map[string]string{
+		"[core]\n\thooksPath = .husky\n":                       ".husky",
+		"[Core]\n\tHOOKSPATH=\"tools/hooks\" # set by husky\n": "tools/hooks",
+		"[core]\n\thooksPath = a\n[core]\n\thooksPath = b\n":   "b",
+		"[alias]\n\thooksPath = x\n":                           "",
+		"[core \"x\"]\n\thooksPath = x\n":                      "",
+		"[core]\n\tbare = false\n":                             "",
+	}
+
+	for text, want := range cases {
+		if got := HooksPath(text); got != want {
+			t.Errorf("%q: %q, want %q", text, got, want)
+		}
+	}
+}
