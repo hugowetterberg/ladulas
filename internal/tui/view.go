@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/hugowetterberg/ladulas/pkg/approval"
@@ -19,7 +20,18 @@ import (
 // change before you could refuse it, and the one thing a signing prompt must
 // never be is hard to say no to.
 
-func (m *model) View() string {
+// View is the screen as Bubble Tea v2 takes it: the alternate screen, because
+// this is a program somebody leaves running in a window and it should give the
+// scrollback back untouched when it exits, rather than leaving a page of
+// somebody's commit message in the terminal's history.
+func (m *model) View() tea.View {
+	view := tea.NewView(m.render())
+	view.AltScreen = true
+
+	return view
+}
+
+func (m *model) render() string {
 	var b strings.Builder
 
 	b.WriteString(m.header())
@@ -63,7 +75,7 @@ func (m *model) footerHeight() int {
 		return 1
 	case modeUnlock:
 		return 3
-	case modeFiles, modeDiff, modeCard:
+	case modeFiles, modeDiff, modeCard, modeRules:
 		return 2
 	}
 
@@ -140,6 +152,10 @@ func (m *model) body() string {
 
 	if m.mode == modeHelp {
 		return window(m.helpRows(), m.helpScroll, height)
+	}
+
+	if m.mode == modeRules && m.editor != nil {
+		return m.rulesBody(height)
 	}
 
 	item := m.current()
@@ -350,6 +366,10 @@ func (m *model) footer() string {
 		return m.fileKeys()
 	case modeDiff:
 		return m.diffKeys()
+	case modeRules:
+		if m.editor != nil {
+			return m.rulesKeys()
+		}
 	case modeCard:
 		return m.keys()
 	}
@@ -648,6 +668,10 @@ func (m *model) helpRows() []string {
 		{"d", "deny it"},
 		{"A", "a tool request: show the rule that would allow requests like"},
 		{"", "it, and again to save it and approve this one"},
+		{"e", "the tool rules: list, write, change and delete them, with"},
+		{"", "a tool request's own check of the rule being written"},
+		{"T", "take over: agent machines' runs and MCP sessions run on"},
+		{"", "this machine until `ladulas holders release`"},
 		{"", ""},
 		{"j / k, ↑ / ↓", "scroll the card"},
 		{"space / b", "a page at a time"},

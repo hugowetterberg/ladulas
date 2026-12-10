@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/hugowetterberg/ladulas/internal/frontend"
 	"github.com/hugowetterberg/ladulas/pkg/bridge"
@@ -235,27 +235,38 @@ func fixture(t *testing.T) (*model, *stub) {
 // keystroke is one key as the program will read it. The names are the ones
 // Key.String() produces, which is what the key tables in this package match on,
 // so a test presses the key a person presses.
-func keystroke(name string) tea.KeyMsg {
-	switch name {
-	case "enter":
-		return tea.KeyMsg{Type: tea.KeyEnter}
-	case "tab":
-		return tea.KeyMsg{Type: tea.KeyTab}
-	case "shift+tab":
-		return tea.KeyMsg{Type: tea.KeyShiftTab}
-	case "esc":
-		return tea.KeyMsg{Type: tea.KeyEsc}
-	case "up":
-		return tea.KeyMsg{Type: tea.KeyUp}
-	case "down":
-		return tea.KeyMsg{Type: tea.KeyDown}
-	case "left":
-		return tea.KeyMsg{Type: tea.KeyLeft}
-	case "right":
-		return tea.KeyMsg{Type: tea.KeyRight}
-	default:
-		return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(name)}
+func keystroke(name string) tea.KeyPressMsg {
+	named := map[string]rune{
+		"enter":     tea.KeyEnter,
+		"tab":       tea.KeyTab,
+		"esc":       tea.KeyEscape,
+		"up":        tea.KeyUp,
+		"down":      tea.KeyDown,
+		"left":      tea.KeyLeft,
+		"right":     tea.KeyRight,
+		"backspace": tea.KeyBackspace,
 	}
+
+	if code, ok := named[name]; ok {
+		return tea.KeyPressMsg{Code: code}
+	}
+
+	if name == "shift+tab" {
+		return tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift}
+	}
+
+	if after, ok := strings.CutPrefix(name, "ctrl+"); ok {
+		return tea.KeyPressMsg{Code: rune(after[0]), Mod: tea.ModCtrl}
+	}
+
+	runes := []rune(name)
+	if len(runes) != 1 {
+		// A run of characters is typed one key at a time in v2; a test that
+		// sends a word means each letter.
+		panic("keystroke: not a single key: " + name)
+	}
+
+	return tea.KeyPressMsg{Code: runes[0], Text: name}
 }
 
 // press feeds a key and runs whatever command came back, so that a test sees
@@ -282,7 +293,7 @@ func press(t *testing.T, m *model, keys ...string) {
 func TestTheCardSaysWhatIsBeingSigned(t *testing.T) {
 	m, _ := fixture(t)
 
-	screen := m.View()
+	screen := m.render()
 
 	for _, want := range []string{
 		"Git signature",
@@ -313,7 +324,7 @@ func TestTheAnswerKeysAreAlwaysOnScreen(t *testing.T) {
 
 	press(t, m, "G")
 
-	screen := m.View()
+	screen := m.render()
 
 	if !strings.Contains(screen, "deny") {
 		t.Error("scrolled to the bottom, there is no way to refuse on screen")
@@ -371,7 +382,7 @@ func TestTheCardListsTheFilesAndNotTheHunks(t *testing.T) {
 
 	press(t, m, "G")
 
-	screen := m.View()
+	screen := m.render()
 
 	for _, want := range []string{
 		"2 files changed",
@@ -408,12 +419,12 @@ func TestTheFileListOpensOneFilesChange(t *testing.T) {
 		t.Fatal("choosing a file did not open its change")
 	}
 
-	if !strings.Contains(m.View(), "maxCollectedTimeout") {
-		t.Errorf("the second file's change is not on screen:\n%s", m.View())
+	if !strings.Contains(m.render(), "maxCollectedTimeout") {
+		t.Errorf("the second file's change is not on screen:\n%s", m.render())
 	}
 
-	if !strings.Contains(m.View(), "file 2 of 2") {
-		t.Errorf("the screen does not say which file this is:\n%s", m.View())
+	if !strings.Contains(m.render(), "file 2 of 2") {
+		t.Errorf("the screen does not say which file this is:\n%s", m.render())
 	}
 }
 
@@ -425,7 +436,7 @@ func TestTypingNarrowsTheFileList(t *testing.T) {
 
 	press(t, m, "f", "c", "o", "l", "l")
 
-	screen := m.View()
+	screen := m.render()
 
 	if strings.Contains(screen, "agent/server.go") {
 		t.Errorf("the filter did not narrow the list:\n%s", screen)
@@ -439,8 +450,8 @@ func TestTypingNarrowsTheFileList(t *testing.T) {
 	// the whole list.
 	press(t, m, "enter")
 
-	if !strings.Contains(m.View(), "maxCollectedTimeout") {
-		t.Errorf("enter opened the wrong file:\n%s", m.View())
+	if !strings.Contains(m.render(), "maxCollectedTimeout") {
+		t.Errorf("enter opened the wrong file:\n%s", m.render())
 	}
 }
 
@@ -694,8 +705,8 @@ func TestAnAnswerThatLostItsRaceLeavesTheCardUp(t *testing.T) {
 		t.Fatal("the card went away on an answer that did not go through")
 	}
 
-	if !strings.Contains(m.View(), "no longer waiting") {
-		t.Errorf("the screen does not say what happened:\n%s", m.View())
+	if !strings.Contains(m.render(), "no longer waiting") {
+		t.Errorf("the screen does not say what happened:\n%s", m.render())
 	}
 
 	// And it can be answered again, rather than being stuck mid-answer.
@@ -719,8 +730,8 @@ func TestACardTakenAwayWithoutAnAnswerSaysSo(t *testing.T) {
 		t.Fatal("the card is still there")
 	}
 
-	if !strings.Contains(m.View(), "settled without this terminal") {
-		t.Errorf("the screen does not say what happened:\n%s", m.View())
+	if !strings.Contains(m.render(), "settled without this terminal") {
+		t.Errorf("the screen does not say what happened:\n%s", m.render())
 	}
 }
 
@@ -736,7 +747,7 @@ func TestQuittingWithSomethingWaitingAsksFirst(t *testing.T) {
 		t.Fatal("q with a request waiting quit straight away")
 	}
 
-	if !strings.Contains(m.View(), "Press q again") {
+	if !strings.Contains(m.render(), "Press q again") {
 		t.Error("the screen does not say what the second q does")
 	}
 
@@ -760,7 +771,7 @@ func TestNothingWaitingSaysWhatWillHappen(t *testing.T) {
 		m.Update(cmd())
 	}
 
-	screen := m.View()
+	screen := m.render()
 
 	if !strings.Contains(screen, "Nothing is waiting") {
 		t.Errorf("the idle screen reads:\n%s", screen)
@@ -799,8 +810,8 @@ func TestTheRestOfADiffCanBeFetched(t *testing.T) {
 
 	press(t, m, "r", "n")
 
-	if !strings.Contains(m.View(), "the rest of it") {
-		t.Errorf("the fetched diff is not on screen:\n%s", m.View())
+	if !strings.Contains(m.render(), "the rest of it") {
+		t.Errorf("the fetched diff is not on screen:\n%s", m.render())
 	}
 }
 
@@ -820,7 +831,7 @@ func TestASealedInstanceSaysSoRatherThanSayingNothingIsWaiting(t *testing.T) {
 		m.Update(cmd())
 	}
 
-	screen := m.View()
+	screen := m.render()
 
 	if strings.Contains(screen, "Nothing is waiting") {
 		t.Errorf("a sealed instance says nothing is waiting:\n%s", screen)
@@ -852,8 +863,8 @@ func TestTheStoreCanBeUnlockedFromHere(t *testing.T) {
 		m.Update(cmd())
 	}
 
-	if !strings.Contains(m.View(), "unlock the store") {
-		t.Fatalf("a sealed store offers no way in:\n%s", m.View())
+	if !strings.Contains(m.render(), "unlock the store") {
+		t.Fatalf("a sealed store offers no way in:\n%s", m.render())
 	}
 
 	press(t, m, "u")
@@ -865,7 +876,7 @@ func TestTheStoreCanBeUnlockedFromHere(t *testing.T) {
 	press(t, m, "h", "u", "n", "t", "e", "r")
 
 	// What was typed is drawn as dots and nowhere in the clear.
-	screen := m.View()
+	screen := m.render()
 
 	if strings.Contains(screen, "hunter") {
 		t.Error("the passphrase is on screen in the clear")
@@ -890,8 +901,8 @@ func TestTheStoreCanBeUnlockedFromHere(t *testing.T) {
 		t.Error("the passphrase field is still up after the store opened")
 	}
 
-	if !strings.Contains(m.View(), "The store is open") {
-		t.Errorf("nothing says the store opened:\n%s", m.View())
+	if !strings.Contains(m.render(), "The store is open") {
+		t.Errorf("nothing says the store opened:\n%s", m.render())
 	}
 }
 
@@ -924,8 +935,8 @@ func TestAWrongPassphraseSaysSoAndKeepsTheField(t *testing.T) {
 		t.Error("what was typed is still in the field after being sent")
 	}
 
-	if !strings.Contains(m.View(), "not the passphrase") {
-		t.Errorf("the screen does not say what happened:\n%s", m.View())
+	if !strings.Contains(m.render(), "not the passphrase") {
+		t.Errorf("the screen does not say what happened:\n%s", m.render())
 	}
 }
 
@@ -971,6 +982,14 @@ func (r *fakeRules) ToolRules(string, *frontend.ToolRule) (frontend.ToolRules, e
 func (r *fakeRules) SaveToolRule(rule frontend.ToolRule) (frontend.ToolRules, error) {
 	r.saved = append(r.saved, rule)
 
+	return frontend.ToolRules{}, nil
+}
+
+func (r *fakeRules) DeleteToolRule(string) (frontend.ToolRules, error) {
+	return frontend.ToolRules{}, nil
+}
+
+func (r *fakeRules) SetReadOnlyAutoApprove(bool) (frontend.ToolRules, error) {
 	return frontend.ToolRules{}, nil
 }
 

@@ -228,6 +228,18 @@ On a tool or secrets request `A` shows the rule that would allow requests
 like it, and a second `A` saves the rule and approves this one (see
 [tool rules](#tools-and-secrets-the-rules-a-screen-writes)).
 
+**`e` opens the tool rules**, docat's rule editor: the list, `enter` to edit
+one, `n` for a new one (over a tool card it starts from the rule `A` would
+save), `c` to copy, `d` to delete, `o` to turn read-only auto-approval on or
+off. In the form `enter` types into a row or adds to a list, `a` and `x` add
+and remove elements, `J`/`K` move them, `←`/`→` change a choice, and
+`ctrl+s` saves. Opened over a tool card, the list marks the rules that match
+that request and the form says, as you write, whether the rule does.
+
+**`T` takes over**, as it did in docat: the agent machines that ask this
+one run their commands, resolutions and MCP sessions here from now on,
+whichever trusted machine somebody is at, until `ladulas holders release`.
+
 **The change is three screens.** The card is the facts and the list of files;
 `f` opens that list, where typing narrows it to the file you are looking for;
 and `enter` there reads one file's change on a screen of its own. `n` and `p`
@@ -539,7 +551,7 @@ Those requests have rules of their own in `~/.config/ladulas/tools.json`,
 which is docat's `rules.json` with one setting beside the list, and which —
 unlike `policy.json` — the screens write: the desktop application's **Rules**
 page and its rule sheet, which checks the rule against the request in front of
-you as you type, and `A` in `ladulas tui`. A phone answers a request once and
+you as you type, and `A` and `e` in `ladulas tui`. A phone answers a request once and
 writes no rule. Deny wins over allow; a rule whose glob does not compile
 denies until it is fixed.
 

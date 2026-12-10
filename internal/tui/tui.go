@@ -24,7 +24,7 @@ import (
 	"os"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/hugowetterberg/ladulas/internal/frontend"
 	"github.com/hugowetterberg/ladulas/internal/localapi"
@@ -69,15 +69,11 @@ func Run(ctx context.Context, client *localapi.Client, logger *slog.Logger) erro
 
 	m := newModel(api, client.SocketPath())
 	m.rules = front
+	m.taker = front
 
-	program = tea.NewProgram(
-		m,
-		tea.WithContext(ctx),
-		// The alternate screen, because this is a program somebody leaves
-		// running in a window: it should give the scrollback back untouched
-		// when it exits, rather than leaving a page of somebody's commit
-		// message in the terminal's history.
-		tea.WithAltScreen())
+	// The alternate screen is asked for by the view (model.View), which is
+	// where Bubble Tea v2 takes it.
+	program = tea.NewProgram(m, tea.WithContext(ctx))
 
 	// No mouse reporting, deliberately. Turning it on would buy a scroll wheel
 	// and cost the terminal's own selection, and this is a screen somebody

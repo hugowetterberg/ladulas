@@ -1,6 +1,7 @@
 package frontend
 
 import (
+	"context"
 	"fmt"
 	"time"
 
@@ -174,3 +175,28 @@ func (f *Frontend) away() bool {
 
 	return status.GetAway()
 }
+
+// TakeExecution tells the agent machines that may ask this one that this one
+// runs and resolves for them from now on (decision BE), or with claim false
+// that presence decides again. It is docat's take-over, which was `T` in its
+// terminal and is `T` in this one; it says which machines heard it.
+//
+// It is not bound by callTimeout: the daemon tells each agent machine over the
+// peer channel, allowing each fifteen seconds, so an unreachable one is a wait
+// rather than a fault.
+func (f *Frontend) TakeExecution(claim bool) (told, unreachable []string, err error) {
+	ctx, cancel := context.WithTimeout(context.Background(), takeTimeout)
+	defer cancel()
+
+	resp, err := f.client.TakeExecution(ctx, connect.NewRequest(
+		&ladulasv1.TakeExecutionRequest{Claim: claim}))
+	if err != nil {
+		return nil, nil, fmt.Errorf("tell the agent machines: %w", err)
+	}
+
+	return resp.Msg.GetTold(), resp.Msg.GetUnreachable(), nil
+}
+
+// takeTimeout bounds TakeExecution: a minute is four unreachable agent
+// machines, which is more than anybody has.
+const takeTimeout = time.Minute

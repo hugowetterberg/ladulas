@@ -2833,8 +2833,9 @@ delete every rule written by hand, the deny rules among them.
 **Unlike the signing policy, these rules are written from a front end**:
 the desktop application's Rules page and rule sheet, which checks the
 rule being written against the request in front of you as it is typed,
-and `A` on a tool card in `ladulas tui`, which shows the proposed rule
-and saves it on a second press. Never from a phone. The rule RPCs are on
+`A` on a tool card in `ladulas tui`, which shows the proposed rule
+and saves it on a second press, and `e` there, docat's rule editor with
+the same live check (decision BH). Never from a phone. The rule RPCs are on
 the control socket and nowhere else — not the peer channel, and not
 `pkg/bridge`, which a phone serves — so a phone can approve a request
 once and cannot write a rule, which is the right asymmetry for a pocket.
@@ -4922,6 +4923,48 @@ refused, because on an instance that enrolled "unlock at login" it is the
 whole of the answer and the daemon is the one that knows (decision I). `q`
 does not quit while the field is up: a passphrase may contain a q.
 
+### The terminal's credential screens — **decision BH**
+
+*Added 2026-12-09, step 3 of the merge.* There were four terminal programs:
+`ladulas tui` on Bubble Tea v1, docat's holder TUI on v2, and ttrun's server
+and client TUIs on v1. **`ladulas tui` is the one that stays, and it is drawn
+with Bubble Tea v2** (`charm.land/bubbletea/v2`, lipgloss v2, bubbles v2's
+text input), so the code carried over from docat needed no second toolkit
+beside it. What v2 changed here is small and worth knowing when reading the
+keys: a key carries its text rather than a "runes" type, a paste arrives as a
+message of its own and is routed only to the fields that type (the
+passphrase, the file filter, a rule field) — never read as a run of
+answering letters over a card — and the alternate screen is asked for by the
+view rather than as a program option.
+
+**The credential screens are docat's rule editor**, `e` from the card or the
+empty screen: the tool rules in file order, then a form over one rule with a
+row per field, list fields (argv, excludes, refs) edited an element at a
+time, and `where` conditions as path and globs. It is carried rather than
+rewritten because its usability is the thing docat had learned — the help
+line for every field, `**` only last, an empty glob refused rather than
+dropped, deny marked at a glance, a rename taking the old id with it. Two
+things changed on the way. **The daemon owns the rules**: every list, save,
+delete and the read-only toggle is a `ControlService` call (`ToolRules`,
+`SaveToolRule`, `DeleteToolRule`, `SetReadOnlyAutoApprove`), which is the
+same surface the desktop's Rules page uses and, after decision BF, the same
+one `--on` reaches on another trusted machine. And **the live check is the
+daemon's**: opened over a tool card, the list marks the rules that match
+that request, a new rule starts from the one "always allow this" would
+save, and every change to the form asks `ToolRules` again with the rule as
+a candidate — the matcher that will decide the next request like this one,
+not a copy of it in the terminal that could disagree. A request settled
+while the editor is open takes the check away and leaves the editor.
+
+docat's take-over key comes too: **`T` is `TakeExecution`** (decision BE),
+the pin from this machine's side, saying which agent machines heard it.
+It is the first front end with a button for it; the desktop and the phones
+reach it through `ladulas holders take` and remote administration.
+
+docat's `session` expiry — a rule that lived as long as its TUI — is not
+carried: rules belong to `ladulasd`, which outlives every terminal, and
+away mode (decision BC) already stops allow rules when nobody is here.
+
 ### Decision B — mobile (**resolved: B1**)
 
 **B1 — gomobile bind + native shells (recommended).** Go core compiled to
@@ -5830,6 +5873,7 @@ Added 2026-12-09:
 | BE | Which trusted machine runs and resolves for an agent machine | **Computed per request: the pinned one, then the ones somebody is at, then any that is up; an undecided request moves when the pin does, keeping its deadline.** docat's election replaced rather than ported; `CredentialService` on the peer channel; the agent named from the channel's proof. Rationale in §9 |
 | BF | What a pairing decides, and who may administer whom | **A tier: trusted or agent machine, said once on the side displaying the code.** Replaces AD's intents with the same three pairings named for what the machines are (`PairingTier`, same numbers); trusted pairings lend every key; trusted machines administer each other and agent machines over the peer channel, reversing K, behind a tier written at pairing and a list of procedures; a record older than tiers is never administered. Rationale in §7 and §14 |
 | BG | How an agent uses an MCP server that needs the operator's credentials | **A stdio shim on the agent's side; the server runs on the machine that publishes it, one per session, and the broker there asks the engine about every call that acts.** docat's shim and executor moved in; sessions are bidirectional Connect streams, so the sockets speak HTTP/2 too; a session moves by ending and being reopened with the recorded handshake. Rationale in §9 |
+| BH | What the terminal is drawn with, and how it writes tool rules | **Bubble Tea v2, and docat's rule editor asking the daemon.** `ladulas tui` is the one terminal program; `e` opens the tool rules and a form over one, every save and delete is a control call, and the check of the rule being written against the request on the card is `ToolRules` with a candidate. docat's session-lifetime rules are not carried. Rationale in §12 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the

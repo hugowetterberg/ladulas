@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/hugowetterberg/ladulas/internal/frontend"
@@ -62,6 +62,8 @@ const (
 	modeUnlock
 	modeFiles
 	modeDiff
+	// modeRules is the rule editor (ruleedit.go), which takes the body.
+	modeRules
 )
 
 // card is one request in front of somebody, and how far they have read.
@@ -131,6 +133,12 @@ type model struct {
 	rules  ruleWriter
 	socket string
 	st     *styles
+
+	// editor is the rule editor while it is open.
+	editor *ruleEditor
+	// taker tells the agent machines that this one executes for them
+	// (decision BE); the front end is one.
+	taker executionTaker
 
 	width  int
 	height int
@@ -289,8 +297,52 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 		return m, nil
 
-	case tea.KeyMsg:
+	case tookMsg:
+		m.took(msg)
+
+		return m, nil
+
+	case rulesListMsg:
+		return m, m.listed(msg)
+
+	case ruleCheckMsg:
+		m.formChecked(msg)
+
+		return m, nil
+
+	case tea.KeyPressMsg:
 		return m.key(msg)
+
+	case tea.PasteMsg:
+		return m.paste(msg.Content)
+	}
+
+	return m, nil
+}
+
+// paste is text arriving as a paste rather than as keys. Bubble Tea v1 handed
+// it over as typed runes and the two typing fields took it that way; v2 sends
+// it on its own, so it is routed to the same two places and nowhere else: a
+// paste over the card is not a run of answering letters.
+func (m *model) paste(text string) (tea.Model, tea.Cmd) {
+	switch m.mode {
+	case modeUnlock:
+		if !m.unlocking {
+			m.typed = append(m.typed, []rune(text)...)
+		}
+	case modeFiles:
+		if item := m.current(); item != nil {
+			item.picker.filter = append(item.picker.filter, []rune(text)...)
+			item.picker.at = 0
+		}
+	case modeRules:
+		if e := m.editor; e != nil && e.form != nil && e.form.input != nil {
+			updated, cmd := e.form.input.Update(tea.PasteMsg{Content: text})
+			e.form.input = &updated
+
+			return m, cmd
+		}
+	case modeCard, modeGrant, modeHelp, modeDiff:
 	}
 
 	return m, nil
@@ -370,7 +422,16 @@ func (m *model) dismiss(id string) {
 			m.sel = max(0, len(m.queue)-1)
 		}
 
-		if m.mode != modeCard && m.mode != modeHelp {
+		if m.editor != nil && m.editor.request == id {
+			// The rules are still worth editing without the request they
+			// were opened over; only the check against it goes.
+			m.editor.request = ""
+			m.editor.subject = ""
+			m.editor.matched = nil
+			m.editor.proposed = nil
+		}
+
+		if m.mode != modeCard && m.mode != modeHelp && m.mode != modeRules {
 			m.mode = modeCard
 		}
 
@@ -502,7 +563,7 @@ func (m *model) complain(text string) {
 
 // key is every keystroke this program understands, and the three modes are the
 // three questions it can be asking.
-func (m *model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	key := msg.String()
 
 	// Ctrl-C leaves whatever is on screen, always. A prompt that could trap
@@ -545,6 +606,10 @@ func (m *model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.grantKey(key)
 	}
 
+	if m.mode == modeRules && m.editor != nil {
+		return m.rulesKey(msg, key)
+	}
+
 	return m.cardKey(key)
 }
 
@@ -562,7 +627,7 @@ func (m *model) canUnlock() bool {
 
 // unlockKey is the passphrase field. It is a field and not a form: there is one
 // thing to type and two ways out of it.
-func (m *model) unlockKey(msg tea.KeyMsg, key string) (tea.Model, tea.Cmd) {
+func (m *model) unlockKey(msg tea.KeyPressMsg, key string) (tea.Model, tea.Cmd) {
 	if m.unlocking {
 		// The daemon is checking it. Ignoring keys here is deliberate: the one
 		// worth catching is a second enter, which would send the passphrase
@@ -595,15 +660,9 @@ func (m *model) unlockKey(msg tea.KeyMsg, key string) (tea.Model, tea.Cmd) {
 	}
 
 	// Everything else that is a character somebody typed. A key with a name —
-	// "up", "f2" — is not one, and typing one into a passphrase would put its
-	// name in the passphrase.
-	if msg.Type == tea.KeyRunes {
-		m.typed = append(m.typed, msg.Runes...)
-	}
-
-	if msg.Type == tea.KeySpace {
-		m.typed = append(m.typed, ' ')
-	}
+	// "up", "f2" — carries no text, and typing one into a passphrase would put
+	// its name in the passphrase.
+	m.typed = append(m.typed, []rune(msg.Text)...)
 
 	return m, nil
 }
@@ -690,6 +749,12 @@ func (m *model) cardKey(key string) (tea.Model, tea.Cmd) {
 		m.helpScroll = 0
 
 		return m, nil
+
+	case "e":
+		return m, m.openRules()
+
+	case "T":
+		return m, m.takeExecution()
 
 	case "u":
 		// Unlocking is only offered where there is something to unlock, and
@@ -795,6 +860,8 @@ func (m *model) itemKey(item *card, key string) (tea.Model, tea.Cmd) {
 type ruleWriter interface {
 	ToolRules(requestID string, candidate *frontend.ToolRule) (frontend.ToolRules, error)
 	SaveToolRule(rule frontend.ToolRule) (frontend.ToolRules, error)
+	DeleteToolRule(id string) (frontend.ToolRules, error)
+	SetReadOnlyAutoApprove(enabled bool) (frontend.ToolRules, error)
 }
 
 // allowAlways is `A` on a tool request (decision BC): the first press shows
@@ -964,7 +1031,7 @@ func (m *model) openFiles(item *card) {
 // is a commit touching thirty files. That makes every printable key a filter
 // key, which is why `esc` is the only way out: a `q` would otherwise be
 // ambiguous between quitting and looking for `queue.go`.
-func (m *model) filesKey(msg tea.KeyMsg, key string) (tea.Model, tea.Cmd) {
+func (m *model) filesKey(msg tea.KeyPressMsg, key string) (tea.Model, tea.Cmd) {
 	item := m.current()
 	if item == nil {
 		m.mode = modeCard
@@ -1013,13 +1080,8 @@ func (m *model) filesKey(msg tea.KeyMsg, key string) (tea.Model, tea.Cmd) {
 		picker.at = 0
 
 	default:
-		if msg.Type == tea.KeyRunes {
-			picker.filter = append(picker.filter, msg.Runes...)
-			picker.at = 0
-		}
-
-		if msg.Type == tea.KeySpace {
-			picker.filter = append(picker.filter, ' ')
+		if msg.Text != "" {
+			picker.filter = append(picker.filter, []rune(msg.Text)...)
 			picker.at = 0
 		}
 	}
@@ -1335,4 +1397,55 @@ func truncate(text string, width int) string {
 	}
 
 	return ansi.Truncate(text, width, "…")
+}
+
+// executionTaker is what `T` needs; the front end is one.
+type executionTaker interface {
+	TakeExecution(claim bool) (told, unreachable []string, err error)
+}
+
+// tookMsg is what the agent machines said to `T`.
+type tookMsg struct {
+	told, unreachable []string
+	err               error
+}
+
+// takeExecution is `T`, docat's take-over: the agent machines that ask this
+// one run and resolve here from now on, whichever trusted machine somebody is
+// at (decision BE). It is a pin rather than a toggle, and `ladulas holders
+// release` hands the choice back to presence.
+func (m *model) takeExecution() tea.Cmd {
+	if m.taker == nil {
+		return nil
+	}
+
+	m.say("Telling the agent machines that this one runs their requests…")
+
+	return func() tea.Msg {
+		told, unreachable, err := m.taker.TakeExecution(true)
+
+		return tookMsg{told: told, unreachable: unreachable, err: err}
+	}
+}
+
+func (m *model) took(msg tookMsg) {
+	switch {
+	case msg.err != nil:
+		m.complain(sentenceOf(msg.err.Error()))
+	case len(msg.told) == 0 && len(msg.unreachable) == 0:
+		m.complain("No agent machine asks this one.")
+	case len(msg.unreachable) > 0:
+		m.complain("Runs here now for " + listOr(msg.told, "none") +
+			"; could not reach " + strings.Join(msg.unreachable, ", ") + ".")
+	default:
+		m.say("Agent machines' requests run here now: " + strings.Join(msg.told, ", ") + ".")
+	}
+}
+
+func listOr(names []string, none string) string {
+	if len(names) == 0 {
+		return none
+	}
+
+	return strings.Join(names, ", ")
 }
