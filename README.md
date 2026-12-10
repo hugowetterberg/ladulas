@@ -599,6 +599,31 @@ Output streams back as it is produced and the exit status is the command's.
 A command that is not published, a `--cwd` outside `cwd_allow`, or standard
 input over 1 MiB is refused without asking anybody.
 
+### MCP servers: `ladulas mcp`
+
+The broker also proxies the MCP servers in
+`~/.config/ladulas/broker/mcp.json` (docat's file, in the standard
+`mcpServers` shape) to an agent (decision BG). The agent starts
+`ladulas mcp serve <server>` as a stdio server; the server itself runs on
+the machine that publishes it, one per session, and every call that acts
+on something — a `tools/call`, a `resources/read` — is decided by the
+daemon there before the server sees it. A refusal reaches the agent as a
+JSON-RPC error saying who refused.
+
+```
+ladulas mcp list                    # what this machine's broker publishes
+ladulas mcp install                 # claude mcp add-json for each of them
+ladulas mcp install grafana --print # the claude command, for an agent machine
+```
+
+`"docat": {"readOnly": true}` on a server makes its calls read-only, which
+read-only auto-approval answers. A `"type": "http"` server is a remote
+Streamable HTTP endpoint, reached with the OAuth token in the Ladulås store
+(docat's tokens are imported on first unlock); `ladulas mcp login <server>`
+on the machine that publishes it runs the browser flow when a token is
+missing or has been refused. `docat mcpserver <server>` still works, as an
+alias.
+
 ### An agent machine: credentials from a trusted machine
 
 A machine with no credentials of its own — the box Claude runs on — asks
@@ -619,7 +644,10 @@ ladulas holders unpin
 ```
 
 A request nobody has answered yet moves when the pin does, and keeps its
-deadline.
+deadline. An MCP session (`ladulas mcp serve`) goes the same way: the
+broker on the agent machine publishes nothing, so the session runs on the
+executing trusted machine, and when the pin moves the session ends there
+and opens again on the new one.
 
 ### Administering another trusted machine
 
@@ -1044,7 +1072,7 @@ APNS_KEY_FILE=AuthKey_XXXX.p8 APNS_KEY_ID=… APNS_TEAM_ID=… \
 | `--peer-no-tailnet-names` | `LADULAS_PEER_NO_TAILNET_NAMES` | off | Advertise tailnet addresses to peers as numbers only, without the node name in front. A diagnostic: a peer then never asks a resolver for this machine (§8) |
 | `--resolve-on` | `LADULAS_RESOLVE_ON` | `auto` | Where env files are resolved: `here`, `holder`, or `auto` — on a trusted machine when this one is an agent machine by its pairings and has no secrets or env-file configuration of its own (decisions BE, BF) |
 | `--on` | `LADULAS_ON` | none | Make the command's control calls on this paired trusted machine or agent machine, over the peer channel (decision BF). CLI only |
-| `--broker-socket` | `LADULAS_BROKER_SOCK` | `$XDG_RUNTIME_DIR/ladulas/broker.sock` | Where `ladulas-broker` listens, for the CLI and for `ladulasd` handing it an agent machine's exec |
+| `--broker-socket` | `LADULAS_BROKER_SOCK` | `$XDG_RUNTIME_DIR/ladulas/broker.sock` | Where `ladulas-broker` listens, for the CLI, the `ladulas mcp serve` shims and `ladulasd` handing it an agent machine's exec or MCP session |
 | `--import` | `LADULAS_IMPORT` | `on` | `off` leaves ttrun's and docat's state alone at the first unlock (decision BD) |
 | `--log-level` | `LADULAS_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 

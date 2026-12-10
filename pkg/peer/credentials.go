@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"sort"
 
@@ -293,4 +294,154 @@ func (n *Node) ClaimOn(ctx context.Context, fingerprint string, claim bool) erro
 
 		return nil
 	})
+}
+
+// MCPFrames is one side of a proxied MCP session as the node carries it: the
+// frames arriving, and where the frames going the other way are sent.
+type MCPFrames struct {
+	Receive func() (*ladulasv1.MCPSessionRequest, error)
+	Send    func(*ladulasv1.MCPSessionResponse) error
+}
+
+// MCPSessions is what a node hands a proxied MCP session to (decision BG).
+// It is separate from Credentials so that an embedder that runs no MCP
+// server — a phone — need not say so.
+type MCPSessions interface {
+	// MCPSession serves a session for the peer from. The opening has been
+	// read, and names the agent from what the channel proved.
+	MCPSession(ctx context.Context, from *storepb.TrustRecord,
+		open *ladulasv1.MCPSessionRequest, frames MCPFrames) error
+}
+
+// MCPSession is the trusted machine's side of an agent machine's MCP session.
+func (s *peerService) MCPSession(
+	ctx context.Context,
+	stream *connect.BidiStream[ladulasv1.MCPSessionRequest, ladulasv1.MCPSessionResponse],
+) error {
+	_, record, err := s.node.authorize(ctx)
+	if err != nil {
+		return err
+	}
+
+	sessions, ok := s.node.credentials.(MCPSessions)
+	if !ok {
+		return connect.NewError(connect.CodeUnimplemented,
+			errors.New("this instance runs no MCP server for other machines"))
+	}
+
+	first, err := stream.Receive()
+	if err != nil {
+		return fmt.Errorf("read the session's opening: %w", err)
+	}
+
+	open := first.GetOpen()
+	if open == nil {
+		return connect.NewError(connect.CodeInvalidArgument,
+			errors.New("a session starts with its opening"))
+	}
+
+	open.Agent = asked(record, &ladulasv1.AgentContext{Session: open.GetSession()})
+
+	return sessions.MCPSession(ctx, record, first, MCPFrames{
+		Receive: stream.Receive,
+		Send:    stream.Send,
+	})
+}
+
+// MCPSessionOn carries a proxied MCP session to the trusted machine with the
+// given fingerprint, until either side ends it. As with ExecOn, a failure
+// before the far side answered may be retried elsewhere; one after is wrapped
+// in ErrStarted.
+func (n *Node) MCPSessionOn(
+	ctx context.Context, fingerprint string,
+	first *ladulasv1.MCPSessionRequest, local MCPFrames,
+) error {
+	record, err := n.peerRecord(fingerprint)
+	if err != nil {
+		return err
+	}
+
+	var after error
+
+	err = n.call(ctx, record, func(ctx context.Context, client *http.Client, baseURL string) error {
+		ctx, cancel := context.WithCancel(ctx)
+		defer cancel()
+
+		stream := ladulasv1connect.NewCredentialServiceClient(client, baseURL,
+			connect.WithSendMaxBytes(maxCredentialBytes)).MCPSession(ctx)
+
+		// A cancelled context does not reliably wake a Receive that is
+		// waiting on the far side, so ending the session is also said the
+		// way the far side hears it: the request ends, the broker there
+		// sees the client go, and the response ends after it.
+		stop := context.AfterFunc(ctx, func() { _ = stream.CloseRequest() })
+		defer stop()
+
+		if err := stream.Send(first); err != nil && !errors.Is(err, io.EOF) {
+			return fmt.Errorf("ask %s for %s: %w", record.GetName(), first.GetOpen().GetServer(), err)
+		}
+
+		// The local side sends nothing until the far side has answered the
+		// opening, so the pump starts only then: a pump started for an
+		// attempt that failed would still be waiting on the local side when
+		// the next path's attempt began, and take its first frame.
+		pumping := false
+
+		for {
+			msg, err := stream.Receive()
+			if errors.Is(err, io.EOF) {
+				_ = stream.CloseResponse()
+
+				return nil
+			}
+
+			if err != nil {
+				_ = stream.CloseResponse()
+
+				if !pumping {
+					return fmt.Errorf("ask %s for %s: %w", record.GetName(), first.GetOpen().GetServer(), err)
+				}
+
+				after = fmt.Errorf("%w: %w", ErrStarted, err)
+
+				return nil
+			}
+
+			if err := local.Send(msg); err != nil {
+				after = fmt.Errorf("%w: %w", ErrStarted, err)
+
+				return nil
+			}
+
+			if !pumping {
+				pumping = true
+
+				go pumpMCP(local, stream)
+			}
+		}
+	})
+	if err != nil {
+		return err
+	}
+
+	return after
+}
+
+// pumpMCP carries the local side's frames to the far side until either ends.
+func pumpMCP(
+	local MCPFrames,
+	stream *connect.BidiStreamForClient[ladulasv1.MCPSessionRequest, ladulasv1.MCPSessionResponse],
+) {
+	for {
+		msg, err := local.Receive()
+		if err != nil {
+			_ = stream.CloseRequest()
+
+			return
+		}
+
+		if err := stream.Send(msg); err != nil {
+			return
+		}
+	}
 }

@@ -20,6 +20,13 @@ service BrokerService {
   // description.
   rpc PublishedCommands(PublishedCommandsRequest)
       returns (PublishedCommandsResponse);
+  // MCPSession proxies one MCP session to a published server (decision BG):
+  // the first request message opens it, and from then on both directions
+  // carry raw newline-delimited JSON-RPC. The broker answers the open with
+  // opened or refused before anything else; every client message that acts
+  // on something is decided by ladulasd before it reaches the server, and a
+  // refused one is answered with a JSON-RPC error instead.
+  rpc MCPSession(stream MCPSessionRequest) returns (stream MCPSessionResponse);
 }
 
 message ExecRequest {
@@ -97,4 +104,64 @@ message PublishedCommandsResponse {
   repeated PublishedCommand commands = 1;
   // Where they are published from.
   string path = 2;
+  // The published MCP servers, from mcp.json beside the commands.
+  repeated PublishedServer servers = 3;
+}
+
+// PublishedServer is one MCP server the broker proxies. Its command line,
+// URL and environment never leave the machine that publishes it.
+message PublishedServer {
+  string name = 1;
+  // Whether mcp.json declares every tool read-only.
+  bool read_only = 2;
+  // "stdio" or "http".
+  string type = 3;
+}
+
+message MCPSessionRequest {
+  oneof frame {
+    // The first message, and only the first.
+    MCPSessionOpen open = 1;
+    // JSON-RPC from the client, in whatever pieces it was written.
+    bytes data = 2;
+  }
+}
+
+// MCPSessionOpen is docat's MCP stream header: which server, which session,
+// and the client's recorded handshake when this is a re-homing.
+message MCPSessionOpen {
+  string server = 1;
+  // The shim's session id, stable across a re-homing.
+  string session = 2;
+  // The client's initialize params, set when the client's own initialize
+  // has already been answered: the broker replays it, and
+  // notifications/initialized when initialized is set, to the fresh server.
+  bytes initialize_params = 3;
+  bool initialized = 4;
+  // Who the session is for, when it was relayed from an agent machine. Set
+  // by the relaying ladulasd from the channel's proof, never by the agent.
+  AgentContext agent = 5;
+}
+
+message MCPSessionResponse {
+  oneof frame {
+    MCPSessionOpened opened = 1;
+    MCPSessionRefused refused = 2;
+    // JSON-RPC from the server, or the broker's own error answering a
+    // refused call.
+    bytes data = 3;
+  }
+}
+
+message MCPSessionOpened {
+  // The machine the server runs on.
+  string executor = 1;
+}
+
+// MCPSessionRefused is the broker's own no to the session, most often a
+// server it does not publish. It will not change until somebody changes the
+// configuration, so the shim backs off.
+message MCPSessionRefused {
+  string by = 1;
+  string reason = 2;
 }

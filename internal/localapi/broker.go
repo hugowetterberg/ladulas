@@ -42,6 +42,7 @@ func ServeUnix(ctx context.Context, path string, handler http.Handler, log *slog
 	server := &http.Server{
 		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
+		Protocols:         socketProtocols(),
 		ConnContext: func(ctx context.Context, c net.Conn) context.Context {
 			return withPeer(ctx, c)
 		},

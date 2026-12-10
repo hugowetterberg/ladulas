@@ -448,6 +448,14 @@ service ControlService {
   rpc SetSecret(SetSecretRequest) returns (SetSecretResponse);
   // DeleteSecret removes a local:// secret.
   rpc DeleteSecret(DeleteSecretRequest) returns (DeleteSecretResponse);
+  // MCPToken hands the broker the OAuth token kept for a remote MCP server it
+  // publishes (decision BG). Only for a server the broker's own mcp.json
+  // names as "type": "http": the token is a credential, and it goes to the
+  // process that will use it against that server and to nothing else.
+  rpc MCPToken(MCPTokenRequest) returns (MCPTokenResponse);
+  // SaveMCPToken keeps a token for a published remote MCP server: a refresh
+  // the broker made, or `ladulas mcp login`.
+  rpc SaveMCPToken(SaveMCPTokenRequest) returns (SaveMCPTokenResponse);
   // CredentialImports reports what the first-unlock import brought in from
   // ttrun and docat, what it left, and the old tools' pairings. Names only.
   rpc CredentialImports(CredentialImportsRequest)
@@ -458,6 +466,12 @@ service ControlService {
   // nothing itself. A request that has not been decided when the executing
   // machine changes is moved to the new one with its original deadline.
   rpc RemoteExec(ExecRequest) returns (stream ExecResponse);
+  // RemoteMCPSession proxies an MCP session to the executing trusted machine
+  // (decision BG), as RemoteExec does a run. The session ends when the
+  // executing machine changes, and the shim opens it again on the new one
+  // with the recorded handshake.
+  rpc RemoteMCPSession(stream MCPSessionRequest)
+      returns (stream MCPSessionResponse);
   // ExecutingHolders is which trusted machines could execute for this one,
   // which one would, and why.
   rpc ExecutingHolders(ExecutingHoldersRequest)
@@ -581,6 +595,23 @@ message DeleteSecretRequest {
 }
 
 message DeleteSecretResponse {}
+
+message MCPTokenRequest {
+  string server = 1;
+}
+
+message MCPTokenResponse {
+  // docat's token file, as JSON; empty with found false when there is none.
+  bytes token_json = 1;
+  bool found = 2;
+}
+
+message SaveMCPTokenRequest {
+  string server = 1;
+  bytes token_json = 2;
+}
+
+message SaveMCPTokenResponse {}
 
 message RequestDecisionRequest {
   oneof operation {

@@ -47,7 +47,7 @@ this, and `ladulas status` says so in one line.
 | `cmd/ladulasd` | The daemon. What runs under `ladulas.service`. |
 | `cmd/ladulas` | The management CLI, and — in a build with `-tags gui` — the desktop application, `ladulas gui`. Both are clients of a running daemon; neither opens the store (decision Z). |
 | `cmd/ladulas-sign` | The git signer, run by git as `gpg.ssh.program`. Not a service. |
-| `cmd/ladulas-broker` | Runs published commands (`gh`, `kubectl`) as the operator for `ladulas exec`, after asking ladulasd about each one. Under `ladulas-broker.service`; holds no key and no secret (decision BD). |
+| `cmd/ladulas-broker` | Runs published commands (`gh`, `kubectl`) as the operator for `ladulas exec`, and published MCP servers for `ladulas mcp serve` (decision BG), after asking ladulasd about each run and each call. Under `ladulas-broker.service`; holds no key and no secret (decision BD). |
 | `cmd/ladulas-relay` | The wake-up relay. One instance, on guppy, on the tailnet. |
 | `pkg/` | The packages a mobile core builds against, which is why they are not `internal/` (§18, §21); `pkg/tunnel` is the tailcat engine, which a core links only by asking (decision BA). |
 
@@ -131,8 +131,8 @@ calls a normal state.
 | Endpoint | Default | What is on it |
 |---|---|---|
 | Agent socket | `$XDG_RUNTIME_DIR/ladulas/agent.sock` | The SSH agent. `SSH_AUTH_SOCK` points here. 0600 in a 0700 directory, plus a peer-uid check |
-| Control socket | `$XDG_RUNTIME_DIR/ladulas/control.sock` | `SigningService` (`ladulas-sign`) and `ControlService` (the CLI). Same gate |
-| Broker socket | `$XDG_RUNTIME_DIR/ladulas/broker.sock` | `BrokerService`: `ladulas exec` and `ladulas commands list`. Same gate as the control socket |
+| Control socket | `$XDG_RUNTIME_DIR/ladulas/control.sock` | `SigningService` (`ladulas-sign`) and `ControlService` (the CLI). HTTP/1.1, and HTTP/2 with prior knowledge for the broker's `RemoteMCPSession` streams (decision BG). Same gate |
+| Broker socket | `$XDG_RUNTIME_DIR/ladulas/broker.sock` | `BrokerService`: `ladulas exec`, `ladulas commands list` and the `ladulas mcp serve` sessions. HTTP/1.1 and HTTP/2 with prior knowledge, as the control socket. Same gate as the control socket |
 | Peer channel | TCP 7373, on the tailnet **and** the local network, whichever the machine has; loopback only when it has neither | Pinned-TLS connect RPCs from paired instances. `ladulas listen` says what was chosen and what was passed over; public binds need `--peer-listen-public` |
 | Pairing discovery | UDP 5353 multicast (mDNS), shared with Avahi | `_ladulas-pair._tcp`, announced only while a PIN is on screen and browsed only while a joining screen or `ladulas pair --join` is listing ([decision AW](architecture.md#7-identity-pairing-and-trust)). Nothing is sent or listened for at any other time; a firewall that drops it costs the list, never the pairing |
 | Tunnel (opt-in) | **off**; when on, a UDP socket on a random port, plus outbound HTTPS/WebSocket to the DERP region | The long-lived tailcat server ([decision AX](architecture.md#19-decisions-resolved-2026-08-08-extended-2026-08-09)). Nothing new listens on TCP: inside the tunnel the peer handler is served on 7373 behind its own gate, reachable from anywhere the DERP region is, for client keys paired machines offered. The first start ever also fetches `https://tailcat.dev/derpmap.json` (or the configured map) to pick the region; no later start does |
@@ -1092,6 +1092,27 @@ never made in that direction; listed and down is the peer channel
 (earlier in this document). A trusted machine that is up and refuses
 with "reach the broker" has no `ladulas-broker` running, and the request
 moves to the next one.
+
+### An MCP server's tools never appear, or every call fails
+
+`ladulas mcp serve` answers the agent's handshake from its cache
+(`~/.cache/ladulas/mcp-handshake.json`) while no machine that runs the
+server can be reached, so a server that "connects" but lists no tools has
+not reached a broker that publishes it yet. Its standard error says why —
+Claude Code shows it in `claude --debug`, or run `ladulas mcp serve
+<server>` by hand and type nothing. "not a published MCP server here" is
+the broker's own refusal: the name is not in
+`~/.config/ladulas/broker/mcp.json` on the machine that answered
+(`ladulas mcp list` there), and the shim asks again with a wait that
+doubles up to a minute. "needs `ladulas mcp login`" is a remote server
+whose token is missing, was rejected or could not be refreshed: run
+`ladulas mcp login <server>` on the machine that publishes it, which opens
+a browser there. A refresh that failed on the way (DNS after a resume) is
+not that, and the next session tries again.
+
+A call refused without a card is a message the broker could not parse or
+an action without a JSON-RPC id; the broker log says which. A server that
+dies takes its session with it, and the agent sees the server go.
 
 ### Execution happens on the wrong trusted machine
 

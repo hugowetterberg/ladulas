@@ -353,6 +353,17 @@ func (s *Store) Evaluate(
 		verdict.ClassRule = class.ClassRule.ID
 	}
 
+	// The broker's own word that an MCP call is read-only — the server's
+	// readOnly declaration in mcp.json, or a resources/read or prompts/get,
+	// which docat classed read-only by default — counts as a class when no
+	// rule gave one (decision BG). Only the broker on this machine says it:
+	// the engine asks a person about every request that comes from a peer,
+	// and an agent machine's request reaches the engine through this
+	// machine's broker, which sets the flag from its own configuration.
+	if !verdict.ReadOnly && req.Kind == KindMCP && msg.GetToolUse().GetReadOnly() {
+		verdict.ReadOnly = true
+	}
+
 	// A secret resolution is never read-only: what an approval hands over is
 	// the values themselves, and whether the command they are for reads or
 	// writes says nothing about that.

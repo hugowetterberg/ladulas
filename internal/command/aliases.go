@@ -130,14 +130,17 @@ func docatAlias() *cli.Command {
 		Usage:   "Ladulås under docat's name",
 		Version: version.String(),
 		Description: "docat is part of Ladulås now, and this is `ladulas` run " +
-			"as `docat`. `docat run` is `ladulas run`; pairing is `ladulas pair`.",
+			"as `docat`. `docat run` is `ladulas run`, `docat mcpserver` is `ladulas mcp serve`; " +
+			"pairing is `ladulas pair`.",
 		Flags: GlobalFlags(),
 		Commands: []*cli.Command{
 			runCommand(),
 			execCommand(),
 			statusCommand(),
+			mcpServeCommand("mcpserver"),
+			mcpInstallCommand("install"),
 			moved("hpc", "gone: see the message",
-				"docat hpc is gone: a trusted machine's ladulasd answers and "+
+				"docat hpc is gone (`docat hpc login` is `ladulas mcp login`): a trusted machine's ladulasd answers and "+
 					"executes, with nothing to keep open. Requests reach the desktop "+
 					"application, `ladulas tui` and the phone, and the rules are the "+
 					"desktop's Rules page and ~/.config/ladulas/tools.json."),

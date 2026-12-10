@@ -589,7 +589,9 @@ type PublishedCommandsResponse struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Commands []*PublishedCommand    `protobuf:"bytes,1,rep,name=commands,proto3" json:"commands,omitempty"`
 	// Where they are published from.
-	Path          string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	Path string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	// The published MCP servers, from mcp.json beside the commands.
+	Servers       []*PublishedServer `protobuf:"bytes,3,rep,name=servers,proto3" json:"servers,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -634,6 +636,445 @@ func (x *PublishedCommandsResponse) GetCommands() []*PublishedCommand {
 func (x *PublishedCommandsResponse) GetPath() string {
 	if x != nil {
 		return x.Path
+	}
+	return ""
+}
+
+func (x *PublishedCommandsResponse) GetServers() []*PublishedServer {
+	if x != nil {
+		return x.Servers
+	}
+	return nil
+}
+
+// PublishedServer is one MCP server the broker proxies. Its command line,
+// URL and environment never leave the machine that publishes it.
+type PublishedServer struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// Whether mcp.json declares every tool read-only.
+	ReadOnly bool `protobuf:"varint,2,opt,name=read_only,json=readOnly,proto3" json:"read_only,omitempty"`
+	// "stdio" or "http".
+	Type          string `protobuf:"bytes,3,opt,name=type,proto3" json:"type,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublishedServer) Reset() {
+	*x = PublishedServer{}
+	mi := &file_ladulas_v1_broker_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublishedServer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublishedServer) ProtoMessage() {}
+
+func (x *PublishedServer) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_v1_broker_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublishedServer.ProtoReflect.Descriptor instead.
+func (*PublishedServer) Descriptor() ([]byte, []int) {
+	return file_ladulas_v1_broker_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *PublishedServer) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *PublishedServer) GetReadOnly() bool {
+	if x != nil {
+		return x.ReadOnly
+	}
+	return false
+}
+
+func (x *PublishedServer) GetType() string {
+	if x != nil {
+		return x.Type
+	}
+	return ""
+}
+
+type MCPSessionRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Frame:
+	//
+	//	*MCPSessionRequest_Open
+	//	*MCPSessionRequest_Data
+	Frame         isMCPSessionRequest_Frame `protobuf_oneof:"frame"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MCPSessionRequest) Reset() {
+	*x = MCPSessionRequest{}
+	mi := &file_ladulas_v1_broker_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MCPSessionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MCPSessionRequest) ProtoMessage() {}
+
+func (x *MCPSessionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_v1_broker_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MCPSessionRequest.ProtoReflect.Descriptor instead.
+func (*MCPSessionRequest) Descriptor() ([]byte, []int) {
+	return file_ladulas_v1_broker_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *MCPSessionRequest) GetFrame() isMCPSessionRequest_Frame {
+	if x != nil {
+		return x.Frame
+	}
+	return nil
+}
+
+func (x *MCPSessionRequest) GetOpen() *MCPSessionOpen {
+	if x != nil {
+		if x, ok := x.Frame.(*MCPSessionRequest_Open); ok {
+			return x.Open
+		}
+	}
+	return nil
+}
+
+func (x *MCPSessionRequest) GetData() []byte {
+	if x != nil {
+		if x, ok := x.Frame.(*MCPSessionRequest_Data); ok {
+			return x.Data
+		}
+	}
+	return nil
+}
+
+type isMCPSessionRequest_Frame interface {
+	isMCPSessionRequest_Frame()
+}
+
+type MCPSessionRequest_Open struct {
+	// The first message, and only the first.
+	Open *MCPSessionOpen `protobuf:"bytes,1,opt,name=open,proto3,oneof"`
+}
+
+type MCPSessionRequest_Data struct {
+	// JSON-RPC from the client, in whatever pieces it was written.
+	Data []byte `protobuf:"bytes,2,opt,name=data,proto3,oneof"`
+}
+
+func (*MCPSessionRequest_Open) isMCPSessionRequest_Frame() {}
+
+func (*MCPSessionRequest_Data) isMCPSessionRequest_Frame() {}
+
+// MCPSessionOpen is docat's MCP stream header: which server, which session,
+// and the client's recorded handshake when this is a re-homing.
+type MCPSessionOpen struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Server string                 `protobuf:"bytes,1,opt,name=server,proto3" json:"server,omitempty"`
+	// The shim's session id, stable across a re-homing.
+	Session string `protobuf:"bytes,2,opt,name=session,proto3" json:"session,omitempty"`
+	// The client's initialize params, set when the client's own initialize
+	// has already been answered: the broker replays it, and
+	// notifications/initialized when initialized is set, to the fresh server.
+	InitializeParams []byte `protobuf:"bytes,3,opt,name=initialize_params,json=initializeParams,proto3" json:"initialize_params,omitempty"`
+	Initialized      bool   `protobuf:"varint,4,opt,name=initialized,proto3" json:"initialized,omitempty"`
+	// Who the session is for, when it was relayed from an agent machine. Set
+	// by the relaying ladulasd from the channel's proof, never by the agent.
+	Agent         *AgentContext `protobuf:"bytes,5,opt,name=agent,proto3" json:"agent,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MCPSessionOpen) Reset() {
+	*x = MCPSessionOpen{}
+	mi := &file_ladulas_v1_broker_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MCPSessionOpen) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MCPSessionOpen) ProtoMessage() {}
+
+func (x *MCPSessionOpen) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_v1_broker_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MCPSessionOpen.ProtoReflect.Descriptor instead.
+func (*MCPSessionOpen) Descriptor() ([]byte, []int) {
+	return file_ladulas_v1_broker_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *MCPSessionOpen) GetServer() string {
+	if x != nil {
+		return x.Server
+	}
+	return ""
+}
+
+func (x *MCPSessionOpen) GetSession() string {
+	if x != nil {
+		return x.Session
+	}
+	return ""
+}
+
+func (x *MCPSessionOpen) GetInitializeParams() []byte {
+	if x != nil {
+		return x.InitializeParams
+	}
+	return nil
+}
+
+func (x *MCPSessionOpen) GetInitialized() bool {
+	if x != nil {
+		return x.Initialized
+	}
+	return false
+}
+
+func (x *MCPSessionOpen) GetAgent() *AgentContext {
+	if x != nil {
+		return x.Agent
+	}
+	return nil
+}
+
+type MCPSessionResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Frame:
+	//
+	//	*MCPSessionResponse_Opened
+	//	*MCPSessionResponse_Refused
+	//	*MCPSessionResponse_Data
+	Frame         isMCPSessionResponse_Frame `protobuf_oneof:"frame"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MCPSessionResponse) Reset() {
+	*x = MCPSessionResponse{}
+	mi := &file_ladulas_v1_broker_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MCPSessionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MCPSessionResponse) ProtoMessage() {}
+
+func (x *MCPSessionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_v1_broker_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MCPSessionResponse.ProtoReflect.Descriptor instead.
+func (*MCPSessionResponse) Descriptor() ([]byte, []int) {
+	return file_ladulas_v1_broker_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *MCPSessionResponse) GetFrame() isMCPSessionResponse_Frame {
+	if x != nil {
+		return x.Frame
+	}
+	return nil
+}
+
+func (x *MCPSessionResponse) GetOpened() *MCPSessionOpened {
+	if x != nil {
+		if x, ok := x.Frame.(*MCPSessionResponse_Opened); ok {
+			return x.Opened
+		}
+	}
+	return nil
+}
+
+func (x *MCPSessionResponse) GetRefused() *MCPSessionRefused {
+	if x != nil {
+		if x, ok := x.Frame.(*MCPSessionResponse_Refused); ok {
+			return x.Refused
+		}
+	}
+	return nil
+}
+
+func (x *MCPSessionResponse) GetData() []byte {
+	if x != nil {
+		if x, ok := x.Frame.(*MCPSessionResponse_Data); ok {
+			return x.Data
+		}
+	}
+	return nil
+}
+
+type isMCPSessionResponse_Frame interface {
+	isMCPSessionResponse_Frame()
+}
+
+type MCPSessionResponse_Opened struct {
+	Opened *MCPSessionOpened `protobuf:"bytes,1,opt,name=opened,proto3,oneof"`
+}
+
+type MCPSessionResponse_Refused struct {
+	Refused *MCPSessionRefused `protobuf:"bytes,2,opt,name=refused,proto3,oneof"`
+}
+
+type MCPSessionResponse_Data struct {
+	// JSON-RPC from the server, or the broker's own error answering a
+	// refused call.
+	Data []byte `protobuf:"bytes,3,opt,name=data,proto3,oneof"`
+}
+
+func (*MCPSessionResponse_Opened) isMCPSessionResponse_Frame() {}
+
+func (*MCPSessionResponse_Refused) isMCPSessionResponse_Frame() {}
+
+func (*MCPSessionResponse_Data) isMCPSessionResponse_Frame() {}
+
+type MCPSessionOpened struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The machine the server runs on.
+	Executor      string `protobuf:"bytes,1,opt,name=executor,proto3" json:"executor,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MCPSessionOpened) Reset() {
+	*x = MCPSessionOpened{}
+	mi := &file_ladulas_v1_broker_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MCPSessionOpened) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MCPSessionOpened) ProtoMessage() {}
+
+func (x *MCPSessionOpened) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_v1_broker_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MCPSessionOpened.ProtoReflect.Descriptor instead.
+func (*MCPSessionOpened) Descriptor() ([]byte, []int) {
+	return file_ladulas_v1_broker_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *MCPSessionOpened) GetExecutor() string {
+	if x != nil {
+		return x.Executor
+	}
+	return ""
+}
+
+// MCPSessionRefused is the broker's own no to the session, most often a
+// server it does not publish. It will not change until somebody changes the
+// configuration, so the shim backs off.
+type MCPSessionRefused struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	By            string                 `protobuf:"bytes,1,opt,name=by,proto3" json:"by,omitempty"`
+	Reason        string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MCPSessionRefused) Reset() {
+	*x = MCPSessionRefused{}
+	mi := &file_ladulas_v1_broker_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MCPSessionRefused) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MCPSessionRefused) ProtoMessage() {}
+
+func (x *MCPSessionRefused) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_v1_broker_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MCPSessionRefused.ProtoReflect.Descriptor instead.
+func (*MCPSessionRefused) Descriptor() ([]byte, []int) {
+	return file_ladulas_v1_broker_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *MCPSessionRefused) GetBy() string {
+	if x != nil {
+		return x.By
+	}
+	return ""
+}
+
+func (x *MCPSessionRefused) GetReason() string {
+	if x != nil {
+		return x.Reason
 	}
 	return ""
 }
@@ -683,13 +1124,40 @@ const file_ladulas_v1_broker_proto_rawDesc = "" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x1b\n" +
 	"\tcwd_allow\x18\x03 \x03(\tR\bcwdAllow\x12\x1f\n" +
 	"\vcwd_default\x18\x04 \x01(\tR\n" +
-	"cwdDefault\"i\n" +
+	"cwdDefault\"\xa0\x01\n" +
 	"\x19PublishedCommandsResponse\x128\n" +
 	"\bcommands\x18\x01 \x03(\v2\x1c.ladulas.v1.PublishedCommandR\bcommands\x12\x12\n" +
-	"\x04path\x18\x02 \x01(\tR\x04path2\xae\x01\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\x125\n" +
+	"\aservers\x18\x03 \x03(\v2\x1b.ladulas.v1.PublishedServerR\aservers\"V\n" +
+	"\x0fPublishedServer\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1b\n" +
+	"\tread_only\x18\x02 \x01(\bR\breadOnly\x12\x12\n" +
+	"\x04type\x18\x03 \x01(\tR\x04type\"d\n" +
+	"\x11MCPSessionRequest\x120\n" +
+	"\x04open\x18\x01 \x01(\v2\x1a.ladulas.v1.MCPSessionOpenH\x00R\x04open\x12\x14\n" +
+	"\x04data\x18\x02 \x01(\fH\x00R\x04dataB\a\n" +
+	"\x05frame\"\xc1\x01\n" +
+	"\x0eMCPSessionOpen\x12\x16\n" +
+	"\x06server\x18\x01 \x01(\tR\x06server\x12\x18\n" +
+	"\asession\x18\x02 \x01(\tR\asession\x12+\n" +
+	"\x11initialize_params\x18\x03 \x01(\fR\x10initializeParams\x12 \n" +
+	"\vinitialized\x18\x04 \x01(\bR\vinitialized\x12.\n" +
+	"\x05agent\x18\x05 \x01(\v2\x18.ladulas.v1.AgentContextR\x05agent\"\xa6\x01\n" +
+	"\x12MCPSessionResponse\x126\n" +
+	"\x06opened\x18\x01 \x01(\v2\x1c.ladulas.v1.MCPSessionOpenedH\x00R\x06opened\x129\n" +
+	"\arefused\x18\x02 \x01(\v2\x1d.ladulas.v1.MCPSessionRefusedH\x00R\arefused\x12\x14\n" +
+	"\x04data\x18\x03 \x01(\fH\x00R\x04dataB\a\n" +
+	"\x05frame\".\n" +
+	"\x10MCPSessionOpened\x12\x1a\n" +
+	"\bexecutor\x18\x01 \x01(\tR\bexecutor\";\n" +
+	"\x11MCPSessionRefused\x12\x0e\n" +
+	"\x02by\x18\x01 \x01(\tR\x02by\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason2\xff\x01\n" +
 	"\rBrokerService\x12;\n" +
 	"\x04Exec\x12\x17.ladulas.v1.ExecRequest\x1a\x18.ladulas.v1.ExecResponse0\x01\x12`\n" +
-	"\x11PublishedCommands\x12$.ladulas.v1.PublishedCommandsRequest\x1a%.ladulas.v1.PublishedCommandsResponseBDZBgithub.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1;ladulasv1b\x06proto3"
+	"\x11PublishedCommands\x12$.ladulas.v1.PublishedCommandsRequest\x1a%.ladulas.v1.PublishedCommandsResponse\x12O\n" +
+	"\n" +
+	"MCPSession\x12\x1d.ladulas.v1.MCPSessionRequest\x1a\x1e.ladulas.v1.MCPSessionResponse(\x010\x01BDZBgithub.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1;ladulasv1b\x06proto3"
 
 var (
 	file_ladulas_v1_broker_proto_rawDescOnce sync.Once
@@ -704,7 +1172,7 @@ func file_ladulas_v1_broker_proto_rawDescGZIP() []byte {
 }
 
 var file_ladulas_v1_broker_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_ladulas_v1_broker_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_ladulas_v1_broker_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_ladulas_v1_broker_proto_goTypes = []any{
 	(ExecOutput_Stream)(0),            // 0: ladulas.v1.ExecOutput.Stream
 	(*ExecRequest)(nil),               // 1: ladulas.v1.ExecRequest
@@ -715,30 +1183,43 @@ var file_ladulas_v1_broker_proto_goTypes = []any{
 	(*PublishedCommandsRequest)(nil),  // 6: ladulas.v1.PublishedCommandsRequest
 	(*PublishedCommand)(nil),          // 7: ladulas.v1.PublishedCommand
 	(*PublishedCommandsResponse)(nil), // 8: ladulas.v1.PublishedCommandsResponse
-	(*AgentContext)(nil),              // 9: ladulas.v1.AgentContext
-	(*durationpb.Duration)(nil),       // 10: google.protobuf.Duration
-	(Decision)(0),                     // 11: ladulas.v1.Decision
-	(DecisionSource)(0),               // 12: ladulas.v1.DecisionSource
+	(*PublishedServer)(nil),           // 9: ladulas.v1.PublishedServer
+	(*MCPSessionRequest)(nil),         // 10: ladulas.v1.MCPSessionRequest
+	(*MCPSessionOpen)(nil),            // 11: ladulas.v1.MCPSessionOpen
+	(*MCPSessionResponse)(nil),        // 12: ladulas.v1.MCPSessionResponse
+	(*MCPSessionOpened)(nil),          // 13: ladulas.v1.MCPSessionOpened
+	(*MCPSessionRefused)(nil),         // 14: ladulas.v1.MCPSessionRefused
+	(*AgentContext)(nil),              // 15: ladulas.v1.AgentContext
+	(*durationpb.Duration)(nil),       // 16: google.protobuf.Duration
+	(Decision)(0),                     // 17: ladulas.v1.Decision
+	(DecisionSource)(0),               // 18: ladulas.v1.DecisionSource
 }
 var file_ladulas_v1_broker_proto_depIdxs = []int32{
-	9,  // 0: ladulas.v1.ExecRequest.agent:type_name -> ladulas.v1.AgentContext
-	10, // 1: ladulas.v1.ExecRequest.timeout:type_name -> google.protobuf.Duration
+	15, // 0: ladulas.v1.ExecRequest.agent:type_name -> ladulas.v1.AgentContext
+	16, // 1: ladulas.v1.ExecRequest.timeout:type_name -> google.protobuf.Duration
 	3,  // 2: ladulas.v1.ExecResponse.decision:type_name -> ladulas.v1.ExecDecision
 	4,  // 3: ladulas.v1.ExecResponse.output:type_name -> ladulas.v1.ExecOutput
 	5,  // 4: ladulas.v1.ExecResponse.exit:type_name -> ladulas.v1.ExecExit
-	11, // 5: ladulas.v1.ExecDecision.decision:type_name -> ladulas.v1.Decision
-	12, // 6: ladulas.v1.ExecDecision.source:type_name -> ladulas.v1.DecisionSource
+	17, // 5: ladulas.v1.ExecDecision.decision:type_name -> ladulas.v1.Decision
+	18, // 6: ladulas.v1.ExecDecision.source:type_name -> ladulas.v1.DecisionSource
 	0,  // 7: ladulas.v1.ExecOutput.stream:type_name -> ladulas.v1.ExecOutput.Stream
 	7,  // 8: ladulas.v1.PublishedCommandsResponse.commands:type_name -> ladulas.v1.PublishedCommand
-	1,  // 9: ladulas.v1.BrokerService.Exec:input_type -> ladulas.v1.ExecRequest
-	6,  // 10: ladulas.v1.BrokerService.PublishedCommands:input_type -> ladulas.v1.PublishedCommandsRequest
-	2,  // 11: ladulas.v1.BrokerService.Exec:output_type -> ladulas.v1.ExecResponse
-	8,  // 12: ladulas.v1.BrokerService.PublishedCommands:output_type -> ladulas.v1.PublishedCommandsResponse
-	11, // [11:13] is the sub-list for method output_type
-	9,  // [9:11] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	9,  // 9: ladulas.v1.PublishedCommandsResponse.servers:type_name -> ladulas.v1.PublishedServer
+	11, // 10: ladulas.v1.MCPSessionRequest.open:type_name -> ladulas.v1.MCPSessionOpen
+	15, // 11: ladulas.v1.MCPSessionOpen.agent:type_name -> ladulas.v1.AgentContext
+	13, // 12: ladulas.v1.MCPSessionResponse.opened:type_name -> ladulas.v1.MCPSessionOpened
+	14, // 13: ladulas.v1.MCPSessionResponse.refused:type_name -> ladulas.v1.MCPSessionRefused
+	1,  // 14: ladulas.v1.BrokerService.Exec:input_type -> ladulas.v1.ExecRequest
+	6,  // 15: ladulas.v1.BrokerService.PublishedCommands:input_type -> ladulas.v1.PublishedCommandsRequest
+	10, // 16: ladulas.v1.BrokerService.MCPSession:input_type -> ladulas.v1.MCPSessionRequest
+	2,  // 17: ladulas.v1.BrokerService.Exec:output_type -> ladulas.v1.ExecResponse
+	8,  // 18: ladulas.v1.BrokerService.PublishedCommands:output_type -> ladulas.v1.PublishedCommandsResponse
+	12, // 19: ladulas.v1.BrokerService.MCPSession:output_type -> ladulas.v1.MCPSessionResponse
+	17, // [17:20] is the sub-list for method output_type
+	14, // [14:17] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_ladulas_v1_broker_proto_init() }
@@ -752,13 +1233,22 @@ func file_ladulas_v1_broker_proto_init() {
 		(*ExecResponse_Output)(nil),
 		(*ExecResponse_Exit)(nil),
 	}
+	file_ladulas_v1_broker_proto_msgTypes[9].OneofWrappers = []any{
+		(*MCPSessionRequest_Open)(nil),
+		(*MCPSessionRequest_Data)(nil),
+	}
+	file_ladulas_v1_broker_proto_msgTypes[11].OneofWrappers = []any{
+		(*MCPSessionResponse_Opened)(nil),
+		(*MCPSessionResponse_Refused)(nil),
+		(*MCPSessionResponse_Data)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ladulas_v1_broker_proto_rawDesc), len(file_ladulas_v1_broker_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   8,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -253,6 +253,7 @@ func (s *Server) Serve(ctx context.Context) error {
 		// The request body arrives in one go; the long wait is the approval,
 		// which happens after the handler has read everything.
 		ReadHeaderTimeout: 10 * time.Second,
+		Protocols:         socketProtocols(),
 		ConnContext: func(ctx context.Context, c net.Conn) context.Context {
 			return withPeer(ctx, c)
 		},

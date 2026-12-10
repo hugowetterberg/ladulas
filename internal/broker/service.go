@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
+	"sync"
 	"time"
 
 	"connectrpc.com/connect"
@@ -41,6 +43,17 @@ type Service struct {
 	Decide    Decider
 	// Remote, when set, takes the commands this machine does not publish.
 	Remote Remote
+	// RemoteMCP, when set, takes the MCP sessions for servers this machine
+	// does not publish.
+	RemoteMCP RemoteMCP
+	// Log takes the servers' standard error and the sessions' troubles.
+	Log *slog.Logger
+	// Tokens keeps the remote MCP servers' OAuth tokens. Nil reads them
+	// from ladulasd, through Decide.
+	Tokens TokenStore
+
+	httpOnce sync.Once
+	http     *httpServers
 	// Home is what a leading ~ means in a working directory.
 	Home string
 	// Name is this machine's instance name, which the decision reports as the
@@ -49,6 +62,32 @@ type Service struct {
 }
 
 var _ ladulasv1connect.BrokerServiceHandler = (*Service)(nil)
+
+// instanceNamer is the part of ladulasd's control service that names the instance.
+type instanceNamer interface {
+	Status(
+		ctx context.Context, req *connect.Request[ladulasv1.StatusRequest],
+	) (*connect.Response[ladulasv1.StatusResponse], error)
+}
+
+// executor is the name a decision reports as the machine running the command:
+// the Ladulås instance name, asked of ladulasd each time so that a rename
+// shows at once, and Name when ladulasd cannot say. Until 2026-12-09 it was
+// always Name, the hostname, which is not what a card or a peer list calls
+// the machine.
+func (s *Service) executor(ctx context.Context) string {
+	asker, ok := s.Decide.(instanceNamer)
+	if !ok {
+		return s.Name
+	}
+
+	resp, err := asker.Status(ctx, connect.NewRequest(&ladulasv1.StatusRequest{}))
+	if err != nil || resp.Msg.GetInstanceName() == "" {
+		return s.Name
+	}
+
+	return resp.Msg.GetInstanceName()
+}
 
 // NewService builds the service for the commands published in dir, asking
 // decide before every run.
@@ -83,7 +122,12 @@ func (s *Service) PublishedCommands(
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
 
-	out := &ladulasv1.PublishedCommandsResponse{Path: s.Published.Path()}
+	servers, err := s.Servers()
+	if err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+	}
+
+	out := &ladulasv1.PublishedCommandsResponse{Path: s.Published.Path(), Servers: servers}
 
 	for _, name := range names {
 		cmd := commands[name]
@@ -125,16 +169,16 @@ func (s *Service) Exec(
 	}
 
 	if !ok {
-		return s.refuse(stream, fmt.Sprintf("%q is not a published command here", msg.GetCommand()))
+		return s.refuse(ctx, stream, fmt.Sprintf("%q is not a published command here", msg.GetCommand()))
 	}
 
 	if len(msg.GetStdin()) > MaxStdin {
-		return s.refuse(stream, fmt.Sprintf("standard input is over %d bytes", MaxStdin))
+		return s.refuse(ctx, stream, fmt.Sprintf("standard input is over %d bytes", MaxStdin))
 	}
 
 	cwd, err := ResolveCwd(cmd, s.Home, msg.GetCwd(), msg.GetCwdImplicit())
 	if errors.Is(err, ErrCwdNotAllowed) {
-		return s.refuse(stream, err.Error())
+		return s.refuse(ctx, stream, err.Error())
 	}
 
 	if err != nil {
@@ -161,7 +205,7 @@ func (s *Service) Exec(
 			Reason:    decision.Msg.GetReason(),
 			RequestId: decision.Msg.GetRequestId(),
 			Cwd:       cwd,
-			Executor:  s.Name,
+			Executor:  s.executor(ctx),
 		},
 	}}); err != nil {
 		return err
@@ -227,7 +271,7 @@ func (s *Service) forward(
 	// Nothing to ask is the same answer as nothing published: this machine
 	// cannot run it, and no trusted machine was there to.
 	if !started && connect.CodeOf(err) == connect.CodeFailedPrecondition {
-		return s.refuse(stream, fmt.Sprintf("%q is not a published command here, "+
+		return s.refuse(ctx, stream, fmt.Sprintf("%q is not a published command here, "+
 			"and no trusted machine could be asked: %v", msg.GetCommand(), err))
 	}
 
@@ -238,13 +282,13 @@ func (s *Service) forward(
 	return nil
 }
 
-func (s *Service) refuse(stream *connect.ServerStream[ladulasv1.ExecResponse], reason string) error {
+func (s *Service) refuse(ctx context.Context, stream *connect.ServerStream[ladulasv1.ExecResponse], reason string) error {
 	return stream.Send(&ladulasv1.ExecResponse{Event: &ladulasv1.ExecResponse_Decision{
 		Decision: &ladulasv1.ExecDecision{
 			Decision: ladulasv1.Decision_DECISION_DENY,
 			Source:   ladulasv1.DecisionSource_DECISION_SOURCE_HARD_RULE,
 			Reason:   reason,
-			Executor: s.Name,
+			Executor: s.executor(ctx),
 		},
 	}})
 }

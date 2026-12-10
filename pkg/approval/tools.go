@@ -167,8 +167,12 @@ func (e *Engine) decideTool(
 
 		if verdict.Effect == "" && verdict.ReadOnly && verdict.AutoApproveReadOnly {
 			if !away {
-				resp := approve(ladulasv1.DecisionSource_DECISION_SOURCE_POLICY,
-					"read-only, by rule "+verdict.ClassRule)
+				reason := "read-only, by rule " + verdict.ClassRule
+				if verdict.ClassRule == "" {
+					reason = "read-only, by the broker's word"
+				}
+
+				resp := approve(ladulasv1.DecisionSource_DECISION_SOURCE_POLICY, reason)
 				resp.NotifyOnly = true
 
 				e.notify(req, resp)

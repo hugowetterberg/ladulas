@@ -43,6 +43,9 @@ const (
 	// CredentialServiceClaimExecutionProcedure is the fully-qualified name of the CredentialService's
 	// ClaimExecution RPC.
 	CredentialServiceClaimExecutionProcedure = "/ladulas.v1.CredentialService/ClaimExecution"
+	// CredentialServiceMCPSessionProcedure is the fully-qualified name of the CredentialService's
+	// MCPSession RPC.
+	CredentialServiceMCPSessionProcedure = "/ladulas.v1.CredentialService/MCPSession"
 )
 
 // CredentialServiceClient is a client for the ladulas.v1.CredentialService service.
@@ -56,6 +59,8 @@ type CredentialServiceClient interface {
 	// from now on: docat's take-over, pressed on the machine that takes over.
 	// The agent machine pins it, and moves what is waiting.
 	ClaimExecution(context.Context, *connect.Request[ladulasv1.ClaimExecutionRequest]) (*connect.Response[ladulasv1.ClaimExecutionResponse], error)
+	// MCPSession is BrokerService.MCPSession across the channel (decision BG).
+	MCPSession(context.Context) *connect.BidiStreamForClient[ladulasv1.MCPSessionRequest, ladulasv1.MCPSessionResponse]
 }
 
 // NewCredentialServiceClient constructs a client for the ladulas.v1.CredentialService service. By
@@ -87,6 +92,12 @@ func NewCredentialServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			connect.WithSchema(credentialServiceMethods.ByName("ClaimExecution")),
 			connect.WithClientOptions(opts...),
 		),
+		mCPSession: connect.NewClient[ladulasv1.MCPSessionRequest, ladulasv1.MCPSessionResponse](
+			httpClient,
+			baseURL+CredentialServiceMCPSessionProcedure,
+			connect.WithSchema(credentialServiceMethods.ByName("MCPSession")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -95,6 +106,7 @@ type credentialServiceClient struct {
 	exec           *connect.Client[ladulasv1.ExecRequest, ladulasv1.ExecResponse]
 	resolveEnv     *connect.Client[ladulasv1.ResolveEnvRequest, ladulasv1.ResolveEnvResponse]
 	claimExecution *connect.Client[ladulasv1.ClaimExecutionRequest, ladulasv1.ClaimExecutionResponse]
+	mCPSession     *connect.Client[ladulasv1.MCPSessionRequest, ladulasv1.MCPSessionResponse]
 }
 
 // Exec calls ladulas.v1.CredentialService.Exec.
@@ -112,6 +124,11 @@ func (c *credentialServiceClient) ClaimExecution(ctx context.Context, req *conne
 	return c.claimExecution.CallUnary(ctx, req)
 }
 
+// MCPSession calls ladulas.v1.CredentialService.MCPSession.
+func (c *credentialServiceClient) MCPSession(ctx context.Context) *connect.BidiStreamForClient[ladulasv1.MCPSessionRequest, ladulasv1.MCPSessionResponse] {
+	return c.mCPSession.CallBidiStream(ctx)
+}
+
 // CredentialServiceHandler is an implementation of the ladulas.v1.CredentialService service.
 type CredentialServiceHandler interface {
 	// Exec is BrokerService.Exec across the channel.
@@ -123,6 +140,8 @@ type CredentialServiceHandler interface {
 	// from now on: docat's take-over, pressed on the machine that takes over.
 	// The agent machine pins it, and moves what is waiting.
 	ClaimExecution(context.Context, *connect.Request[ladulasv1.ClaimExecutionRequest]) (*connect.Response[ladulasv1.ClaimExecutionResponse], error)
+	// MCPSession is BrokerService.MCPSession across the channel (decision BG).
+	MCPSession(context.Context, *connect.BidiStream[ladulasv1.MCPSessionRequest, ladulasv1.MCPSessionResponse]) error
 }
 
 // NewCredentialServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -150,6 +169,12 @@ func NewCredentialServiceHandler(svc CredentialServiceHandler, opts ...connect.H
 		connect.WithSchema(credentialServiceMethods.ByName("ClaimExecution")),
 		connect.WithHandlerOptions(opts...),
 	)
+	credentialServiceMCPSessionHandler := connect.NewBidiStreamHandler(
+		CredentialServiceMCPSessionProcedure,
+		svc.MCPSession,
+		connect.WithSchema(credentialServiceMethods.ByName("MCPSession")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/ladulas.v1.CredentialService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case CredentialServiceExecProcedure:
@@ -158,6 +183,8 @@ func NewCredentialServiceHandler(svc CredentialServiceHandler, opts ...connect.H
 			credentialServiceResolveEnvHandler.ServeHTTP(w, r)
 		case CredentialServiceClaimExecutionProcedure:
 			credentialServiceClaimExecutionHandler.ServeHTTP(w, r)
+		case CredentialServiceMCPSessionProcedure:
+			credentialServiceMCPSessionHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -177,4 +204,8 @@ func (UnimplementedCredentialServiceHandler) ResolveEnv(context.Context, *connec
 
 func (UnimplementedCredentialServiceHandler) ClaimExecution(context.Context, *connect.Request[ladulasv1.ClaimExecutionRequest]) (*connect.Response[ladulasv1.ClaimExecutionResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.CredentialService.ClaimExecution is not implemented"))
+}
+
+func (UnimplementedCredentialServiceHandler) MCPSession(context.Context, *connect.BidiStream[ladulasv1.MCPSessionRequest, ladulasv1.MCPSessionResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.CredentialService.MCPSession is not implemented"))
 }

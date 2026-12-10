@@ -1,5 +1,5 @@
 // Command ladulas-broker runs what a requester asks this machine to run — a
-// published command — as the operator, after asking ladulasd (decision BD).
+// published command, or a published MCP server (decision BG) — as the operator, after asking ladulasd (decision BD).
 //
 // It is a process of its own, and a user unit of its own, for decision Z's
 // reason: what it runs is chosen by somebody else, with the operator's
@@ -80,8 +80,11 @@ func run(ctx context.Context, cmd *cli.Command) error {
 		name = "this machine"
 	}
 
-	control := localapi.NewClient(cmd.String("control-socket")).Control()
+	controlSocket := cmd.String("control-socket")
+	control := localapi.NewClient(controlSocket).Control()
 	service := broker.NewService(filepath.Join(configDir, "broker"), control, name)
+	service.Log = log
+	service.RemoteMCP = localapi.NewStreamingControlClient(controlSocket).RemoteMCPSession
 
 	mux := http.NewServeMux()
 	path, handler := ladulasv1connect.NewBrokerServiceHandler(service,

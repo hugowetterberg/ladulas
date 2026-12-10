@@ -3009,6 +3009,92 @@ machines, so it asks a trusted machine to take execution through remote
 administration (`peer.Node.TakeExecutionAt`), which is the trusted
 machine's `ladulas holders take` made from a pocket.
 
+### Proxied MCP servers — **decision BG**
+
+*Added 2026-12-09, step 3 of the merge.* docat's other half: an agent
+runs an MCP server that needs the operator's credentials — `mcp-grafana`,
+`kubernetes-mcp-server` — as a stdio server it starts itself, and the
+server runs on the machine that has the credentials, with every call
+decided there first. The shim, the inspection, the handshake cache and the
+re-homing are docat's (`internal/mcpproxy`, from docat's package of the
+same name); the executor is docat's HPC side, moved into the broker.
+
+**The path.** `ladulas mcp serve <server>` (and `docat mcpserver`) is the
+stdio server the agent's MCP configuration starts. It opens a
+`BrokerService.MCPSession` on the local broker, a bidirectional stream
+whose first message names the server and, on a re-homing, carries the
+agent's recorded `initialize`. A broker that publishes the server in its
+`mcp.json` starts it for this session — one server per session, because
+stdio MCP is a per-client protocol — and answers `opened`. A broker that
+does not, on a session nobody relayed, hands it to `ladulasd`'s
+`RemoteMCPSession`, which carries it over the peer channel's
+`CredentialService.MCPSession` to the executing trusted machine (decision
+BE's order), whose `ladulasd` names the agent machine from the channel's
+proof and hands the session to its own broker. `ladulasd` carries frames
+and reads none of them, and holds no server; the broker that runs the
+server is the one that inspects.
+
+**Every call that acts is decided by the engine before the server sees
+it.** The broker parses each client message: `initialize`, `ping`, the
+`*/list` methods, `completion/complete` and notifications pass; anything
+else is a tool-use request (`server`, `method`, `tool`, the arguments
+capped at 16 KiB) through `RequestDecision`, decided off the read loop so
+a call waiting for a person does not hold up a ping. A refusal is answered
+by the broker as a JSON-RPC error whose `data.source` uses docat's words
+(`human`, `rule`, `refused`, `timeout`, `cancelled`, `no_approver`), so an
+agent that learned to read docat's errors reads these. A message that
+cannot be parsed, or an action method sent without an id, is dropped: it
+could be neither decided nor answered.
+
+**Read-only.** `resources/read` and `prompts/get`, and every call to a
+server whose `mcp.json` entry says `"docat": {"readOnly": true}`, are sent
+with `read_only` set, and the engine counts that as a class when no tool
+rule gave one — so read-only auto-approval answers them, as docat's
+pipeline did. Only a broker sets it: the engine asks a person about every
+request from a peer, and an agent machine's call reaches the engine
+through the trusted machine's broker, which reads its own `mcp.json`.
+
+**Re-homing.** A session is decided once the far side answers its
+opening; from then on a move of the pin ends it rather than moving it, and
+the shim opens it again on the new machine with the recorded handshake,
+which that broker replays to the fresh server before anything else. A call
+that was in flight on the old server fails with an error and the agent
+asks again — docat's behaviour, and the only honest one, since the call
+may have acted. Ending is said by closing the request side end to end,
+because a cancelled context did not wake a `Receive` waiting on the peer
+channel. `TestAnMCPSessionMovesBetweenTwoTrustedMachines` moves a session
+back and forth between two trusted machines for one agent machine.
+
+**The sockets speak HTTP/2 too.** Everything on the unix sockets was
+unary or server-streaming Connect, which HTTP/1.1 carries; a session is a
+bidirectional stream, which it cannot. The control and broker sockets now
+accept HTTP/2 with prior knowledge beside HTTP/1.1, and only the clients
+that open a session use it. The uid check is per connection either way.
+docat's alternative — the socket handed over as a raw pipe after a
+handshake — was rejected because it would have been a second protocol on
+the socket, and an upgrade hijack is not something Connect's handlers
+compose with.
+
+**Remote servers.** A `"type": "http"` entry is a Streamable HTTP
+endpoint the broker is the client of, piping raw JSON-RPC through the
+SDK's transport (docat's HTTP executor). Its OAuth token is in the store
+— decision BD's import brought docat's `tokens/<server>.json` in as they
+were — and the broker reads it with the control socket's `MCPToken` and
+writes a refreshed one back with `SaveMCPToken`, holding it in memory
+only while a session uses it. ladulasd hands a token out only for a
+server its own broker's `mcp.json` publishes as remote HTTP, and neither
+call is on remote administration's list, so no other machine can ask for
+one. A token that a server rejects or that cannot be refreshed makes the
+session fail with "needs `ladulas mcp login`"; `ladulas mcp login
+<server>` runs docat's `hpc login` flow (dynamic client registration, an
+authorization code with PKCE, a loopback redirect) on the machine that
+publishes the server and keeps the token in the store. The broker never
+starts that flow itself: a call arriving from an agent is not the moment
+to open a browser.
+
+**Not carried:** docat's built-in `tools` server, a `run` tool over the
+published commands; `ladulas exec` is their route.
+
 ## 10. Keys and key storage
 
 ### Where keys live
@@ -5743,6 +5829,7 @@ Added 2026-12-09:
 | BD | Where env files are resolved | **`ladulasd`, from secrets in the store, after the engine has decided.** ttrun's pipeline as `internal/resolve`; `ResolveEnv` on the control socket; nothing read before approval; a local resolution decided like a remote one; the Vault cache in memory. Rationale in §9 |
 | BE | Which trusted machine runs and resolves for an agent machine | **Computed per request: the pinned one, then the ones somebody is at, then any that is up; an undecided request moves when the pin does, keeping its deadline.** docat's election replaced rather than ported; `CredentialService` on the peer channel; the agent named from the channel's proof. Rationale in §9 |
 | BF | What a pairing decides, and who may administer whom | **A tier: trusted or agent machine, said once on the side displaying the code.** Replaces AD's intents with the same three pairings named for what the machines are (`PairingTier`, same numbers); trusted pairings lend every key; trusted machines administer each other and agent machines over the peer channel, reversing K, behind a tier written at pairing and a list of procedures; a record older than tiers is never administered. Rationale in §7 and §14 |
+| BG | How an agent uses an MCP server that needs the operator's credentials | **A stdio shim on the agent's side; the server runs on the machine that publishes it, one per session, and the broker there asks the engine about every call that acts.** docat's shim and executor moved in; sessions are bidirectional Connect streams, so the sockets speak HTTP/2 too; a session moves by ending and being reopened with the recorded handshake. Rationale in §9 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the

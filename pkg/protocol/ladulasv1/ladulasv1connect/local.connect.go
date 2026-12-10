@@ -201,12 +201,20 @@ const (
 	// ControlServiceDeleteSecretProcedure is the fully-qualified name of the ControlService's
 	// DeleteSecret RPC.
 	ControlServiceDeleteSecretProcedure = "/ladulas.v1.ControlService/DeleteSecret"
+	// ControlServiceMCPTokenProcedure is the fully-qualified name of the ControlService's MCPToken RPC.
+	ControlServiceMCPTokenProcedure = "/ladulas.v1.ControlService/MCPToken"
+	// ControlServiceSaveMCPTokenProcedure is the fully-qualified name of the ControlService's
+	// SaveMCPToken RPC.
+	ControlServiceSaveMCPTokenProcedure = "/ladulas.v1.ControlService/SaveMCPToken"
 	// ControlServiceCredentialImportsProcedure is the fully-qualified name of the ControlService's
 	// CredentialImports RPC.
 	ControlServiceCredentialImportsProcedure = "/ladulas.v1.ControlService/CredentialImports"
 	// ControlServiceRemoteExecProcedure is the fully-qualified name of the ControlService's RemoteExec
 	// RPC.
 	ControlServiceRemoteExecProcedure = "/ladulas.v1.ControlService/RemoteExec"
+	// ControlServiceRemoteMCPSessionProcedure is the fully-qualified name of the ControlService's
+	// RemoteMCPSession RPC.
+	ControlServiceRemoteMCPSessionProcedure = "/ladulas.v1.ControlService/RemoteMCPSession"
 	// ControlServiceExecutingHoldersProcedure is the fully-qualified name of the ControlService's
 	// ExecutingHolders RPC.
 	ControlServiceExecutingHoldersProcedure = "/ladulas.v1.ControlService/ExecutingHolders"
@@ -620,6 +628,14 @@ type ControlServiceClient interface {
 	SetSecret(context.Context, *connect.Request[ladulasv1.SetSecretRequest]) (*connect.Response[ladulasv1.SetSecretResponse], error)
 	// DeleteSecret removes a local:// secret.
 	DeleteSecret(context.Context, *connect.Request[ladulasv1.DeleteSecretRequest]) (*connect.Response[ladulasv1.DeleteSecretResponse], error)
+	// MCPToken hands the broker the OAuth token kept for a remote MCP server it
+	// publishes (decision BG). Only for a server the broker's own mcp.json
+	// names as "type": "http": the token is a credential, and it goes to the
+	// process that will use it against that server and to nothing else.
+	MCPToken(context.Context, *connect.Request[ladulasv1.MCPTokenRequest]) (*connect.Response[ladulasv1.MCPTokenResponse], error)
+	// SaveMCPToken keeps a token for a published remote MCP server: a refresh
+	// the broker made, or `ladulas mcp login`.
+	SaveMCPToken(context.Context, *connect.Request[ladulasv1.SaveMCPTokenRequest]) (*connect.Response[ladulasv1.SaveMCPTokenResponse], error)
 	// CredentialImports reports what the first-unlock import brought in from
 	// ttrun and docat, what it left, and the old tools' pairings. Names only.
 	CredentialImports(context.Context, *connect.Request[ladulasv1.CredentialImportsRequest]) (*connect.Response[ladulasv1.CredentialImportsResponse], error)
@@ -628,6 +644,11 @@ type ControlServiceClient interface {
 	// nothing itself. A request that has not been decided when the executing
 	// machine changes is moved to the new one with its original deadline.
 	RemoteExec(context.Context, *connect.Request[ladulasv1.ExecRequest]) (*connect.ServerStreamForClient[ladulasv1.ExecResponse], error)
+	// RemoteMCPSession proxies an MCP session to the executing trusted machine
+	// (decision BG), as RemoteExec does a run. The session ends when the
+	// executing machine changes, and the shim opens it again on the new one
+	// with the recorded handshake.
+	RemoteMCPSession(context.Context) *connect.BidiStreamForClient[ladulasv1.MCPSessionRequest, ladulasv1.MCPSessionResponse]
 	// ExecutingHolders is which trusted machines could execute for this one,
 	// which one would, and why.
 	ExecutingHolders(context.Context, *connect.Request[ladulasv1.ExecutingHoldersRequest]) (*connect.Response[ladulasv1.ExecutingHoldersResponse], error)
@@ -980,6 +1001,18 @@ func NewControlServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(controlServiceMethods.ByName("DeleteSecret")),
 			connect.WithClientOptions(opts...),
 		),
+		mCPToken: connect.NewClient[ladulasv1.MCPTokenRequest, ladulasv1.MCPTokenResponse](
+			httpClient,
+			baseURL+ControlServiceMCPTokenProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("MCPToken")),
+			connect.WithClientOptions(opts...),
+		),
+		saveMCPToken: connect.NewClient[ladulasv1.SaveMCPTokenRequest, ladulasv1.SaveMCPTokenResponse](
+			httpClient,
+			baseURL+ControlServiceSaveMCPTokenProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("SaveMCPToken")),
+			connect.WithClientOptions(opts...),
+		),
 		credentialImports: connect.NewClient[ladulasv1.CredentialImportsRequest, ladulasv1.CredentialImportsResponse](
 			httpClient,
 			baseURL+ControlServiceCredentialImportsProcedure,
@@ -990,6 +1023,12 @@ func NewControlServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			httpClient,
 			baseURL+ControlServiceRemoteExecProcedure,
 			connect.WithSchema(controlServiceMethods.ByName("RemoteExec")),
+			connect.WithClientOptions(opts...),
+		),
+		remoteMCPSession: connect.NewClient[ladulasv1.MCPSessionRequest, ladulasv1.MCPSessionResponse](
+			httpClient,
+			baseURL+ControlServiceRemoteMCPSessionProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("RemoteMCPSession")),
 			connect.WithClientOptions(opts...),
 		),
 		executingHolders: connect.NewClient[ladulasv1.ExecutingHoldersRequest, ladulasv1.ExecutingHoldersResponse](
@@ -1070,8 +1109,11 @@ type controlServiceClient struct {
 	listSecrets            *connect.Client[ladulasv1.ListSecretsRequest, ladulasv1.ListSecretsResponse]
 	setSecret              *connect.Client[ladulasv1.SetSecretRequest, ladulasv1.SetSecretResponse]
 	deleteSecret           *connect.Client[ladulasv1.DeleteSecretRequest, ladulasv1.DeleteSecretResponse]
+	mCPToken               *connect.Client[ladulasv1.MCPTokenRequest, ladulasv1.MCPTokenResponse]
+	saveMCPToken           *connect.Client[ladulasv1.SaveMCPTokenRequest, ladulasv1.SaveMCPTokenResponse]
 	credentialImports      *connect.Client[ladulasv1.CredentialImportsRequest, ladulasv1.CredentialImportsResponse]
 	remoteExec             *connect.Client[ladulasv1.ExecRequest, ladulasv1.ExecResponse]
+	remoteMCPSession       *connect.Client[ladulasv1.MCPSessionRequest, ladulasv1.MCPSessionResponse]
 	executingHolders       *connect.Client[ladulasv1.ExecutingHoldersRequest, ladulasv1.ExecutingHoldersResponse]
 	pinExecutingHolder     *connect.Client[ladulasv1.PinExecutingHolderRequest, ladulasv1.ExecutingHoldersResponse]
 	takeExecution          *connect.Client[ladulasv1.TakeExecutionRequest, ladulasv1.TakeExecutionResponse]
@@ -1352,6 +1394,16 @@ func (c *controlServiceClient) DeleteSecret(ctx context.Context, req *connect.Re
 	return c.deleteSecret.CallUnary(ctx, req)
 }
 
+// MCPToken calls ladulas.v1.ControlService.MCPToken.
+func (c *controlServiceClient) MCPToken(ctx context.Context, req *connect.Request[ladulasv1.MCPTokenRequest]) (*connect.Response[ladulasv1.MCPTokenResponse], error) {
+	return c.mCPToken.CallUnary(ctx, req)
+}
+
+// SaveMCPToken calls ladulas.v1.ControlService.SaveMCPToken.
+func (c *controlServiceClient) SaveMCPToken(ctx context.Context, req *connect.Request[ladulasv1.SaveMCPTokenRequest]) (*connect.Response[ladulasv1.SaveMCPTokenResponse], error) {
+	return c.saveMCPToken.CallUnary(ctx, req)
+}
+
 // CredentialImports calls ladulas.v1.ControlService.CredentialImports.
 func (c *controlServiceClient) CredentialImports(ctx context.Context, req *connect.Request[ladulasv1.CredentialImportsRequest]) (*connect.Response[ladulasv1.CredentialImportsResponse], error) {
 	return c.credentialImports.CallUnary(ctx, req)
@@ -1360,6 +1412,11 @@ func (c *controlServiceClient) CredentialImports(ctx context.Context, req *conne
 // RemoteExec calls ladulas.v1.ControlService.RemoteExec.
 func (c *controlServiceClient) RemoteExec(ctx context.Context, req *connect.Request[ladulasv1.ExecRequest]) (*connect.ServerStreamForClient[ladulasv1.ExecResponse], error) {
 	return c.remoteExec.CallServerStream(ctx, req)
+}
+
+// RemoteMCPSession calls ladulas.v1.ControlService.RemoteMCPSession.
+func (c *controlServiceClient) RemoteMCPSession(ctx context.Context) *connect.BidiStreamForClient[ladulasv1.MCPSessionRequest, ladulasv1.MCPSessionResponse] {
+	return c.remoteMCPSession.CallBidiStream(ctx)
 }
 
 // ExecutingHolders calls ladulas.v1.ControlService.ExecutingHolders.
@@ -1693,6 +1750,14 @@ type ControlServiceHandler interface {
 	SetSecret(context.Context, *connect.Request[ladulasv1.SetSecretRequest]) (*connect.Response[ladulasv1.SetSecretResponse], error)
 	// DeleteSecret removes a local:// secret.
 	DeleteSecret(context.Context, *connect.Request[ladulasv1.DeleteSecretRequest]) (*connect.Response[ladulasv1.DeleteSecretResponse], error)
+	// MCPToken hands the broker the OAuth token kept for a remote MCP server it
+	// publishes (decision BG). Only for a server the broker's own mcp.json
+	// names as "type": "http": the token is a credential, and it goes to the
+	// process that will use it against that server and to nothing else.
+	MCPToken(context.Context, *connect.Request[ladulasv1.MCPTokenRequest]) (*connect.Response[ladulasv1.MCPTokenResponse], error)
+	// SaveMCPToken keeps a token for a published remote MCP server: a refresh
+	// the broker made, or `ladulas mcp login`.
+	SaveMCPToken(context.Context, *connect.Request[ladulasv1.SaveMCPTokenRequest]) (*connect.Response[ladulasv1.SaveMCPTokenResponse], error)
 	// CredentialImports reports what the first-unlock import brought in from
 	// ttrun and docat, what it left, and the old tools' pairings. Names only.
 	CredentialImports(context.Context, *connect.Request[ladulasv1.CredentialImportsRequest]) (*connect.Response[ladulasv1.CredentialImportsResponse], error)
@@ -1701,6 +1766,11 @@ type ControlServiceHandler interface {
 	// nothing itself. A request that has not been decided when the executing
 	// machine changes is moved to the new one with its original deadline.
 	RemoteExec(context.Context, *connect.Request[ladulasv1.ExecRequest], *connect.ServerStream[ladulasv1.ExecResponse]) error
+	// RemoteMCPSession proxies an MCP session to the executing trusted machine
+	// (decision BG), as RemoteExec does a run. The session ends when the
+	// executing machine changes, and the shim opens it again on the new one
+	// with the recorded handshake.
+	RemoteMCPSession(context.Context, *connect.BidiStream[ladulasv1.MCPSessionRequest, ladulasv1.MCPSessionResponse]) error
 	// ExecutingHolders is which trusted machines could execute for this one,
 	// which one would, and why.
 	ExecutingHolders(context.Context, *connect.Request[ladulasv1.ExecutingHoldersRequest]) (*connect.Response[ladulasv1.ExecutingHoldersResponse], error)
@@ -2049,6 +2119,18 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 		connect.WithSchema(controlServiceMethods.ByName("DeleteSecret")),
 		connect.WithHandlerOptions(opts...),
 	)
+	controlServiceMCPTokenHandler := connect.NewUnaryHandler(
+		ControlServiceMCPTokenProcedure,
+		svc.MCPToken,
+		connect.WithSchema(controlServiceMethods.ByName("MCPToken")),
+		connect.WithHandlerOptions(opts...),
+	)
+	controlServiceSaveMCPTokenHandler := connect.NewUnaryHandler(
+		ControlServiceSaveMCPTokenProcedure,
+		svc.SaveMCPToken,
+		connect.WithSchema(controlServiceMethods.ByName("SaveMCPToken")),
+		connect.WithHandlerOptions(opts...),
+	)
 	controlServiceCredentialImportsHandler := connect.NewUnaryHandler(
 		ControlServiceCredentialImportsProcedure,
 		svc.CredentialImports,
@@ -2059,6 +2141,12 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 		ControlServiceRemoteExecProcedure,
 		svc.RemoteExec,
 		connect.WithSchema(controlServiceMethods.ByName("RemoteExec")),
+		connect.WithHandlerOptions(opts...),
+	)
+	controlServiceRemoteMCPSessionHandler := connect.NewBidiStreamHandler(
+		ControlServiceRemoteMCPSessionProcedure,
+		svc.RemoteMCPSession,
+		connect.WithSchema(controlServiceMethods.ByName("RemoteMCPSession")),
 		connect.WithHandlerOptions(opts...),
 	)
 	controlServiceExecutingHoldersHandler := connect.NewUnaryHandler(
@@ -2191,10 +2279,16 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 			controlServiceSetSecretHandler.ServeHTTP(w, r)
 		case ControlServiceDeleteSecretProcedure:
 			controlServiceDeleteSecretHandler.ServeHTTP(w, r)
+		case ControlServiceMCPTokenProcedure:
+			controlServiceMCPTokenHandler.ServeHTTP(w, r)
+		case ControlServiceSaveMCPTokenProcedure:
+			controlServiceSaveMCPTokenHandler.ServeHTTP(w, r)
 		case ControlServiceCredentialImportsProcedure:
 			controlServiceCredentialImportsHandler.ServeHTTP(w, r)
 		case ControlServiceRemoteExecProcedure:
 			controlServiceRemoteExecHandler.ServeHTTP(w, r)
+		case ControlServiceRemoteMCPSessionProcedure:
+			controlServiceRemoteMCPSessionHandler.ServeHTTP(w, r)
 		case ControlServiceExecutingHoldersProcedure:
 			controlServiceExecutingHoldersHandler.ServeHTTP(w, r)
 		case ControlServicePinExecutingHolderProcedure:
@@ -2430,12 +2524,24 @@ func (UnimplementedControlServiceHandler) DeleteSecret(context.Context, *connect
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.DeleteSecret is not implemented"))
 }
 
+func (UnimplementedControlServiceHandler) MCPToken(context.Context, *connect.Request[ladulasv1.MCPTokenRequest]) (*connect.Response[ladulasv1.MCPTokenResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.MCPToken is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) SaveMCPToken(context.Context, *connect.Request[ladulasv1.SaveMCPTokenRequest]) (*connect.Response[ladulasv1.SaveMCPTokenResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.SaveMCPToken is not implemented"))
+}
+
 func (UnimplementedControlServiceHandler) CredentialImports(context.Context, *connect.Request[ladulasv1.CredentialImportsRequest]) (*connect.Response[ladulasv1.CredentialImportsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.CredentialImports is not implemented"))
 }
 
 func (UnimplementedControlServiceHandler) RemoteExec(context.Context, *connect.Request[ladulasv1.ExecRequest], *connect.ServerStream[ladulasv1.ExecResponse]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.RemoteExec is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) RemoteMCPSession(context.Context, *connect.BidiStream[ladulasv1.MCPSessionRequest, ladulasv1.MCPSessionResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.RemoteMCPSession is not implemented"))
 }
 
 func (UnimplementedControlServiceHandler) ExecutingHolders(context.Context, *connect.Request[ladulasv1.ExecutingHoldersRequest]) (*connect.Response[ladulasv1.ExecutingHoldersResponse], error) {
