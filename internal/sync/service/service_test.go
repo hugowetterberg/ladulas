@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -66,7 +67,7 @@ func TestDaemonAndInfo(t *testing.T) {
 	go func() {
 		args := append(append([]string{}, global...),
 			"run", "--log-format", "json", "--log-level", "debug",
-			"--route-socket", route, "--peer-socket", peerSocket, "--mcp-addr", "127.0.0.1:0")
+			"--route-socket", route, "--peer-socket", peerSocket, "--mcp-socket", filepath.Join(filepath.Dir(cfg.SocketPath), "mcp.sock"))
 		exit <- service.Main(ctx, args, &logs, &logs)
 	}()
 
@@ -137,7 +138,7 @@ func TestNewerSchemaExitStatus(t *testing.T) {
 		"--socket", inst.Config.SocketPath,
 		"--psync-state-dir", inst.Config.PsyncStateDir,
 		"run", "--log-format", "text",
-		"--route-socket", route, "--peer-socket", peerSocket, "--mcp-addr", "127.0.0.1:0",
+		"--route-socket", route, "--peer-socket", peerSocket, "--mcp-socket", filepath.Join(filepath.Dir(inst.Config.SocketPath), "mcp2.sock"),
 	}, &out, &out)
 
 	if code != systemd.ExitIncompatibleState {

@@ -94,6 +94,7 @@ func Command() *cli.Command {
 			folderCommand(),
 			historyCommand(),
 			infoCommand(),
+			mcpCommand(),
 			peerCommand(),
 			projectCommand(),
 			rulesCommand(),

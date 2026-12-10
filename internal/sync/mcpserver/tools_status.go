@@ -13,7 +13,7 @@ type StatusReport struct {
 	Self       PeerRef         `json:"self"`
 	Peers      []PeerOnline    `json:"peers"`
 	Folders    []FolderSummary `json:"folders"`
-	StaleLocks []StaleLock     `json:"stale_locks,omitempty" jsonschema:"git lock files older than a git command takes; psync never removes them"` //nolint:lll // a struct tag cannot be split across lines
+	StaleLocks []StaleLock     `json:"stale_locks,omitempty" jsonschema:"git lock files older than a git command takes; ladulas-sync never removes them"` //nolint:lll // a struct tag cannot be split across lines
 }
 
 // PeerOnline is a paired peer and whether it is connected.
@@ -55,7 +55,7 @@ type StaleLock struct {
 func (s *Server) addStatusTools() {
 	mcp.AddTool(s.mcp, &mcp.Tool{
 		Name:  "status",
-		Title: "psync status",
+		Title: "sync status",
 		Description: "Show the peers and whether they are online, the parent folders and " +
 			"their projects with their activity state, the directories that are demoted " +
 			"to polling and why, open conflicts and stale git locks.",

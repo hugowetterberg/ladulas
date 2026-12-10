@@ -52,7 +52,7 @@ func startSync(t *testing.T, inst *peerInstance) *syncBox {
 		ConfigDir:  filepath.Join(base, "config"),
 		SocketPath: filepath.Join(runtime, "sync.sock"),
 		PeerSocket: filepath.Join(runtime, "sync-peer.sock"),
-		MCPAddr:    "127.0.0.1:0",
+		MCPSocket:  filepath.Join(runtime, "sync-mcp.sock"),
 		// Never the machine's own psync, which may well be running.
 		PsyncStateDir: filepath.Join(base, "psync"),
 	}.Resolve()

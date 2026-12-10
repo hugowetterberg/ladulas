@@ -28,7 +28,7 @@ func TestDefaults(t *testing.T) {
 		SocketPath:    "/run/user/1000/ladulas/sync.sock",
 		PeerSocket:    "/run/user/1000/ladulas/sync-peer.sock",
 		PsyncStateDir: "/xdg/state/psync",
-		MCPAddr:       config.DefaultMCPAddr,
+		MCPSocket:     "/run/user/1000/ladulas/sync-mcp.sock",
 	}
 	if cfg != want {
 		t.Fatalf("got %+v, want %+v", cfg, want)
@@ -54,7 +54,7 @@ func TestFallbacks(t *testing.T) {
 		SocketPath:    filepath.Join(home, ".ladulas/sync.sock"),
 		PeerSocket:    filepath.Join(home, ".ladulas/sync-peer.sock"),
 		PsyncStateDir: filepath.Join(home, ".local/state/psync"),
-		MCPAddr:       config.DefaultMCPAddr,
+		MCPSocket:     filepath.Join(home, ".ladulas/sync-mcp.sock"),
 	}
 	if cfg != want {
 		t.Fatalf("got %+v, want %+v", cfg, want)

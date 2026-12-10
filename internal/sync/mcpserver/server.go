@@ -1,14 +1,16 @@
-// Package mcpserver is psync's MCP server: the tools an agent uses to
+// Package mcpserver is ladulas-sync's MCP server: the tools an agent uses to
 // have its changes picked up and confirm that every peer has them, to wake
 // projects, to sync a demoted directory right away, and to handle
 // conflicts, rules, the trash and large-file approvals.
 //
-// It is served on loopback only, over plain HTTP, at /mcp. Every request
-// passes three checks before it reaches the MCP handler: the Host header
-// must name the loopback address the server is bound to (DNS rebinding),
-// http.CrossOriginProtection refuses cross-origin browser requests, and
-// the SDK's own localhost protection stays on. The server is stateless,
-// so GET is refused outright and has no side effects.
+// It is served over HTTP on a unix socket, at /mcp, with the local API's
+// access control: a 0700 directory and a 0600 socket. An agent reaches it
+// through `ladulas sync mcp`, a stdio shim (see Shim), as it reaches every
+// other MCP server Ladulås carries (decision BG). psync served the same
+// tools on loopback TCP, open to every local user by its own admission, and
+// defended that with Host and cross-origin checks against browsers; a
+// socket no browser and no other user can reach needs neither. The server
+// is stateless, so GET is refused outright and has no side effects.
 //
 // There are no peer or admin tools: approving peers and granting admin
 // need a person, and remote admin is reachable only through the local
@@ -16,14 +18,8 @@
 package mcpserver
 
 import (
-	"context"
-	"errors"
-	"fmt"
 	"log/slog"
-	"net"
 	"net/http"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/hugowetterberg/ladulas/internal/sync/activity"
@@ -52,10 +48,6 @@ const (
 	// maxRequestBytes bounds a request body; tool arguments are small.
 	maxRequestBytes = 1 << 20
 )
-
-// ErrNotLoopback is returned by Listen for an address that is not on
-// loopback.
-var ErrNotLoopback = errors.New("the MCP server listens on loopback only")
 
 // Options configures a Server. Everything but Git, Logger and the limits
 // is required.
@@ -90,14 +82,14 @@ type Server struct {
 	mcp    *mcp.Server
 }
 
-const instructions = "psync keeps the projects in its parent folders in sync between machines.\n\n" +
+const instructions = "ladulas-sync keeps the projects in its parent folders in sync between machines.\n\n" +
 	"When you have finished changing files in a project, call sync_status with your working " +
 	"directory as path. It scans the project for your changes and reports, for every peer, whether " +
 	"that peer has them in place; pass wait_seconds to wait until every online peer has caught up. " +
 	"Offline peers are reported as unknown.\n\n" +
-	"If you changed files inside a demoted directory (one psync polls rather than watches, such as " +
+	"If you changed files inside a demoted directory (one ladulas-sync polls rather than watches, such as " +
 	"vendor or a directory of generated data), call sync_directory for it. Use activate_project " +
-	"before working in a project psync has let rest.\n\n" +
+	"before working in a project ladulas-sync has let rest.\n\n" +
 	"Conflicts, ignore and demotion rules, the trash and large-file approvals can be listed and " +
 	"changed here. Rule changes and approvals are recorded in a history the user can undo."
 
@@ -122,8 +114,8 @@ func New(opts Options) *Server {
 	s := Server{opts: opts, logger: opts.Logger}
 
 	s.mcp = mcp.NewServer(&mcp.Implementation{
-		Name:    "psync",
-		Title:   "psync project sync",
+		Name:    "ladulas-sync",
+		Title:   "Ladulås project sync",
 		Version: opts.Version,
 	}, &mcp.ServerOptions{
 		Instructions: opts.Instructions,
@@ -144,17 +136,8 @@ func (s *Server) MCP() *mcp.Server {
 	return s.mcp
 }
 
-// Handler serves the MCP endpoint for a listener bound to addr, which
-// must be a loopback address with a port. The Host header of every
-// request must name that port on a loopback name or address.
-func (s *Server) Handler(addr net.Addr) (http.Handler, error) {
-	tcp, ok := addr.(*net.TCPAddr)
-	if !ok || !tcp.IP.IsLoopback() {
-		return nil, fmt.Errorf("%w: %v", ErrNotLoopback, addr)
-	}
-
-	port := strconv.Itoa(tcp.Port)
-
+// Handler is the MCP endpoint.
+func (s *Server) Handler() http.Handler {
 	mcpHandler := mcp.NewStreamableHTTPHandler(
 		func(*http.Request) *mcp.Server { return s.mcp },
 		&mcp.StreamableHTTPOptions{
@@ -165,71 +148,10 @@ func (s *Server) Handler(addr net.Addr) (http.Handler, error) {
 			Logger:                       s.logger,
 			MaxRequestBodyBytes:          maxRequestBytes,
 			PropagateRequestCancellation: true,
-			// DisableLocalhostProtection stays false: the SDK's DNS
-			// rebinding check runs as well as ours.
 		})
 
 	mux := http.NewServeMux()
 	mux.Handle(Path, mcpHandler)
 
-	// CrossOriginProtection refuses non-safe requests that a browser
-	// marks as cross-site (Sec-Fetch-Site) or whose Origin does not
-	// match Host. Safe methods pass it, which is why nothing served here
-	// acts on a GET.
-	protected := http.NewCrossOriginProtection().Handler(mux)
-
-	return checkHost(port, protected), nil
-}
-
-// checkHost refuses requests whose Host header is not a loopback name with
-// the listener's port: a page on a DNS name that was rebound to 127.0.0.1
-// sends its own name as Host.
-func checkHost(port string, next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !allowedHost(r.Host, port) {
-			http.Error(w, "Forbidden: unexpected Host header", http.StatusForbidden)
-
-			return
-		}
-
-		next.ServeHTTP(w, r)
-	})
-}
-
-func allowedHost(hostport, port string) bool {
-	host, p, err := net.SplitHostPort(hostport)
-	if err != nil || p != port {
-		return false
-	}
-
-	if strings.EqualFold(host, "localhost") {
-		return true
-	}
-
-	ip := net.ParseIP(host)
-
-	return ip != nil && ip.IsLoopback()
-}
-
-// Listen binds addr, which must be a loopback address: the MCP server is
-// never reachable from the network.
-func Listen(ctx context.Context, addr string) (net.Listener, error) {
-	host, _, err := net.SplitHostPort(addr)
-	if err != nil {
-		return nil, fmt.Errorf("MCP address %q: %w", addr, err)
-	}
-
-	ip := net.ParseIP(host)
-	if !strings.EqualFold(host, "localhost") && (ip == nil || !ip.IsLoopback()) {
-		return nil, fmt.Errorf("%w: %q", ErrNotLoopback, addr)
-	}
-
-	var lc net.ListenConfig
-
-	l, err := lc.Listen(ctx, "tcp", addr)
-	if err != nil {
-		return nil, fmt.Errorf("listen on %q: %w", addr, err)
-	}
-
-	return l, nil
+	return mux
 }

@@ -22,10 +22,12 @@ import (
 	"github.com/hugowetterberg/ladulas/internal/sync/githold"
 	"github.com/hugowetterberg/ladulas/internal/sync/gitsync"
 	"github.com/hugowetterberg/ladulas/internal/sync/localapi"
+	"github.com/hugowetterberg/ladulas/internal/sync/mcpserver"
 	"github.com/hugowetterberg/ladulas/internal/sync/peering"
 	"github.com/hugowetterberg/ladulas/internal/sync/rulesync"
 	"github.com/hugowetterberg/ladulas/internal/sync/scanner"
 	"github.com/hugowetterberg/ladulas/internal/sync/status"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // Instance is a daemon running in the test process.
@@ -163,7 +165,7 @@ func NewConfig(tb testing.TB) config.Config {
 		// Never the user's own: a test must not lock or read the psync
 		// state of the machine it runs on.
 		PsyncStateDir: filepath.Join(base, "psync-state"),
-		MCPAddr:       "127.0.0.1:0",
+		MCPSocket:     filepath.Join(sockDir, "mcp.sock"),
 	}
 }
 
@@ -202,8 +204,8 @@ func Open(tb testing.TB, name string, opts ...Option) (*daemon.Daemon, config.Co
 		cfg.SocketPath = fresh.SocketPath
 	}
 
-	if cfg.MCPAddr == "" {
-		cfg.MCPAddr = fresh.MCPAddr
+	if cfg.MCPSocket == "" {
+		cfg.MCPSocket = fresh.MCPSocket
 	}
 
 	if cfg.PsyncStateDir == "" {
@@ -367,9 +369,10 @@ func (inst *Instance) PeerAddr() string {
 	return inst.Daemon.Peers().Addr().String()
 }
 
-// MCPURL is the URL of the instance's MCP endpoint.
-func (inst *Instance) MCPURL() string {
-	return "http://" + inst.Daemon.MCPAddr().String() + "/mcp"
+// MCPTransport reaches the instance's MCP endpoint over its socket, as
+// `ladulas sync mcp` does.
+func (inst *Instance) MCPTransport() *mcp.StreamableClientTransport {
+	return mcpserver.ClientTransport(inst.Config.MCPSocket)
 }
 
 // ID is the instance's peer identity.

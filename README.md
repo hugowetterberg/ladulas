@@ -722,7 +722,11 @@ ladulas sync rules add 'node_modules/'
 ladulas --on lazlo sync status               # lazlo's sync, through this one's
 ```
 
-Its peers are the paired machines; there is no pairing of its own. The
+`ladulas sync mcp install` registers sync's MCP tools with Claude Code:
+the agent runs `ladulas sync mcp`, a stdio shim to the daemon's MCP
+socket (psync's loopback HTTP server is gone; `claude mcp remove psync`
+drops its old entry). Its peers are the paired machines; there is no
+pairing of its own. The
 daemon is the `ladulas-sync` unit, whose commands are `run` and `migrate`
 and nothing else. `--sync-socket` (or `LADULAS_SYNC_SOCK`) points the
 commands at another instance. There is no `psync` alias.

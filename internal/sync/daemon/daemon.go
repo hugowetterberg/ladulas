@@ -133,7 +133,7 @@ type Daemon struct {
 	folders    *localapi.FolderService
 	audit      *remoteadmin.Audit
 
-	// mcpListener and mcpServer serve MCP on loopback.
+	// mcpListener and mcpServer serve MCP on its socket.
 	mcpListener net.Listener
 	mcpServer   *http.Server
 	// stopMCP cancels the context of every MCP request, so that a call
@@ -389,7 +389,7 @@ func Open(ctx context.Context, opts Options) (_ *Daemon, outErr error) {
 		"config_dir", cfg.ConfigDir,
 		"socket", cfg.SocketPath,
 		"peer_addr", d.peers.Addr().String(),
-		"mcp_addr", d.mcpListener.Addr().String(),
+		"mcp_socket", d.cfg.MCPSocket,
 		"id", opts.Self.ID,
 		"schema_version", res.SchemaVersion,
 		"migrations_applied", len(res.Applied))
@@ -696,10 +696,10 @@ func (d *Daemon) listen(ctx context.Context) error {
 	return nil
 }
 
-// listenMCP binds the MCP listener, which must be on loopback, and sets
-// up the server that Serve runs on it.
+// listenMCP binds the MCP socket, with the local API's access control, and
+// sets up the server that Serve runs on it.
 func (d *Daemon) listenMCP(ctx context.Context) error {
-	l, err := mcpserver.Listen(ctx, d.cfg.MCPAddr)
+	l, err := listenUnix(ctx, d.cfg.MCPSocket)
 	if err != nil {
 		return fmt.Errorf("listen for MCP: %w", err)
 	}
@@ -719,27 +719,17 @@ func (d *Daemon) listenMCP(ctx context.Context) error {
 		Version:  d.info.Version,
 	})
 
-	handler, err := srv.Handler(l.Addr())
-	if err != nil {
-		return fmt.Errorf("create MCP handler: %w", err)
-	}
-
 	baseCtx, stop := context.WithCancel(context.Background())
 	d.stopMCP = stop
 
 	d.mcpServer = &http.Server{
-		Handler:           handler,
+		Handler:           srv.Handler(),
 		BaseContext:       func(net.Listener) context.Context { return baseCtx },
 		ReadHeaderTimeout: 10 * time.Second,
 		ErrorLog:          slog.NewLogLogger(d.logger.Handler(), slog.LevelWarn),
 	}
 
 	return nil
-}
-
-// MCPAddr is the address the MCP listener is bound to.
-func (d *Daemon) MCPAddr() net.Addr {
-	return d.mcpListener.Addr()
 }
 
 // DB is the state database.

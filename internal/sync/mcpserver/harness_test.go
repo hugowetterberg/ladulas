@@ -113,7 +113,7 @@ func (p *peer) start(cfg config.Config) {
 		})
 	}
 
-	p.session = connect(p.t, p.MCPURL())
+	p.session = connect(p.t, p.MCPTransport())
 }
 
 func (p *peer) stop() {
@@ -131,14 +131,14 @@ func (p *peer) resume() {
 
 // connect opens an MCP session the way Claude Code does: with the URL and
 // nothing else.
-func connect(t *testing.T, url string) *mcp.ClientSession {
+func connect(t *testing.T, transport mcp.Transport) *mcp.ClientSession {
 	t.Helper()
 
 	client := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil)
 
-	session, err := client.Connect(t.Context(), &mcp.StreamableClientTransport{Endpoint: url}, nil)
+	session, err := client.Connect(t.Context(), transport, nil)
 	if err != nil {
-		t.Fatalf("connect to %s: %v", url, err)
+		t.Fatalf("connect: %v", err)
 	}
 
 	t.Cleanup(func() { _ = session.Close() })

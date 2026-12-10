@@ -26,7 +26,7 @@ const (
 	EnvConfigDir  = "LADULAS_SYNC_CONFIG_DIR"
 	EnvSocket     = localapi.SyncSocketEnv
 	EnvPeerSocket = localapi.SyncPeerSocketEnv
-	EnvMCPAddr    = "LADULAS_SYNC_MCP_ADDR"
+	EnvMCPSocket  = localapi.SyncMCPSocketEnv
 )
 
 const (
@@ -45,10 +45,6 @@ const (
 	// lock file, which ladulas-sync takes as well (see PsyncLockPath).
 	PsyncAppName  = "psync"
 	PsyncLockName = "psync.lock"
-	// DefaultMCPAddr is where the MCP server listens: loopback only, so
-	// that Claude Code connects to http://127.0.0.1:8485/mcp with no
-	// certificate to trust.
-	DefaultMCPAddr = "127.0.0.1:8485"
 )
 
 // Config holds the resolved locations for one psync instance.
@@ -67,10 +63,11 @@ type Config struct {
 	// PsyncStateDir is psync's state directory, read by the importer and
 	// locked so that psync cannot start beside this daemon.
 	PsyncStateDir string
-	// MCPAddr is the MCP listener's address. It must be a loopback
-	// address. Tests use 127.0.0.1:0 and read the bound address back
-	// from the daemon.
-	MCPAddr string
+	// MCPSocket is the unix socket the MCP tools are served on, which
+	// `ladulas sync mcp` carries to an agent's stdio. psync served them on
+	// loopback HTTP, open to every local user; the socket has the local
+	// API's access control.
+	MCPSocket string
 }
 
 // DatabasePath is the path of the state database.
@@ -116,8 +113,8 @@ func (c Config) Resolve() (Config, error) {
 		c.PeerSocket = localapi.DefaultSyncPeerSocketPath()
 	}
 
-	if c.MCPAddr == "" {
-		c.MCPAddr = DefaultMCPAddr
+	if c.MCPSocket == "" {
+		c.MCPSocket = localapi.DefaultSyncMCPSocketPath()
 	}
 
 	for _, p := range []*string{&c.StateDir, &c.ConfigDir, &c.SocketPath} {

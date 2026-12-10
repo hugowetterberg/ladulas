@@ -127,10 +127,9 @@ func runCommand() *cli.Command {
 				Usage: "ladulasd's sync route socket (default beside its control socket)",
 			},
 			&cli.StringFlag{
-				Name:    "mcp-addr",
-				Usage:   "loopback address the MCP server binds",
-				Value:   config.DefaultMCPAddr,
-				Sources: cli.EnvVars(config.EnvMCPAddr),
+				Name:    "mcp-socket",
+				Usage:   "unix socket the MCP tools are served on (default beside the local API's)",
+				Sources: cli.EnvVars(config.EnvMCPSocket),
 			},
 			&cli.StringFlag{
 				Name:    "git",
@@ -187,7 +186,9 @@ func runDaemon(ctx context.Context, cmd *cli.Command) (outErr error) {
 		cfg.PeerSocket = socket
 	}
 
-	cfg.MCPAddr = cmd.String("mcp-addr")
+	if socket := cmd.String("mcp-socket"); socket != "" {
+		cfg.MCPSocket = socket
+	}
 
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()

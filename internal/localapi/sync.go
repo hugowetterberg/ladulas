@@ -15,6 +15,7 @@ const (
 	SyncPeerSocketEnv  = "LADULAS_SYNC_PEER_SOCK"
 	SyncRouteSocketEnv = "LADULAS_SYNC_ROUTE_SOCK"
 	SyncSocketEnv      = "LADULAS_SYNC_SOCK"
+	SyncMCPSocketEnv   = "LADULAS_SYNC_MCP_SOCK"
 )
 
 // ErrNoSync is a sync socket nobody is listening on.
@@ -39,6 +40,12 @@ func DefaultSyncRouteSocketPath() string {
 // command line and the desktop application.
 func DefaultSyncSocketPath() string {
 	return besideControl(SyncSocketEnv, "sync.sock")
+}
+
+// DefaultSyncMCPSocketPath is where ladulas-sync serves its MCP tools, which
+// `ladulas sync mcp` carries to an agent's standard input and output.
+func DefaultSyncMCPSocketPath() string {
+	return besideControl(SyncMCPSocketEnv, "sync-mcp.sock")
 }
 
 func besideControl(env, name string) string {

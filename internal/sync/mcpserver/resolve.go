@@ -123,7 +123,7 @@ func locate(folders []index.Folder, p string) (location, error) {
 	}
 
 	if !found {
-		return location{}, fmt.Errorf("%s is not in a parent folder psync syncs", p)
+		return location{}, fmt.Errorf("%s is not in a parent folder ladulas-sync syncs", p)
 	}
 
 	if bestRel == "." {

@@ -127,7 +127,7 @@ func (s *Server) addSyncTools() {
 		Title: "Sync a directory now",
 		Description: "Scan one directory of a project now and send what changed, " +
 			"instead of waiting for the next poll. Use it after changing files in a " +
-			"demoted directory, which psync polls every few minutes rather than " +
+			"demoted directory, which ladulas-sync polls every few minutes rather than " +
 			"watches. Reports the peers as sync_status does, and the demotions that " +
 			"cover the directory.",
 		Annotations: &mcp.ToolAnnotations{IdempotentHint: true, DestructiveHint: new(false)},
@@ -138,7 +138,7 @@ func (s *Server) addSyncTools() {
 		Title: "Activate a project",
 		Description: "Make a project active, so that it is watched for changes rather " +
 			"than scanned on a schedule, and rescan it now. Use it before working in a " +
-			"project psync has let rest (inactive or dormant).",
+			"project ladulas-sync has let rest (inactive or dormant).",
 		Annotations: &mcp.ToolAnnotations{IdempotentHint: true, DestructiveHint: new(false)},
 	}, s.activateProject)
 }

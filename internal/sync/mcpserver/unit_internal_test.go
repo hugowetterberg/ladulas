@@ -37,23 +37,3 @@ func TestLocate(t *testing.T) {
 		}
 	}
 }
-
-func TestAllowedHost(t *testing.T) {
-	for host, want := range map[string]bool{
-		"127.0.0.1:8485":   true,
-		"localhost:8485":   true,
-		"LOCALHOST:8485":   true,
-		"[::1]:8485":       true,
-		"127.0.0.2:8485":   true,
-		"127.0.0.1:8486":   false,
-		"127.0.0.1":        false,
-		"evil.test:8485":   false,
-		"localhost.:8485":  false,
-		"10.0.0.1:8485":    false,
-		"localhost.evil:1": false,
-	} {
-		if got := allowedHost(host, "8485"); got != want {
-			t.Errorf("allowedHost(%q) = %v", host, got)
-		}
-	}
-}

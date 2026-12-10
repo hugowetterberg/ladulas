@@ -1,192 +1,89 @@
 package mcpserver_test
 
 import (
-	"bytes"
-	"errors"
+	"context"
 	"io"
-	"net"
-	"net/http"
-	"strings"
+	"os"
+	"path/filepath"
 	"testing"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/hugowetterberg/ladulas/internal/sync/daemontest"
 	"github.com/hugowetterberg/ladulas/internal/sync/mcpserver"
 )
 
-const initialize = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{` +
-	`"protocolVersion":"2025-06-18","capabilities":{},` +
-	`"clientInfo":{"name":"claude-code","version":"2.0.0"}}}`
-
-// post sends a JSON-RPC message the way an MCP client does, with extra
-// headers on top.
-func post(t *testing.T, url, body string, header map[string]string) (int, string) {
-	t.Helper()
-
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url, strings.NewReader(body))
-	must(t, err)
-
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Accept", "application/json, text/event-stream")
-	req.Header.Set("MCP-Protocol-Version", "2025-06-18")
-
-	for k, v := range header {
-		if k == "Host" {
-			req.Host = v
-
-			continue
-		}
-
-		req.Header.Set(k, v)
-	}
-
-	return do(t, req)
-}
-
-func do(t *testing.T, req *http.Request) (int, string) {
-	t.Helper()
-
-	res, err := http.DefaultClient.Do(req)
-	must(t, err)
-
-	defer func() { _ = res.Body.Close() }()
-
-	data, err := io.ReadAll(res.Body)
-	must(t, err)
-
-	return res.StatusCode, string(data)
-}
-
-// TestPlainClientConnects: a client that knows only the URL, as Claude
-// Code does, initializes and lists the tools with no session, no
-// certificate and no authorization, and finds no OAuth metadata to chase.
-func TestPlainClientConnects(t *testing.T) {
+// TestServedOnASocket: the tools are on the instance's MCP socket, which
+// only its user can open, and nowhere on the network.
+func TestServedOnASocket(t *testing.T) {
 	inst := daemontest.Start(t, "a", daemontest.WithLogLevel(logLevel()))
-	url := inst.MCPURL()
 
-	code, body := post(t, url, initialize, nil)
-	if code != http.StatusOK || !strings.Contains(body, `"serverInfo"`) ||
-		!strings.Contains(body, `"name":"psync"`) {
-		t.Fatalf("initialize: %d %s", code, body)
-	}
-
-	code, body = post(t, url, `{"jsonrpc":"2.0","method":"notifications/initialized"}`, nil)
-	if code != http.StatusAccepted {
-		t.Errorf("initialized: %d %s", code, body)
-	}
-
-	code, body = post(t, url, `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`, nil)
-	if code != http.StatusOK || !strings.Contains(body, `"sync_status"`) {
-		t.Errorf("tools/list: %d %s", code, body)
-	}
-
-	// Claude Code looks for OAuth metadata first; there is none.
-	base := strings.TrimSuffix(url, mcpserver.Path)
-
-	for _, p := range []string{
-		"/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp",
-		"/.well-known/oauth-authorization-server",
-	} {
-		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, base+p, nil)
-		must(t, err)
-
-		if code, _ := do(t, req); code != http.StatusNotFound {
-			t.Errorf("GET %s: %d, want 404", p, code)
-		}
-	}
-
-	// The same through localhost.
-	_, port, err := net.SplitHostPort(inst.Daemon.MCPAddr().String())
+	info, err := os.Stat(inst.Config.MCPSocket)
 	must(t, err)
 
-	code, body = post(t, "http://localhost:"+port+mcpserver.Path, initialize, nil)
-	if code != http.StatusOK {
-		t.Errorf("initialize through localhost: %d %s", code, body)
+	if info.Mode()&os.ModeSocket == 0 || info.Mode().Perm() != 0o600 {
+		t.Fatalf("%s: mode %v, want a 0600 socket", inst.Config.MCPSocket, info.Mode())
+	}
+
+	dir, err := os.Stat(filepath.Dir(inst.Config.MCPSocket))
+	must(t, err)
+
+	if dir.Mode().Perm() != 0o700 {
+		t.Errorf("socket directory mode %v, want 0700", dir.Mode().Perm())
+	}
+
+	session := connect(t, inst.MCPTransport())
+
+	tools, err := session.ListTools(t.Context(), nil)
+	must(t, err)
+
+	if !hasTool(tools, "sync_status") {
+		t.Errorf("no sync_status among %d tools", len(tools.Tools))
 	}
 }
 
-// TestCrossOriginRefused: a browser page cannot call a tool, whether it
-// sends an Origin, only Sec-Fetch-Site, or reaches the server through a
-// rebound DNS name; and GET does nothing.
-func TestCrossOriginRefused(t *testing.T) {
+func hasTool(res *mcp.ListToolsResult, name string) bool {
+	for _, tool := range res.Tools {
+		if tool.Name == name {
+			return true
+		}
+	}
+
+	return false
+}
+
+// TestShim: the stdio shim carries a whole session, initialize to tool
+// call, between an agent's standard input and output and the socket.
+func TestShim(t *testing.T) {
 	inst := daemontest.Start(t, "a", daemontest.WithLogLevel(logLevel()))
-	url := inst.MCPURL()
-	addr := inst.Daemon.MCPAddr().String()
 
-	callBody := `{"jsonrpc":"2.0","id":3,"method":"tools/call",` +
-		`"params":{"name":"add_rule","arguments":{"kind":"ignore","tier":"global","pattern":"*"}}}`
+	agentOut, shimIn := io.Pipe()
+	shimOut, agentIn := io.Pipe()
 
-	cases := map[string]map[string]string{
-		"cross-site fetch":   {"Origin": "https://evil.example", "Sec-Fetch-Site": "cross-site"},
-		"origin only":        {"Origin": "https://evil.example"},
-		"sec-fetch-site":     {"Sec-Fetch-Site": "cross-site"},
-		"same-site page":     {"Origin": "http://localhost:1", "Sec-Fetch-Site": "same-site"},
-		"dns rebinding":      {"Host": "evil.example:" + port(addr)},
-		"rebinding, no port": {"Host": "evil.example"},
-		"wrong port":         {"Host": "127.0.0.1:1"},
-	}
+	ctx, cancel := context.WithCancel(t.Context())
 
-	for name, header := range cases {
-		t.Run(name, func(t *testing.T) {
-			for _, body := range []string{initialize, callBody} {
-				code, resp := post(t, url, body, header)
-				if code != http.StatusForbidden {
-					t.Errorf("%d %s", code, resp)
-				}
-			}
-		})
-	}
+	done := make(chan error, 1)
 
-	// GET is refused: no session stream, no side effects.
-	for _, header := range []map[string]string{nil, {"Origin": "https://evil.example"}} {
-		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, url+"?name=add_rule", nil)
-		must(t, err)
+	go func() {
+		done <- mcpserver.Shim(ctx, inst.Config.MCPSocket, agentOut, agentIn)
+	}()
 
-		req.Header.Set("Accept", "text/event-stream")
+	session := connect(t, &mcp.IOTransport{Reader: shimOut, Writer: shimIn})
 
-		for k, v := range header {
-			req.Header.Set(k, v)
-		}
-
-		if code, body := do(t, req); code != http.StatusMethodNotAllowed {
-			t.Errorf("GET: %d %s", code, body)
-		}
-	}
-
-	rules, err := inst.Daemon.Rules().ListAll(t.Context(), "")
+	tools, err := session.ListTools(t.Context(), nil)
 	must(t, err)
 
-	if len(rules) != 0 {
-		t.Errorf("a refused request changed the rules: %+v", rules)
+	if !hasTool(tools, "status") {
+		t.Errorf("no status tool through the shim")
 	}
 
-	// A same-origin request, as a non-browser client makes, still works.
-	code, body := post(t, url, callBody, map[string]string{"Origin": "http://" + addr})
-	if code != http.StatusOK || !bytes.Contains([]byte(body), []byte(`"pattern":"*"`)) {
-		t.Errorf("same-origin call: %d %s", code, body)
-	}
-}
+	_, err = session.CallTool(t.Context(), &mcp.CallToolParams{Name: "status"})
+	must(t, err)
 
-func port(addr string) string {
-	_, p, _ := net.SplitHostPort(addr)
+	_ = session.Close()
+	cancel()
 
-	return p
-}
-
-// TestLoopbackOnly: the MCP listener refuses to bind anything but
-// loopback.
-func TestLoopbackOnly(t *testing.T) {
-	for _, addr := range []string{":0", "0.0.0.0:0", "[::]:0"} {
-		_, err := mcpserver.Listen(t.Context(), addr)
-		if !errors.Is(err, mcpserver.ErrNotLoopback) {
-			t.Errorf("Listen(%q) = %v", addr, err)
-		}
-	}
-
-	cfg := daemontest.NewConfig(t)
-	cfg.MCPAddr = "0.0.0.0:0"
-
-	_, _, err := daemontest.Open(t, "a", daemontest.WithConfig(cfg))
-	if !errors.Is(err, mcpserver.ErrNotLoopback) {
-		t.Errorf("daemon with MCP on every interface: %v", err)
+	if err := <-done; err != nil {
+		t.Errorf("shim: %v", err)
 	}
 }

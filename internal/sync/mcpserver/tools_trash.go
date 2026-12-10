@@ -67,7 +67,7 @@ func (s *Server) addTrashTools() {
 	mcp.AddTool(s.mcp, &mcp.Tool{
 		Name:  "list_trash",
 		Title: "List the trash",
-		Description: "List what psync moved to the trash: files a peer deleted or overwrote, " +
+		Description: "List what ladulas-sync moved to the trash: files a peer deleted or overwrote, " +
 			"conflict versions that were replaced, opted-out projects. Items are kept for 30 days. " +
 			"Optionally only for one project or path.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},

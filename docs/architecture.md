@@ -2341,6 +2341,19 @@ lazlo by the tier, as every other `--on` is (decision BF). psync's
 `systemd unit` command went with psync's own unit; the unit is
 `contrib/ladulas-sync.service`.
 
+**Sync's MCP tools are on a unix socket, reached through a stdio shim.**
+psync served them over plain HTTP on `127.0.0.1:8485`, open to every local
+user by its own admission, and defended it against browsers with Host and
+cross-origin checks. `ladulas-sync` serves the same tools on
+`sync-mcp.sock` beside its local API, with the same access control (a 0700
+directory, a 0600 socket), and an agent runs `ladulas sync mcp`, which
+carries the session between its standard input and output and the socket
+message for message — the pattern BG uses for published servers, so the
+tools and every decision about them stay in the daemon. `ladulas sync mcp
+install` registers it with Claude Code as `ladulas-sync`. The Host and
+origin checks went with the TCP listener: no browser and no other user can
+open the socket.
+
 **psync's configuration comes across at the first `ladulas-sync migrate`,
 and its history does not.** The migrate that creates the database reads
 psync's (read-only, under psync's lock, so psync is not running) and
