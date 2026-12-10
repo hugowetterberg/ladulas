@@ -14,11 +14,8 @@ import (
 
 // PeerService implements localv1connect.PeerServiceHandler on top of the
 // daemon's peering service.
-//
-// AddPeer and AcceptPeer approve a peer. The design asks for an interactive
-// confirmation first (a TTY prompt in the CLI, a click in the app), which
-// the caller obtains: the socket cannot tell a person from a process
-// running as them, so this is a speed bump, not a wall.
+// The machines are Ladulås's paired ones (decision BI): this lists them as
+// sync sees them, and refuses to pair or forget.
 type PeerService struct {
 	peers *peering.Service
 }
@@ -30,70 +27,27 @@ func NewPeerService(peers *peering.Service) *PeerService {
 	return &PeerService{peers: peers}
 }
 
-// ProbePeer implements localv1connect.PeerServiceHandler.
+// ProbePeer implements localv1connect.PeerServiceHandler. Sync pairs no
+// machines of its own since decision BI, so it is refused, as are AddPeer
+// and AcceptPeer.
 func (s *PeerService) ProbePeer(
-	ctx context.Context, req *localv1.ProbePeerRequest,
+	context.Context, *localv1.ProbePeerRequest,
 ) (*localv1.ProbePeerResponse, error) {
-	id, addr, err := s.peers.Probe(ctx, req.GetAddresses())
-	if err != nil {
-		return nil, peerError(err)
-	}
-
-	return &localv1.ProbePeerResponse{Id: id, Address: addr}, nil
+	return nil, peerError(peering.ErrPairedByLadulas)
 }
 
 // AddPeer implements localv1connect.PeerServiceHandler.
 func (s *PeerService) AddPeer(
-	ctx context.Context, req *localv1.AddPeerRequest,
+	context.Context, *localv1.AddPeerRequest,
 ) (*localv1.AddPeerResponse, error) {
-	p, err := s.peers.Add(ctx, req.GetAddresses(), req.GetId())
-	if err != nil {
-		return nil, peerError(err)
-	}
-
-	p, err = s.grantOnApproval(ctx, p, req.GetGrantAdmin())
-	if err != nil {
-		return nil, err
-	}
-
-	return &localv1.AddPeerResponse{Peer: s.peerProto(p)}, nil
+	return nil, peerError(peering.ErrPairedByLadulas)
 }
 
 // AcceptPeer implements localv1connect.PeerServiceHandler.
 func (s *PeerService) AcceptPeer(
-	ctx context.Context, req *localv1.AcceptPeerRequest,
+	context.Context, *localv1.AcceptPeerRequest,
 ) (*localv1.AcceptPeerResponse, error) {
-	p, err := s.peers.Accept(ctx, req.GetId())
-	if err != nil {
-		return nil, peerError(err)
-	}
-
-	p, err = s.grantOnApproval(ctx, p, req.GetGrantAdmin())
-	if err != nil {
-		return nil, err
-	}
-
-	return &localv1.AcceptPeerResponse{Peer: s.peerProto(p)}, nil
-}
-
-// grantOnApproval grants admin to a peer just approved, when the caller
-// chose to. A forwarded call never gets here with grant set: the
-// receiving end of remote admin refuses it first.
-func (s *PeerService) grantOnApproval(
-	ctx context.Context, p peering.Peer, grant bool,
-) (peering.Peer, error) {
-	if !grant {
-		return p, nil
-	}
-
-	err := s.peers.GrantAdmin(ctx, p.ID)
-	if err != nil {
-		return p, peerError(err)
-	}
-
-	p.Admin = true
-
-	return p, nil
+	return nil, peerError(peering.ErrPairedByLadulas)
 }
 
 // ForgetPeer implements localv1connect.PeerServiceHandler.
@@ -157,10 +111,6 @@ func (s *PeerService) peerProto(p peering.Peer) *localv1.Peer {
 		out.LastSeen = timestamppb.New(p.LastSeen)
 	}
 
-	for _, a := range p.Addresses {
-		out.Addresses = append(out.Addresses, a.Addr)
-	}
-
 	return &out
 }
 
@@ -169,17 +119,14 @@ func peerError(err error) error {
 
 	switch {
 	case errors.Is(err, identity.ErrInvalidID),
-		errors.Is(err, peering.ErrSelf),
-		errors.Is(err, peering.ErrNoAddresses),
-		errors.Is(err, peering.ErrInvalidAddress):
+		errors.Is(err, peering.ErrSelf):
 		code = connect.CodeInvalidArgument
 	case errors.Is(err, peering.ErrUnknownPeer):
 		code = connect.CodeNotFound
-	case errors.Is(err, peering.ErrNotPending),
+	case errors.Is(err, peering.ErrPairedByLadulas),
+		errors.Is(err, peering.ErrAdminFollowsTier),
 		errors.Is(err, peering.ErrNotApproved):
 		code = connect.CodeFailedPrecondition
-	case errors.Is(err, peering.ErrUnreachable):
-		code = connect.CodeUnavailable
 	}
 
 	return connect.NewError(code, err)

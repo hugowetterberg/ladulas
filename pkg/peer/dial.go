@@ -300,8 +300,13 @@ func (n *Node) callOver(
 
 	for _, t := range targets {
 		client, baseURL, err := t.resolve()
+		if err == nil && bulk(ctx) && t.via.kind == pathTunnel && t.tunnel.snapshot().relayed {
+			// Sync's bulk traffic takes no relayed tunnel (decision BI).
+			client, err = nil, &transport.TunnelError{Err: ErrRelayedOnly}
+		}
+
 		if err == nil {
-			err = fn(ctx, client.HTTP(), baseURL)
+			err = t.callBulkAware(ctx, client, baseURL, fn)
 			if err == nil {
 				return t.via, nil
 			}
@@ -317,7 +322,7 @@ func (n *Node) callOver(
 				// stream riding on it.
 				t.tunnel.failed(err)
 			}
-		} else if t.via.kind == pathTunnel && len(targets) > 1 {
+		} else if t.via.kind == pathTunnel && len(targets) > 1 && !errors.Is(err, ErrRelayedOnly) {
 			// A tunnel that is not up yet is the fallback position doing
 			// nothing, not a failure worth reporting over the addresses.
 			continue

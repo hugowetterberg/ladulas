@@ -81,7 +81,6 @@ func (p *peer) start(cfg config.Config) {
 	}, p.opts...)...)
 
 	// The other peers know this one by its address.
-	p.Config.PeerAddr = p.PeerAddr()
 
 	must(p.t, scanner.PrepareFolder(p.root))
 

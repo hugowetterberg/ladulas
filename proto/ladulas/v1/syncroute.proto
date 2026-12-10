@@ -1,0 +1,43 @@
+syntax = "proto3";
+
+// The sync route (decision BI): what ladulasd serves on its own unix socket
+// to ladulas-sync. ladulasd terminates the peer TLS for everything, so the
+// sync process learns from here which machines it syncs with and who it is,
+// and sends its calls to peers through the same socket, as plain HTTP/2
+// naming the peer in the Ladulas-Sync-Peer header.
+package ladulas.v1;
+
+option go_package = "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1;ladulasv1";
+
+service SyncRouteService {
+  // WatchSyncPeers sends the machines this one syncs with now, and again
+  // whenever that changes, until the call ends. A sealed instance sends
+  // sealed and nobody: sync waits for the unlock.
+  rpc WatchSyncPeers(WatchSyncPeersRequest)
+      returns (stream WatchSyncPeersResponse);
+}
+
+message WatchSyncPeersRequest {}
+
+message WatchSyncPeersResponse {
+  // The store is sealed: there is no identity to sync as, and no peers.
+  bool sealed = 1;
+  // This machine, as its peers know it. Empty while sealed.
+  SyncMachine self = 2;
+  // The paired machines that sync with this one.
+  repeated SyncMachine peers = 3;
+}
+
+// SyncMachine is one machine as sync sees it.
+message SyncMachine {
+  // The Ladulås identity fingerprint.
+  string fingerprint = 1;
+  string name = 2;
+  // A trusted machine, rather than an agent machine, as this one recorded
+  // it at pairing. Unset for self: a machine's tier is what its peers
+  // recorded about it.
+  bool trusted = 3;
+  // The machine may administer this one (a trusted machine paired with its
+  // tier), which admits it to sync's admin mount.
+  bool administers = 4;
+}

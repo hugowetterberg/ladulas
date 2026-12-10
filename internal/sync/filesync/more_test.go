@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hugowetterberg/ladulas/internal/sync/daemontest"
 	"github.com/hugowetterberg/ladulas/internal/sync/filesync"
-	localv1 "github.com/hugowetterberg/ladulas/internal/sync/gen/local/v1"
 	"github.com/hugowetterberg/ladulas/internal/sync/treefs"
 	"lukechampine.com/blake3"
 )
@@ -84,8 +84,7 @@ func TestTombstoneRelease(t *testing.T) {
 	}
 
 	for _, p := range []*peer{a, b} {
-		_, err := p.Client.Peers.ForgetPeer(t.Context(), &localv1.ForgetPeerRequest{Id: c.ID()})
-		must(t, err)
+		daemontest.Unpair(t, p.Instance, c.Instance)
 
 		eventually(t, "tombstone release on "+p.Name+" after forgetting c", func() bool {
 			return tombstones(p) == 0
@@ -632,14 +631,9 @@ func TestLostDatabaseIsAFirstSync(t *testing.T) {
 	b.resume()
 	b.scan()
 
-	// The peer rows went with the database: a asks to pair again.
-	eventually(t, "a's pairing request on b", func() bool {
-		a.Daemon.Peers().Wake()
-
-		_, err := b.Client.Peers.AcceptPeer(t.Context(), &localv1.AcceptPeerRequest{Id: a.ID()})
-
-		return err == nil
-	})
+	// The peer rows went with the database, and come back from the
+	// pairing, which ladulasd still holds.
+	daemontest.Pair(t, a.Instance, b.Instance)
 
 	received := b.Daemon.Sync().Stats().FilesReceived.Load()
 

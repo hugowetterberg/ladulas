@@ -64,7 +64,7 @@ type listConflictsIn struct {
 // ConflictList is what list_conflicts returns.
 type ConflictList struct {
 	Conflicts    []ConflictInfo    `json:"conflicts"`
-	RefConflicts []RefConflictInfo `json:"ref_conflicts" jsonschema:"git refs that lost a conflict, kept under refs/psync-conflict; resolve them with git merge or rebase"` //nolint:lll // a struct tag cannot be split across lines
+	RefConflicts []RefConflictInfo `json:"ref_conflicts" jsonschema:"git refs that lost a conflict, kept under refs/ladulas-conflict; resolve them with git merge or rebase"` //nolint:lll // a struct tag cannot be split across lines
 }
 
 type conflictIn struct {

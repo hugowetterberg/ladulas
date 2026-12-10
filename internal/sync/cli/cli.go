@@ -143,27 +143,19 @@ func daemonCommand() *cli.Command {
 		Usage: "run the psync daemon",
 		Flags: []cli.Flag{
 			&cli.StringFlag{
-				Name:    "peer-addr",
-				Usage:   "address the peer listener binds",
-				Value:   config.DefaultPeerAddr,
-				Sources: cli.EnvVars(config.EnvPeerAddr),
+				Name:    "peer-socket",
+				Usage:   "unix socket ladulasd hands peers' calls to",
+				Sources: cli.EnvVars(config.EnvPeerSocket),
+			},
+			&cli.StringFlag{
+				Name:  "route-socket",
+				Usage: "ladulasd's sync route socket (default beside its control socket)",
 			},
 			&cli.StringFlag{
 				Name:    "mcp-addr",
 				Usage:   "loopback address the MCP server binds",
 				Value:   config.DefaultMCPAddr,
 				Sources: cli.EnvVars(config.EnvMCPAddr),
-			},
-			&cli.StringFlag{
-				Name:    "name",
-				Usage:   "name announced to peers (default: the host name)",
-				Sources: cli.EnvVars("PSYNC_NAME"),
-			},
-			&cli.StringSliceFlag{
-				Name: "peer-announce",
-				Usage: "addresses (host:port) announced to peers instead of the " +
-					"listener's interface addresses",
-				Sources: cli.EnvVars("PSYNC_PEER_ANNOUNCE"),
 			},
 			&cli.StringFlag{
 				Name:    "git",
@@ -216,20 +208,35 @@ func runDaemon(ctx context.Context, cmd *cli.Command) (outErr error) {
 		return err
 	}
 
-	cfg.PeerAddr = cmd.String("peer-addr")
+	if socket := cmd.String("peer-socket"); socket != "" {
+		cfg.PeerSocket = socket
+	}
+
 	cfg.MCPAddr = cmd.String("mcp-addr")
 
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	// Sync is this machine's Ladulås identity to its peers, which ladulasd
+	// holds and reports only while the store is unlocked: a sealed machine
+	// does not sync (decision BI), and sync waits here until it is not.
+	route := peering.NewLadulasdRoute(cmd.String("route-socket"))
+
+	view, err := peering.FirstView(ctx, route, func() {
+		logger.Info("waiting for ladulasd: sync starts once the store is unlocked")
+
+		_ = systemd.Notify("STATUS=waiting for the store to be unlocked")
+	})
+	if err != nil {
+		return err
+	}
+
 	d, err := daemon.Open(ctx, daemon.Options{
 		Config: cfg,
 		Logger: logger,
-		Peering: peering.Options{
-			Name:     cmd.String("name"),
-			Announce: cmd.StringSlice("peer-announce"),
-		},
-		Git: gitsync.Options{Git: cmd.String("git")},
+		Route:  route,
+		Self:   view.Self,
+		Git:    gitsync.Options{Git: cmd.String("git")},
 	})
 	if err != nil {
 		return fmt.Errorf("open daemon: %w", err)
@@ -271,7 +278,7 @@ func infoCommand() *cli.Command {
 			_, err = fmt.Fprintf(w,
 				"version:        %s\npid:            %d\nstate dir:      %s\nconfig dir:     %s\n"+
 					"schema version: %s\nstarted:        %s\n"+
-					"name:           %s\nfingerprint:    %s\npeer address:   %s\nprotocol:       %s\n",
+					"name:           %s\nfingerprint:    %s\npeer socket:    %s\nprotocol:       %s\n",
 				info.GetVersion(), info.GetPid(), info.GetStateDir(),
 				info.GetConfigDir(), info.GetSchemaVersion(),
 				info.GetStarted().AsTime().Local().Format(time.RFC3339),

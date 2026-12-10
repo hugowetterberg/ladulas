@@ -34,23 +34,28 @@ func socketProtocols() *http.Protocols {
 // HTTP/2 with prior knowledge, for the bidirectional streams. missing is what
 // a dial failure is reported as.
 func newStreamingHTTPClient(path string, missing error) *http.Client {
+	return &http.Client{Transport: NewSocketTransport(path, missing)}
+}
+
+// NewSocketTransport is a transport to the unix socket at path that speaks
+// HTTP/2 with prior knowledge, whatever the request's URL names. missing is
+// what a dial failure is reported as.
+func NewSocketTransport(path string, missing error) *http.Transport {
 	var protocols http.Protocols
 
 	protocols.SetUnencryptedHTTP2(true)
 
-	return &http.Client{
-		Transport: &http.Transport{
-			Protocols: &protocols,
-			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-				var dialer net.Dialer
+	return &http.Transport{
+		Protocols: &protocols,
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			var dialer net.Dialer
 
-				conn, err := dialer.DialContext(ctx, "unix", path)
-				if err != nil {
-					return nil, fmt.Errorf("%w: %w", missing, err)
-				}
+			conn, err := dialer.DialContext(ctx, "unix", path)
+			if err != nil {
+				return nil, fmt.Errorf("%w: %w", missing, err)
+			}
 
-				return conn, nil
-			},
+			return conn, nil
 		},
 	}
 }

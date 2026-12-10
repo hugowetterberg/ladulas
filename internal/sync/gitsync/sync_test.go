@@ -233,7 +233,7 @@ func TestConcurrentCommitsGiveConflictRef(t *testing.T) {
 
 		// The newer commit wins on both machines; the loser is kept
 		// under the name of the machine that made it.
-		loser := gitsync.ConflictPrefix + b.ID() + "/main"
+		loser := gitsync.ConflictPrefix + gitsync.RefPeer(b.ID()) + "/main"
 
 		for _, p := range []*peer{a, b} {
 			if p.rev("main") != onA {

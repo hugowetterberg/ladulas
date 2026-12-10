@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/hugowetterberg/ladulas/internal/sync/identity"
 	"io/fs"
 	"path"
 	"strings"
@@ -1049,10 +1050,7 @@ func conflictName(base string, c Conflict) string {
 		stem, ext = base, ""
 	}
 
-	peer := c.LoserPeer
-	if len(peer) > 7 {
-		peer = peer[:7]
-	}
+	peer := identity.Short(c.LoserPeer, 7)
 
 	name := fmt.Sprintf("%s.conflict-%s-%s%s", stem,
 		c.Created.UTC().Format("20060102-150405"), peer, ext)

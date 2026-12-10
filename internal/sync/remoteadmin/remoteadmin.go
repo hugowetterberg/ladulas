@@ -29,7 +29,7 @@ const (
 	Header = "Psync-Remote"
 	// PathPrefix is where the admin mount sits on the peer listener; a
 	// local API procedure path follows it.
-	PathPrefix = "/admin"
+	PathPrefix = "/ladulas.sync.admin"
 	// MinProtocol is the peer protocol version that has the admin mount.
 	MinProtocol = 4
 	// MaxMessageBytes caps a forwarded request, as the local API caps its

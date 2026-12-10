@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"net"
 	"os"
 	"path/filepath"
 	"testing"
@@ -18,7 +19,6 @@ import (
 	"github.com/hugowetterberg/ladulas/internal/sync/config"
 	"github.com/hugowetterberg/ladulas/internal/sync/daemon"
 	"github.com/hugowetterberg/ladulas/internal/sync/filesync"
-	localv1 "github.com/hugowetterberg/ladulas/internal/sync/gen/local/v1"
 	"github.com/hugowetterberg/ladulas/internal/sync/gitsync"
 	"github.com/hugowetterberg/ladulas/internal/sync/localapi"
 	"github.com/hugowetterberg/ladulas/internal/sync/peering"
@@ -129,8 +129,7 @@ func WithLogger(l *slog.Logger) Option {
 	return func(s *setup) { s.logger = l }
 }
 
-// NewConfig returns a configuration with fresh temporary directories, and
-// the peer listener on a free loopback port. The socket lives under
+// NewConfig returns a configuration with fresh temporary directories. The socket lives under
 // os.TempDir rather than t.TempDir, because unix socket paths are limited
 // to 107 bytes and test names make t.TempDir long.
 func NewConfig(tb testing.TB) config.Config {
@@ -149,7 +148,6 @@ func NewConfig(tb testing.TB) config.Config {
 		StateDir:   filepath.Join(base, "state"),
 		ConfigDir:  filepath.Join(base, "config"),
 		SocketPath: filepath.Join(sockDir, config.SocketName),
-		PeerAddr:   "127.0.0.1:0",
 		MCPAddr:    "127.0.0.1:0",
 	}
 }
@@ -189,18 +187,11 @@ func Open(tb testing.TB, name string, opts ...Option) (*daemon.Daemon, config.Co
 		cfg.SocketPath = fresh.SocketPath
 	}
 
-	if cfg.PeerAddr == "" {
-		cfg.PeerAddr = fresh.PeerAddr
-	}
-
 	if cfg.MCPAddr == "" {
 		cfg.MCPAddr = fresh.MCPAddr
 	}
 
 	peerOpts := s.peering
-	if peerOpts.Name == "" {
-		peerOpts.Name = name
-	}
 
 	cfg, err := cfg.Resolve()
 	if err != nil {
@@ -239,9 +230,24 @@ func Open(tb testing.TB, name string, opts ...Option) (*daemon.Daemon, config.Co
 		logger = Logger(tb, name, s.level)
 	}
 
+	// The peer socket is a loopback port the mesh carries calls to, in
+	// place of the unix socket ladulasd would.
+	var lc net.ListenConfig
+
+	peerListener, err := lc.Listen(tb.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		tb.Fatalf("listen for peers: %v", err)
+	}
+
+	id := idFor(cfg.StateDir)
+	mesh.register(id, name, peerListener.Addr().String())
+
 	d, err := daemon.Open(tb.Context(), daemon.Options{
 		Config:         cfg,
 		Logger:         logger,
+		Route:          route{self: id},
+		Self:           peering.Machine{ID: id, Name: name},
+		PeerListener:   peerListener,
 		Migrations:     s.migrations,
 		Peering:        peerOpts,
 		Activity:       s.activity,
@@ -320,7 +326,8 @@ func (inst *Instance) Stop() error {
 	return err
 }
 
-// PeerAddr is the address the instance's peer listener is bound to.
+// PeerAddr is where the instance's peer calls arrive, for a test that calls
+// a peer service directly.
 func (inst *Instance) PeerAddr() string {
 	return inst.Daemon.Peers().Addr().String()
 }
@@ -333,42 +340,4 @@ func (inst *Instance) MCPURL() string {
 // ID is the instance's peer identity.
 func (inst *Instance) ID() string {
 	return inst.Daemon.Peers().ID()
-}
-
-// Pair pairs a and b the way a user would: a probes b's address and pins
-// the fingerprint found there, then b accepts a's pending request. It
-// fails the test unless both end up paired.
-func Pair(tb testing.TB, a, b *Instance) {
-	tb.Helper()
-
-	ctx := tb.Context()
-
-	probe, err := a.Client.Peers.ProbePeer(ctx, &localv1.ProbePeerRequest{
-		Addresses: []string{b.PeerAddr()},
-	})
-	if err != nil {
-		tb.Fatalf("%s probes %s: %v", a.Name, b.Name, err)
-	}
-
-	if probe.GetId() != b.ID() {
-		tb.Fatalf("%s found %s at %s, want %s", a.Name, probe.GetId(), b.PeerAddr(), b.ID())
-	}
-
-	_, err = a.Client.Peers.AddPeer(ctx, &localv1.AddPeerRequest{
-		Addresses: []string{b.PeerAddr()},
-		Id:        probe.GetId(),
-	})
-	if err != nil {
-		tb.Fatalf("%s adds %s: %v", a.Name, b.Name, err)
-	}
-
-	res, err := b.Client.Peers.AcceptPeer(ctx, &localv1.AcceptPeerRequest{Id: a.ID()})
-	if err != nil {
-		tb.Fatalf("%s accepts %s: %v", b.Name, a.Name, err)
-	}
-
-	if res.GetPeer().GetState() != localv1.PeerState_PEER_STATE_PAIRED {
-		tb.Fatalf("%s sees %s as %v after accepting: %s", b.Name, a.Name,
-			res.GetPeer().GetState(), res.GetPeer().GetLastError())
-	}
 }

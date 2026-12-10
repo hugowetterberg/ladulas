@@ -140,17 +140,6 @@ func TestTrayFollowsState(t *testing.T) {
 	tr.await("synced again", state(app.TraySynced))
 	eventually(t, "the headless peer has a.txt", hasContent(h, "a.txt", "a"))
 
-	// A pairing request is listed while the state stays synced.
-	c := startPeer(t, "newcomer")
-	_, err := c.Client.Peers.AddPeer(t.Context(), &localv1.AddPeerRequest{
-		Addresses: []string{w.PeerAddr()}, Id: w.ID(),
-	})
-	must(t, err)
-
-	tr.await("the pairing request", func(x app.Tray) bool {
-		return x.State == app.TraySynced && slices.Contains(x.Lines(), "1 pairing request")
-	})
-
 	// A conflict, which takes stopping both daemons: the tray is offline
 	// meanwhile, and recovers.
 	makeConflict(t, w, h)

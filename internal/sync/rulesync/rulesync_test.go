@@ -77,10 +77,6 @@ func (p *peer) start(cfg config.Config) {
 		daemontest.WithRuleSync(p.ruleOpts),
 		daemontest.WithLogLevel(logLevel()))
 
-	// A restart must come back on the same port: the other peers know
-	// this one by its address.
-	p.Config.PeerAddr = p.PeerAddr()
-
 	err := scanner.PrepareFolder(p.root)
 	if err != nil {
 		p.t.Fatal(err)

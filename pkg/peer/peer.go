@@ -106,6 +106,12 @@ type Options struct {
 	// Optional: without it nothing administers this instance remotely, which
 	// is what a phone answers.
 	Admin http.Handler
+	// Sync is the sync process's peer services (decision BI): every procedure
+	// under SyncPrefix from a paired machine with a tier is handed to it, with
+	// the caller's identity in the Sync*Header headers the node writes.
+	// Optional: without it sync calls are refused as unimplemented, which is
+	// what a phone and a machine running no ladulas-sync answer.
+	Sync http.Handler
 	// Handovers is both halves of decision S: the portable keys this instance
 	// has promised a peer and not delivered, and the ones peers have handed it
 	// and nobody has answered. Optional; an instance without one refuses to be
@@ -194,6 +200,7 @@ type Node struct {
 	wakeups      Wakeups
 	credentials  Credentials
 	admin        http.Handler
+	sync         http.Handler
 	handovers    Handovers
 	endorsements Endorsements
 	server       *transport.Server
@@ -348,6 +355,7 @@ func New(opts Options) (*Node, error) {
 		wakeups:             opts.Wakeups,
 		credentials:         opts.Credentials,
 		admin:               opts.Admin,
+		sync:                opts.Sync,
 		handovers:           opts.Handovers,
 		endorsements:        opts.Endorsements,
 		log:                 log,
@@ -542,7 +550,23 @@ func (n *Node) handler() http.Handler {
 		mux.Handle(AdminPrefix, n.adminHandler(n.admin))
 	}
 
-	return mux
+	syncing := n.syncHandler(n.sync)
+	if n.sync == nil {
+		syncing = n.syncHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			writeConnectError(w, r, connect.NewError(connect.CodeUnimplemented,
+				errors.New("this instance runs no sync")))
+		}))
+	}
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if isSync(r.URL.Path) {
+			syncing.ServeHTTP(w, r)
+
+			return
+		}
+
+		mux.ServeHTTP(w, r)
+	})
 }
 
 // gate is the outer door: an identity that is neither paired, nor arriving at

@@ -89,6 +89,9 @@ internal/         the desktop's and the daemon's own halves, which no phone
   logind/         suspend and session-lock triggers over D-Bus
   observe/        metrics and pprof: the only package that links Prometheus
   signcli/        the ssh-keygen -Y CLI contract ladulas-sign implements
+  sync/           psync's daemon, moving in (decision BI): file, git and
+                  rule sync, its local API and its Fyne pages; it reaches
+                  peers only through ladulasd and holds no key
   testutil/       instances a test can start
   tui/            the terminal shell: the same front end, drawn with keys
   tunnel/         the tunnel upgrade's tailcat server: the only importer of
@@ -1107,6 +1110,7 @@ APNS_KEY_FILE=AuthKey_XXXX.p8 APNS_KEY_ID=… APNS_TEAM_ID=… \
 | `--resolve-on` | `LADULAS_RESOLVE_ON` | `auto` | Where env files are resolved: `here`, `holder`, or `auto` — on a trusted machine when this one is an agent machine by its pairings and has no secrets or env-file configuration of its own (decisions BE, BF) |
 | `--on` | `LADULAS_ON` | none | Make the command's control calls on this paired trusted machine or agent machine, over the peer channel (decision BF). CLI only |
 | `--broker-socket` | `LADULAS_BROKER_SOCK` | `$XDG_RUNTIME_DIR/ladulas/broker.sock` | Where `ladulas-broker` listens, for the CLI, the `ladulas mcp serve` shims and `ladulasd` handing it an agent machine's exec or MCP session |
+| — | `LADULAS_SYNC_ROUTE_SOCK`, `LADULAS_SYNC_PEER_SOCK` | `sync-route.sock` and `sync-peer.sock` beside the control socket | Between `ladulasd` and the sync process (decision BI): `ladulasd` serves the route; sync serves the peer socket |
 | `--import` | `LADULAS_IMPORT` | `on` | `off` leaves ttrun's and docat's state alone at the first unlock (decision BD) |
 | `--log-level` | `LADULAS_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 
@@ -1254,6 +1258,12 @@ its documentation from an approver, phones included, was removed on
 Its replacement is a sync replica of the project filtered to `*.md`, which
 comes with merging psync into Ladulås and is not built. Until then there is
 no doc browser anywhere, and the `ladulas projects` verbs are gone.
+
+**Sync is in the tree and not yet a program.** psync's daemon is under
+`internal/sync`, and `ladulasd` already routes sync's peer traffic
+(decision BI), but there is no `ladulas-sync` binary or unit, no
+`ladulas sync` commands and no importer of psync's configuration yet: the
+rest of step 4 of the merge. psync itself keeps running until then.
 
 **Socket activation.** The unit starts the daemon directly, so the agent
 socket exists from start-up rather than on first connection.

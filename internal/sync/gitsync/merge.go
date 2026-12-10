@@ -8,8 +8,8 @@ import (
 )
 
 // ConflictPrefix is where the losing side of a ref conflict is kept:
-// refs/psync-conflict/<peer>/<ref>.
-const ConflictPrefix = "refs/psync-conflict/"
+// refs/ladulas-conflict/<peer>/<ref>.
+const ConflictPrefix = "refs/ladulas-conflict/"
 
 // history answers the questions about commits a merge needs.
 type history interface {
@@ -127,7 +127,7 @@ func compare(ctx context.Context, h history, local, remote string) (order, error
 
 // conflictRef is the name the loser of a conflict on ref is kept under.
 // A branch keeps its short name, so that the loser of a conflict on main
-// made by peer P is refs/psync-conflict/P/main; other refs keep their
+// made by peer P is refs/ladulas-conflict/P/main; other refs keep their
 // path below refs/.
 func conflictRef(peer, ref string) string {
 	short := strings.TrimPrefix(ref, "refs/heads/")
@@ -135,7 +135,22 @@ func conflictRef(peer, ref string) string {
 		short = strings.TrimPrefix(ref, "refs/")
 	}
 
-	return ConflictPrefix + peer + "/" + short
+	return ConflictPrefix + RefPeer(peer) + "/" + short
+}
+
+// RefPeer is a peer's ID as a ref name component. A Ladulås fingerprint is
+// "SHA256:" and standard base64, and git refuses a colon in a ref name and
+// would read a slash as a level, so the prefix goes and the base64 becomes
+// its URL-safe alphabet (decision BI).
+func RefPeer(id string) string {
+	id = strings.TrimPrefix(id, "SHA256:")
+
+	return strings.NewReplacer("/", "_", "+", "-").Replace(id)
+}
+
+// PeerFromRef is RefPeer read back.
+func PeerFromRef(component string) string {
+	return "SHA256:" + strings.NewReplacer("_", "/", "-", "+").Replace(component)
 }
 
 // mergeRefs merges the peer's refs into the local ones, three ways. base
@@ -146,7 +161,7 @@ func conflictRef(peer, ref string) string {
 //   - A ref both changed converges when the values are equal or one
 //     commit contains the other. Otherwise it is a conflict: the winner
 //     stays in place on both machines, and the loser goes to
-//     refs/psync-conflict/<peer that made it>/<ref>.
+//     refs/ladulas-conflict/<peer that made it>/<ref>.
 func mergeRefs(
 	ctx context.Context, h history, self, peer string,
 	base, local, remote map[string]string,

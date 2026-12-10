@@ -52,10 +52,12 @@ func TestDaemonAndInfo(t *testing.T) {
 
 	exit := make(chan int, 1)
 
+	route, peerSocket := fakeRoute(t)
+
 	go func() {
 		args := append(append([]string{}, global...),
 			"daemon", "--log-format", "json", "--log-level", "debug",
-			"--peer-addr", "127.0.0.1:0", "--mcp-addr", "127.0.0.1:0")
+			"--route-socket", route, "--peer-socket", peerSocket, "--mcp-addr", "127.0.0.1:0")
 		exit <- cli.Main(ctx, args, &logs, &logs)
 	}()
 
@@ -117,13 +119,15 @@ func TestNewerSchemaExitStatus(t *testing.T) {
 
 	var out bytes.Buffer
 
+	route, peerSocket := fakeRoute(t)
+
 	code := cli.Main(t.Context(), []string{
 		"psync",
 		"--state-dir", inst.Config.StateDir,
 		"--config-dir", inst.Config.ConfigDir,
 		"--socket", inst.Config.SocketPath,
 		"daemon", "--log-format", "text",
-		"--peer-addr", "127.0.0.1:0", "--mcp-addr", "127.0.0.1:0",
+		"--route-socket", route, "--peer-socket", peerSocket, "--mcp-addr", "127.0.0.1:0",
 	}, &out, &out)
 
 	if code != systemd.ExitIncompatibleState {

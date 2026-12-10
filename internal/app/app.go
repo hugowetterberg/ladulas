@@ -90,6 +90,11 @@ type Config struct {
 	// exec arriving over the peer channel (decision BE). Empty is the default
 	// beside the control socket.
 	BrokerSocket string
+	// SyncPeerSocket is where ladulas-sync serves its peer services, and
+	// SyncRouteSocket where this daemon serves sync its peers (decision BI).
+	// Empty is the default beside the control socket.
+	SyncPeerSocket  string
+	SyncRouteSocket string
 	// ResolveOn says where an env file is resolved: "here", "holder" (a
 	// trusted machine, over the peer channel), or "auto" — here when this
 	// instance has secrets or env-file configuration of its own, a holder
@@ -621,6 +626,7 @@ func (a *App) buildPeerNode(built *core) (*peer.Node, error) {
 		Endorsements: built.vault,
 		Credentials:  credentialsHandler{app: a, vault: built.vault},
 		Admin:        a.adminHandler(),
+		Sync:         a.syncProxy(),
 		Listen:       built.listen.spec,
 		AllowPublic:  built.listen.allowPublic,
 		// A flag only, not a stored setting: it exists to take the name
@@ -804,6 +810,8 @@ func (a *App) Serve(ctx context.Context) error {
 	go func() {
 		errs <- a.Local.Serve(ctx)
 	}()
+
+	go a.serveSyncRoute(ctx)
 
 	err := a.Agent.Serve(ctx)
 

@@ -13,7 +13,6 @@ import (
 	"github.com/hugowetterberg/ladulas/internal/sync/config"
 	"github.com/hugowetterberg/ladulas/internal/sync/daemontest"
 	"github.com/hugowetterberg/ladulas/internal/sync/filesync"
-	localv1 "github.com/hugowetterberg/ladulas/internal/sync/gen/local/v1"
 	"github.com/hugowetterberg/ladulas/internal/sync/index"
 	"github.com/hugowetterberg/ladulas/internal/sync/scanner"
 	"github.com/hugowetterberg/ladulas/internal/sync/status"
@@ -77,7 +76,6 @@ func (p *peer) start(cfg config.Config) {
 		daemontest.WithLogLevel(logLevel()))
 
 	// The other peers know this one by its address.
-	p.Config.PeerAddr = p.PeerAddr()
 
 	must(p.t, scanner.PrepareFolder(p.root))
 
@@ -230,8 +228,7 @@ func newDeskWith(t *testing.T, hsync filesync.Options) *desk {
 	daemontest.Pair(t, w.Instance, h.Instance)
 	connected(t, w, h)
 
-	_, err := h.Client.Admin.GrantAdmin(t.Context(), &localv1.GrantAdminRequest{Id: w.ID()})
-	must(t, err)
+	daemontest.Administers(t, h.Instance, w.Instance, true)
 
 	return &desk{workstation: w, headless: h, backend: app.NewBackend(w.Config.SocketPath)}
 }

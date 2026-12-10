@@ -52,8 +52,7 @@ func desk(t *testing.T) (w, h *daemontest.Instance) {
 
 	daemontest.Pair(t, w, h)
 
-	_, err := h.Client.Admin.GrantAdmin(t.Context(), &localv1.GrantAdminRequest{Id: w.ID()})
-	must(t, err)
+	daemontest.Administers(t, h, w, true)
 
 	return w, h
 }
@@ -148,30 +147,6 @@ func tap(t *testing.T, u *UI, onUI func(func()), b *widget.Button) {
 	u.Wait()
 }
 
-func selectLine[T any](t *testing.T, u *UI, onUI func(func()), p *picker[T], has string) {
-	t.Helper()
-
-	found := false
-
-	onUI(func() {
-		for i := range p.Len() {
-			if strings.Contains(p.Line(i), has) {
-				p.List.Select(i)
-
-				found = true
-
-				return
-			}
-		}
-	})
-
-	u.Wait()
-
-	if !found {
-		t.Fatalf("no line with %q", has)
-	}
-}
-
 // read reads widget state on the UI goroutine.
 func read[T any](onUI func(func()), f func() T) T {
 	var out T
@@ -214,38 +189,6 @@ func TestWindow(t *testing.T) {
 		t.Fatalf("machines = %q", machines)
 	}
 
-	// A newcomer asks to pair with the workstation.
-	c := daemontest.Start(t, "newcomer", daemontest.WithLogLevel(slog.LevelWarn))
-
-	_, err := c.Client.Peers.AddPeer(t.Context(), &localv1.AddPeerRequest{
-		Addresses: []string{w.PeerAddr()}, Id: w.ID(),
-	})
-	must(t, err)
-
-	peers := u.settings.peers
-
-	show(u, onUI, PageDevices)
-	selectLine(t, u, onUI, peers.list, "waiting for approval here")
-
-	if read(onUI, func() bool { return peers.grantAdmin.Disabled() || !peers.grant.Disabled() }) {
-		t.Error("granting admin is not offered as it should be on this machine")
-	}
-
-	tap(t, u, onUI, peers.accept)
-
-	if len(asked) != 1 || !strings.Contains(asked[0].Message, c.ID()) {
-		t.Fatalf("asked %+v", asked)
-	}
-
-	res, err := w.Client.Peers.ListPeers(t.Context(), &localv1.ListPeersRequest{})
-	must(t, err)
-
-	for _, p := range res.GetPeers() {
-		if p.GetId() == c.ID() && p.GetState() != localv1.PeerState_PEER_STATE_PAIRED {
-			t.Errorf("newcomer is %v after accepting", p.GetState())
-		}
-	}
-
 	// Now the headless peer. Its label is read again rather than taken
 	// from machines: the label says ", offline" while the sync stream
 	// with the peer is down, so the one read earlier may no longer be
@@ -280,12 +223,6 @@ func TestWindow(t *testing.T) {
 
 	if u.Target() != app.Target(h.ID()) {
 		t.Fatalf("target = %s", u.Target())
-	}
-
-	show(u, onUI, PageDevices)
-
-	if !read(onUI, peers.grantAdmin.Disabled) {
-		t.Error("granting admin is offered on a peer")
 	}
 
 	// A global rule on the headless peer, undone from the toast.
@@ -493,33 +430,6 @@ func TestTray(t *testing.T) {
 
 		return title == "psync: synced" && icon == "psync-synced.svg"
 	})
-
-	c := daemontest.Start(t, "newcomer", daemontest.WithLogLevel(slog.LevelWarn))
-	_, err := c.Client.Peers.AddPeer(t.Context(), &localv1.AddPeerRequest{
-		Addresses: []string{w.PeerAddr()}, Id: w.ID(),
-	})
-	must(t, err)
-
-	var request *fyne.MenuItem
-
-	eventually(t, "the tray lists the pairing request", func() bool {
-		d.mu.Lock()
-		defer d.mu.Unlock()
-
-		for _, it := range d.menu.Items {
-			if it.Label == "1 pairing request" {
-				request = it
-			}
-		}
-
-		return request != nil
-	})
-
-	request.Action()
-
-	if tab := <-opened; tab != PageDevices {
-		t.Errorf("opened %q", tab)
-	}
 
 	must(t, w.Stop())
 

@@ -765,7 +765,7 @@ func (e *Engine) Unsupported() []Repo {
 }
 
 // RefConflict is the loser of a ref conflict, kept under
-// refs/psync-conflict.
+// refs/ladulas-conflict.
 type RefConflict struct {
 	RepoKey
 
@@ -808,7 +808,7 @@ func (e *Engine) Conflicts(ctx context.Context) ([]RefConflict, error) {
 
 			out = append(out, RefConflict{
 				RepoKey: rp.RepoKey, ConflictRef: name,
-				Peer: peer, Ref: ref, OID: snap.refs[name],
+				Peer: PeerFromRef(peer), Ref: ref, OID: snap.refs[name],
 			})
 		}
 	}

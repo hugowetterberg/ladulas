@@ -1,7 +1,7 @@
 package app_test
 
 import (
-	"errors"
+	"github.com/hugowetterberg/ladulas/internal/sync/daemontest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -36,139 +36,6 @@ func TestTargets(t *testing.T) {
 		list[1].Name != "headless" || !list[1].Connected {
 		t.Errorf("targets = %+v", list)
 	}
-}
-
-// TestPendingPeers: a pairing request is listed first, is approved only
-// with a confirmation click, and admin is granted only locally.
-func TestPendingPeers(t *testing.T) {
-	targets(t, func(t *testing.T, _ *desk, m machine) { //nolint:thelper // A subtest body that targets runs in t.Run.
-		ctx := t.Context()
-		c := startPeer(t, "newcomer")
-
-		// The newcomer adds the machine, which then has a pending
-		// request.
-		_, err := c.Client.Peers.AddPeer(ctx, &localv1.AddPeerRequest{
-			Addresses: []string{m.PeerAddr()}, Id: m.ID(),
-		})
-		must(t, err)
-
-		peers, self, err := m.session.Peers(ctx)
-		must(t, err)
-
-		if self != m.ID() || len(peers) != 2 || peers[0].GetId() != c.ID() ||
-			peers[0].GetState() != localv1.PeerState_PEER_STATE_PENDING {
-			t.Fatalf("peers of %s = %v", self, peers)
-		}
-
-		var ans answers
-
-		_, err = m.session.AcceptPeer(ctx, peers[0], false, ans.no)
-		if !errors.Is(err, app.ErrNotConfirmed) || len(ans.asked) != 1 ||
-			!strings.Contains(ans.asked[0].Message, c.ID()) {
-			t.Fatalf("declined accept: %v, asked %+v", err, ans.asked)
-		}
-
-		if !hasState(t, m.peer, c.ID(), localv1.PeerState_PEER_STATE_PENDING) {
-			t.Fatal("declining approved the peer")
-		}
-
-		if m.session.Target().Remote() {
-			_, err = m.session.AcceptPeer(ctx, peers[0], true, ans.yes)
-			if !errors.Is(err, app.ErrLocalOnly) {
-				t.Errorf("accept with admin on a peer: %v", err)
-			}
-		}
-
-		p, err := m.session.AcceptPeer(ctx, peers[0], false, ans.yes)
-		must(t, err)
-
-		if p.GetState() != localv1.PeerState_PEER_STATE_PAIRED {
-			t.Errorf("accepted peer is %v: %s", p.GetState(), p.GetLastError())
-		}
-
-		err = m.session.GrantAdmin(ctx, p, ans.yes)
-		if m.session.Target().Remote() {
-			if !errors.Is(err, app.ErrLocalOnly) {
-				t.Errorf("grant admin on a peer: %v", err)
-			}
-		} else {
-			must(t, err)
-
-			if !hasAdmin(t, m.peer, c.ID()) {
-				t.Error("no admin after granting it")
-			}
-
-			must(t, m.session.RevokeAdmin(ctx, c.ID()))
-
-			if hasAdmin(t, m.peer, c.ID()) {
-				t.Error("admin after revoking it")
-			}
-		}
-
-		must(t, m.session.ForgetPeer(ctx, c.ID()))
-
-		if hasState(t, m.peer, c.ID(), localv1.PeerState_PEER_STATE_PAIRED) {
-			t.Fatal("forgotten peer still paired")
-		}
-
-		// Adding a peer by address: probe, show the fingerprint, pin it
-		// on a click.
-		probe, err := m.session.ProbePeer(ctx, []string{c.PeerAddr()})
-		must(t, err)
-
-		if probe.GetId() != c.ID() {
-			t.Fatalf("probe found %s, want %s", probe.GetId(), c.ID())
-		}
-
-		ans.asked = nil
-
-		_, err = m.session.AddPeer(ctx, []string{c.PeerAddr()}, probe.GetId(), false, ans.no)
-		if !errors.Is(err, app.ErrNotConfirmed) {
-			t.Errorf("declined add: %v", err)
-		}
-
-		_, err = m.session.AddPeer(ctx, []string{c.PeerAddr()}, probe.GetId(), false, ans.yes)
-		must(t, err)
-
-		if len(ans.asked) != 2 || !strings.Contains(ans.asked[1].Message, c.ID()) {
-			t.Errorf("asked %+v", ans.asked)
-		}
-
-		if !hasState(t, m.peer, c.ID(), localv1.PeerState_PEER_STATE_REQUESTED) &&
-			!hasState(t, m.peer, c.ID(), localv1.PeerState_PEER_STATE_PAIRED) {
-			t.Error("added peer is not approved")
-		}
-	})
-}
-
-func hasState(t *testing.T, p *peer, id string, want localv1.PeerState) bool {
-	t.Helper()
-
-	res, err := p.Client.Peers.ListPeers(t.Context(), &localv1.ListPeersRequest{})
-	must(t, err)
-
-	for _, q := range res.GetPeers() {
-		if q.GetId() == id {
-			return q.GetState() == want
-		}
-	}
-
-	return false
-}
-
-func hasAdmin(t *testing.T, p *peer, id string) bool {
-	t.Helper()
-
-	res, err := p.Client.Peers.ListPeers(t.Context(), &localv1.ListPeersRequest{})
-	must(t, err)
-
-	for _, q := range res.GetPeers() {
-		if q.GetId() == id {
-			return q.GetAdmin()
-		}
-	}
-
-	return false
 }
 
 // TestConflicts: a conflict is listed, shown with a diff and resolved.
@@ -513,16 +380,14 @@ func TestDaemonNotRunning(t *testing.T) {
 func TestNotAdmin(t *testing.T) {
 	d := newDesk(t)
 
-	_, err := d.workstation.Client.Admin.GrantAdmin(t.Context(), &localv1.GrantAdminRequest{Id: d.headless.ID()})
-	must(t, err)
+	daemontest.Administers(t, d.workstation.Instance, d.headless.Instance, true)
 
 	// The workstation cannot administer a peer that only it granted.
 	other := app.NewBackend(d.headless.Config.SocketPath)
-	_, err = other.Session(app.Target(d.workstation.ID())).Info(t.Context())
+	_, err := other.Session(app.Target(d.workstation.ID())).Info(t.Context())
 	must(t, err)
 
-	_, err = d.headless.Client.Admin.RevokeAdmin(t.Context(), &localv1.RevokeAdminRequest{Id: d.workstation.ID()})
-	must(t, err)
+	daemontest.Administers(t, d.headless.Instance, d.workstation.Instance, false)
 
 	_, err = d.backend.Session(app.Target(d.headless.ID())).Info(t.Context())
 	if err == nil || app.DaemonDown(err) || !strings.Contains(app.Describe(err), "not granted") {

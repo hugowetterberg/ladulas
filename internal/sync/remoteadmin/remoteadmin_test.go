@@ -54,10 +54,7 @@ func workstationAndHeadless(t *testing.T) (ws, hl *daemontest.Instance, remote l
 func grant(t *testing.T, on, to *daemontest.Instance) {
 	t.Helper()
 
-	_, err := on.Client.Admin.GrantAdmin(t.Context(), &localv1.GrantAdminRequest{Id: to.ID()})
-	if err != nil {
-		t.Fatalf("%s grants %s admin: %v", on.Name, to.Name, err)
-	}
+	daemontest.Administers(t, on, to, true)
 }
 
 func wantCode(t *testing.T, what string, err error, code connect.Code) {
@@ -146,47 +143,6 @@ func TestWorkstationAdministersHeadlessPeer(t *testing.T) {
 	}
 
 	wantAudit(t, hl, ws, localv1connect.PeerServiceListPeersProcedure, "ok")
-
-	// A third machine asks the headless peer to pair; the workstation
-	// approves it there, but cannot make it an admin.
-	other := start(t, "other")
-
-	_, err = other.Client.Peers.AddPeer(ctx, &localv1.AddPeerRequest{
-		Addresses: []string{hl.PeerAddr()}, Id: hl.ID(),
-	})
-	if err != nil {
-		t.Fatalf("other asks the headless peer to pair: %v", err)
-	}
-
-	_, err = remote.Peers.AcceptPeer(ctx, &localv1.AcceptPeerRequest{Id: other.ID(), GrantAdmin: true})
-	wantCode(t, "accept with grant_admin remotely", err, connect.CodePermissionDenied)
-
-	accepted, err := remote.Peers.AcceptPeer(ctx, &localv1.AcceptPeerRequest{Id: other.ID()})
-	if err != nil {
-		t.Fatalf("accept other on the headless peer: %v", err)
-	}
-
-	if accepted.GetPeer().GetState() != localv1.PeerState_PEER_STATE_PAIRED || accepted.GetPeer().GetAdmin() {
-		t.Fatalf("accepted peer: %v", accepted.GetPeer())
-	}
-
-	wantAudit(t, hl, ws, localv1connect.PeerServiceAcceptPeerProcedure, "ok")
-
-	_, err = remote.Peers.ForgetPeer(ctx, &localv1.ForgetPeerRequest{Id: other.ID()})
-	if err != nil {
-		t.Fatalf("forget other on the headless peer: %v", err)
-	}
-
-	local, err := hl.Client.Peers.ListPeers(ctx, &localv1.ListPeersRequest{})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if len(local.GetPeers()) != 1 {
-		t.Fatalf("headless peer still has other after a remote forget: %v", local.GetPeers())
-	}
-
-	wantAudit(t, hl, ws, localv1connect.PeerServiceForgetPeerProcedure, "ok")
 
 	// Rules.
 	added, err := remote.Rules.AddRule(ctx, &localv1.AddRuleRequest{
@@ -457,21 +413,16 @@ func TestRevokeCutsOffOpenStream(t *testing.T) {
 	stream, cancel := openWatch(t, remote)
 	defer cancel()
 
-	_, err := hl.Client.Admin.RevokeAdmin(ctx, &localv1.RevokeAdminRequest{Id: ws.ID()})
-	if err != nil {
-		t.Fatalf("revoke: %v", err)
-	}
+	// The tier changes in Ladulås; sync follows it.
+	daemontest.Administers(t, hl, ws, false)
 
 	waitCutOff(t, stream)
 
-	_, err = remote.Peers.ListPeers(ctx, &localv1.ListPeersRequest{})
+	_, err := remote.Peers.ListPeers(ctx, &localv1.ListPeersRequest{})
 	wantCode(t, "a call after revoking", err, connect.CodePermissionDenied)
 
 	wantAudit(t, hl, ws, localv1connect.AdminServiceWatchAuditLogProcedure, "permission_denied")
 
-	// Revoking is local only too: the workstation cannot revoke it on
-	// the headless peer's behalf, but the headless peer can from its own
-	// socket, which is what happened above.
 	peers, err := hl.Client.Peers.ListPeers(ctx, &localv1.ListPeersRequest{})
 	if err != nil {
 		t.Fatal(err)
@@ -479,64 +430,6 @@ func TestRevokeCutsOffOpenStream(t *testing.T) {
 
 	if peers.GetPeers()[0].GetAdmin() {
 		t.Errorf("the workstation is still admin after revoking")
-	}
-}
-
-func TestForgetDropsGrant(t *testing.T) {
-	ws, hl, remote := workstationAndHeadless(t)
-	ctx := t.Context()
-
-	grant(t, hl, ws)
-
-	stream, cancel := openWatch(t, remote)
-	defer cancel()
-
-	_, err := hl.Client.Peers.ForgetPeer(ctx, &localv1.ForgetPeerRequest{Id: ws.ID()})
-	if err != nil {
-		t.Fatalf("forget: %v", err)
-	}
-
-	waitCutOff(t, stream)
-
-	var grants int
-
-	err = hl.Daemon.DB().QueryRowContext(ctx, `SELECT count(*) FROM admin_grant`).Scan(&grants)
-	if err != nil || grants != 0 {
-		t.Fatalf("grants after forgetting: %d, %v", grants, err)
-	}
-
-	ok, err := hl.Daemon.Peers().Store().IsAdmin(ctx, ws.ID())
-	if err != nil || ok {
-		t.Fatalf("still admin after forgetting: %v, %v", ok, err)
-	}
-}
-
-func TestGrantNeedsApprovedPeer(t *testing.T) {
-	hl := start(t, "headless")
-	other := start(t, "other")
-
-	_, err := hl.Client.Admin.GrantAdmin(t.Context(), &localv1.GrantAdminRequest{Id: other.ID()})
-	wantCode(t, "grant to an unknown peer", err, connect.CodeNotFound)
-
-	_, err = other.Client.Peers.AddPeer(t.Context(), &localv1.AddPeerRequest{
-		Addresses: []string{hl.PeerAddr()}, Id: hl.ID(),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	_, err = hl.Client.Admin.GrantAdmin(t.Context(), &localv1.GrantAdminRequest{Id: other.ID()})
-	wantCode(t, "grant to a pending peer", err, connect.CodeFailedPrecondition)
-
-	res, err := hl.Client.Peers.AcceptPeer(t.Context(), &localv1.AcceptPeerRequest{
-		Id: other.ID(), GrantAdmin: true,
-	})
-	if err != nil {
-		t.Fatalf("accept with grant_admin locally: %v", err)
-	}
-
-	if !res.GetPeer().GetAdmin() {
-		t.Errorf("accepted locally with grant_admin, but not admin")
 	}
 }
 

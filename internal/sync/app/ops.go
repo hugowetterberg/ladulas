@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/hugowetterberg/ladulas/internal/sync/identity"
 	"slices"
 	"strings"
 	"time"
@@ -177,11 +178,7 @@ func adminNote(grant bool) string {
 }
 
 func short(id string) string {
-	if len(id) > 12 {
-		return id[:12]
-	}
-
-	return id
+	return identity.Short(id, 12)
 }
 
 // --- Conflicts -------------------------------------------------------

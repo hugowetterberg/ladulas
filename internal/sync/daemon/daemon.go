@@ -28,7 +28,6 @@ import (
 	"github.com/hugowetterberg/ladulas/internal/sync/gen/local/v1/localv1connect"
 	"github.com/hugowetterberg/ladulas/internal/sync/gitsync"
 	"github.com/hugowetterberg/ladulas/internal/sync/history"
-	"github.com/hugowetterberg/ladulas/internal/sync/identity"
 	"github.com/hugowetterberg/ladulas/internal/sync/index"
 	"github.com/hugowetterberg/ladulas/internal/sync/localapi"
 	"github.com/hugowetterberg/ladulas/internal/sync/mcpserver"
@@ -55,11 +54,18 @@ type Options struct {
 	Migrations fs.FS
 	// ScannerOptions configure the scanner, such as its rate limits.
 	ScannerOptions []scanner.Option
-	// Peering tunes the peer service: name, announced addresses,
-	// protocol range, pairing limits and intervals. Identity, DB, Logger
-	// and ListenAddr are filled in by Open, the last from
-	// Config.PeerAddr.
+	// Peering tunes the peer service: protocol range and intervals. DB,
+	// Logger, Route, Self and Listener are filled in by Open.
 	Peering peering.Options
+	// Route is how sync reaches its peers: ladulasd's (decision BI), or a
+	// test's. Required.
+	Route peering.Route
+	// Self is this machine as the route described it. Required: rule
+	// changes are versioned under its ID.
+	Self peering.Machine
+	// PeerListener is where ladulasd hands in peers' calls. Nil listens on
+	// Config.PeerSocket.
+	PeerListener net.Listener
 	// Activity tunes the activity states and the watcher: the state
 	// timeouts, scan intervals and watch budget. Logger is filled in by
 	// Open.
@@ -92,7 +98,6 @@ type Daemon struct {
 	listener net.Listener
 	server   *http.Server
 	info     localapi.DaemonInfo
-	identity *identity.Identity
 	peers    *peering.Service
 
 	index    *index.Index
@@ -178,15 +183,14 @@ func Open(ctx context.Context, opts Options) (_ *Daemon, outErr error) {
 	d.index = index.New(conn)
 	d.audit = remoteadmin.NewAudit(conn)
 
-	// Rule changes are versioned under this machine's ID, so the
-	// identity comes before the rule store.
-	d.identity, err = identity.LoadOrCreate(cfg.StateDir)
-	if err != nil {
-		return nil, fmt.Errorf("load machine identity: %w", err)
+	// Rule changes are versioned under this machine's ID: its Ladulås
+	// fingerprint, which the route said.
+	if opts.Route == nil || opts.Self.ID == "" {
+		return nil, errors.New("open sync: a route and this machine's identity are required")
 	}
 
 	d.rules = rules.NewStore(conn,
-		rules.WithSelf(d.identity.ID),
+		rules.WithSelf(opts.Self.ID),
 		rules.WithLargeFileLimit(opts.LargeFileLimit),
 		rules.WithLogger(logger))
 	d.scanner = scanner.New(d.index, d.rules,
@@ -200,11 +204,20 @@ func Open(ctx context.Context, opts Options) (_ *Daemon, outErr error) {
 		return nil, fmt.Errorf("start activity manager: %w", err)
 	}
 
+	peerListener := opts.PeerListener
+	if peerListener == nil {
+		peerListener, err = listenUnix(ctx, cfg.PeerSocket)
+		if err != nil {
+			return nil, fmt.Errorf("peer socket: %w", err)
+		}
+	}
+
 	peerOpts := opts.Peering
-	peerOpts.Identity = d.identity
 	peerOpts.DB = conn
 	peerOpts.Logger = logger
-	peerOpts.ListenAddr = cfg.PeerAddr
+	peerOpts.Route = opts.Route
+	peerOpts.Self = opts.Self
+	peerOpts.Listener = peerListener
 
 	d.peers, err = peering.New(ctx, peerOpts)
 	if err != nil {
@@ -314,7 +327,7 @@ func Open(ctx context.Context, opts Options) (_ *Daemon, outErr error) {
 		ConfigDir:     cfg.ConfigDir,
 		SchemaVersion: res.SchemaVersion,
 		Started:       time.Now(),
-		ID:            d.identity.ID,
+		ID:            opts.Self.ID,
 		Name:          d.peers.Name(),
 		PeerAddress:   d.peers.Addr().String(),
 		ProtocolMin:   d.peers.Protocols().Min,
@@ -338,7 +351,7 @@ func Open(ctx context.Context, opts Options) (_ *Daemon, outErr error) {
 		"socket", cfg.SocketPath,
 		"peer_addr", d.peers.Addr().String(),
 		"mcp_addr", d.mcpListener.Addr().String(),
-		"id", d.identity.ID,
+		"id", opts.Self.ID,
 		"schema_version", res.SchemaVersion,
 		"migrations_applied", len(res.Applied))
 
@@ -432,43 +445,12 @@ func (d *Daemon) listen(ctx context.Context) error {
 		return fmt.Errorf("check socket path: %w", err)
 	}
 
-	_, err = config.EnsurePrivateDir(filepath.Dir(path))
+	l, err := listenUnix(ctx, path)
 	if err != nil {
-		return fmt.Errorf("socket directory: %w", err)
-	}
-
-	// A socket file left behind by a daemon that died is removed, but one
-	// that answers belongs to a daemon using another state directory.
-	if _, err := os.Lstat(path); err == nil {
-		var dialer net.Dialer
-
-		c, err := dialer.DialContext(ctx, "unix", path)
-		if err == nil {
-			_ = c.Close()
-
-			return fmt.Errorf("%w: socket %q is in use",
-				ErrAlreadyRunning, path)
-		}
-
-		err = os.Remove(path)
-		if err != nil {
-			return fmt.Errorf("remove stale socket: %w", err)
-		}
-	}
-
-	var lc net.ListenConfig
-
-	l, err := lc.Listen(ctx, "unix", path)
-	if err != nil {
-		return fmt.Errorf("listen on %q: %w", path, err)
+		return err
 	}
 
 	d.listener = l
-
-	err = os.Chmod(path, 0o600)
-	if err != nil {
-		return fmt.Errorf("restrict socket mode: %w", err)
-	}
 
 	handlerOpts := []connect.HandlerOption{
 		connect.WithReadMaxBytes(localapi.MaxMessageBytes),
@@ -836,4 +818,53 @@ func ignoreClosed(err error) error {
 	}
 
 	return err
+}
+
+// listenUnix listens on a unix socket for this user alone: a 0700 directory
+// and a 0600 socket. A socket file left behind by a daemon that died is
+// removed, but one that answers belongs to a daemon using another state
+// directory.
+func listenUnix(ctx context.Context, path string) (net.Listener, error) {
+	err := config.CheckSocketPath(path)
+	if err != nil {
+		return nil, fmt.Errorf("check socket path: %w", err)
+	}
+
+	_, err = config.EnsurePrivateDir(filepath.Dir(path))
+	if err != nil {
+		return nil, fmt.Errorf("socket directory: %w", err)
+	}
+
+	if _, err := os.Lstat(path); err == nil {
+		var dialer net.Dialer
+
+		c, err := dialer.DialContext(ctx, "unix", path)
+		if err == nil {
+			_ = c.Close()
+
+			return nil, fmt.Errorf("%w: socket %q is in use",
+				ErrAlreadyRunning, path)
+		}
+
+		err = os.Remove(path)
+		if err != nil {
+			return nil, fmt.Errorf("remove stale socket: %w", err)
+		}
+	}
+
+	var lc net.ListenConfig
+
+	l, err := lc.Listen(ctx, "unix", path)
+	if err != nil {
+		return nil, fmt.Errorf("listen on %q: %w", path, err)
+	}
+
+	err = os.Chmod(path, 0o600)
+	if err != nil {
+		_ = l.Close()
+
+		return nil, fmt.Errorf("restrict socket mode: %w", err)
+	}
+
+	return l, nil
 }

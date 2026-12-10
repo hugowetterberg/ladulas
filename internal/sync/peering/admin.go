@@ -110,43 +110,25 @@ func (s *Store) admins(ctx context.Context) (map[string]bool, error) {
 	return set, nil
 }
 
-// GrantAdmin lets an approved peer administer this machine. It must only
-// be reached from this machine's own local API, never on a peer's behalf.
-func (s *Service) GrantAdmin(ctx context.Context, id string) error {
-	id, err := identity.ParseID(id)
-	if err != nil {
-		return err //nolint:wrapcheck // already descriptive
-	}
+// ErrAdminFollowsTier answers granting and revoking admin by hand: who may
+// administer a machine is its tier, said at pairing (decision BF).
+var ErrAdminFollowsTier = errors.New(
+	"admin follows the Ladulås tier: a trusted machine may administer this one, " +
+		"an agent machine may not; pair again to change it")
 
-	err = s.store.GrantAdmin(ctx, id, time.Now())
-	if err != nil {
-		return err
-	}
-
-	s.logger.InfoContext(ctx, "admin granted", "peer", id)
-
-	return nil
+// GrantAdmin is refused: see ErrAdminFollowsTier.
+func (s *Service) GrantAdmin(context.Context, string) error {
+	return ErrAdminFollowsTier
 }
 
-// RevokeAdmin withdraws a peer's admin grant, and tells the OnAdminRevoked
-// hooks, so that calls the peer has in flight end.
-func (s *Service) RevokeAdmin(ctx context.Context, id string) error {
-	id, err := identity.ParseID(id)
-	if err != nil {
-		return err //nolint:wrapcheck // already descriptive
-	}
+// RevokeAdmin is refused: see ErrAdminFollowsTier.
+func (s *Service) RevokeAdmin(context.Context, string) error {
+	return ErrAdminFollowsTier
+}
 
-	had, err := s.store.RevokeAdmin(ctx, id)
-	if err != nil {
-		return err
-	}
-
-	if had {
-		s.logger.InfoContext(ctx, "admin revoked", "peer", id)
-	}
-
-	// Even without a grant: a call that passed its check just before
-	// another revoke committed must still end.
+// revoked tells the OnAdminRevoked hooks, so that calls the peer has in
+// flight end.
+func (s *Service) revoked(id string) {
 	s.hookMu.Lock()
 	hooks := append([]func(string){}, s.revokeHooks...)
 	s.hookMu.Unlock()
@@ -154,8 +136,6 @@ func (s *Service) RevokeAdmin(ctx context.Context, id string) error {
 	for _, fn := range hooks {
 		fn(id)
 	}
-
-	return nil
 }
 
 // OnAdminRevoked registers a function that is called after a peer's admin

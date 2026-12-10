@@ -2254,6 +2254,68 @@ All requests carry a random request ID; responses are signed by the
 approver's identity key so approvals are auditable artifacts, not just
 channel messages.
 
+### Sync rides the peer channel — **Decision BI** (2026-12-10)
+
+psync's daemon moved in as `internal/sync`, and with it a peer protocol of
+its own: mutual TLS on `:8486`, an Ed25519 identity and self-signed
+certificate per machine, pairing by trust on first use, an address book and
+a connection loop. **All of that is gone.** A machine is its Ladulås
+identity to sync as to everything else, and sync's trust is the Ladulås
+pairing: every paired machine with a tier (§7, decision BF) syncs, trusted
+or agent.
+
+**`ladulasd` terminates the peer TLS for sync too, and the sync process
+never makes a handshake.** Sync's services (`ladulas.sync.peer.v1`, and
+sync's own admin mount under `/ladulas.sync.admin/`) are procedures under
+`/ladulas.sync.` on the one peer listener. The node authorizes the caller
+against its trust record, removes whatever the caller sent under the
+`Ladulas-Sync-*` header names, writes the fingerprint, name, tier and
+whether the caller administers this machine, and proxies the call over
+HTTP/2 without TLS to the sync process's `sync-peer.sock`. Outbound, the
+sync process makes its call to `ladulasd`'s `sync-route.sock` naming the
+peer in `Ladulas-Sync-Peer`, and the node carries it over the paths it
+uses for every call (`Node.ForwardSync`, decision AY's order). The same
+socket's `SyncRouteService.WatchSyncPeers` tells the sync process who it
+is and whom it syncs with, and that the store is sealed when it is. Both
+sockets sit beside the control socket with its access control.
+
+The rejected shortcut, recorded so it is not taken later: **the sync
+process asking `ladulasd` to sign its handshakes.** The transcript hash is
+opaque to the signer, so a compromised sync process could complete *any*
+handshake as the instance, the approval surface included. The other
+options weighed in the plan (an identity key out of the store, a sync-only
+leaf certificate, a TPM-held identity) each broke a sentence of §3 or §10
+or decision A2; the proxy breaks none.
+
+**Sealing stops sync for free**: the peer node is torn down with the
+store, so no call arrives and none leaves, and the route answers
+`sealed`. The sync process keeps its peer rows through a seal — they
+anchor the watermarks and rule cursors, and forgetting them would make
+every unlock a first sync — and waits for the unlock before it opens its
+database at all, since the identity its rule history is versioned under
+is in the store. The cost is accepted: after a cold boot a headless box
+syncs only once somebody has unlocked it (§10, decision J: suspend and
+session lock do not seal).
+
+**Bulk sync takes no relayed tunnel.** A sync call is marked as bulk, and
+`callOver` skips a tunnel whose path is a DERP relay (`ErrRelayedOnly`),
+and cancels a call already riding a punched tunnel if the tunnel falls
+back to a relay mid-stream; a peer whose only path is relayed is
+unreachable for sync and reachable for approvals. Tailscale's public DERP
+fleet is a shared, rate-limited free service, and a first sync of a
+`node_modules` through it is bad citizenship.
+
+What is left of psync's peer layer is the peer row, a cache of what
+`ladulasd` lists plus what `Hello` learned — the protocol range, and
+whether the machine runs sync at all. A paired phone, which runs no sync
+process until it does (step 5 of the merge), never answers `Hello`, so it
+stays "requested" and the engines leave it alone. Who may administer a
+machine's sync follows the tier: psync's per-peer admin grants are
+written from `trust.Administers` and can no longer be granted or revoked
+by hand. Peer IDs in git ref names and conflict file names use the
+fingerprint without `SHA256:` in base64's URL-safe alphabet, since git
+refuses a colon and reads a slash as a level (`refs/ladulas-conflict/`).
+
 ## 9. Approval engine and policies
 
 One engine serves both local prompts and remote requests; local GUI
@@ -5891,6 +5953,12 @@ Added 2026-12-09:
 | BF | What a pairing decides, and who may administer whom | **A tier: trusted or agent machine, said once on the side displaying the code.** Replaces AD's intents with the same three pairings named for what the machines are (`PairingTier`, same numbers); trusted pairings lend every key; trusted machines administer each other and agent machines over the peer channel, reversing K, behind a tier written at pairing and a list of procedures that leaves out writing tool rules (BC: never from a phone, and a phone is a trusted machine); a record older than tiers is never administered. Rationale in §7 and §14 |
 | BG | How an agent uses an MCP server that needs the operator's credentials | **A stdio shim on the agent's side; the server runs on the machine that publishes it, one per session, and the broker there asks the engine about every call that acts.** docat's shim and executor moved in; sessions are bidirectional Connect streams, so the sockets speak HTTP/2 too; a session moves by ending and being reopened with the recorded handshake. Rationale in §9 |
 | BH | What the terminal is drawn with, and how it writes tool rules | **Bubble Tea v2, and docat's rule editor asking the daemon.** `ladulas tui` is the one terminal program; `e` opens the tool rules and a form over one, every save and delete is a control call, and the check of the rule being written against the request on the card is `ToolRules` with a candidate. docat's session-lifetime rules are not carried. Rationale in §12 |
+
+Added 2026-12-10:
+
+| # | Decision | Resolution |
+|---|----------|------------|
+| BI | How sync reaches its peers | **Through `ladulasd`, which terminates the peer TLS and routes sync's services to the sync process over unix sockets.** One identity, one pairing, one listener; sync trusts the paired machines with a tier; the sync process holds no key and never signs a handshake; sealing stops sync; bulk sync takes no relayed tunnel. Rationale in §8 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the

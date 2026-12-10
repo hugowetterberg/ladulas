@@ -10,6 +10,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"github.com/hugowetterberg/ladulas/internal/localapi"
 	"os"
 	"path/filepath"
 )
@@ -17,11 +18,11 @@ import (
 // Environment variables that override the defaults. The CLI binds each of
 // them to the flag of the same name (PSYNC_STATE_DIR is --state-dir).
 const (
-	EnvStateDir  = "PSYNC_STATE_DIR"
-	EnvConfigDir = "PSYNC_CONFIG_DIR"
-	EnvSocket    = "PSYNC_SOCKET"
-	EnvPeerAddr  = "PSYNC_PEER_ADDR"
-	EnvMCPAddr   = "PSYNC_MCP_ADDR"
+	EnvStateDir   = "PSYNC_STATE_DIR"
+	EnvConfigDir  = "PSYNC_CONFIG_DIR"
+	EnvSocket     = "PSYNC_SOCKET"
+	EnvPeerSocket = "PSYNC_PEER_SOCKET"
+	EnvMCPAddr    = "PSYNC_MCP_ADDR"
 )
 
 const (
@@ -31,10 +32,6 @@ const (
 	SocketName = "psync.sock"
 	// DatabaseName is the file name of the state database.
 	DatabaseName = "psync.db"
-	// DefaultPeerAddr is where the peer listener binds: every interface,
-	// so that a Tailscale address that appears after startup is covered
-	// without rebinding.
-	DefaultPeerAddr = ":8486"
 	// DefaultMCPAddr is where the MCP server listens: loopback only, so
 	// that Claude Code connects to http://127.0.0.1:8485/mcp with no
 	// certificate to trust.
@@ -51,9 +48,9 @@ type Config struct {
 	// SocketPath is the unix socket the local API is served on. Its
 	// directory is kept at mode 0700.
 	SocketPath string
-	// PeerAddr is the peer listener's address. Tests use 127.0.0.1:0
-	// and read the bound address back from the daemon.
-	PeerAddr string
+	// PeerSocket is the unix socket ladulasd hands peers' calls to
+	// (decision BI): sync listens on no network address of its own.
+	PeerSocket string
 	// MCPAddr is the MCP listener's address. It must be a loopback
 	// address. Tests use 127.0.0.1:0 and read the bound address back
 	// from the daemon.
@@ -92,8 +89,8 @@ func (c Config) Resolve() (Config, error) {
 		c.SocketPath = DefaultSocketPath(c.StateDir)
 	}
 
-	if c.PeerAddr == "" {
-		c.PeerAddr = DefaultPeerAddr
+	if c.PeerSocket == "" {
+		c.PeerSocket = localapi.DefaultSyncPeerSocketPath()
 	}
 
 	if c.MCPAddr == "" {
