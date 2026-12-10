@@ -19,6 +19,23 @@ type fakeRules struct {
 	saved    []frontend.ToolRule
 	deleted  []string
 	readOnly []bool
+	claims   []bool
+}
+
+func (r *fakeRules) TakeExecution(claim bool) (told, unreachable []string, err error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	r.claims = append(r.claims, claim)
+
+	return []string{"agentbox"}, nil, nil
+}
+
+func (r *fakeRules) takes() []bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	return append([]bool(nil), r.claims...)
 }
 
 func (r *fakeRules) ToolRules(requestID string, candidate *frontend.ToolRule) (frontend.ToolRules, error) {
@@ -136,5 +153,35 @@ func TestRuleSheetFromARequest(t *testing.T) {
 
 	if got := rules.savedRules()[0]; got.ID != "gh-pr-view" || got.Effect != "allow" {
 		t.Errorf("saved %+v", got)
+	}
+}
+
+// The Rules page takes execution for the agent machines, as `T` does in the
+// terminal, and says which machines heard it.
+func TestRulesPageTakesExecution(t *testing.T) {
+	u, h, onUI := newUI(t, bridge.Options{})
+
+	rules := &fakeRules{}
+	h.rules = rules
+
+	poll(u)
+
+	onUI(func() {
+		u.navigate(desktop.Route{Name: desktop.RouteRules})
+	})
+
+	eventually(t, "the take button is drawn", func() bool {
+		return read(onUI, func() *widget.Button { return button(u.page, desktop.TakeExecutionLabel) }) != nil
+	})
+
+	tap(t, u, onUI, read(onUI, func() *widget.Button { return button(u.page, desktop.TakeExecutionLabel) }))
+
+	eventually(t, "the daemon's answer is shown", func() bool {
+		return strings.Contains(read(onUI, func() string { return texts(u.page) }),
+			"run here now: agentbox")
+	})
+
+	if got := rules.takes(); len(got) != 1 || !got[0] {
+		t.Errorf("claims %v, want [true]", got)
 	}
 }

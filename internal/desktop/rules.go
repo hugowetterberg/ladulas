@@ -17,6 +17,12 @@ type Rules interface {
 	SaveToolRule(rule frontend.ToolRule) (frontend.ToolRules, error)
 	DeleteToolRule(id string) (frontend.ToolRules, error)
 	SetReadOnlyAutoApprove(enabled bool) (frontend.ToolRules, error)
+	// TakeExecution is docat's take-over (decision BE): with claim true the
+	// agent machines that ask this one run and resolve here until handed
+	// back, with false presence decides again. It sits with the rules
+	// because both are about who answers an agent, and both reach the
+	// daemon through the front end rather than the bridge.
+	TakeExecution(claim bool) (told, unreachable []string, err error)
 }
 
 var _ Rules = (*frontend.Frontend)(nil)
@@ -122,4 +128,41 @@ func CheckLine(check frontend.ToolRules) string {
 	default:
 		return "Does not match this request."
 	}
+}
+
+// The words on the Rules page's "Where agents' requests run" section.
+const (
+	ExecutionHeading = "Where agent machines' requests run"
+	ExecutionNote    = "An agent machine runs its commands and resolves its " +
+		"secrets on one trusted machine: by default the one somebody is at. " +
+		"Taking it pins it here, whoever is at which desk, until it is handed back."
+	TakeExecutionLabel    = "Run them here"
+	ReleaseExecutionLabel = "Let presence decide"
+)
+
+// Took is what to say after TakeExecution answered, and whether it is a
+// complaint. claim is which way it was asked.
+func Took(claim bool, told, unreachable []string) (string, bool) {
+	switch {
+	case len(told) == 0 && len(unreachable) == 0:
+		return "No agent machine asks this one.", true
+	case len(unreachable) > 0 && claim:
+		return "Runs here now for " + namesOr(told, "none") +
+			"; could not reach " + strings.Join(unreachable, ", ") + ".", true
+	case len(unreachable) > 0:
+		return "Handed back for " + namesOr(told, "none") +
+			"; could not reach " + strings.Join(unreachable, ", ") + ".", true
+	case claim:
+		return "Agent machines' requests run here now: " + strings.Join(told, ", ") + ".", false
+	default:
+		return "Presence decides again for " + strings.Join(told, ", ") + ".", false
+	}
+}
+
+func namesOr(names []string, none string) string {
+	if len(names) == 0 {
+		return none
+	}
+
+	return strings.Join(names, ", ")
 }

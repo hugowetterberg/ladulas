@@ -4958,8 +4958,11 @@ while the editor is open takes the check away and leaves the editor.
 
 docat's take-over key comes too: **`T` is `TakeExecution`** (decision BE),
 the pin from this machine's side, saying which agent machines heard it.
-It is the first front end with a button for it; the desktop and the phones
-reach it through `ladulas holders take` and remote administration.
+It was the first front end with a button for it. The desktop's Rules
+page has one since (*2026-12-10*): "Run them here" and "Let presence
+decide", the same call both ways, with the daemon's answer under them.
+The phones still reach it only through remote administration
+(`mobile.Core.TakeExecution`), with no button in either shell yet.
 
 docat's `session` expiry — a rule that lived as long as its TUI — is not
 carried: rules belong to `ladulasd`, which outlives every terminal, and

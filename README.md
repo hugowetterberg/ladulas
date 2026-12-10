@@ -239,6 +239,8 @@ that request and the form says, as you write, whether the rule does.
 **`T` takes over**, as it did in docat: the agent machines that ask this
 one run their commands, resolutions and MCP sessions here from now on,
 whichever trusted machine somebody is at, until `ladulas holders release`.
+The desktop window has the same pair of buttons at the foot of its Rules
+page.
 
 **The change is three screens.** The card is the facts and the list of files;
 `f` opens that list, where typing narrows it to the file you are looking for;

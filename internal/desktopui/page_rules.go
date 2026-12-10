@@ -132,7 +132,48 @@ func (u *UI) rulesBody(in bridge.InstanceView, list frontend.ToolRules, err erro
 		kit.Section("Who answers", presence, readOnly),
 		kit.Section(titled("Rules", len(list.Rules)), list.Path, rows...),
 		buttons(add),
+		u.executionSection(),
 	)
+}
+
+// executionSection is docat's take-over (decision BE), which is `T` in the
+// terminal: pin the agent machines' execution to this machine, or hand it
+// back to presence. Neither button is pressed twice, since each undoes the
+// other. What the daemon said stays under the buttons.
+func (u *UI) executionSection() fyne.CanvasObject {
+	said := newSaid()
+
+	var take, release *widget.Button
+
+	ask := func(claim bool) {
+		take.Disable()
+		release.Disable()
+		setSaid(said, "Telling the agent machines…")
+
+		u.Go(func() {
+			told, unreachable, err := u.host.Rules().TakeExecution(claim)
+
+			text := ""
+			if err != nil {
+				text = sentence(err.Error())
+			} else {
+				text, _ = desktop.Took(claim, told, unreachable)
+			}
+
+			u.do(func() {
+				take.Enable()
+				release.Enable()
+				setSaid(said, text)
+			})
+		})
+	}
+
+	take = widget.NewButton(desktop.TakeExecutionLabel, func() { ask(true) })
+	release = widget.NewButton(desktop.ReleaseExecutionLabel, func() { ask(false) })
+	release.Importance = widget.LowImportance
+
+	return kit.Section(desktop.ExecutionHeading, desktop.ExecutionNote,
+		buttons(take, release), said)
 }
 
 // openRuleSheet writes a rule: from the request with the given id, starting
