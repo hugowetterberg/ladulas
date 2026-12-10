@@ -42,7 +42,7 @@ func TestStatusShowsFirstScan(t *testing.T) {
 		t.Fatalf("folder add exited %d: %s", code, out)
 	}
 
-	_, hint, ok := strings.Cut(out, "psync folder join")
+	_, hint, ok := strings.Cut(out, "ladulas sync folder join")
 	if !ok {
 		t.Fatalf("folder add gave no join hint: %s", out)
 	}

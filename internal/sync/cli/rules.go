@@ -27,9 +27,9 @@ func rulesCommand() *cli.Command {
 			"overrides an earlier one. --folder takes the parent folder's shared ID or\n" +
 			"its local path.\n\n" +
 			"Rules replicate to every peer. Every change, made here or on a peer, is\n" +
-			"recorded in a history, and 'psync rules undo' undoes one.\n\n" +
+			"recorded in a history, and 'ladulas sync rules undo' undoes one.\n\n" +
 			"A file larger than the large-file limit is synced only when an approval\n" +
-			"in its project matches it; 'psync rules pending' lists those waiting.",
+			"in its project matches it; 'ladulas sync rules pending' lists those waiting.",
 		Commands: []*cli.Command{
 			rulesListCommand(),
 			rulesAddCommand(),
@@ -318,7 +318,7 @@ func rulesPromoteCommand() *cli.Command {
 		Description: "A project rule moves to its parent folder or to global, a parent folder\n" +
 			"rule to global. The rule keeps its ID, kind and pattern, and goes to the\n" +
 			"end of its new scope, where it takes precedence over the rules already\n" +
-			"there. The move is recorded as an edit, which 'psync rules undo' undoes.",
+			"there. The move is recorded as an edit, which 'ladulas sync rules undo' undoes.",
 		Flags: []cli.Flag{
 			&cli.StringFlag{
 				Name:     "to",
@@ -519,7 +519,7 @@ func rulesUndoCommand() *cli.Command {
 			"cannot be undone; undo the later change first.",
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			if cmd.Args().Len() != 1 {
-				return errors.New("give a change number from 'psync rules history'")
+				return errors.New("give a change number from 'ladulas sync rules history'")
 			}
 
 			id, err := strconv.ParseInt(cmd.Args().First(), 10, 64)
@@ -578,7 +578,7 @@ func rulesPendingCommand() *cli.Command {
 
 			tw := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
 
-			_, _ = fmt.Fprintf(tw, "Files over %s need an approval: psync rules approve.\n\n",
+			_, _ = fmt.Fprintf(tw, "Files over %s need an approval: ladulas sync rules approve.\n\n",
 				formatBytes(res.GetLimitBytes()))
 			_, _ = fmt.Fprintln(tw, "FOLDER\tPROJECT\tPATH\tSIZE")
 

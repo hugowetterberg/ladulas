@@ -15,7 +15,7 @@ func TestRemoteAdminCommands(t *testing.T) {
 
 	remote := "headless"
 
-	r := run(t, ws, nil, "--remote", remote, "peer", "list")
+	r := run(t, ws, nil, "--on", remote, "peer", "list")
 	if r.code == 0 || !strings.Contains(r.stderr, "permission_denied") {
 		t.Fatalf("remote peer list before the grant: exit %d, %s", r.code, r.stderr)
 	}
@@ -34,17 +34,17 @@ func TestRemoteAdminCommands(t *testing.T) {
 	}
 
 	// The workstation runs commands on the headless peer.
-	r = run(t, ws, nil, "--remote", remote, "info")
+	r = run(t, ws, nil, "--on", remote, "info")
 	if r.code != 0 || !strings.Contains(r.stdout, "headless") {
 		t.Fatalf("remote info: exit %d, %s%s", r.code, r.stdout, r.stderr)
 	}
 
-	r = run(t, ws, nil, "--remote", remote, "rules", "add", "*.tmp-remote")
+	r = run(t, ws, nil, "--on", remote, "rules", "add", "*.tmp-remote")
 	if r.code != 0 {
 		t.Fatalf("remote rules add: exit %d, %s%s", r.code, r.stdout, r.stderr)
 	}
 
-	r = run(t, ws, nil, "--remote", remote, "conflict", "list")
+	r = run(t, ws, nil, "--on", remote, "conflict", "list")
 	if r.code != 0 || !strings.Contains(r.stdout, "No conflicts") {
 		t.Fatalf("remote conflict list: exit %d, %s%s", r.code, r.stdout, r.stderr)
 	}
@@ -62,7 +62,7 @@ func TestRemoteAdminCommands(t *testing.T) {
 
 	daemontest.Administers(t, hl, ws, false)
 
-	r = run(t, ws, nil, "--remote", remote, "info")
+	r = run(t, ws, nil, "--on", remote, "info")
 	if r.code == 0 || !strings.Contains(r.stderr, "permission_denied") {
 		t.Fatalf("remote info after revoking: exit %d, %s", r.code, r.stderr)
 	}

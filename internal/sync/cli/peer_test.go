@@ -22,8 +22,13 @@ func run(t *testing.T, inst *daemontest.Instance, stdin io.Reader, args ...strin
 
 	var stdout, stderr bytes.Buffer
 
+	root := []string{"ladulas"}
+	if len(args) >= 2 && args[0] == "--on" {
+		root, args = append(root, args[:2]...), args[2:]
+	}
+
 	code := cli.MainWithInput(t.Context(),
-		append([]string{"psync", "--socket", inst.Config.SocketPath}, args...),
+		append(append(root, "sync", "--sync-socket", inst.Config.SocketPath), args...),
 		stdin, &stdout, &stderr)
 
 	return result{code, stdout.String(), stderr.String()}

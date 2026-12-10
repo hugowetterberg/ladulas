@@ -18,9 +18,9 @@ import (
 	"context"
 	"os"
 
-	"github.com/hugowetterberg/ladulas/internal/sync/cli"
+	"github.com/hugowetterberg/ladulas/internal/sync/service"
 )
 
 func main() {
-	os.Exit(cli.ServiceMain(context.Background(), os.Args, os.Stdout, os.Stderr))
+	os.Exit(service.Main(context.Background(), os.Args, os.Stdout, os.Stderr))
 }

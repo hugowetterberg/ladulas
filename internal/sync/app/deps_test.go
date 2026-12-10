@@ -21,6 +21,7 @@ func TestNoGUIInDaemon(t *testing.T) {
 
 	for _, pkg := range []string{
 		"github.com/hugowetterberg/ladulas/internal/sync/cli",
+		"github.com/hugowetterberg/ladulas/internal/sync/service",
 		"github.com/hugowetterberg/ladulas/internal/sync/app",
 	} {
 		cmd := exec.CommandContext(t.Context(), gobin, "list", "-deps", pkg)

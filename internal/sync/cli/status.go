@@ -49,7 +49,7 @@ func historyCommand() *cli.Command {
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			args := cmd.Args().Slice()
 			if len(args) < 2 || len(args) > 3 {
-				return fmt.Errorf("usage: psync history <folder ID or path> <project> [path]")
+				return fmt.Errorf("usage: ladulas sync history <folder ID or path> <project> [path]")
 			}
 
 			c, err := clients(cmd)
@@ -150,7 +150,7 @@ const (
 func writeStatus(w io.Writer, res *localv1.GetStatusResponse, now time.Time) error {
 	tw := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
 
-	_, _ = fmt.Fprintf(tw, "This machine: %s (%s), psync %s\n\n",
+	_, _ = fmt.Fprintf(tw, "This machine: %s (%s), ladulas-sync %s\n\n",
 		orDash(res.GetName()), shortID(res.GetId()), res.GetVersion())
 
 	_, _ = fmt.Fprintln(tw, "Peers")

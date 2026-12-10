@@ -16,8 +16,8 @@ func folderCommand() *cli.Command {
 		Name:  "folder",
 		Usage: "add and join parent folders",
 		Description: "A parent folder is a directory whose immediate subdirectories are\n" +
-			"projects. 'psync folder add <path>' makes a new one and prints its ID;\n" +
-			"on the other machines, 'psync folder join <id> <path>' makes the\n" +
+			"projects. 'ladulas sync folder add <path>' makes a new one and prints its ID;\n" +
+			"on the other machines, 'ladulas sync folder join <id> <path>' makes the\n" +
 			"directory there the same folder.",
 		Commands: []*cli.Command{
 			folderAddCommand(),
@@ -50,7 +50,7 @@ func folderAddCommand() *cli.Command {
 
 			f := res.GetFolder()
 			_, _ = fmt.Fprintf(cmd.Root().Writer,
-				"Added %s as parent folder %s.\nOn the other machines: psync folder join %s <path>\n",
+				"Added %s as parent folder %s.\nOn the other machines: ladulas sync folder join %s <path>\n",
 				f.GetPath(), f.GetFolderId(), f.GetFolderId())
 
 			return nil
@@ -65,7 +65,7 @@ func folderJoinCommand() *cli.Command {
 		ArgsUsage: "<folder ID> <path>",
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			if cmd.Args().Len() != 2 {
-				return errors.New("usage: psync folder join <folder ID> <path>")
+				return errors.New("usage: ladulas sync folder join <folder ID> <path>")
 			}
 
 			p, err := filepath.Abs(cmd.Args().Get(1))
@@ -124,7 +124,7 @@ func folderListCommand() *cli.Command {
 
 func onePath(cmd *cli.Command) (string, error) {
 	if cmd.Args().Len() != 1 {
-		return "", fmt.Errorf("usage: psync %s <path>", cmd.FullName()[len("psync "):])
+		return "", fmt.Errorf("usage: %s <path>", cmd.FullName())
 	}
 
 	p, err := filepath.Abs(cmd.Args().First())
@@ -193,7 +193,7 @@ func projectAction(
 	do func(c localapi.Clients, folder, project string) (string, error),
 ) error {
 	if cmd.Args().Len() != 2 {
-		return fmt.Errorf("usage: psync %s %s", cmd.FullName()[len("psync "):], projectArgs)
+		return fmt.Errorf("usage: %s %s", cmd.FullName(), projectArgs)
 	}
 
 	c, err := clients(cmd)
@@ -280,5 +280,5 @@ func resolveFolder(ctx context.Context, c localapi.Clients, ref string) (string,
 		}
 	}
 
-	return "", fmt.Errorf("no parent folder with the ID or path %q; see 'psync folder list'", ref)
+	return "", fmt.Errorf("no parent folder with the ID or path %q; see 'ladulas sync folder list'", ref)
 }

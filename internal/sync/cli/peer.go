@@ -37,27 +37,23 @@ func peerCommand() *cli.Command {
 }
 
 // clients returns clients for the daemon on this machine's socket, or,
-// with --remote, clients whose calls that daemon forwards to the peer.
+// with --on, clients whose calls that daemon forwards to the peer.
 func clients(cmd *cli.Command) (localapi.Clients, error) {
-	cfg, err := resolveConfig(cmd)
-	if err != nil {
-		return localapi.Clients{}, err
-	}
+	socket := socketPath(cmd)
+	local := localapi.NewClients(socket)
 
-	local := localapi.NewClients(cfg.SocketPath)
-
-	remote := cmd.String("remote")
-	if remote == "" {
+	on := onMachine(cmd)
+	if on == "" {
 		return local, nil
 	}
 
-	// The prefix names one of this machine's own peers.
-	p, err := resolvePeer(context.Background(), local, remote, false)
+	// The name or prefix names one of this machine's own peers.
+	p, err := resolvePeer(context.Background(), local, on, false)
 	if err != nil {
-		return localapi.Clients{}, fmt.Errorf("--remote: %w", err)
+		return localapi.Clients{}, fmt.Errorf("--on: %w", err)
 	}
 
-	return localapi.NewRemoteClients(cfg.SocketPath, p.GetId()), nil
+	return localapi.NewRemoteClients(socket, p.GetId()), nil
 }
 
 func peerListCommand() *cli.Command {

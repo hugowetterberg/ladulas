@@ -709,6 +709,24 @@ say where their job went. It is not part of `make install`, because on a
 machine still running docat's daemon it replaces the binary that unit
 starts.
 
+### Sync: `ladulas sync`
+
+`ladulas-sync` keeps parent folders of projects in sync between paired
+machines (decision BI), and `ladulas sync` is how it is driven:
+
+```
+ladulas sync folder add ~/Projects           # prints the folder's ID
+ladulas sync folder join <id> ~/Projects     # on the other machines
+ladulas sync status
+ladulas sync rules add 'node_modules/'
+ladulas --on lazlo sync status               # lazlo's sync, through this one's
+```
+
+Its peers are the paired machines; there is no pairing of its own. The
+daemon is the `ladulas-sync` unit, whose commands are `run` and `migrate`
+and nothing else. `--sync-socket` (or `LADULAS_SYNC_SOCK`) points the
+commands at another instance. There is no `psync` alias.
+
 ### Resetting
 
 Everything an instance is lives in three places:
@@ -1262,9 +1280,9 @@ no doc browser anywhere, and the `ladulas projects` verbs are gone.
 
 **Sync is half moved in.** `ladulas-sync` runs psync's daemon behind
 `ladulasd` (decision BI), under `contrib/ladulas-sync.service`, with
-`ladulas-sync migrate` as its schema step. There are no `ladulas sync`
-commands, no importer of psync's configuration and no sync pages in the
-window yet: the rest of step 4 of the merge. psync itself keeps running
+`ladulas-sync migrate` as its schema step, and `ladulas sync` drives it.
+There is no importer of psync's configuration and there are no sync pages
+in the window yet: the rest of step 4 of the merge. psync itself keeps running
 until then, and `ladulas-sync` refuses to start beside it.
 
 **Socket activation.** The unit starts the daemon directly, so the agent

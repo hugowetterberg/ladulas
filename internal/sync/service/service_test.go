@@ -1,4 +1,4 @@
-package cli_test
+package service_test
 
 import (
 	"bytes"
@@ -13,6 +13,7 @@ import (
 	"github.com/hugowetterberg/ladulas/internal/sync/cli"
 	"github.com/hugowetterberg/ladulas/internal/sync/daemontest"
 	"github.com/hugowetterberg/ladulas/internal/sync/db"
+	"github.com/hugowetterberg/ladulas/internal/sync/service"
 	"github.com/hugowetterberg/ladulas/internal/sync/systemd"
 )
 
@@ -40,7 +41,7 @@ func (b *syncBuffer) String() string {
 func TestDaemonAndInfo(t *testing.T) {
 	cfg := daemontest.NewConfig(t)
 	global := []string{
-		"psync",
+		"ladulas-sync",
 		"--state-dir", cfg.StateDir,
 		"--config-dir", cfg.ConfigDir,
 		"--socket", cfg.SocketPath,
@@ -48,7 +49,7 @@ func TestDaemonAndInfo(t *testing.T) {
 	}
 
 	// The daemon does not migrate its own schema; the operator does, first.
-	if code := cli.Main(t.Context(), append(append([]string{}, global...), "migrate"),
+	if code := service.Main(t.Context(), append(append([]string{}, global...), "migrate"),
 		io.Discard, io.Discard); code != 0 {
 		t.Fatalf("migrate: exit %d", code)
 	}
@@ -64,9 +65,9 @@ func TestDaemonAndInfo(t *testing.T) {
 
 	go func() {
 		args := append(append([]string{}, global...),
-			"daemon", "--log-format", "json", "--log-level", "debug",
+			"run", "--log-format", "json", "--log-level", "debug",
 			"--route-socket", route, "--peer-socket", peerSocket, "--mcp-addr", "127.0.0.1:0")
-		exit <- cli.Main(ctx, args, &logs, &logs)
+		exit <- service.Main(ctx, args, &logs, &logs)
 	}()
 
 	var out bytes.Buffer
@@ -76,8 +77,8 @@ func TestDaemonAndInfo(t *testing.T) {
 	for {
 		out.Reset()
 
-		code := cli.Main(t.Context(), append(append([]string{}, global...), "info"),
-			&out, &out)
+		code := cli.Main(t.Context(),
+			[]string{"ladulas", "sync", "--sync-socket", cfg.SocketPath, "info"}, &out, &out)
 		if code == 0 {
 			break
 		}
@@ -129,13 +130,13 @@ func TestNewerSchemaExitStatus(t *testing.T) {
 
 	route, peerSocket := fakeRoute(t)
 
-	code := cli.Main(t.Context(), []string{
-		"psync",
+	code := service.Main(t.Context(), []string{
+		"ladulas-sync",
 		"--state-dir", inst.Config.StateDir,
 		"--config-dir", inst.Config.ConfigDir,
 		"--socket", inst.Config.SocketPath,
 		"--psync-state-dir", inst.Config.PsyncStateDir,
-		"daemon", "--log-format", "text",
+		"run", "--log-format", "text",
 		"--route-socket", route, "--peer-socket", peerSocket, "--mcp-addr", "127.0.0.1:0",
 	}, &out, &out)
 
@@ -146,20 +147,5 @@ func TestNewerSchemaExitStatus(t *testing.T) {
 
 	if !strings.Contains(out.String(), "newer than this ladulas-sync knows") {
 		t.Errorf("refusal not explained:\n%s", out.String())
-	}
-}
-
-func TestSystemdUnit(t *testing.T) {
-	var out bytes.Buffer
-
-	code := cli.Main(t.Context(), []string{
-		"psync", "--state-dir", "/srv/psync", "systemd", "unit", "--exec", "/usr/bin/psync",
-	}, &out, &out)
-	if code != 0 {
-		t.Fatalf("exit %d: %s", code, out.String())
-	}
-
-	if !strings.Contains(out.String(), "\nExecStart=/usr/bin/psync --state-dir=/srv/psync daemon\n") {
-		t.Errorf("unexpected unit:\n%s", out.String())
 	}
 }

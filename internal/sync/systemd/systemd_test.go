@@ -1,11 +1,9 @@
 package systemd_test
 
 import (
-	"bytes"
 	"net"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -56,32 +54,5 @@ func TestNotifyWithoutSocket(t *testing.T) {
 	err := systemd.Notify("READY=1")
 	if err != nil {
 		t.Fatal(err)
-	}
-}
-
-func TestWriteUnit(t *testing.T) {
-	var buf bytes.Buffer
-
-	err := systemd.WriteUnit(&buf, systemd.UnitOptions{
-		Exec:        "/home/u/.local/bin/psync",
-		GlobalArgs:  []string{"--state-dir=/tmp/a b"},
-		Environment: []string{"PSYNC_LOG_LEVEL=debug"},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	unit := buf.String()
-
-	for _, want := range []string{
-		"\nType=notify\n",
-		"\nExecStart=/home/u/.local/bin/psync \"--state-dir=/tmp/a b\" daemon\n",
-		"\nEnvironment=PSYNC_LOG_LEVEL=debug\n",
-		"\nRestartPreventExitStatus=3\n",
-		"\nWantedBy=default.target\n",
-	} {
-		if !strings.Contains(unit, want) {
-			t.Errorf("unit lacks %q:\n%s", want, unit)
-		}
 	}
 }

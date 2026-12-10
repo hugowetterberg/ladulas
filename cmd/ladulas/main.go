@@ -27,6 +27,7 @@ import (
 
 	"github.com/hugowetterberg/ladulas/internal/command"
 	"github.com/hugowetterberg/ladulas/internal/localapi"
+	synccli "github.com/hugowetterberg/ladulas/internal/sync/cli"
 	"github.com/hugowetterberg/ladulas/internal/tunnel"
 	"github.com/hugowetterberg/ladulas/internal/version"
 )
@@ -53,12 +54,14 @@ func main() {
 		Usage:   "SSH agent and signing approvals",
 		Version: version.String(),
 		Flags:   command.GlobalFlags(),
-		Commands: append(append(command.Commands(), command.CredentialCommands()...), &cli.Command{
-			Name:   "gui",
-			Usage:  "run the desktop application: the tray, the windows and the prompts",
-			Before: command.NoArguments,
-			Action: runGUI,
-		}),
+		Commands: append(append(command.Commands(), command.CredentialCommands()...),
+			synccli.Command(),
+			&cli.Command{
+				Name:   "gui",
+				Usage:  "run the desktop application: the tray, the windows and the prompts",
+				Before: command.NoArguments,
+				Action: runGUI,
+			}),
 		Action: command.Usage,
 	}
 

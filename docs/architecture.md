@@ -2331,6 +2331,16 @@ its own**, where psync has left a state directory, so neither daemon can
 start beside the other: two syncers on one parent folder is the way to
 lose data.
 
+**What talks to it is `ladulas sync`**, psync's client commands under the
+one command line, with no `psync` alias (its users are Hugo and at most
+one colleague). `ladulas-sync` keeps only `run` and `migrate`, in a package
+of its own, so the `ladulas` binary links none of the daemon. psync's
+`--remote` became the root's `--on`: `ladulas --on lazlo sync status` is
+lazlo's sync, carried by this machine's sync process and admitted on
+lazlo by the tier, as every other `--on` is (decision BF). psync's
+`systemd unit` command went with psync's own unit; the unit is
+`contrib/ladulas-sync.service`.
+
 ## 9. Approval engine and policies
 
 One engine serves both local prompts and remote requests; local GUI

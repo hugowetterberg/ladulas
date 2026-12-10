@@ -275,7 +275,7 @@ func TestStatusCoversEverything(t *testing.T) {
 	var out bytes.Buffer
 
 	code := cli.Main(t.Context(), []string{
-		"psync", "--socket", a.Config.SocketPath, "status",
+		"ladulas", "sync", "--sync-socket", a.Config.SocketPath, "status",
 	}, &out, &out)
 	if code != 0 {
 		t.Fatalf("psync status exited %d: %s", code, out.String())
@@ -297,7 +297,7 @@ func TestStatusCoversEverything(t *testing.T) {
 	out.Reset()
 
 	code = cli.Main(t.Context(), []string{
-		"psync", "--socket", a.Config.SocketPath, "history", folderID, "proj", "f.txt",
+		"ladulas", "sync", "--sync-socket", a.Config.SocketPath, "history", folderID, "proj", "f.txt",
 	}, &out, &out)
 	if code != 0 || !strings.Contains(out.String(), "f.txt") {
 		t.Errorf("psync history exited %d:\n%s", code, out.String())

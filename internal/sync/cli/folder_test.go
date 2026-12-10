@@ -18,7 +18,7 @@ func runCLI(t *testing.T, inst *daemontest.Instance, args ...string) (string, in
 	var out bytes.Buffer
 
 	code := cli.Main(t.Context(),
-		append([]string{"psync", "--socket", inst.Config.SocketPath}, args...), &out, &out)
+		append([]string{"ladulas", "sync", "--sync-socket", inst.Config.SocketPath}, args...), &out, &out)
 
 	return out.String(), code
 }
@@ -39,12 +39,12 @@ func TestFolderAddJoinAndOptOut(t *testing.T) {
 	}
 
 	out, code := runCLI(t, a, "folder", "add", rootA)
-	if code != 0 || !strings.Contains(out, "psync folder join") {
+	if code != 0 || !strings.Contains(out, "ladulas sync folder join") {
 		t.Fatalf("folder add exited %d: %s", code, out)
 	}
 
 	// The ID is the first word after the join command in the hint.
-	_, hint, _ := strings.Cut(out, "psync folder join")
+	_, hint, _ := strings.Cut(out, "ladulas sync folder join")
 	id := strings.Fields(hint)[0]
 
 	if _, err := os.Stat(filepath.Join(rootA, ".psync")); err != nil {
