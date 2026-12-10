@@ -340,7 +340,8 @@ func DescribeScope(
 		ladulasv1.RequestKind_REQUEST_KIND_PAIRING,
 		ladulasv1.RequestKind_REQUEST_KIND_TOOL_USE,
 		ladulasv1.RequestKind_REQUEST_KIND_SECRET_RESOLUTION,
-		ladulasv1.RequestKind_REQUEST_KIND_GIT_HOLD:
+		ladulasv1.RequestKind_REQUEST_KIND_GIT_HOLD,
+		ladulasv1.RequestKind_REQUEST_KIND_RULE_PROTECT:
 	}
 
 	if subject != "" {

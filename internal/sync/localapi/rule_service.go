@@ -12,14 +12,23 @@ import (
 	"github.com/hugowetterberg/ladulas/internal/sync/gen/local/v1/localv1connect"
 	"github.com/hugowetterberg/ladulas/internal/sync/index"
 	"github.com/hugowetterberg/ladulas/internal/sync/rules"
+	"github.com/hugowetterberg/ladulas/internal/sync/rulesync"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 // RuleService implements localv1connect.RuleServiceHandler on top of the
 // rule store. Changes made through it replicate to every peer.
 type RuleService struct {
-	rules *rules.Store
-	index *index.Index
+	rules   *rules.Store
+	index   *index.Index
+	protect func(ctx context.Context, id string) (rules.StoredRule, error)
+}
+
+// SetProtector sets how an agent machine has a rule made a person's: by
+// asking a trusted machine, where a person approves (decision BM). Without
+// one, protecting on an agent machine is refused.
+func (s *RuleService) SetProtector(fn func(ctx context.Context, id string) (rules.StoredRule, error)) {
+	s.protect = fn
 }
 
 var _ localv1connect.RuleServiceHandler = (*RuleService)(nil)
@@ -220,7 +229,21 @@ func (s *RuleService) ProtectRule(
 		return nil, ruleError(err)
 	}
 
-	r, err := s.rules.Protect(ctx, actor(req.GetActor()), id)
+	// On an agent machine nothing here can make a rule a person's that the
+	// trusted machines would believe: a trusted machine asks a person. MCP
+	// is the agent everywhere, and is not offered even that.
+	who := actor(req.GetActor())
+
+	if !s.rules.MachineTrusted() && who != rules.ActorMCP && s.protect != nil {
+		r, err := s.protect(ctx, id)
+		if err != nil {
+			return nil, ruleError(err)
+		}
+
+		return &localv1.ProtectRuleResponse{Rule: ruleToProto(r)}, nil
+	}
+
+	r, err := s.rules.Protect(ctx, who, id)
 	if err != nil {
 		return nil, ruleError(err)
 	}
@@ -455,8 +478,11 @@ func ruleError(err error) error {
 	case errors.Is(err, rules.ErrUndoStale), errors.Is(err, rules.ErrAlreadyUndone),
 		errors.Is(err, rules.ErrUnprotect):
 		code = connect.CodeFailedPrecondition
-	case errors.Is(err, rules.ErrPersonsRule), errors.Is(err, rules.ErrNotAPerson):
+	case errors.Is(err, rules.ErrPersonsRule), errors.Is(err, rules.ErrNotAPerson),
+		errors.Is(err, rulesync.ErrProtectDeclined):
 		code = connect.CodePermissionDenied
+	case errors.Is(err, rulesync.ErrNoTrustedMachine):
+		code = connect.CodeUnavailable
 	}
 
 	return connect.NewError(code, err)

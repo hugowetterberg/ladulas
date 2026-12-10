@@ -60,6 +60,7 @@ type setup struct {
 	git        gitsync.Options
 	status     status.Options
 	holds      githold.Decider
+	protect    rulesync.ProtectDecider
 }
 
 // WithConfig sets locations explicitly. Fields left empty get fresh
@@ -103,6 +104,13 @@ func WithSync(opts filesync.Options) Option {
 // about.
 func WithHolds(d githold.Decider) Option {
 	return func(s *setup) { s.holds = d }
+}
+
+// WithProtect answers agent machines' requests to make a rule a person's
+// (decision BM) with d, as ladulasd's engine would. Without it they are
+// refused.
+func WithProtect(d rulesync.ProtectDecider) Option {
+	return func(s *setup) { s.protect = d }
 }
 
 // WithRuleSync tunes rule replication (see daemon.Options.RuleSync).
@@ -293,6 +301,7 @@ func Open(tb testing.TB, name string, opts ...Option) (*daemon.Daemon, config.Co
 		Git:            gitOpts,
 		Status:         s.status,
 		Holds:          s.holds,
+		Protect:        s.protect,
 		// Tests are not throttled; WithScanner options apply on top.
 		ScannerOptions: append([]scanner.Option{
 			scanner.WithByteRate(0), scanner.WithFileRate(0), scanner.WithIdleIO(false),

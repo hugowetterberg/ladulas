@@ -300,8 +300,10 @@ func rulesProtectCommand() *cli.Command {
 		Usage:     "make a rule a person's, which no agent can change or undo",
 		ArgsUsage: idArgs,
 		Description: "On a trusted machine this command is a person, and the rule becomes\n" +
-			"theirs at once. A person's ignore rule cannot be edited, moved or deleted\n" +
-			"by an agent, and no rule an agent adds re-includes what it ignores.",
+			"theirs at once. On an agent machine it is the agent, so it asks a trusted\n" +
+			"machine, where a person approves on a card, and waits for the answer.\n" +
+			"A person's ignore rule cannot be edited, moved or deleted by an agent,\n" +
+			"and no rule an agent adds re-includes what it ignores.",
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			if cmd.Args().Len() != 1 {
 				return errors.New("give a rule ID")
@@ -324,7 +326,7 @@ func rulesAddCommand() *cli.Command {
 		ArgsUsage: "<pattern>",
 		Flags: append(scopeFlags(), kindFlag(kindIgnore), &cli.BoolFlag{
 			Name:  protectFlag,
-			Usage: "make the rule a person's, where this command is the agent",
+			Usage: "make the rule a person's; on an agent machine, by asking a trusted one",
 		}),
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			kind, err := parseKind(cmd.String("kind"))

@@ -274,3 +274,69 @@ func (s syncRoute) DecideGitHold(
 		RequestId: msg.GetRequestId(),
 	}), nil
 }
+
+// DecideRuleProtect asks a person whether to make a sync rule a person's, as
+// an agent machine asked ladulas-sync to (decision BM).
+//
+// As with a git hold, the machine on the card is this instance's record of
+// it, looked up by the fingerprint the sync process names. A machine that is
+// not paired is refused; any paired one may ask, since the answer is a
+// person's either way.
+func (s syncRoute) DecideRuleProtect(
+	ctx context.Context, req *connect.Request[ladulasv1.DecideRuleProtectRequest],
+) (*connect.Response[ladulasv1.DecideRuleProtectResponse], error) {
+	protect := req.Msg.GetProtect()
+	if protect == nil || protect.GetRuleId() == "" || protect.GetPattern() == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument,
+			errors.New("a protection names the rule it is about"))
+	}
+
+	s.app.mu.RLock()
+	current := s.app.core
+	s.app.mu.RUnlock()
+
+	if current == nil || current.peer == nil {
+		return nil, connect.NewError(connect.CodeUnavailable,
+			errors.New("this instance is sealed, or has peering switched off"))
+	}
+
+	var record *storepb.TrustRecord
+
+	for _, r := range current.peer.SyncPeers() {
+		if r.GetFingerprint() == protect.GetMachineFingerprint() {
+			record = r
+		}
+	}
+
+	if record == nil {
+		return nil, connect.NewError(connect.CodeNotFound,
+			errors.New("the asking machine is not paired with this one"))
+	}
+
+	protect = proto.CloneOf(protect)
+	protect.Machine = record.GetName()
+
+	msg := &ladulasv1.ApprovalRequest{
+		RequestId: identity.NewRequestID(),
+		CreatedAt: timestamppb.Now(),
+		Kind:      ladulasv1.RequestKind_REQUEST_KIND_RULE_PROTECT,
+		Operation: &ladulasv1.ApprovalRequest_RuleProtect{RuleProtect: protect},
+	}
+
+	requester := s.app.requesterInfo()
+	requester.Local = true
+	requester.Process = localapi.PeerFrom(ctx)
+	msg.Requester = requester
+
+	resp, _, err := s.app.Engine().SubmitSigned(ctx, msg)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("approval: %w", err))
+	}
+
+	return connect.NewResponse(&ladulasv1.DecideRuleProtectResponse{
+		Decision:  resp.GetDecision(),
+		Source:    resp.GetSource(),
+		Reason:    resp.GetReason(),
+		RequestId: msg.GetRequestId(),
+	}), nil
+}

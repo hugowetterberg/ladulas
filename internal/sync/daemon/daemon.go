@@ -68,6 +68,10 @@ type Options struct {
 	// configuration from agent machines (decision BJ): ladulasd's route in
 	// the daemon. Nil leaves them held.
 	Holds githold.Decider
+	// Protect asks the approval engine whether to make a rule a person's
+	// when an agent machine asks (decision BM): ladulasd's route in the
+	// daemon. Nil refuses such requests.
+	Protect rulesync.ProtectDecider
 	// Import, for Migrate, brings psync's configuration in once the schema
 	// is current (see psyncimport). Nil imports nothing.
 	Import *psyncimport.Options
@@ -367,6 +371,10 @@ func Open(ctx context.Context, opts Options) (_ *Daemon, outErr error) {
 	ruleOpts.Rules = d.rules
 	ruleOpts.Peers = d.peers
 	ruleOpts.Logger = logger
+
+	if opts.Protect != nil {
+		ruleOpts.Protect = opts.Protect
+	}
 
 	d.ruleSync, err = rulesync.New(ctx, ruleOpts)
 	if err != nil {
@@ -683,6 +691,7 @@ func (d *Daemon) listen(ctx context.Context) error {
 	daemonSvc := localapi.NewDaemonService(d.info)
 	peerSvc := localapi.NewPeerService(d.peers)
 	ruleSvc := localapi.NewRuleService(d.rules, d.index)
+	ruleSvc.SetProtector(d.ruleSync.AskProtect)
 	statusSvc := localapi.NewStatusService(d.info,
 		status.New(d.index, d.activity, d.sync, d.peers, d.statusOpts),
 		history.NewStore(d.db), d.peers, d.rules)

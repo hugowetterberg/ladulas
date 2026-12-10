@@ -104,6 +104,12 @@ func RenderPrompt(req *ladulasv1.ApprovalRequest) Prompt {
 		if req.GetGitHold() != nil {
 			renderGitHold(&p, req)
 		}
+	case ladulasv1.RequestKind_REQUEST_KIND_RULE_PROTECT:
+		p.Title = "Protect a sync rule"
+
+		if req.GetRuleProtect() != nil {
+			renderRuleProtect(&p, req)
+		}
 	case ladulasv1.RequestKind_REQUEST_KIND_UNSPECIFIED:
 		p.Title = "Unclassified request"
 	}

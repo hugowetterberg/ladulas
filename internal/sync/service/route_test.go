@@ -74,3 +74,9 @@ func (routeService) DecideGitHold(
 ) (*connect.Response[ladulasv1.DecideGitHoldResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, nil)
 }
+
+func (routeService) DecideRuleProtect(
+	context.Context, *connect.Request[ladulasv1.DecideRuleProtectRequest],
+) (*connect.Response[ladulasv1.DecideRuleProtectResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, nil)
+}

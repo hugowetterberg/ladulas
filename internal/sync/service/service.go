@@ -208,11 +208,12 @@ func runDaemon(ctx context.Context, cmd *cli.Command) (outErr error) {
 	}
 
 	d, err := daemon.Open(ctx, daemon.Options{
-		Config: cfg,
-		Logger: logger,
-		Route:  route,
-		Self:   view.Self,
-		Git:    gitsync.Options{Git: cmd.String("git")},
+		Config:  cfg,
+		Logger:  logger,
+		Route:   route,
+		Self:    view.Self,
+		Protect: route,
+		Git:     gitsync.Options{Git: cmd.String("git")},
 	})
 	if err != nil {
 		return fmt.Errorf("open daemon: %w", err)

@@ -21,6 +21,115 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type ProtectRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The rule as the caller has it, merged first so that a rule the
+	// trusted machine has not received yet can be asked about.
+	Rule          *RuleRow `protobuf:"bytes,1,opt,name=rule,proto3" json:"rule,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProtectRequest) Reset() {
+	*x = ProtectRequest{}
+	mi := &file_ladulas_sync_peer_v1_rules_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProtectRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProtectRequest) ProtoMessage() {}
+
+func (x *ProtectRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_sync_peer_v1_rules_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProtectRequest.ProtoReflect.Descriptor instead.
+func (*ProtectRequest) Descriptor() ([]byte, []int) {
+	return file_ladulas_sync_peer_v1_rules_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *ProtectRequest) GetRule() *RuleRow {
+	if x != nil {
+		return x.Rule
+	}
+	return nil
+}
+
+type ProtectResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The rule is a person's now, or was already.
+	Protected bool `protobuf:"varint,1,opt,name=protected,proto3" json:"protected,omitempty"`
+	// Why not, when it is not: declined, or nobody answered.
+	Reason string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	// The trusted machine's row after the answer.
+	Rule          *RuleRow `protobuf:"bytes,3,opt,name=rule,proto3" json:"rule,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProtectResponse) Reset() {
+	*x = ProtectResponse{}
+	mi := &file_ladulas_sync_peer_v1_rules_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProtectResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProtectResponse) ProtoMessage() {}
+
+func (x *ProtectResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_sync_peer_v1_rules_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProtectResponse.ProtoReflect.Descriptor instead.
+func (*ProtectResponse) Descriptor() ([]byte, []int) {
+	return file_ladulas_sync_peer_v1_rules_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ProtectResponse) GetProtected() bool {
+	if x != nil {
+		return x.Protected
+	}
+	return false
+}
+
+func (x *ProtectResponse) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *ProtectResponse) GetRule() *RuleRow {
+	if x != nil {
+		return x.Rule
+	}
+	return nil
+}
+
 type FollowRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The index of the followed peer that after_seq refers to. When it is
@@ -33,7 +142,7 @@ type FollowRequest struct {
 
 func (x *FollowRequest) Reset() {
 	*x = FollowRequest{}
-	mi := &file_ladulas_sync_peer_v1_rules_proto_msgTypes[0]
+	mi := &file_ladulas_sync_peer_v1_rules_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -45,7 +154,7 @@ func (x *FollowRequest) String() string {
 func (*FollowRequest) ProtoMessage() {}
 
 func (x *FollowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_peer_v1_rules_proto_msgTypes[0]
+	mi := &file_ladulas_sync_peer_v1_rules_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -58,7 +167,7 @@ func (x *FollowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FollowRequest.ProtoReflect.Descriptor instead.
 func (*FollowRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_peer_v1_rules_proto_rawDescGZIP(), []int{0}
+	return file_ladulas_sync_peer_v1_rules_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *FollowRequest) GetIndexId() string {
@@ -90,7 +199,7 @@ type FollowResponse struct {
 
 func (x *FollowResponse) Reset() {
 	*x = FollowResponse{}
-	mi := &file_ladulas_sync_peer_v1_rules_proto_msgTypes[1]
+	mi := &file_ladulas_sync_peer_v1_rules_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -102,7 +211,7 @@ func (x *FollowResponse) String() string {
 func (*FollowResponse) ProtoMessage() {}
 
 func (x *FollowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_peer_v1_rules_proto_msgTypes[1]
+	mi := &file_ladulas_sync_peer_v1_rules_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -115,7 +224,7 @@ func (x *FollowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FollowResponse.ProtoReflect.Descriptor instead.
 func (*FollowResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_peer_v1_rules_proto_rawDescGZIP(), []int{1}
+	return file_ladulas_sync_peer_v1_rules_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *FollowResponse) GetIndexId() string {
@@ -177,7 +286,7 @@ type RuleRow struct {
 
 func (x *RuleRow) Reset() {
 	*x = RuleRow{}
-	mi := &file_ladulas_sync_peer_v1_rules_proto_msgTypes[2]
+	mi := &file_ladulas_sync_peer_v1_rules_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -189,7 +298,7 @@ func (x *RuleRow) String() string {
 func (*RuleRow) ProtoMessage() {}
 
 func (x *RuleRow) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_peer_v1_rules_proto_msgTypes[2]
+	mi := &file_ladulas_sync_peer_v1_rules_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -202,7 +311,7 @@ func (x *RuleRow) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RuleRow.ProtoReflect.Descriptor instead.
 func (*RuleRow) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_peer_v1_rules_proto_rawDescGZIP(), []int{2}
+	return file_ladulas_sync_peer_v1_rules_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *RuleRow) GetId() string {
@@ -316,7 +425,7 @@ type AckRequest struct {
 
 func (x *AckRequest) Reset() {
 	*x = AckRequest{}
-	mi := &file_ladulas_sync_peer_v1_rules_proto_msgTypes[3]
+	mi := &file_ladulas_sync_peer_v1_rules_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -328,7 +437,7 @@ func (x *AckRequest) String() string {
 func (*AckRequest) ProtoMessage() {}
 
 func (x *AckRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_peer_v1_rules_proto_msgTypes[3]
+	mi := &file_ladulas_sync_peer_v1_rules_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -341,7 +450,7 @@ func (x *AckRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AckRequest.ProtoReflect.Descriptor instead.
 func (*AckRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_peer_v1_rules_proto_rawDescGZIP(), []int{3}
+	return file_ladulas_sync_peer_v1_rules_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *AckRequest) GetIndexId() string {
@@ -380,7 +489,7 @@ type AckResponse struct {
 
 func (x *AckResponse) Reset() {
 	*x = AckResponse{}
-	mi := &file_ladulas_sync_peer_v1_rules_proto_msgTypes[4]
+	mi := &file_ladulas_sync_peer_v1_rules_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -392,7 +501,7 @@ func (x *AckResponse) String() string {
 func (*AckResponse) ProtoMessage() {}
 
 func (x *AckResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_peer_v1_rules_proto_msgTypes[4]
+	mi := &file_ladulas_sync_peer_v1_rules_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -405,14 +514,20 @@ func (x *AckResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AckResponse.ProtoReflect.Descriptor instead.
 func (*AckResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_peer_v1_rules_proto_rawDescGZIP(), []int{4}
+	return file_ladulas_sync_peer_v1_rules_proto_rawDescGZIP(), []int{6}
 }
 
 var File_ladulas_sync_peer_v1_rules_proto protoreflect.FileDescriptor
 
 const file_ladulas_sync_peer_v1_rules_proto_rawDesc = "" +
 	"\n" +
-	" ladulas/sync/peer/v1/rules.proto\x12\x14ladulas.sync.peer.v1\"G\n" +
+	" ladulas/sync/peer/v1/rules.proto\x12\x14ladulas.sync.peer.v1\"C\n" +
+	"\x0eProtectRequest\x121\n" +
+	"\x04rule\x18\x01 \x01(\v2\x1d.ladulas.sync.peer.v1.RuleRowR\x04rule\"z\n" +
+	"\x0fProtectResponse\x12\x1c\n" +
+	"\tprotected\x18\x01 \x01(\bR\tprotected\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\x121\n" +
+	"\x04rule\x18\x03 \x01(\v2\x1d.ladulas.sync.peer.v1.RuleRowR\x04rule\"G\n" +
 	"\rFollowRequest\x12\x19\n" +
 	"\bindex_id\x18\x01 \x01(\tR\aindexId\x12\x1b\n" +
 	"\tafter_seq\x18\x02 \x01(\x04R\bafterSeq\"|\n" +
@@ -447,10 +562,11 @@ const file_ladulas_sync_peer_v1_rules_proto_rawDesc = "" +
 	"\fown_index_id\x18\x03 \x01(\tR\n" +
 	"ownIndexId\x12\x17\n" +
 	"\aown_seq\x18\x04 \x01(\x04R\x06ownSeq\"\r\n" +
-	"\vAckResponse2\xb4\x01\n" +
+	"\vAckResponse2\x8c\x02\n" +
 	"\x0fRuleSyncService\x12U\n" +
 	"\x06Follow\x12#.ladulas.sync.peer.v1.FollowRequest\x1a$.ladulas.sync.peer.v1.FollowResponse0\x01\x12J\n" +
-	"\x03Ack\x12 .ladulas.sync.peer.v1.AckRequest\x1a!.ladulas.sync.peer.v1.AckResponseBBZ@github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1;peerv1b\x06proto3"
+	"\x03Ack\x12 .ladulas.sync.peer.v1.AckRequest\x1a!.ladulas.sync.peer.v1.AckResponse\x12V\n" +
+	"\aProtect\x12$.ladulas.sync.peer.v1.ProtectRequest\x1a%.ladulas.sync.peer.v1.ProtectResponseBBZ@github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1;peerv1b\x06proto3"
 
 var (
 	file_ladulas_sync_peer_v1_rules_proto_rawDescOnce sync.Once
@@ -464,27 +580,33 @@ func file_ladulas_sync_peer_v1_rules_proto_rawDescGZIP() []byte {
 	return file_ladulas_sync_peer_v1_rules_proto_rawDescData
 }
 
-var file_ladulas_sync_peer_v1_rules_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_ladulas_sync_peer_v1_rules_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_ladulas_sync_peer_v1_rules_proto_goTypes = []any{
-	(*FollowRequest)(nil),  // 0: ladulas.sync.peer.v1.FollowRequest
-	(*FollowResponse)(nil), // 1: ladulas.sync.peer.v1.FollowResponse
-	(*RuleRow)(nil),        // 2: ladulas.sync.peer.v1.RuleRow
-	(*AckRequest)(nil),     // 3: ladulas.sync.peer.v1.AckRequest
-	(*AckResponse)(nil),    // 4: ladulas.sync.peer.v1.AckResponse
-	nil,                    // 5: ladulas.sync.peer.v1.RuleRow.VersionEntry
+	(*ProtectRequest)(nil),  // 0: ladulas.sync.peer.v1.ProtectRequest
+	(*ProtectResponse)(nil), // 1: ladulas.sync.peer.v1.ProtectResponse
+	(*FollowRequest)(nil),   // 2: ladulas.sync.peer.v1.FollowRequest
+	(*FollowResponse)(nil),  // 3: ladulas.sync.peer.v1.FollowResponse
+	(*RuleRow)(nil),         // 4: ladulas.sync.peer.v1.RuleRow
+	(*AckRequest)(nil),      // 5: ladulas.sync.peer.v1.AckRequest
+	(*AckResponse)(nil),     // 6: ladulas.sync.peer.v1.AckResponse
+	nil,                     // 7: ladulas.sync.peer.v1.RuleRow.VersionEntry
 }
 var file_ladulas_sync_peer_v1_rules_proto_depIdxs = []int32{
-	2, // 0: ladulas.sync.peer.v1.FollowResponse.rules:type_name -> ladulas.sync.peer.v1.RuleRow
-	5, // 1: ladulas.sync.peer.v1.RuleRow.version:type_name -> ladulas.sync.peer.v1.RuleRow.VersionEntry
-	0, // 2: ladulas.sync.peer.v1.RuleSyncService.Follow:input_type -> ladulas.sync.peer.v1.FollowRequest
-	3, // 3: ladulas.sync.peer.v1.RuleSyncService.Ack:input_type -> ladulas.sync.peer.v1.AckRequest
-	1, // 4: ladulas.sync.peer.v1.RuleSyncService.Follow:output_type -> ladulas.sync.peer.v1.FollowResponse
-	4, // 5: ladulas.sync.peer.v1.RuleSyncService.Ack:output_type -> ladulas.sync.peer.v1.AckResponse
-	4, // [4:6] is the sub-list for method output_type
-	2, // [2:4] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	4, // 0: ladulas.sync.peer.v1.ProtectRequest.rule:type_name -> ladulas.sync.peer.v1.RuleRow
+	4, // 1: ladulas.sync.peer.v1.ProtectResponse.rule:type_name -> ladulas.sync.peer.v1.RuleRow
+	4, // 2: ladulas.sync.peer.v1.FollowResponse.rules:type_name -> ladulas.sync.peer.v1.RuleRow
+	7, // 3: ladulas.sync.peer.v1.RuleRow.version:type_name -> ladulas.sync.peer.v1.RuleRow.VersionEntry
+	2, // 4: ladulas.sync.peer.v1.RuleSyncService.Follow:input_type -> ladulas.sync.peer.v1.FollowRequest
+	5, // 5: ladulas.sync.peer.v1.RuleSyncService.Ack:input_type -> ladulas.sync.peer.v1.AckRequest
+	0, // 6: ladulas.sync.peer.v1.RuleSyncService.Protect:input_type -> ladulas.sync.peer.v1.ProtectRequest
+	3, // 7: ladulas.sync.peer.v1.RuleSyncService.Follow:output_type -> ladulas.sync.peer.v1.FollowResponse
+	6, // 8: ladulas.sync.peer.v1.RuleSyncService.Ack:output_type -> ladulas.sync.peer.v1.AckResponse
+	1, // 9: ladulas.sync.peer.v1.RuleSyncService.Protect:output_type -> ladulas.sync.peer.v1.ProtectResponse
+	7, // [7:10] is the sub-list for method output_type
+	4, // [4:7] is the sub-list for method input_type
+	4, // [4:4] is the sub-list for extension type_name
+	4, // [4:4] is the sub-list for extension extendee
+	0, // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_ladulas_sync_peer_v1_rules_proto_init() }
@@ -498,7 +620,7 @@ func file_ladulas_sync_peer_v1_rules_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ladulas_sync_peer_v1_rules_proto_rawDesc), len(file_ladulas_sync_peer_v1_rules_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   6,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

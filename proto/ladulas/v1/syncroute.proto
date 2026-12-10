@@ -22,6 +22,22 @@ service SyncRouteService {
   // an agent machine to a repository's .git/hooks, .git/config or .git/info,
   // and waits for the answer. A person answers it, every time.
   rpc DecideGitHold(DecideGitHoldRequest) returns (DecideGitHoldResponse);
+
+  // DecideRuleProtect asks the approval engine whether to make a sync rule
+  // a person's, as an agent machine asked (decision BM), and waits for the
+  // answer. A person answers it, every time.
+  rpc DecideRuleProtect(DecideRuleProtectRequest) returns (DecideRuleProtectResponse);
+}
+
+message DecideRuleProtectRequest {
+  RuleProtectRequest protect = 1;
+}
+
+message DecideRuleProtectResponse {
+  Decision decision = 1;
+  DecisionSource source = 2;
+  string reason = 3;
+  string request_id = 4;
 }
 
 message DecideGitHoldRequest {

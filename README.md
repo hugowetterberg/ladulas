@@ -756,8 +756,9 @@ ignores; the refusal points at the app. The desktop application is a
 person, sync's MCP tools are the agent, and `ladulas sync rules` is a
 person on a trusted machine and the agent on an agent machine, or on a
 machine whose pairings do not say which it is. `rules protect`, and
-`rules add --protect`, make a rule a person's where the command is a
-person; the Sync page's "Protect from agents" does the same. Rules that
+`rules add --protect`, make a rule a person's; on an agent machine they
+ask a trusted machine, where a person answers a card, and wait for the
+answer. The Sync page's "Protect from agents" does the same. Rules that
 existed before owners, and psync's imported rules, are a person's.
 
 `ladulas sync mcp install` registers sync's MCP tools with Claude Code:

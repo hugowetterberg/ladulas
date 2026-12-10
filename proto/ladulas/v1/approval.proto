@@ -45,6 +45,10 @@ enum RequestKind {
   // .git/hooks, .git/config or .git/info, and asks whether to apply it. No
   // rule, grant or away mode answers it: a person does, every time.
   REQUEST_KIND_GIT_HOLD = 9;
+  // ladulas-sync is asked by an agent machine to make a sync rule a
+  // person's (decision BM): the CLI there is the agent, so a person here
+  // says yes. No rule, grant or away mode answers it.
+  REQUEST_KIND_RULE_PROTECT = 10;
 }
 
 // KeyRef identifies an SSH key by its public half. The fingerprint is the
@@ -482,6 +486,27 @@ message GitHoldRequest {
   bool truncated = 10;
 }
 
+// RuleProtectRequest is an agent machine asking for a sync rule to be made a
+// person's (decision BM): an agent cannot then edit, move or delete it if it
+// is an ignore rule, and no rule an agent adds re-includes what it ignores.
+// The rule is this machine's copy of it, not the agent machine's word.
+message RuleProtectRequest {
+  // The agent machine that asks, as this machine's pairing records it:
+  // ladulasd fills these in from the fingerprint.
+  string machine = 1;
+  string machine_fingerprint = 2;
+  string rule_id = 3;
+  // "ignore", "demote" or "approve".
+  string kind = 4;
+  // "global", "parent" or "project", and for the narrower two the parent
+  // folder's path on this machine (or its shared ID) and the project.
+  string tier = 5;
+  string folder = 6;
+  string project = 7;
+  // The pattern, in gitignore syntax.
+  string pattern = 8;
+}
+
 // GitConfigChange is one key a .git/config update adds, changes or removes.
 message GitConfigChange {
   // The key as git spells it, section and subsection included:
@@ -639,6 +664,7 @@ message ApprovalRequest {
     ToolUseRequest tool_use = 25;
     SecretResolutionRequest secret_resolution = 26;
     GitHoldRequest git_hold = 27;
+    RuleProtectRequest rule_protect = 28;
   }
 }
 

@@ -17,6 +17,28 @@ service RuleSyncService {
   rpc Follow(FollowRequest) returns (stream FollowResponse);
   // Ack tells the followed peer how far the caller has merged its rules.
   rpc Ack(AckRequest) returns (AckResponse);
+  // Protect asks a trusted machine to make a rule a person's (decision
+  // BM). An agent machine's CLI is the agent, so it cannot make the rule a
+  // person's itself, and nothing it sent would be believed if it did: the
+  // trusted machine merges the row as the caller's, asks a person through
+  // its approval engine, and on a yes writes the rule as a person's, which
+  // replicates back. It waits for the answer.
+  rpc Protect(ProtectRequest) returns (ProtectResponse);
+}
+
+message ProtectRequest {
+  // The rule as the caller has it, merged first so that a rule the
+  // trusted machine has not received yet can be asked about.
+  RuleRow rule = 1;
+}
+
+message ProtectResponse {
+  // The rule is a person's now, or was already.
+  bool protected = 1;
+  // Why not, when it is not: declined, or nobody answered.
+  string reason = 2;
+  // The trusted machine's row after the answer.
+  RuleRow rule = 3;
 }
 
 message FollowRequest {

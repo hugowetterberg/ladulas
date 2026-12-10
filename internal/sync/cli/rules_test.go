@@ -1,12 +1,16 @@
 package cli_test
 
 import (
+	"context"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/hugowetterberg/ladulas/internal/sync/daemontest"
+	"github.com/hugowetterberg/ladulas/internal/sync/rules"
+	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 )
 
 func TestRulesCommands(t *testing.T) {
@@ -189,4 +193,101 @@ func waitForRule(t *testing.T, inst *daemontest.Instance, id string) {
 	}
 
 	t.Fatalf("rule %s never reached %s", id, inst.Name)
+}
+
+// protectDecider answers protections as a person on the trusted machine
+// would, and remembers what the card showed.
+type protectDecider struct {
+	approve bool
+
+	mu    sync.Mutex
+	asked []*ladulasv1.RuleProtectRequest
+}
+
+func (d *protectDecider) DecideRuleProtect(
+	_ context.Context, req *ladulasv1.RuleProtectRequest,
+) (*ladulasv1.DecideRuleProtectResponse, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	d.asked = append(d.asked, req)
+
+	if !d.approve {
+		return &ladulasv1.DecideRuleProtectResponse{
+			Decision: ladulasv1.Decision_DECISION_DENY,
+			Source:   ladulasv1.DecisionSource_DECISION_SOURCE_USER,
+			Reason:   "not this one",
+		}, nil
+	}
+
+	return &ladulasv1.DecideRuleProtectResponse{
+		Decision: ladulasv1.Decision_DECISION_APPROVE,
+		Source:   ladulasv1.DecisionSource_DECISION_SOURCE_USER,
+	}, nil
+}
+
+// TestProtectFromAnAgentMachineAsksATrustedOne: on an agent machine,
+// --protect asks a trusted machine, where a person approves, and the rule
+// comes back a person's on both (decision BM).
+func TestProtectFromAnAgentMachineAsksATrustedOne(t *testing.T) {
+	decider := &protectDecider{approve: true}
+
+	ws := daemontest.Start(t, "workstation", daemontest.WithProtect(decider))
+	box := daemontest.Start(t, "box")
+
+	daemontest.PairAgent(t, ws, box)
+
+	r := run(t, box, nil, "rules", "add", "--protect", ".env")
+	if r.code != 0 || !strings.Contains(r.stdout, "the agent's") || !strings.Contains(r.stdout, "is a person's") {
+		t.Fatalf("add --protect on the agent machine: %+v", r)
+	}
+
+	id := addedID(t, r.stdout)
+
+	decider.mu.Lock()
+	asked := decider.asked
+	decider.mu.Unlock()
+
+	if len(asked) != 1 || asked[0].GetPattern() != ".env" || asked[0].GetMachineFingerprint() != box.ID() {
+		t.Fatalf("the card: %+v", asked)
+	}
+
+	for _, inst := range []*daemontest.Instance{ws, box} {
+		full, err := inst.Daemon.Rules().ResolveID(t.Context(), id)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		got, err := inst.Daemon.Rules().Get(t.Context(), full)
+		if err != nil || got.Owner != rules.OwnerPerson {
+			t.Fatalf("on %s: %+v, %v", inst.Name, got, err)
+		}
+	}
+
+	// Now the agent machine's CLI cannot remove it.
+	r = run(t, box, nil, "rules", "rm", id)
+	if r.code == 0 {
+		t.Fatalf("rm of the protected rule: %+v", r)
+	}
+
+	// A person who says no leaves it the agent's.
+	decider.mu.Lock()
+	decider.approve = false
+	decider.mu.Unlock()
+
+	r = run(t, box, nil, "rules", "protect", addedID(t, run(t, box, nil, "rules", "add", "*.key").stdout))
+	if r.code == 0 || !strings.Contains(r.stderr, "not this one") {
+		t.Fatalf("a declined protection: %+v", r)
+	}
+}
+
+// TestProtectWithNoTrustedMachine: an agent machine with nobody to ask is
+// told to use the app on a trusted machine.
+func TestProtectWithNoTrustedMachine(t *testing.T) {
+	box := daemontest.Start(t, "lonely")
+
+	r := run(t, box, nil, "rules", "add", "--protect", ".env")
+	if r.code == 0 || !strings.Contains(r.stderr, "trusted machine") {
+		t.Fatalf("add --protect with nobody to ask: %+v", r)
+	}
 }

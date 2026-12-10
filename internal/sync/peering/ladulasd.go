@@ -153,6 +153,21 @@ func (t peerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	return t.next.RoundTrip(req) //nolint:wrapcheck // the transport's own
 }
 
+// DecideRuleProtect asks ladulasd's approval engine whether to make a rule
+// a person's, as an agent machine asked (decision BM), and waits for the
+// answer. It is the route's half of rulesync.ProtectDecider.
+func (r *LadulasdRoute) DecideRuleProtect(
+	ctx context.Context, req *ladulasv1.RuleProtectRequest,
+) (*ladulasv1.DecideRuleProtectResponse, error) {
+	resp, err := r.client.DecideRuleProtect(ctx,
+		connect.NewRequest(&ladulasv1.DecideRuleProtectRequest{Protect: req}))
+	if err != nil {
+		return nil, fmt.Errorf("ask ladulasd: %w", err)
+	}
+
+	return resp.Msg, nil
+}
+
 // DecideGitHold asks ladulasd's approval engine about an update held from an
 // agent machine (decision BJ), and waits for the answer. It is the route's
 // half of githold.Decider.

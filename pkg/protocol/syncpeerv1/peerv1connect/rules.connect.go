@@ -37,6 +37,8 @@ const (
 	RuleSyncServiceFollowProcedure = "/ladulas.sync.peer.v1.RuleSyncService/Follow"
 	// RuleSyncServiceAckProcedure is the fully-qualified name of the RuleSyncService's Ack RPC.
 	RuleSyncServiceAckProcedure = "/ladulas.sync.peer.v1.RuleSyncService/Ack"
+	// RuleSyncServiceProtectProcedure is the fully-qualified name of the RuleSyncService's Protect RPC.
+	RuleSyncServiceProtectProcedure = "/ladulas.sync.peer.v1.RuleSyncService/Protect"
 )
 
 // RuleSyncServiceClient is a client for the ladulas.sync.peer.v1.RuleSyncService service.
@@ -47,6 +49,13 @@ type RuleSyncServiceClient interface {
 	Follow(context.Context, *syncpeerv1.FollowRequest) (*connect.ServerStreamForClient[syncpeerv1.FollowResponse], error)
 	// Ack tells the followed peer how far the caller has merged its rules.
 	Ack(context.Context, *syncpeerv1.AckRequest) (*syncpeerv1.AckResponse, error)
+	// Protect asks a trusted machine to make a rule a person's (decision
+	// BM). An agent machine's CLI is the agent, so it cannot make the rule a
+	// person's itself, and nothing it sent would be believed if it did: the
+	// trusted machine merges the row as the caller's, asks a person through
+	// its approval engine, and on a yes writes the rule as a person's, which
+	// replicates back. It waits for the answer.
+	Protect(context.Context, *syncpeerv1.ProtectRequest) (*syncpeerv1.ProtectResponse, error)
 }
 
 // NewRuleSyncServiceClient constructs a client for the ladulas.sync.peer.v1.RuleSyncService
@@ -72,13 +81,20 @@ func NewRuleSyncServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(ruleSyncServiceMethods.ByName("Ack")),
 			connect.WithClientOptions(opts...),
 		),
+		protect: connect.NewClient[syncpeerv1.ProtectRequest, syncpeerv1.ProtectResponse](
+			httpClient,
+			baseURL+RuleSyncServiceProtectProcedure,
+			connect.WithSchema(ruleSyncServiceMethods.ByName("Protect")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // ruleSyncServiceClient implements RuleSyncServiceClient.
 type ruleSyncServiceClient struct {
-	follow *connect.Client[syncpeerv1.FollowRequest, syncpeerv1.FollowResponse]
-	ack    *connect.Client[syncpeerv1.AckRequest, syncpeerv1.AckResponse]
+	follow  *connect.Client[syncpeerv1.FollowRequest, syncpeerv1.FollowResponse]
+	ack     *connect.Client[syncpeerv1.AckRequest, syncpeerv1.AckResponse]
+	protect *connect.Client[syncpeerv1.ProtectRequest, syncpeerv1.ProtectResponse]
 }
 
 // Follow calls ladulas.sync.peer.v1.RuleSyncService.Follow.
@@ -95,6 +111,15 @@ func (c *ruleSyncServiceClient) Ack(ctx context.Context, req *syncpeerv1.AckRequ
 	return nil, err
 }
 
+// Protect calls ladulas.sync.peer.v1.RuleSyncService.Protect.
+func (c *ruleSyncServiceClient) Protect(ctx context.Context, req *syncpeerv1.ProtectRequest) (*syncpeerv1.ProtectResponse, error) {
+	response, err := c.protect.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
 // RuleSyncServiceHandler is an implementation of the ladulas.sync.peer.v1.RuleSyncService service.
 type RuleSyncServiceHandler interface {
 	// Follow sends the caller every rule row, tombstones included, that
@@ -103,6 +128,13 @@ type RuleSyncServiceHandler interface {
 	Follow(context.Context, *syncpeerv1.FollowRequest, *connect.ServerStream[syncpeerv1.FollowResponse]) error
 	// Ack tells the followed peer how far the caller has merged its rules.
 	Ack(context.Context, *syncpeerv1.AckRequest) (*syncpeerv1.AckResponse, error)
+	// Protect asks a trusted machine to make a rule a person's (decision
+	// BM). An agent machine's CLI is the agent, so it cannot make the rule a
+	// person's itself, and nothing it sent would be believed if it did: the
+	// trusted machine merges the row as the caller's, asks a person through
+	// its approval engine, and on a yes writes the rule as a person's, which
+	// replicates back. It waits for the answer.
+	Protect(context.Context, *syncpeerv1.ProtectRequest) (*syncpeerv1.ProtectResponse, error)
 }
 
 // NewRuleSyncServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -124,12 +156,20 @@ func NewRuleSyncServiceHandler(svc RuleSyncServiceHandler, opts ...connect.Handl
 		connect.WithSchema(ruleSyncServiceMethods.ByName("Ack")),
 		connect.WithHandlerOptions(opts...),
 	)
+	ruleSyncServiceProtectHandler := connect.NewUnaryHandlerSimple(
+		RuleSyncServiceProtectProcedure,
+		svc.Protect,
+		connect.WithSchema(ruleSyncServiceMethods.ByName("Protect")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/ladulas.sync.peer.v1.RuleSyncService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case RuleSyncServiceFollowProcedure:
 			ruleSyncServiceFollowHandler.ServeHTTP(w, r)
 		case RuleSyncServiceAckProcedure:
 			ruleSyncServiceAckHandler.ServeHTTP(w, r)
+		case RuleSyncServiceProtectProcedure:
+			ruleSyncServiceProtectHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -145,4 +185,8 @@ func (UnimplementedRuleSyncServiceHandler) Follow(context.Context, *syncpeerv1.F
 
 func (UnimplementedRuleSyncServiceHandler) Ack(context.Context, *syncpeerv1.AckRequest) (*syncpeerv1.AckResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.sync.peer.v1.RuleSyncService.Ack is not implemented"))
+}
+
+func (UnimplementedRuleSyncServiceHandler) Protect(context.Context, *syncpeerv1.ProtectRequest) (*syncpeerv1.ProtectResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.sync.peer.v1.RuleSyncService.Protect is not implemented"))
 }

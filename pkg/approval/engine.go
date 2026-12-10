@@ -587,6 +587,11 @@ func (e *Engine) decide(
 		return e.decideGitHold(ctx, req, policy)
 	}
 
+	// So is making a sync rule a person's (decision BM).
+	if msg.GetKind() == ladulasv1.RequestKind_REQUEST_KIND_RULE_PROTECT {
+		return e.decideRuleProtect(ctx, req, policy)
+	}
+
 	// A request whose context describes a different commit from the one it would
 	// sign is the compromised-requester attack of §15, caught here rather than
 	// left for a human to spot in a prompt that is lying to them. It runs on a
@@ -791,8 +796,10 @@ func grantable(kind ladulasv1.RequestKind) bool {
 	case ladulasv1.RequestKind_REQUEST_KIND_TOOL_USE,
 		ladulasv1.RequestKind_REQUEST_KIND_SECRET_RESOLUTION:
 		return false
-	// A git hold applies one update and is never remembered (decision BJ).
-	case ladulasv1.RequestKind_REQUEST_KIND_GIT_HOLD:
+	// A git hold applies one update and is never remembered (decision BJ),
+	// and a protection is a person's act each time (decision BM).
+	case ladulasv1.RequestKind_REQUEST_KIND_GIT_HOLD,
+		ladulasv1.RequestKind_REQUEST_KIND_RULE_PROTECT:
 		return false
 	case ladulasv1.RequestKind_REQUEST_KIND_UNSPECIFIED,
 		ladulasv1.RequestKind_REQUEST_KIND_SSH_AUTH,

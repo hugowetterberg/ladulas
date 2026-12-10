@@ -3521,13 +3521,27 @@ has to ask sync nicely. So:
   legitimate makes an agent's version of a person's ignore rule, so the
   only way the local copy is newer is that an agent changed the copy it
   was handed.
-* **Protecting** (`ProtectRule`, `ladulas sync rules protect`, "Protect
-  from agents" on the Sync page) makes an agent's rule a person's. It is
-  a person's act: MCP cannot, and neither can the CLI on an agent
-  machine. It is recorded as an edit, and it is not undone — a person's
-  rule handed back to the agents would be the change an agent may not
-  make, done the long way round (`rules.ErrUnprotect`); a person who no
-  longer wants it deletes it.
+* **Protecting** (`ProtectRule`, `ladulas sync rules protect`, `rules add
+  --protect`, "Protect from agents" on the Sync page) makes an agent's
+  rule a person's. It is a person's act: MCP cannot, ever. On a trusted
+  machine the app and the CLI do it at once. **On an agent machine it asks
+  a trusted machine**, since nothing written there would be believed: the
+  agent machine's sync calls a trusted peer's `RuleSyncService.Protect`
+  with its row, the trusted machine merges that row as the agent
+  machine's and asks its own ladulasd (`DecideRuleProtect` on the sync
+  route, the path a git hold takes), which raises a card of its own kind,
+  `REQUEST_KIND_RULE_PROTECT`, through the one engine — every front end
+  and the phone, answered by a person only, never a rule, grant or away
+  mode, as BJ's. The card shows the trusted machine's copy of the rule
+  and the asking machine from ladulasd's pairing record. A yes writes the
+  rule as a person's there (actor `approval`), which replicates back; the
+  agent machine merges the answer at once so the CLI can say so. The
+  trusted machines are asked in turn until one answers; with none to ask,
+  the CLI is told to protect it in the app on a trusted machine. A
+  protection is recorded as an edit and is not undone — a person's rule
+  handed back to the agents would be the change an agent may not make,
+  done the long way round (`rules.ErrUnprotect`); a person who no longer
+  wants it deletes it.
 * **What existed before this is a person's.** The migration that adds
   `owner` defaults every row to `person`, and psync's rules, imported
   after it, take the default too: they were set before anything recorded
@@ -6370,7 +6384,7 @@ Added 2026-12-10:
 | BJ | Whether an agent machine's updates to git's own configuration are applied on a trusted machine | **Not until a person approves that one update.** `.git/hooks`, `.git/config`, `.git/info` and the receiving machine's own `core.hooksPath` directory from an agent machine are synced and held, and the agent machine is told of a decline; a card of its own kind goes through the engine, answered by a person only (no rule, grant or away mode); a yes applies the content and nothing more, a newer update supersedes a waiting one. Rationale in §9 |
 | BK | What a project is, across the merged programs | **psync's project: a directory directly inside a parent folder, identified by the folder's shared ID and its name.** A git card names the synced project as the asker's claim, with the caution that the approver's copy came from the asker and is no second witness; `ladulas exec` sends its directory as (project, path) and the executing machine runs in its own copy; `cwd_allow` can name projects; a chat room is a project, its members the machines that sync it, with nothing to join. Rationale in §8 |
 | BL | How a phone syncs | **As a read-only replica over sync's own stream, filtered by the serving side.** `*.md` by default and a project in full on request; nothing under `.git/`; a replica that announces an index loses its stream; the phone dials through its node and never listens; a full stream takes no relayed tunnel and falls back to the patterns. The protocol and `pkg/replica` (filter, SQLite index, verified fetch) are portable; the two-way engine stays Linux-only. Rationale in §8 |
-| BM | Whether an agent may change sync's rules | **Yes, except a person's ignore rules.** Every rule has an owner, a person or an agent, replicated with it and believed as "person" only from a trusted machine; the app is a person, MCP the agent, the CLI a person on a trusted machine and the agent elsewhere, a machine's tier read from its own pairings and "not trusted" when they do not say; an agent cannot edit, move or delete a person's ignore rule, locally or on the replica path, and its negations do not re-include what one excludes; rules at migration and psync's are a person's; demotions and approvals stay open. Rationale in §9 |
+| BM | Whether an agent may change sync's rules | **Yes, except a person's ignore rules.** Every rule has an owner, a person or an agent, replicated with it and believed as "person" only from a trusted machine; the app is a person, MCP the agent, the CLI a person on a trusted machine and the agent elsewhere, a machine's tier read from its own pairings and "not trusted" when they do not say; an agent cannot edit, move or delete a person's ignore rule, locally or on the replica path, and its negations do not re-include what one excludes; an agent machine's CLI protects a rule by asking a trusted machine, whose person answers a card of its own kind; rules at migration and psync's are a person's; demotions and approvals stay open. Rationale in §9 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the

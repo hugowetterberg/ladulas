@@ -60,6 +60,11 @@ type Options struct {
 	// on every acknowledgement.
 	MaintenanceInterval time.Duration
 
+	// Protect asks the approval engine whether to make a rule a person's,
+	// as an agent machine asked (decision BM). Nil answers such requests
+	// Unavailable.
+	Protect ProtectDecider
+
 	// BeforeMerge, if set, is called with the peer before a batch of its
 	// rows is merged, and the merge waits for it to return. For tests, to
 	// hold a peer's rows back.

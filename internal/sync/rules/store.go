@@ -622,6 +622,11 @@ func (s *Store) Protect(ctx context.Context, actor Actor, id string) (StoredRule
 	return out.stored()
 }
 
+// Row returns a rule's row as it would be replicated, tombstone or not.
+func (s *Store) Row(ctx context.Context, id string) (Row, bool, error) {
+	return getRow(ctx, s.db, id)
+}
+
 // Get returns a rule that is not deleted.
 func (s *Store) Get(ctx context.Context, id string) (StoredRule, error) {
 	r, ok, err := getRow(ctx, s.db, id)
