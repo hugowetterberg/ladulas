@@ -3,9 +3,9 @@
 // substitutes profile variables and resolves every {{local://...}},
 // {{vault://...}} and {{api://...}} reference.
 //
-// It came from github.com/ttab/ttrun/resolve (MIT, TT Nyhetsbyrån AB) as a
-// package rather than a dependency, and what changed on the way is where its
-// state lives. ttrun kept local:// secrets in an AES file keyed from the
+// It came from github.com/ttab/ttrun/resolve (MIT, TT Nyhetsbyrån AB, notice
+// in NOTICE) as a package rather than a dependency, and what changed on the
+// way is where its state lives. ttrun kept local:// secrets in an AES file keyed from the
 // login keychain and read its configuration from ~/.config/ttrun; here the
 // secrets are the Ladulås store's, handed in as a [Store] by ladulasd, and
 // the configuration directory, the Vault cache and the caller's environment

@@ -10,7 +10,7 @@
 // docat's (github.com/ttab/docat, MIT, TT Nyhetsbyrån AB), brought in with
 // their semantics: a command runs where its cwd_allow says, in a scratch
 // directory when nothing says, with its output capped per stream and cut
-// with a flag rather than failing.
+// with a flag rather than failing. Its copyright notice is in NOTICE.
 package broker
 
 import (

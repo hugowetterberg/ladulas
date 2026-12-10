@@ -24,5 +24,6 @@
 // rebuilt on projects.
 //
 // The match, argv, where and propose code is from github.com/ttab/docat's
-// internal/rules, copyright 2026 TT Nyhetsbyrån AB, under the MIT licence.
+// internal/rules, copyright 2026 TT Nyhetsbyrån AB, under the MIT licence;
+// the notice is in NOTICE.
 package toolrules

@@ -48,4 +48,7 @@
 // ([Call.NeedsApproval]), what ladulasd is being asked about
 // ([Call.ToolUse]) and, for a denial, what to answer with
 // ([ErrorResponse]).
+//
+// It came from github.com/ttab/docat (MIT, TT Nyhetsbyrån AB); the copyright
+// notice is in NOTICE.
 package mcpproxy

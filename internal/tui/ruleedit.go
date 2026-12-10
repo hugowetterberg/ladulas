@@ -16,7 +16,8 @@ import (
 )
 
 // The credential screens: the tool rules (decision BC) as a list and a form,
-// carried over from docat's rule editor (internal/tui/ruleedit.go there) and
+// carried over from docat's rule editor (internal/tui/ruleedit.go there;
+// github.com/ttab/docat, MIT, TT Nyhetsbyrån AB, notice in NOTICE) and
 // pointed at the control socket instead of at a rules file docat owned.
 //
 // What changed on the way is where the rules live. docat's editor wrote

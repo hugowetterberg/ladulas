@@ -801,7 +801,10 @@ Fyne it would be a package of its own, under its own name.
 
 Both are `makepkg -si` and nothing else: the release assets are reachable
 over plain HTTPS, which is all a `PKGBUILD` needs. The licence is **MIT**, in
-[`LICENSE`](LICENSE), which every package names and installs.
+[`LICENSE`](LICENSE), which every package names and installs; the code that
+came from ttrun and docat carries TT Nyhetsbyrån's MIT notice, in
+[`NOTICE`](NOTICE), which a package has to install beside `LICENSE` (the
+AUR packages do not yet).
 
 What is still left before any of this can go to the AUR is in that repository's
 [README](https://github.com/hugowetterberg/ladulas-aur#becoming-a-real-aur-repository):
