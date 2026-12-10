@@ -110,7 +110,22 @@ func (e *Engine) Protect(
 		return &peerv1.ProtectResponse{Reason: reason, Rule: rowToProto(row)}, nil
 	}
 
-	_, err = e.rules.Protect(ctx, rules.ActorApproval, row.ID)
+	// What the person approved is the rule as the card showed it. The
+	// agent machine's stream, or another Protect call, can change the
+	// row while the card waits, and protecting whatever it says by the
+	// time the answer comes would protect a rule nobody was shown — an
+	// agent's "!secrets/" in place of the "*.cache" on the card, made a
+	// person's and so able to undo the person's "secrets/".
+	shown := row
+
+	_, err = e.rules.ProtectAsShown(ctx, rules.ActorApproval, row.ID, shown)
+	if errors.Is(err, rules.ErrProtectChanged) {
+		e.log.WarnContext(ctx, "an approved protection was not written: the rule changed while a person was asked",
+			"peer", caller.ID, "rule", row.ID, "shown", shown.Pattern)
+
+		return &peerv1.ProtectResponse{Reason: err.Error(), Rule: rowToProto(row)}, nil
+	}
+
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}

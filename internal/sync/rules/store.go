@@ -43,6 +43,11 @@ var ErrNotAPerson = errors.New(
 	"only a person can make a rule a person's: protect it in the Ladulås app, " +
 		"or with the CLI on a trusted machine")
 
+// ErrProtectChanged is returned when a rule a person approved protecting
+// has changed since they were asked.
+var ErrProtectChanged = errors.New(
+	"the rule changed while a person was being asked to protect it; ask again")
+
 // DefaultLargeFileLimit is the size above which a file is synced only when
 // an approval in its project matches it.
 const DefaultLargeFileLimit int64 = 100 << 20
@@ -589,6 +594,19 @@ func (s *Store) DeleteBy(ctx context.Context, actor Actor, id string) error {
 // trusted machine instead. A rule that is a person's already is returned as
 // it is.
 func (s *Store) Protect(ctx context.Context, actor Actor, id string) (StoredRule, error) {
+	return s.protect(ctx, actor, id, nil)
+}
+
+// ProtectAsShown is Protect for a rule a person was shown and approved:
+// unless the rule still says what shown says, it is refused with
+// ErrProtectChanged. A person who approved protecting one rule has not
+// approved protecting whatever an agent machine turned it into while they
+// were reading the card.
+func (s *Store) ProtectAsShown(ctx context.Context, actor Actor, id string, shown Row) (StoredRule, error) {
+	return s.protect(ctx, actor, id, &shown)
+}
+
+func (s *Store) protect(ctx context.Context, actor Actor, id string, shown *Row) (StoredRule, error) {
 	if s.OwnerOf(actor) != OwnerPerson {
 		return StoredRule{}, ErrNotAPerson
 	}
@@ -603,6 +621,10 @@ func (s *Store) Protect(ctx context.Context, actor Actor, id string) (StoredRule
 
 		if !ok || old.Deleted {
 			return fmt.Errorf("%w: %s", ErrNotFound, id)
+		}
+
+		if shown != nil && !old.sameRule(*shown) {
+			return fmt.Errorf("%w (rule %s)", ErrProtectChanged, shortID(id))
 		}
 
 		out = old

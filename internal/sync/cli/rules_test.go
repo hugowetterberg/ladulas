@@ -199,6 +199,8 @@ func waitForRule(t *testing.T, inst *daemontest.Instance, id string) {
 // would, and remembers what the card showed.
 type protectDecider struct {
 	approve bool
+	// during runs while the card is up, before the answer.
+	during func(req *ladulasv1.RuleProtectRequest)
 
 	mu    sync.Mutex
 	asked []*ladulasv1.RuleProtectRequest
@@ -207,6 +209,14 @@ type protectDecider struct {
 func (d *protectDecider) DecideRuleProtect(
 	_ context.Context, req *ladulasv1.RuleProtectRequest,
 ) (*ladulasv1.DecideRuleProtectResponse, error) {
+	d.mu.Lock()
+	during := d.during
+	d.mu.Unlock()
+
+	if during != nil {
+		during(req)
+	}
+
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
@@ -289,5 +299,74 @@ func TestProtectWithNoTrustedMachine(t *testing.T) {
 	r := run(t, box, nil, "rules", "add", "--protect", ".env")
 	if r.code == 0 || !strings.Contains(r.stderr, "trusted machine") {
 		t.Fatalf("add --protect with nobody to ask: %+v", r)
+	}
+}
+
+// TestProtectWritesWhatThePersonSaw: an agent machine that changes its rule
+// while the card is up does not get the changed rule protected. Otherwise
+// the card would say "*.cache" and the person's approval would make an
+// agent's "!secrets/" a person's, which undoes the person's "secrets/"
+// (decision BM).
+func TestProtectWritesWhatThePersonSaw(t *testing.T) {
+	decider := &protectDecider{approve: true}
+
+	ws := daemontest.Start(t, "workstation", daemontest.WithProtect(decider))
+	box := daemontest.Start(t, "box")
+
+	daemontest.PairAgent(t, ws, box)
+
+	r := run(t, box, nil, "rules", "add", "*.cache")
+	if r.code != 0 {
+		t.Fatalf("add on the agent machine: %+v", r)
+	}
+
+	short := addedID(t, r.stdout)
+
+	id, err := box.Daemon.Rules().ResolveID(t.Context(), short)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	decider.mu.Lock()
+	decider.during = func(req *ladulasv1.RuleProtectRequest) {
+		if req.GetPattern() != "*.cache" {
+			return
+		}
+
+		// The agent machine edits the rule, and the edit reaches the
+		// trusted machine, while the person reads the card.
+		_, err := box.Daemon.Rules().Update(t.Context(), rules.ActorCLI, id, "!secrets/")
+		if err != nil {
+			t.Error(err)
+
+			return
+		}
+
+		row, _, err := box.Daemon.Rules().Row(t.Context(), id)
+		if err != nil {
+			t.Error(err)
+
+			return
+		}
+
+		_, err = ws.Daemon.Rules().Merge(t.Context(), box.ID(), false, []rules.Row{row})
+		if err != nil {
+			t.Error(err)
+		}
+	}
+	decider.mu.Unlock()
+
+	r = run(t, box, nil, "rules", "protect", short)
+	if r.code == 0 || !strings.Contains(r.stderr, "changed") {
+		t.Fatalf("a protection whose rule changed under the card: %+v", r)
+	}
+
+	got, err := ws.Daemon.Rules().Get(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got.Owner != rules.OwnerAgent || got.Pattern.Source != "!secrets/" {
+		t.Fatalf("on the trusted machine: %+v", got)
 	}
 }

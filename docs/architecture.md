@@ -3546,7 +3546,14 @@ has to ask sync nicely. So:
   and the phone, answered by a person only, never a rule, grant or away
   mode, as BJ's. The card shows the trusted machine's copy of the rule
   and the asking machine from ladulasd's pairing record. A yes writes the
-  rule as a person's there (actor `approval`), which replicates back; the
+  rule as a person's there (actor `approval`) **only if it still says what
+  the card showed** (`Store.ProtectAsShown`, `rules.ErrProtectChanged`
+  otherwise, answered to the agent machine as a decline). Until the
+  review of this decision the yes protected whatever the row said by the
+  time the answer came, and the agent machine's stream keeps arriving
+  while a card waits: a card for `*.cache` could protect the agent's
+  `!secrets/` it had been edited into, a person's negation that undoes
+  the person's `secrets/`. The written rule replicates back; the
   agent machine merges the answer at once so the CLI can say so. The
   trusted machines are asked in turn until one answers; with none to ask,
   the CLI is told to protect it in the app on a trusted machine. A
