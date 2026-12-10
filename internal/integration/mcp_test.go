@@ -25,6 +25,7 @@ import (
 	"github.com/hugowetterberg/ladulas/pkg/approval"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 	"github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1/ladulasv1connect"
+	"github.com/hugowetterberg/ladulas/pkg/trust"
 )
 
 // fakeMCPEnv makes the test binary a stdio MCP server instead: one tool,
@@ -318,8 +319,8 @@ func TestAnMCPSessionMovesBetweenTwoTrustedMachines(t *testing.T) {
 	holderB := startPeerInstance(t, "holder-b")
 	agent := startKeylessInstance(t, "agent")
 
-	trustEachOther(t, holderA, agent)
-	trustEachOther(t, holderB, agent)
+	pairInTier(t, holderA, agent, trust.TierPeerAgent)
+	pairInTier(t, holderB, agent, trust.TierPeerAgent)
 
 	publishFakeMCP(t, holderA.app.Config.BrokerConfigDir(), "holder-a")
 	publishFakeMCP(t, holderB.app.Config.BrokerConfigDir(), "holder-b")

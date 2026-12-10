@@ -19,6 +19,7 @@ import (
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 	"github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1/ladulasv1connect"
 	"github.com/hugowetterberg/ladulas/pkg/storepb"
+	"github.com/hugowetterberg/ladulas/pkg/trust"
 )
 
 // trustEachOther writes the two records a pairing would: holder approves for
@@ -136,8 +137,8 @@ func TestExecutionMovesBetweenTwoTrustedMachines(t *testing.T) {
 	holderB := startPeerInstance(t, "holder-b")
 	agent := startKeylessInstance(t, "agent")
 
-	trustEachOther(t, holderA, agent)
-	trustEachOther(t, holderB, agent)
+	pairInTier(t, holderA, agent, trust.TierPeerAgent)
+	pairInTier(t, holderB, agent, trust.TierPeerAgent)
 	serveBroker(t, holderA)
 	serveBroker(t, holderB)
 
