@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net/http"
 	"os"
 	"path/filepath"
 	"testing"
@@ -18,6 +19,7 @@ import (
 	"github.com/hugowetterberg/ladulas/internal/sync/peering"
 	"github.com/hugowetterberg/ladulas/internal/sync/rulesync"
 	"github.com/hugowetterberg/ladulas/internal/sync/scanner"
+	"github.com/hugowetterberg/ladulas/pkg/replica"
 	"github.com/hugowetterberg/ladulas/pkg/trust"
 )
 
@@ -212,5 +214,76 @@ func TestSealingStopsSync(t *testing.T) {
 
 	if !sealed {
 		t.Error("a sealed instance's route does not say sealed")
+	}
+}
+
+// TestAPhoneReadsAReplica: decision BL. A machine that runs no sync process —
+// a phone — keeps a read-only replica of a trusted machine's markdown by
+// calling its sync procedures through its own node, which the trusted
+// machine's ladulasd admits and routes like any sync call.
+func TestAPhoneReadsAReplica(t *testing.T) {
+	desk := startPeerInstance(t, "desk")
+	phone := startPeerInstance(t, "phone")
+	pairInTier(t, desk, phone, trust.TierTrusted)
+
+	a := startSync(t, desk)
+
+	if err := os.MkdirAll(filepath.Join(a.root, "proj"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	for name, content := range map[string]string{"notes.md": "hello", "main.go": "package main"} {
+		if err := os.WriteFile(filepath.Join(a.root, "proj", name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if _, err := a.daemon.Scanner().ScanFolder(t.Context(), a.folder); err != nil {
+		t.Fatal(err)
+	}
+
+	a.daemon.Sync().Notify()
+
+	r, err := replica.Open(t.Context(), replica.Options{Dir: t.TempDir(), FetchTimeout: 10 * time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { _ = r.Close() })
+
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+
+	t.Cleanup(func() {
+		cancel()
+		<-done
+	})
+
+	node := phone.app.Peer()
+	call := func(
+		ctx context.Context, bulk bool,
+		fn func(ctx context.Context, client *http.Client, baseURL string) error,
+	) error {
+		return node.CallSync(ctx, desk.fingerprint(), bulk, fn)
+	}
+
+	go func() {
+		defer close(done)
+
+		for ctx.Err() == nil {
+			if err := r.Sync(ctx, call); err != nil {
+				time.Sleep(100 * time.Millisecond)
+			}
+		}
+	}()
+
+	waitFor(t, "the markdown on the phone", func() bool {
+		got, err := r.Read(t.Context(), a.folder.FolderID, "proj", "notes.md")
+
+		return err == nil && string(got) == "hello"
+	})
+
+	if _, err := r.Read(t.Context(), a.folder.FolderID, "proj", "main.go"); !errors.Is(err, replica.ErrNotHeld) {
+		t.Errorf("main.go on the phone: %v, want it not held", err)
 	}
 }

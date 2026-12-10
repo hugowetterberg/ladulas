@@ -437,7 +437,7 @@ const file_ladulas_sync_peer_v1_rules_proto_rawDesc = "" +
 	"\vAckResponse2\xb4\x01\n" +
 	"\x0fRuleSyncService\x12U\n" +
 	"\x06Follow\x12#.ladulas.sync.peer.v1.FollowRequest\x1a$.ladulas.sync.peer.v1.FollowResponse0\x01\x12J\n" +
-	"\x03Ack\x12 .ladulas.sync.peer.v1.AckRequest\x1a!.ladulas.sync.peer.v1.AckResponseBDZBgithub.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1;peerv1b\x06proto3"
+	"\x03Ack\x12 .ladulas.sync.peer.v1.AckRequest\x1a!.ladulas.sync.peer.v1.AckResponseBBZ@github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1;peerv1b\x06proto3"
 
 var (
 	file_ladulas_sync_peer_v1_rules_proto_rawDescOnce sync.Once

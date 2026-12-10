@@ -418,7 +418,7 @@ const file_ladulas_sync_peer_v1_peer_proto_rawDesc = "" +
 	"\x0ePairingService\x12k\n" +
 	"\x0eRequestPairing\x12+.ladulas.sync.peer.v1.RequestPairingRequest\x1a,.ladulas.sync.peer.v1.RequestPairingResponse2_\n" +
 	"\vPeerService\x12P\n" +
-	"\x05Hello\x12\".ladulas.sync.peer.v1.HelloRequest\x1a#.ladulas.sync.peer.v1.HelloResponseBDZBgithub.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1;peerv1b\x06proto3"
+	"\x05Hello\x12\".ladulas.sync.peer.v1.HelloRequest\x1a#.ladulas.sync.peer.v1.HelloResponseBBZ@github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1;peerv1b\x06proto3"
 
 var (
 	file_ladulas_sync_peer_v1_peer_proto_rawDescOnce sync.Once

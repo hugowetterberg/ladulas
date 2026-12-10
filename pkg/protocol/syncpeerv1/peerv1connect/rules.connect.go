@@ -8,7 +8,7 @@ import (
 	connect "connectrpc.com/connect"
 	context "context"
 	errors "errors"
-	v1 "github.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1"
+	syncpeerv1 "github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1"
 	http "net/http"
 	strings "strings"
 )
@@ -44,9 +44,9 @@ type RuleSyncServiceClient interface {
 	// Follow sends the caller every rule row, tombstones included, that
 	// changed after the given sequence number, then keeps the stream open
 	// and sends later changes as they happen.
-	Follow(context.Context, *v1.FollowRequest) (*connect.ServerStreamForClient[v1.FollowResponse], error)
+	Follow(context.Context, *syncpeerv1.FollowRequest) (*connect.ServerStreamForClient[syncpeerv1.FollowResponse], error)
 	// Ack tells the followed peer how far the caller has merged its rules.
-	Ack(context.Context, *v1.AckRequest) (*v1.AckResponse, error)
+	Ack(context.Context, *syncpeerv1.AckRequest) (*syncpeerv1.AckResponse, error)
 }
 
 // NewRuleSyncServiceClient constructs a client for the ladulas.sync.peer.v1.RuleSyncService
@@ -58,15 +58,15 @@ type RuleSyncServiceClient interface {
 // http://api.acme.com or https://acme.com/grpc).
 func NewRuleSyncServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) RuleSyncServiceClient {
 	baseURL = strings.TrimRight(baseURL, "/")
-	ruleSyncServiceMethods := v1.File_ladulas_sync_peer_v1_rules_proto.Services().ByName("RuleSyncService").Methods()
+	ruleSyncServiceMethods := syncpeerv1.File_ladulas_sync_peer_v1_rules_proto.Services().ByName("RuleSyncService").Methods()
 	return &ruleSyncServiceClient{
-		follow: connect.NewClient[v1.FollowRequest, v1.FollowResponse](
+		follow: connect.NewClient[syncpeerv1.FollowRequest, syncpeerv1.FollowResponse](
 			httpClient,
 			baseURL+RuleSyncServiceFollowProcedure,
 			connect.WithSchema(ruleSyncServiceMethods.ByName("Follow")),
 			connect.WithClientOptions(opts...),
 		),
-		ack: connect.NewClient[v1.AckRequest, v1.AckResponse](
+		ack: connect.NewClient[syncpeerv1.AckRequest, syncpeerv1.AckResponse](
 			httpClient,
 			baseURL+RuleSyncServiceAckProcedure,
 			connect.WithSchema(ruleSyncServiceMethods.ByName("Ack")),
@@ -77,17 +77,17 @@ func NewRuleSyncServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 
 // ruleSyncServiceClient implements RuleSyncServiceClient.
 type ruleSyncServiceClient struct {
-	follow *connect.Client[v1.FollowRequest, v1.FollowResponse]
-	ack    *connect.Client[v1.AckRequest, v1.AckResponse]
+	follow *connect.Client[syncpeerv1.FollowRequest, syncpeerv1.FollowResponse]
+	ack    *connect.Client[syncpeerv1.AckRequest, syncpeerv1.AckResponse]
 }
 
 // Follow calls ladulas.sync.peer.v1.RuleSyncService.Follow.
-func (c *ruleSyncServiceClient) Follow(ctx context.Context, req *v1.FollowRequest) (*connect.ServerStreamForClient[v1.FollowResponse], error) {
+func (c *ruleSyncServiceClient) Follow(ctx context.Context, req *syncpeerv1.FollowRequest) (*connect.ServerStreamForClient[syncpeerv1.FollowResponse], error) {
 	return c.follow.CallServerStream(ctx, connect.NewRequest(req))
 }
 
 // Ack calls ladulas.sync.peer.v1.RuleSyncService.Ack.
-func (c *ruleSyncServiceClient) Ack(ctx context.Context, req *v1.AckRequest) (*v1.AckResponse, error) {
+func (c *ruleSyncServiceClient) Ack(ctx context.Context, req *syncpeerv1.AckRequest) (*syncpeerv1.AckResponse, error) {
 	response, err := c.ack.CallUnary(ctx, connect.NewRequest(req))
 	if response != nil {
 		return response.Msg, err
@@ -100,9 +100,9 @@ type RuleSyncServiceHandler interface {
 	// Follow sends the caller every rule row, tombstones included, that
 	// changed after the given sequence number, then keeps the stream open
 	// and sends later changes as they happen.
-	Follow(context.Context, *v1.FollowRequest, *connect.ServerStream[v1.FollowResponse]) error
+	Follow(context.Context, *syncpeerv1.FollowRequest, *connect.ServerStream[syncpeerv1.FollowResponse]) error
 	// Ack tells the followed peer how far the caller has merged its rules.
-	Ack(context.Context, *v1.AckRequest) (*v1.AckResponse, error)
+	Ack(context.Context, *syncpeerv1.AckRequest) (*syncpeerv1.AckResponse, error)
 }
 
 // NewRuleSyncServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -111,7 +111,7 @@ type RuleSyncServiceHandler interface {
 // By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
 // and JSON codecs. They also support gzip compression.
 func NewRuleSyncServiceHandler(svc RuleSyncServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
-	ruleSyncServiceMethods := v1.File_ladulas_sync_peer_v1_rules_proto.Services().ByName("RuleSyncService").Methods()
+	ruleSyncServiceMethods := syncpeerv1.File_ladulas_sync_peer_v1_rules_proto.Services().ByName("RuleSyncService").Methods()
 	ruleSyncServiceFollowHandler := connect.NewServerStreamHandlerSimple(
 		RuleSyncServiceFollowProcedure,
 		svc.Follow,
@@ -139,10 +139,10 @@ func NewRuleSyncServiceHandler(svc RuleSyncServiceHandler, opts ...connect.Handl
 // UnimplementedRuleSyncServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedRuleSyncServiceHandler struct{}
 
-func (UnimplementedRuleSyncServiceHandler) Follow(context.Context, *v1.FollowRequest, *connect.ServerStream[v1.FollowResponse]) error {
+func (UnimplementedRuleSyncServiceHandler) Follow(context.Context, *syncpeerv1.FollowRequest, *connect.ServerStream[syncpeerv1.FollowResponse]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.sync.peer.v1.RuleSyncService.Follow is not implemented"))
 }
 
-func (UnimplementedRuleSyncServiceHandler) Ack(context.Context, *v1.AckRequest) (*v1.AckResponse, error) {
+func (UnimplementedRuleSyncServiceHandler) Ack(context.Context, *syncpeerv1.AckRequest) (*syncpeerv1.AckResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.sync.peer.v1.RuleSyncService.Ack is not implemented"))
 }

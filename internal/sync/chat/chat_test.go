@@ -11,9 +11,9 @@ import (
 	"connectrpc.com/connect"
 	"github.com/hugowetterberg/ladulas/internal/sync/daemontest"
 	localv1 "github.com/hugowetterberg/ladulas/internal/sync/gen/local/v1"
-	peerv1 "github.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1"
-	"github.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1/peerv1connect"
 	"github.com/hugowetterberg/ladulas/internal/sync/peering"
+	peerv1 "github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1"
+	"github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1/peerv1connect"
 )
 
 func must(t *testing.T, err error) {

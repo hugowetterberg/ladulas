@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	peerv1 "github.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1"
+	peerv1 "github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1"
 )
 
 // The time to reconcile is how long a change takes to be in place on the

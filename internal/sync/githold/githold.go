@@ -29,10 +29,10 @@ import (
 	"unicode/utf8"
 
 	"github.com/hugowetterberg/ladulas/internal/sync/conflictview"
-	peerv1 "github.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1"
 	"github.com/hugowetterberg/ladulas/internal/sync/pathsafe"
 	"github.com/hugowetterberg/ladulas/internal/sync/treefs"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
+	peerv1 "github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1"
 )
 
 // Decision is the engine's answer about one hold.

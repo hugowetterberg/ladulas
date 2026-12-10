@@ -15,9 +15,9 @@ import (
 	"sync"
 
 	"connectrpc.com/connect"
-	peerv1 "github.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1"
-	"github.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1/peerv1connect"
 	"github.com/hugowetterberg/ladulas/internal/sync/peering"
+	peerv1 "github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1"
+	"github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1/peerv1connect"
 )
 
 // errDeferred is returned for a repository that cannot be synced yet:

@@ -576,7 +576,7 @@ const file_ladulas_sync_peer_v1_git_proto_rawDesc = "" +
 	"\n" +
 	"WatchRepos\x12'.ladulas.sync.peer.v1.WatchReposRequest\x1a(.ladulas.sync.peer.v1.WatchReposResponse0\x01\x12V\n" +
 	"\aGetRefs\x12$.ladulas.sync.peer.v1.GetRefsRequest\x1a%.ladulas.sync.peer.v1.GetRefsResponse\x12^\n" +
-	"\tFetchPack\x12&.ladulas.sync.peer.v1.FetchPackRequest\x1a'.ladulas.sync.peer.v1.FetchPackResponse0\x01BDZBgithub.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1;peerv1b\x06proto3"
+	"\tFetchPack\x12&.ladulas.sync.peer.v1.FetchPackRequest\x1a'.ladulas.sync.peer.v1.FetchPackResponse0\x01BBZ@github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1;peerv1b\x06proto3"
 
 var (
 	file_ladulas_sync_peer_v1_git_proto_rawDescOnce sync.Once

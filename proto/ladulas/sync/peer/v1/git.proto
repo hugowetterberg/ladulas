@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package ladulas.sync.peer.v1;
 
-option go_package = "github.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1;peerv1";
+option go_package = "github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1;peerv1";
 
 // GitService replicates git repositories between approved peers: objects
 // as packs, refs as logical values. It needs peer protocol version 3.

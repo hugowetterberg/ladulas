@@ -8,7 +8,7 @@ import (
 	connect "connectrpc.com/connect"
 	context "context"
 	errors "errors"
-	v1 "github.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1"
+	syncpeerv1 "github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1"
 	http "net/http"
 	strings "strings"
 )
@@ -49,7 +49,7 @@ type PairingServiceClient interface {
 	// The request is recorded as pending until someone accepts it on the
 	// receiving machine. It is rate limited, and fails with
 	// RESOURCE_EXHAUSTED when too many requests are pending.
-	RequestPairing(context.Context, *v1.RequestPairingRequest) (*v1.RequestPairingResponse, error)
+	RequestPairing(context.Context, *syncpeerv1.RequestPairingRequest) (*syncpeerv1.RequestPairingResponse, error)
 }
 
 // NewPairingServiceClient constructs a client for the ladulas.sync.peer.v1.PairingService service.
@@ -61,9 +61,9 @@ type PairingServiceClient interface {
 // http://api.acme.com or https://acme.com/grpc).
 func NewPairingServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) PairingServiceClient {
 	baseURL = strings.TrimRight(baseURL, "/")
-	pairingServiceMethods := v1.File_ladulas_sync_peer_v1_peer_proto.Services().ByName("PairingService").Methods()
+	pairingServiceMethods := syncpeerv1.File_ladulas_sync_peer_v1_peer_proto.Services().ByName("PairingService").Methods()
 	return &pairingServiceClient{
-		requestPairing: connect.NewClient[v1.RequestPairingRequest, v1.RequestPairingResponse](
+		requestPairing: connect.NewClient[syncpeerv1.RequestPairingRequest, syncpeerv1.RequestPairingResponse](
 			httpClient,
 			baseURL+PairingServiceRequestPairingProcedure,
 			connect.WithSchema(pairingServiceMethods.ByName("RequestPairing")),
@@ -74,11 +74,11 @@ func NewPairingServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 
 // pairingServiceClient implements PairingServiceClient.
 type pairingServiceClient struct {
-	requestPairing *connect.Client[v1.RequestPairingRequest, v1.RequestPairingResponse]
+	requestPairing *connect.Client[syncpeerv1.RequestPairingRequest, syncpeerv1.RequestPairingResponse]
 }
 
 // RequestPairing calls ladulas.sync.peer.v1.PairingService.RequestPairing.
-func (c *pairingServiceClient) RequestPairing(ctx context.Context, req *v1.RequestPairingRequest) (*v1.RequestPairingResponse, error) {
+func (c *pairingServiceClient) RequestPairing(ctx context.Context, req *syncpeerv1.RequestPairingRequest) (*syncpeerv1.RequestPairingResponse, error) {
 	response, err := c.requestPairing.CallUnary(ctx, connect.NewRequest(req))
 	if response != nil {
 		return response.Msg, err
@@ -93,7 +93,7 @@ type PairingServiceHandler interface {
 	// The request is recorded as pending until someone accepts it on the
 	// receiving machine. It is rate limited, and fails with
 	// RESOURCE_EXHAUSTED when too many requests are pending.
-	RequestPairing(context.Context, *v1.RequestPairingRequest) (*v1.RequestPairingResponse, error)
+	RequestPairing(context.Context, *syncpeerv1.RequestPairingRequest) (*syncpeerv1.RequestPairingResponse, error)
 }
 
 // NewPairingServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -102,7 +102,7 @@ type PairingServiceHandler interface {
 // By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
 // and JSON codecs. They also support gzip compression.
 func NewPairingServiceHandler(svc PairingServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
-	pairingServiceMethods := v1.File_ladulas_sync_peer_v1_peer_proto.Services().ByName("PairingService").Methods()
+	pairingServiceMethods := syncpeerv1.File_ladulas_sync_peer_v1_peer_proto.Services().ByName("PairingService").Methods()
 	pairingServiceRequestPairingHandler := connect.NewUnaryHandlerSimple(
 		PairingServiceRequestPairingProcedure,
 		svc.RequestPairing,
@@ -122,7 +122,7 @@ func NewPairingServiceHandler(svc PairingServiceHandler, opts ...connect.Handler
 // UnimplementedPairingServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedPairingServiceHandler struct{}
 
-func (UnimplementedPairingServiceHandler) RequestPairing(context.Context, *v1.RequestPairingRequest) (*v1.RequestPairingResponse, error) {
+func (UnimplementedPairingServiceHandler) RequestPairing(context.Context, *syncpeerv1.RequestPairingRequest) (*syncpeerv1.RequestPairingResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.sync.peer.v1.PairingService.RequestPairing is not implemented"))
 }
 
@@ -131,7 +131,7 @@ type PeerServiceClient interface {
 	// Hello announces the caller's name, protocol range and addresses, and
 	// returns the same for the receiving machine together with the
 	// negotiated protocol version.
-	Hello(context.Context, *v1.HelloRequest) (*v1.HelloResponse, error)
+	Hello(context.Context, *syncpeerv1.HelloRequest) (*syncpeerv1.HelloResponse, error)
 }
 
 // NewPeerServiceClient constructs a client for the ladulas.sync.peer.v1.PeerService service. By
@@ -143,9 +143,9 @@ type PeerServiceClient interface {
 // http://api.acme.com or https://acme.com/grpc).
 func NewPeerServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) PeerServiceClient {
 	baseURL = strings.TrimRight(baseURL, "/")
-	peerServiceMethods := v1.File_ladulas_sync_peer_v1_peer_proto.Services().ByName("PeerService").Methods()
+	peerServiceMethods := syncpeerv1.File_ladulas_sync_peer_v1_peer_proto.Services().ByName("PeerService").Methods()
 	return &peerServiceClient{
-		hello: connect.NewClient[v1.HelloRequest, v1.HelloResponse](
+		hello: connect.NewClient[syncpeerv1.HelloRequest, syncpeerv1.HelloResponse](
 			httpClient,
 			baseURL+PeerServiceHelloProcedure,
 			connect.WithSchema(peerServiceMethods.ByName("Hello")),
@@ -156,11 +156,11 @@ func NewPeerServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 
 // peerServiceClient implements PeerServiceClient.
 type peerServiceClient struct {
-	hello *connect.Client[v1.HelloRequest, v1.HelloResponse]
+	hello *connect.Client[syncpeerv1.HelloRequest, syncpeerv1.HelloResponse]
 }
 
 // Hello calls ladulas.sync.peer.v1.PeerService.Hello.
-func (c *peerServiceClient) Hello(ctx context.Context, req *v1.HelloRequest) (*v1.HelloResponse, error) {
+func (c *peerServiceClient) Hello(ctx context.Context, req *syncpeerv1.HelloRequest) (*syncpeerv1.HelloResponse, error) {
 	response, err := c.hello.CallUnary(ctx, connect.NewRequest(req))
 	if response != nil {
 		return response.Msg, err
@@ -173,7 +173,7 @@ type PeerServiceHandler interface {
 	// Hello announces the caller's name, protocol range and addresses, and
 	// returns the same for the receiving machine together with the
 	// negotiated protocol version.
-	Hello(context.Context, *v1.HelloRequest) (*v1.HelloResponse, error)
+	Hello(context.Context, *syncpeerv1.HelloRequest) (*syncpeerv1.HelloResponse, error)
 }
 
 // NewPeerServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -182,7 +182,7 @@ type PeerServiceHandler interface {
 // By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
 // and JSON codecs. They also support gzip compression.
 func NewPeerServiceHandler(svc PeerServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
-	peerServiceMethods := v1.File_ladulas_sync_peer_v1_peer_proto.Services().ByName("PeerService").Methods()
+	peerServiceMethods := syncpeerv1.File_ladulas_sync_peer_v1_peer_proto.Services().ByName("PeerService").Methods()
 	peerServiceHelloHandler := connect.NewUnaryHandlerSimple(
 		PeerServiceHelloProcedure,
 		svc.Hello,
@@ -202,6 +202,6 @@ func NewPeerServiceHandler(svc PeerServiceHandler, opts ...connect.HandlerOption
 // UnimplementedPeerServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedPeerServiceHandler struct{}
 
-func (UnimplementedPeerServiceHandler) Hello(context.Context, *v1.HelloRequest) (*v1.HelloResponse, error) {
+func (UnimplementedPeerServiceHandler) Hello(context.Context, *syncpeerv1.HelloRequest) (*syncpeerv1.HelloResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.sync.peer.v1.PeerService.Hello is not implemented"))
 }

@@ -30,10 +30,10 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"github.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1/peerv1connect"
 	"github.com/hugowetterberg/ladulas/internal/sync/index"
 	"github.com/hugowetterberg/ladulas/internal/sync/pathsafe"
 	"github.com/hugowetterberg/ladulas/internal/sync/peering"
+	"github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1/peerv1connect"
 )
 
 // MinProtocol is the peer protocol version git sync needs.

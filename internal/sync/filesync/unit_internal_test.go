@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	peerv1 "github.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1"
 	"github.com/hugowetterberg/ladulas/internal/sync/index"
 	"github.com/hugowetterberg/ladulas/internal/sync/treefs"
+	peerv1 "github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1"
 )
 
 func TestVersionCompare(t *testing.T) {

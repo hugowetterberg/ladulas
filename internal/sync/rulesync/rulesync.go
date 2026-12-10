@@ -25,10 +25,10 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	peerv1 "github.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1"
-	"github.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1/peerv1connect"
 	"github.com/hugowetterberg/ladulas/internal/sync/peering"
 	"github.com/hugowetterberg/ladulas/internal/sync/rules"
+	peerv1 "github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1"
+	"github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1/peerv1connect"
 )
 
 // MinProtocol is the peer protocol version rule sync needs. It came with

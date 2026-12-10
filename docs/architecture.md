@@ -678,9 +678,12 @@ that job with its own wire protocol (`ProjectService`, `EventService`),
 its own cache, its own watcher, its own version store and its own
 staleness rules, and every one of those was a second answer to a question
 sync answers anyway. Its replacement is a sync replica: an approver,
-phones included, will hold a project's documentation because it syncs a
+phones included, holds a project's documentation because it syncs a
 copy of the project filtered to `*.md`, and reads it from local disk.
-Until that exists a phone has no doc browser, which was accepted.
+A desktop that syncs a project has all of it already; a phone is a
+read-only replica (decision BL, §8). Between 2026-12-07 and 2026-12-10 a
+phone had no way to read a project's documentation at all, which was
+accepted.
 
 **What must not be reintroduced** is publishing under another name
 alongside sync: a second channel that sends a project's files to an
@@ -2318,9 +2321,10 @@ fleet is a shared, rate-limited free service, and a first sync of a
 
 What is left of psync's peer layer is the peer row, a cache of what
 `ladulasd` lists plus what `Hello` learned — the protocol range, and
-whether the machine runs sync at all. A paired phone, which runs no sync
-process until it does (step 5 of the merge), never answers `Hello`, so it
-stays "requested" and the engines leave it alone. Who may administer a
+whether the machine runs sync at all. A paired phone runs no sync
+process and never answers `Hello`, so it stays "requested" and the
+engines never dial it; it opens streams of its own as a read-only replica
+(decision BL, below). Who may administer a
 machine's sync follows the tier: psync's per-peer admin grants are
 written from `trust.Administers` and can no longer be granted or revoked
 by hand. psync's `ProbePeer`, `AddPeer` and `AcceptPeer` and its
@@ -2381,6 +2385,68 @@ every machine's copy of a rule meets the others' as one rule. It runs in
 the migrate rather than at daemon start because migrate is already the
 deliberate step every migrating machine takes with the daemon stopped,
 and it records itself, so it happens once.
+
+### The phone is a read-only replica — **Decision BL** (2026-12-10)
+
+**A phone syncs, as a read-only, filtered replica, over sync's own
+stream.** It replaces the doc browser §6 removed: a phone reads a
+project's documentation from its own copy, offline, with no publishing
+step and no peer having to be up. By default it takes `*.md` from every
+project the trusted machine it syncs from has, and a project can be
+switched to full sync on the phone.
+
+**There is no second protocol.** A phone speaks `SyncService.Sync`, the
+stream two sync daemons speak, as the dialling side, and says in its
+hello that it is a replica (`SyncHello.replica`: include patterns for
+the projects it does not take in full, `ProjectState.full` for those it
+does). The serving engine announces only the entries the filter sends —
+files and file tombstones whose base name matches, everything for a full
+project, and never anything under `.git/` or a symlink or directory —
+and serves content only at a path the filter matches, whatever the
+replica asks for. Each update still covers the sequence numbers it
+skipped, so the replica's acknowledgement moves the window and releases
+tombstones as any peer's does. **The filter is on the serving side** so
+that a phone never receives what it did not ask for, and the replica
+checks it again before it writes.
+
+**A replica receives and never sends.** The serving engine ends the
+stream if a replica announces an index, and never asks one for content.
+So a phone cannot be the hole the tiers describe (decision BJ): nothing
+on it reaches a trusted machine through sync, and it needs no conflict
+handling of its own. Editing on a phone, if it is ever wanted, is a later
+decision.
+
+**The phone dials out and never listens.** It never answers `Hello`, so
+no engine dials it; it opens a stream through its own node with
+`Node.CallSync` while the app is open (or its foreground service runs),
+and the trusted machine's `ladulasd` admits it like any sync call
+(decision BI). A stream that carries a project in full is bulk and takes
+no relayed tunnel; when a relay is the only path, the replica opens the
+stream again with every project at its include patterns, which is small
+enough for a relay, and leaves what full sync put on the phone in place
+until a direct path is back.
+
+**The portable half is in `pkg/`, and the Linux engine wraps the same
+pieces.** Sync's peer protocol moved from `internal/sync/gen/peer/v1` to
+`pkg/protocol/syncpeerv1`, and `pkg/replica` holds the filter both sides
+apply, the replica's index and the content-addressed fetch: small files
+whole, large ones in byte ranges, each written to a temporary file,
+checked against the BLAKE3 hash the index announced and only then
+renamed into place. Its index is SQLite through modernc's pure-Go driver,
+which builds for android and ios without cgo (`internal/phonebuild` holds
+it there), and is a cache: a database of another schema version is
+dropped and made again, and content already on disk with the announced
+hash is not fetched twice. The watcher, `treefs`, conflicts, the trash
+and git sync are two-way and Linux-only, and stay in `internal/sync`.
+
+**A resume point holds only for the source and the filter it was taken
+under.** A project switched to full, or back from a relayed stream at the
+include patterns, is announced again from the start of the source's
+index; turning full off removes what the patterns do not match. What
+this leaves, stated: a file outside the patterns that is deleted on the
+source while the phone is held to the patterns, and whose tombstone the
+source releases meanwhile, stays on the phone until full sync is
+switched off and on.
 
 ### The project is the shared noun — **Decision BK** (2026-12-10)
 
@@ -6193,6 +6259,7 @@ Added 2026-12-10:
 | BI | How sync reaches its peers | **Through `ladulasd`, which terminates the peer TLS and routes sync's services to the sync process over unix sockets.** One identity, one pairing, one listener; sync trusts the paired machines with a tier; the sync process holds no key and never signs a handshake; sealing stops sync; bulk sync takes no relayed tunnel. Rationale in §8 |
 | BJ | Whether an agent machine's updates to git's own configuration are applied on a trusted machine | **Not until a person approves that one update.** `.git/hooks`, `.git/config`, `.git/info` and the receiving machine's own `core.hooksPath` directory from an agent machine are synced and held, and the agent machine is told of a decline; a card of its own kind goes through the engine, answered by a person only (no rule, grant or away mode); a yes applies the content and nothing more, a newer update supersedes a waiting one. Rationale in §9 |
 | BK | What a project is, across the merged programs | **psync's project: a directory directly inside a parent folder, identified by the folder's shared ID and its name.** A git card names the synced project as the asker's claim, with the caution that the approver's copy came from the asker and is no second witness; `ladulas exec` sends its directory as (project, path) and the executing machine runs in its own copy; `cwd_allow` can name projects; a chat room is a project, its members the machines that sync it, with nothing to join. Rationale in §8 |
+| BL | How a phone syncs | **As a read-only replica over sync's own stream, filtered by the serving side.** `*.md` by default and a project in full on request; nothing under `.git/`; a replica that announces an index loses its stream; the phone dials through its node and never listens; a full stream takes no relayed tunnel and falls back to the patterns. The protocol and `pkg/replica` (filter, SQLite index, verified fetch) are portable; the two-way engine stays Linux-only. Rationale in §8 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the

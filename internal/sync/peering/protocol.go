@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strconv"
 
-	peerv1 "github.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1"
+	peerv1 "github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1"
 )
 
 // Peer protocol versions this build speaks. Peers use the highest version

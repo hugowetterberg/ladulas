@@ -149,7 +149,7 @@ const file_ladulas_sync_peer_v1_githold_proto_rawDesc = "" +
 	"\x06reason\x18\x05 \x01(\tR\x06reason\"\x11\n" +
 	"\x0fSettledResponse2h\n" +
 	"\x0eGitHoldService\x12V\n" +
-	"\aSettled\x12$.ladulas.sync.peer.v1.SettledRequest\x1a%.ladulas.sync.peer.v1.SettledResponseBDZBgithub.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1;peerv1b\x06proto3"
+	"\aSettled\x12$.ladulas.sync.peer.v1.SettledRequest\x1a%.ladulas.sync.peer.v1.SettledResponseBBZ@github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1;peerv1b\x06proto3"
 
 var (
 	file_ladulas_sync_peer_v1_githold_proto_rawDescOnce sync.Once

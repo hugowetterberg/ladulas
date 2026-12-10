@@ -11,10 +11,10 @@ import (
 
 	"connectrpc.com/connect"
 
-	peerv1 "github.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1"
-	"github.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1/peerv1connect"
 	"github.com/hugowetterberg/ladulas/internal/sync/pathsafe"
 	"github.com/hugowetterberg/ladulas/internal/sync/peering"
+	peerv1 "github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1"
+	"github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1/peerv1connect"
 )
 
 // The agent machine's side of a hold (decision BJ): a trusted machine that

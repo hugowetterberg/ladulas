@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package ladulas.sync.peer.v1;
 
-option go_package = "github.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1;peerv1";
+option go_package = "github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1;peerv1";
 
 // GitHoldService tells an agent machine what a trusted machine did with the
 // update to git configuration it held from it (decision BJ): declined, so

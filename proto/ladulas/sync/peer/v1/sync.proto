@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package ladulas.sync.peer.v1;
 
-option go_package = "github.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1;peerv1";
+option go_package = "github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1;peerv1";
 
 // SyncService replicates working-tree files between approved peers. It needs
 // peer protocol version 2.
@@ -51,12 +51,30 @@ message SyncHello {
   // as not sharing them. A sender that does not set this field is read as
   // having no folder in its first scan.
   repeated string first_scan_folders = 3;
+  // The sender is a read-only replica — a phone (decision BL): it never
+  // announces an index, and is sent only what its filter matches. A sender
+  // that does not set it is an ordinary, two-way peer.
+  Replica replica = 4;
+}
+
+// Replica is what a read-only replica asks to be sent. The side serving it
+// announces only the entries that match and serves only their content, so
+// the replica never receives what it did not ask for; it ends the stream if
+// the replica sends an index update. Nothing under .git/ and no symlink is
+// ever sent to a replica, whatever it asks.
+message Replica {
+  // Patterns matched against the base name of a file (Go's path.Match), for
+  // every project the replica does not take in full. Empty means "*.md".
+  repeated string include = 1;
 }
 
 // FolderState is a parent folder the sender has, by its shared ID.
 message FolderState {
   string folder_id = 1;
   repeated ProjectState projects = 2;
+  // A name to show for the folder: the base name of its path on the sender.
+  // For display only; folders are matched by ID.
+  string label = 3;
 }
 
 // ProjectState says where the sender is with the receiver's index of one
@@ -77,6 +95,9 @@ message ProjectState {
   // that pauses the project closes its streams, so the next hello says
   // when it resumes.
   bool paused = 5;
+  // A replica takes this project in full: every file, not only those its
+  // include patterns match. Meaningful only in a replica's hello.
+  bool full = 6;
 }
 
 enum EntryKind {

@@ -8,7 +8,7 @@ import (
 	connect "connectrpc.com/connect"
 	context "context"
 	errors "errors"
-	v1 "github.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1"
+	syncpeerv1 "github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1"
 	http "net/http"
 	strings "strings"
 )
@@ -43,7 +43,7 @@ type GitHoldServiceClient interface {
 	// The caller is the trusted machine, as ladulasd identified it; a caller
 	// that is not a trusted machine, or does not share the project, is
 	// refused.
-	Settled(context.Context, *v1.SettledRequest) (*v1.SettledResponse, error)
+	Settled(context.Context, *syncpeerv1.SettledRequest) (*syncpeerv1.SettledResponse, error)
 }
 
 // NewGitHoldServiceClient constructs a client for the ladulas.sync.peer.v1.GitHoldService service.
@@ -55,9 +55,9 @@ type GitHoldServiceClient interface {
 // http://api.acme.com or https://acme.com/grpc).
 func NewGitHoldServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) GitHoldServiceClient {
 	baseURL = strings.TrimRight(baseURL, "/")
-	gitHoldServiceMethods := v1.File_ladulas_sync_peer_v1_githold_proto.Services().ByName("GitHoldService").Methods()
+	gitHoldServiceMethods := syncpeerv1.File_ladulas_sync_peer_v1_githold_proto.Services().ByName("GitHoldService").Methods()
 	return &gitHoldServiceClient{
-		settled: connect.NewClient[v1.SettledRequest, v1.SettledResponse](
+		settled: connect.NewClient[syncpeerv1.SettledRequest, syncpeerv1.SettledResponse](
 			httpClient,
 			baseURL+GitHoldServiceSettledProcedure,
 			connect.WithSchema(gitHoldServiceMethods.ByName("Settled")),
@@ -68,11 +68,11 @@ func NewGitHoldServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 
 // gitHoldServiceClient implements GitHoldServiceClient.
 type gitHoldServiceClient struct {
-	settled *connect.Client[v1.SettledRequest, v1.SettledResponse]
+	settled *connect.Client[syncpeerv1.SettledRequest, syncpeerv1.SettledResponse]
 }
 
 // Settled calls ladulas.sync.peer.v1.GitHoldService.Settled.
-func (c *gitHoldServiceClient) Settled(ctx context.Context, req *v1.SettledRequest) (*v1.SettledResponse, error) {
+func (c *gitHoldServiceClient) Settled(ctx context.Context, req *syncpeerv1.SettledRequest) (*syncpeerv1.SettledResponse, error) {
 	response, err := c.settled.CallUnary(ctx, connect.NewRequest(req))
 	if response != nil {
 		return response.Msg, err
@@ -86,7 +86,7 @@ type GitHoldServiceHandler interface {
 	// The caller is the trusted machine, as ladulasd identified it; a caller
 	// that is not a trusted machine, or does not share the project, is
 	// refused.
-	Settled(context.Context, *v1.SettledRequest) (*v1.SettledResponse, error)
+	Settled(context.Context, *syncpeerv1.SettledRequest) (*syncpeerv1.SettledResponse, error)
 }
 
 // NewGitHoldServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -95,7 +95,7 @@ type GitHoldServiceHandler interface {
 // By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
 // and JSON codecs. They also support gzip compression.
 func NewGitHoldServiceHandler(svc GitHoldServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
-	gitHoldServiceMethods := v1.File_ladulas_sync_peer_v1_githold_proto.Services().ByName("GitHoldService").Methods()
+	gitHoldServiceMethods := syncpeerv1.File_ladulas_sync_peer_v1_githold_proto.Services().ByName("GitHoldService").Methods()
 	gitHoldServiceSettledHandler := connect.NewUnaryHandlerSimple(
 		GitHoldServiceSettledProcedure,
 		svc.Settled,
@@ -115,6 +115,6 @@ func NewGitHoldServiceHandler(svc GitHoldServiceHandler, opts ...connect.Handler
 // UnimplementedGitHoldServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedGitHoldServiceHandler struct{}
 
-func (UnimplementedGitHoldServiceHandler) Settled(context.Context, *v1.SettledRequest) (*v1.SettledResponse, error) {
+func (UnimplementedGitHoldServiceHandler) Settled(context.Context, *syncpeerv1.SettledRequest) (*syncpeerv1.SettledResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.sync.peer.v1.GitHoldService.Settled is not implemented"))
 }

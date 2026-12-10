@@ -12,17 +12,19 @@ import (
 	"path"
 	"strings"
 
-	peerv1 "github.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1"
 	"github.com/hugowetterberg/ladulas/internal/sync/index"
 	"github.com/hugowetterberg/ladulas/internal/sync/pathsafe"
 	"github.com/hugowetterberg/ladulas/internal/sync/treefs"
+	peerv1 "github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1"
+	"github.com/hugowetterberg/ladulas/pkg/replica"
 	"lukechampine.com/blake3"
 )
 
 const (
 	// DefaultSmallFileLimit is the size below which a file is sent
-	// whole. Larger files are chunked.
-	DefaultSmallFileLimit = 16 << 20
+	// whole. Larger files are chunked. A replica (pkg/replica) fetches by
+	// the same limit, so its whole-file requests are not refused for size.
+	DefaultSmallFileLimit = replica.SmallFileLimit
 	// pieceSize is how much file data goes into one FileData.
 	pieceSize = 1 << 20
 	// messageData is how much file data a FileBatch is filled to. With
@@ -164,6 +166,13 @@ func (src *source) open(p string) (*os.File, treefs.Stat, error) {
 	}
 
 	if pathsafe.CheckPath(p) != nil || gitLocal(p, index.File) {
+		return nil, treefs.Stat{}, fs.ErrNotExist
+	}
+
+	// A replica is served only what its filter matches, whatever it asks
+	// for (decision BL).
+	if src.s.replica != nil &&
+		!src.s.replicaFilter(src.ref.Folder.FolderID, src.ref.Project.Name).Matches(p) {
 		return nil, treefs.Stat{}, fs.ErrNotExist
 	}
 

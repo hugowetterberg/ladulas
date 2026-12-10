@@ -7,8 +7,8 @@ import (
 	"slices"
 
 	"connectrpc.com/connect"
-	peerv1 "github.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1"
 	"github.com/hugowetterberg/ladulas/internal/sync/peering"
+	peerv1 "github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1"
 )
 
 // packChunk is the size of the pieces a pack is sent in.

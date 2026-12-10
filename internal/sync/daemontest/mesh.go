@@ -275,3 +275,41 @@ func waitFor(tb testing.TB, ok func() bool, format string, args ...any) {
 		time.Sleep(20 * time.Millisecond)
 	}
 }
+
+// Phone stands in for a paired phone, which runs no sync daemon, never
+// listens and syncs as a read-only replica (decision BL): the trusted
+// machine records it as a trusted machine, and Call carries a replica's
+// calls to that machine as the phone, the way the phone's own node would.
+type Phone struct {
+	ID     string
+	Name   string
+	target string
+}
+
+// PairPhone pairs a phone with trusted. Nothing waits for a Hello: a phone
+// never answers one.
+func PairPhone(tb testing.TB, trusted *Instance, name string) *Phone {
+	tb.Helper()
+
+	id := idFor(tb.TempDir())
+
+	mesh.mu.Lock()
+	mesh.names[id] = name
+	mesh.mu.Unlock()
+
+	mesh.setLink(trusted.ID(), id, link{trusted: true})
+
+	return &Phone{ID: id, Name: name, target: trusted.ID()}
+}
+
+// Call runs fn against the trusted machine's sync procedures as the phone.
+// bulk is accepted and ignored: the mesh has no relayed path.
+func (p *Phone) Call(
+	ctx context.Context, _ bool,
+	fn func(ctx context.Context, client *http.Client, baseURL string) error,
+) error {
+	client := &http.Client{Transport: route{self: p.ID}.Transport(p.target)}
+	defer client.CloseIdleConnections()
+
+	return fn(ctx, client, peering.BaseURL(peering.RouteAddress))
+}

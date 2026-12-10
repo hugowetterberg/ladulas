@@ -8,7 +8,7 @@ import (
 	connect "connectrpc.com/connect"
 	context "context"
 	errors "errors"
-	v1 "github.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1"
+	syncpeerv1 "github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1"
 	http "net/http"
 	strings "strings"
 )
@@ -46,12 +46,12 @@ type GitServiceClient interface {
 	// WatchRepos streams the state of every repository the sender has in
 	// the parent folders both peers share: once when the stream opens, and
 	// again whenever any of them changes.
-	WatchRepos(context.Context, *v1.WatchReposRequest) (*connect.ServerStreamForClient[v1.WatchReposResponse], error)
+	WatchRepos(context.Context, *syncpeerv1.WatchReposRequest) (*connect.ServerStreamForClient[syncpeerv1.WatchReposResponse], error)
 	// GetRefs reads the refs of one repository.
-	GetRefs(context.Context, *v1.GetRefsRequest) (*v1.GetRefsResponse, error)
+	GetRefs(context.Context, *syncpeerv1.GetRefsRequest) (*syncpeerv1.GetRefsResponse, error)
 	// FetchPack builds a pack with the objects the caller wants and does
 	// not have.
-	FetchPack(context.Context, *v1.FetchPackRequest) (*connect.ServerStreamForClient[v1.FetchPackResponse], error)
+	FetchPack(context.Context, *syncpeerv1.FetchPackRequest) (*connect.ServerStreamForClient[syncpeerv1.FetchPackResponse], error)
 }
 
 // NewGitServiceClient constructs a client for the ladulas.sync.peer.v1.GitService service. By
@@ -63,21 +63,21 @@ type GitServiceClient interface {
 // http://api.acme.com or https://acme.com/grpc).
 func NewGitServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) GitServiceClient {
 	baseURL = strings.TrimRight(baseURL, "/")
-	gitServiceMethods := v1.File_ladulas_sync_peer_v1_git_proto.Services().ByName("GitService").Methods()
+	gitServiceMethods := syncpeerv1.File_ladulas_sync_peer_v1_git_proto.Services().ByName("GitService").Methods()
 	return &gitServiceClient{
-		watchRepos: connect.NewClient[v1.WatchReposRequest, v1.WatchReposResponse](
+		watchRepos: connect.NewClient[syncpeerv1.WatchReposRequest, syncpeerv1.WatchReposResponse](
 			httpClient,
 			baseURL+GitServiceWatchReposProcedure,
 			connect.WithSchema(gitServiceMethods.ByName("WatchRepos")),
 			connect.WithClientOptions(opts...),
 		),
-		getRefs: connect.NewClient[v1.GetRefsRequest, v1.GetRefsResponse](
+		getRefs: connect.NewClient[syncpeerv1.GetRefsRequest, syncpeerv1.GetRefsResponse](
 			httpClient,
 			baseURL+GitServiceGetRefsProcedure,
 			connect.WithSchema(gitServiceMethods.ByName("GetRefs")),
 			connect.WithClientOptions(opts...),
 		),
-		fetchPack: connect.NewClient[v1.FetchPackRequest, v1.FetchPackResponse](
+		fetchPack: connect.NewClient[syncpeerv1.FetchPackRequest, syncpeerv1.FetchPackResponse](
 			httpClient,
 			baseURL+GitServiceFetchPackProcedure,
 			connect.WithSchema(gitServiceMethods.ByName("FetchPack")),
@@ -88,18 +88,18 @@ func NewGitServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...
 
 // gitServiceClient implements GitServiceClient.
 type gitServiceClient struct {
-	watchRepos *connect.Client[v1.WatchReposRequest, v1.WatchReposResponse]
-	getRefs    *connect.Client[v1.GetRefsRequest, v1.GetRefsResponse]
-	fetchPack  *connect.Client[v1.FetchPackRequest, v1.FetchPackResponse]
+	watchRepos *connect.Client[syncpeerv1.WatchReposRequest, syncpeerv1.WatchReposResponse]
+	getRefs    *connect.Client[syncpeerv1.GetRefsRequest, syncpeerv1.GetRefsResponse]
+	fetchPack  *connect.Client[syncpeerv1.FetchPackRequest, syncpeerv1.FetchPackResponse]
 }
 
 // WatchRepos calls ladulas.sync.peer.v1.GitService.WatchRepos.
-func (c *gitServiceClient) WatchRepos(ctx context.Context, req *v1.WatchReposRequest) (*connect.ServerStreamForClient[v1.WatchReposResponse], error) {
+func (c *gitServiceClient) WatchRepos(ctx context.Context, req *syncpeerv1.WatchReposRequest) (*connect.ServerStreamForClient[syncpeerv1.WatchReposResponse], error) {
 	return c.watchRepos.CallServerStream(ctx, connect.NewRequest(req))
 }
 
 // GetRefs calls ladulas.sync.peer.v1.GitService.GetRefs.
-func (c *gitServiceClient) GetRefs(ctx context.Context, req *v1.GetRefsRequest) (*v1.GetRefsResponse, error) {
+func (c *gitServiceClient) GetRefs(ctx context.Context, req *syncpeerv1.GetRefsRequest) (*syncpeerv1.GetRefsResponse, error) {
 	response, err := c.getRefs.CallUnary(ctx, connect.NewRequest(req))
 	if response != nil {
 		return response.Msg, err
@@ -108,7 +108,7 @@ func (c *gitServiceClient) GetRefs(ctx context.Context, req *v1.GetRefsRequest) 
 }
 
 // FetchPack calls ladulas.sync.peer.v1.GitService.FetchPack.
-func (c *gitServiceClient) FetchPack(ctx context.Context, req *v1.FetchPackRequest) (*connect.ServerStreamForClient[v1.FetchPackResponse], error) {
+func (c *gitServiceClient) FetchPack(ctx context.Context, req *syncpeerv1.FetchPackRequest) (*connect.ServerStreamForClient[syncpeerv1.FetchPackResponse], error) {
 	return c.fetchPack.CallServerStream(ctx, connect.NewRequest(req))
 }
 
@@ -117,12 +117,12 @@ type GitServiceHandler interface {
 	// WatchRepos streams the state of every repository the sender has in
 	// the parent folders both peers share: once when the stream opens, and
 	// again whenever any of them changes.
-	WatchRepos(context.Context, *v1.WatchReposRequest, *connect.ServerStream[v1.WatchReposResponse]) error
+	WatchRepos(context.Context, *syncpeerv1.WatchReposRequest, *connect.ServerStream[syncpeerv1.WatchReposResponse]) error
 	// GetRefs reads the refs of one repository.
-	GetRefs(context.Context, *v1.GetRefsRequest) (*v1.GetRefsResponse, error)
+	GetRefs(context.Context, *syncpeerv1.GetRefsRequest) (*syncpeerv1.GetRefsResponse, error)
 	// FetchPack builds a pack with the objects the caller wants and does
 	// not have.
-	FetchPack(context.Context, *v1.FetchPackRequest, *connect.ServerStream[v1.FetchPackResponse]) error
+	FetchPack(context.Context, *syncpeerv1.FetchPackRequest, *connect.ServerStream[syncpeerv1.FetchPackResponse]) error
 }
 
 // NewGitServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -131,7 +131,7 @@ type GitServiceHandler interface {
 // By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
 // and JSON codecs. They also support gzip compression.
 func NewGitServiceHandler(svc GitServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
-	gitServiceMethods := v1.File_ladulas_sync_peer_v1_git_proto.Services().ByName("GitService").Methods()
+	gitServiceMethods := syncpeerv1.File_ladulas_sync_peer_v1_git_proto.Services().ByName("GitService").Methods()
 	gitServiceWatchReposHandler := connect.NewServerStreamHandlerSimple(
 		GitServiceWatchReposProcedure,
 		svc.WatchRepos,
@@ -167,14 +167,14 @@ func NewGitServiceHandler(svc GitServiceHandler, opts ...connect.HandlerOption) 
 // UnimplementedGitServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedGitServiceHandler struct{}
 
-func (UnimplementedGitServiceHandler) WatchRepos(context.Context, *v1.WatchReposRequest, *connect.ServerStream[v1.WatchReposResponse]) error {
+func (UnimplementedGitServiceHandler) WatchRepos(context.Context, *syncpeerv1.WatchReposRequest, *connect.ServerStream[syncpeerv1.WatchReposResponse]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.sync.peer.v1.GitService.WatchRepos is not implemented"))
 }
 
-func (UnimplementedGitServiceHandler) GetRefs(context.Context, *v1.GetRefsRequest) (*v1.GetRefsResponse, error) {
+func (UnimplementedGitServiceHandler) GetRefs(context.Context, *syncpeerv1.GetRefsRequest) (*syncpeerv1.GetRefsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.sync.peer.v1.GitService.GetRefs is not implemented"))
 }
 
-func (UnimplementedGitServiceHandler) FetchPack(context.Context, *v1.FetchPackRequest, *connect.ServerStream[v1.FetchPackResponse]) error {
+func (UnimplementedGitServiceHandler) FetchPack(context.Context, *syncpeerv1.FetchPackRequest, *connect.ServerStream[syncpeerv1.FetchPackResponse]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.sync.peer.v1.GitService.FetchPack is not implemented"))
 }

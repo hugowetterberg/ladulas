@@ -1304,9 +1304,10 @@ joining name that matches an existing peer or this machine.
 **Project documentation on an approver.** Publishing a project and browsing
 its documentation from an approver, phones included, was removed on
 2026-12-07 ([architecture §6](docs/architecture.md#6-project-publishing-and-doc-browsing)).
-Its replacement is a sync replica of the project filtered to `*.md`, which
-comes with merging psync into Ladulås and is not built. Until then there is
-no doc browser anywhere, and the `ladulas projects` verbs are gone.
+Its replacement is sync: a desktop that syncs a project has all of it, and
+a phone keeps a read-only replica of each project filtered to `*.md`, or
+the whole project when asked (decision BL). The `ladulas projects` verbs are
+gone.
 
 **Sync is half moved in.** `ladulas-sync` runs psync's daemon behind
 `ladulasd` (decision BI), under `contrib/ladulas-sync.service`, with

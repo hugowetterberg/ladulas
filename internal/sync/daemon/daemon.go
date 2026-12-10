@@ -27,8 +27,6 @@ import (
 	"github.com/hugowetterberg/ladulas/internal/sync/db"
 	"github.com/hugowetterberg/ladulas/internal/sync/filesync"
 	"github.com/hugowetterberg/ladulas/internal/sync/gen/local/v1/localv1connect"
-	peerv1 "github.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1"
-	"github.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1/peerv1connect"
 	"github.com/hugowetterberg/ladulas/internal/sync/githold"
 	"github.com/hugowetterberg/ladulas/internal/sync/gitsync"
 	"github.com/hugowetterberg/ladulas/internal/sync/history"
@@ -43,6 +41,8 @@ import (
 	"github.com/hugowetterberg/ladulas/internal/sync/scanner"
 	"github.com/hugowetterberg/ladulas/internal/sync/status"
 	"github.com/hugowetterberg/ladulas/internal/sync/version"
+	peerv1 "github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1"
+	"github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1/peerv1connect"
 	"golang.org/x/sys/unix"
 )
 

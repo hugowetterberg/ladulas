@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package ladulas.sync.peer.v1;
 
-option go_package = "github.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1;peerv1";
+option go_package = "github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1;peerv1";
 
 // PairingService is the only service a peer with an unknown certificate can
 // reach. The peer listener accepts any client certificate at TLS, so that a

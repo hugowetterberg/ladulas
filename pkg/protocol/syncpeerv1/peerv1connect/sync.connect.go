@@ -8,7 +8,7 @@ import (
 	connect "connectrpc.com/connect"
 	context "context"
 	errors "errors"
-	v1 "github.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1"
+	syncpeerv1 "github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1"
 	http "net/http"
 	strings "strings"
 )
@@ -43,7 +43,7 @@ type SyncServiceClient interface {
 	// both sides send the same messages. Each side starts with a SyncHello,
 	// then announces its index with IndexUpdate messages, asks for the content
 	// it is missing, and reports how far it has applied the other's index.
-	Sync(context.Context) (*connect.BidiStreamForClientSimple[v1.SyncRequest, v1.SyncResponse], error)
+	Sync(context.Context) (*connect.BidiStreamForClientSimple[syncpeerv1.SyncRequest, syncpeerv1.SyncResponse], error)
 }
 
 // NewSyncServiceClient constructs a client for the ladulas.sync.peer.v1.SyncService service. By
@@ -55,9 +55,9 @@ type SyncServiceClient interface {
 // http://api.acme.com or https://acme.com/grpc).
 func NewSyncServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) SyncServiceClient {
 	baseURL = strings.TrimRight(baseURL, "/")
-	syncServiceMethods := v1.File_ladulas_sync_peer_v1_sync_proto.Services().ByName("SyncService").Methods()
+	syncServiceMethods := syncpeerv1.File_ladulas_sync_peer_v1_sync_proto.Services().ByName("SyncService").Methods()
 	return &syncServiceClient{
-		sync: connect.NewClient[v1.SyncRequest, v1.SyncResponse](
+		sync: connect.NewClient[syncpeerv1.SyncRequest, syncpeerv1.SyncResponse](
 			httpClient,
 			baseURL+SyncServiceSyncProcedure,
 			connect.WithSchema(syncServiceMethods.ByName("Sync")),
@@ -68,11 +68,11 @@ func NewSyncServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 
 // syncServiceClient implements SyncServiceClient.
 type syncServiceClient struct {
-	sync *connect.Client[v1.SyncRequest, v1.SyncResponse]
+	sync *connect.Client[syncpeerv1.SyncRequest, syncpeerv1.SyncResponse]
 }
 
 // Sync calls ladulas.sync.peer.v1.SyncService.Sync.
-func (c *syncServiceClient) Sync(ctx context.Context) (*connect.BidiStreamForClientSimple[v1.SyncRequest, v1.SyncResponse], error) {
+func (c *syncServiceClient) Sync(ctx context.Context) (*connect.BidiStreamForClientSimple[syncpeerv1.SyncRequest, syncpeerv1.SyncResponse], error) {
 	return c.sync.CallBidiStreamSimple(ctx)
 }
 
@@ -82,7 +82,7 @@ type SyncServiceHandler interface {
 	// both sides send the same messages. Each side starts with a SyncHello,
 	// then announces its index with IndexUpdate messages, asks for the content
 	// it is missing, and reports how far it has applied the other's index.
-	Sync(context.Context, *connect.BidiStream[v1.SyncRequest, v1.SyncResponse]) error
+	Sync(context.Context, *connect.BidiStream[syncpeerv1.SyncRequest, syncpeerv1.SyncResponse]) error
 }
 
 // NewSyncServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -91,7 +91,7 @@ type SyncServiceHandler interface {
 // By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
 // and JSON codecs. They also support gzip compression.
 func NewSyncServiceHandler(svc SyncServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
-	syncServiceMethods := v1.File_ladulas_sync_peer_v1_sync_proto.Services().ByName("SyncService").Methods()
+	syncServiceMethods := syncpeerv1.File_ladulas_sync_peer_v1_sync_proto.Services().ByName("SyncService").Methods()
 	syncServiceSyncHandler := connect.NewBidiStreamHandler(
 		SyncServiceSyncProcedure,
 		svc.Sync,
@@ -111,6 +111,6 @@ func NewSyncServiceHandler(svc SyncServiceHandler, opts ...connect.HandlerOption
 // UnimplementedSyncServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedSyncServiceHandler struct{}
 
-func (UnimplementedSyncServiceHandler) Sync(context.Context, *connect.BidiStream[v1.SyncRequest, v1.SyncResponse]) error {
+func (UnimplementedSyncServiceHandler) Sync(context.Context, *connect.BidiStream[syncpeerv1.SyncRequest, syncpeerv1.SyncResponse]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.sync.peer.v1.SyncService.Sync is not implemented"))
 }

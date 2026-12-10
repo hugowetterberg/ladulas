@@ -217,7 +217,7 @@ const file_ladulas_sync_peer_v1_chat_proto_rawDesc = "" +
 	"\x0fDeliverResponse\x12\x12\n" +
 	"\x04have\x18\x01 \x01(\x03R\x04have2e\n" +
 	"\vChatService\x12V\n" +
-	"\aDeliver\x12$.ladulas.sync.peer.v1.DeliverRequest\x1a%.ladulas.sync.peer.v1.DeliverResponseBDZBgithub.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1;peerv1b\x06proto3"
+	"\aDeliver\x12$.ladulas.sync.peer.v1.DeliverRequest\x1a%.ladulas.sync.peer.v1.DeliverResponseBBZ@github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1;peerv1b\x06proto3"
 
 var (
 	file_ladulas_sync_peer_v1_chat_proto_rawDescOnce sync.Once

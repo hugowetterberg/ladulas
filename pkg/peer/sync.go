@@ -273,6 +273,39 @@ func (n *Node) ForwardSync(w http.ResponseWriter, r *http.Request, fingerprint s
 	}
 }
 
+// CallSync runs fn against the sync procedures of the paired machine with the
+// given fingerprint, over the paths every call takes, as this instance. It is
+// how a phone's replica reaches a trusted machine (decision BL): a phone runs
+// no sync process for ForwardSync to carry calls for, so its replica makes
+// them itself, with the node's client.
+//
+// bulk marks the call as sync's bulk traffic, which takes no relayed tunnel:
+// a call whose only path is relayed fails with an error that wraps
+// ErrRelayedOnly, and one already riding a punched tunnel is cancelled if the
+// tunnel falls back to a relay. A replica that takes only markdown passes
+// false; one carrying a project in full passes true (decision BI).
+//
+// fn is tried on each path in turn until it succeeds, as with every call, so
+// it must be safe to start again from the beginning; a sync stream is, since
+// it resumes from what the replica made durable.
+func (n *Node) CallSync(
+	ctx context.Context, fingerprint string, bulk bool,
+	fn func(ctx context.Context, client *http.Client, baseURL string) error,
+) error {
+	record, ok := n.trust.Peer(fingerprint)
+	if !ok {
+		return fmt.Errorf("peer: %s is not a paired peer", fingerprint)
+	}
+
+	if _, ok := SyncTier(record); !ok {
+		return fmt.Errorf("peer: %q was paired without a tier, and syncs nothing", record.GetName())
+	}
+
+	ctx = context.WithValue(ctx, bulkKey{}, bulk)
+
+	return n.call(ctx, record, fn)
+}
+
 // watchRelayed cancels a sync call carried over a tunnel when the tunnel
 // falls back to a relay, and returns the function that stops watching.
 func watchRelayed(ctx context.Context, tunnel *tunnelPath, cancel context.CancelFunc, every time.Duration) func() {

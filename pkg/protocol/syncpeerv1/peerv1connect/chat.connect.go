@@ -8,7 +8,7 @@ import (
 	connect "connectrpc.com/connect"
 	context "context"
 	errors "errors"
-	v1 "github.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1"
+	syncpeerv1 "github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1"
 	http "net/http"
 	strings "strings"
 )
@@ -43,7 +43,7 @@ type ChatServiceClient interface {
 	// author is the caller, as ladulasd identified it, never a field of the
 	// request. A receiver that does not share the project with the caller
 	// refuses them. Delivering a message twice stores it once.
-	Deliver(context.Context, *v1.DeliverRequest) (*v1.DeliverResponse, error)
+	Deliver(context.Context, *syncpeerv1.DeliverRequest) (*syncpeerv1.DeliverResponse, error)
 }
 
 // NewChatServiceClient constructs a client for the ladulas.sync.peer.v1.ChatService service. By
@@ -55,9 +55,9 @@ type ChatServiceClient interface {
 // http://api.acme.com or https://acme.com/grpc).
 func NewChatServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) ChatServiceClient {
 	baseURL = strings.TrimRight(baseURL, "/")
-	chatServiceMethods := v1.File_ladulas_sync_peer_v1_chat_proto.Services().ByName("ChatService").Methods()
+	chatServiceMethods := syncpeerv1.File_ladulas_sync_peer_v1_chat_proto.Services().ByName("ChatService").Methods()
 	return &chatServiceClient{
-		deliver: connect.NewClient[v1.DeliverRequest, v1.DeliverResponse](
+		deliver: connect.NewClient[syncpeerv1.DeliverRequest, syncpeerv1.DeliverResponse](
 			httpClient,
 			baseURL+ChatServiceDeliverProcedure,
 			connect.WithSchema(chatServiceMethods.ByName("Deliver")),
@@ -68,11 +68,11 @@ func NewChatServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 
 // chatServiceClient implements ChatServiceClient.
 type chatServiceClient struct {
-	deliver *connect.Client[v1.DeliverRequest, v1.DeliverResponse]
+	deliver *connect.Client[syncpeerv1.DeliverRequest, syncpeerv1.DeliverResponse]
 }
 
 // Deliver calls ladulas.sync.peer.v1.ChatService.Deliver.
-func (c *chatServiceClient) Deliver(ctx context.Context, req *v1.DeliverRequest) (*v1.DeliverResponse, error) {
+func (c *chatServiceClient) Deliver(ctx context.Context, req *syncpeerv1.DeliverRequest) (*syncpeerv1.DeliverResponse, error) {
 	response, err := c.deliver.CallUnary(ctx, connect.NewRequest(req))
 	if response != nil {
 		return response.Msg, err
@@ -86,7 +86,7 @@ type ChatServiceHandler interface {
 	// author is the caller, as ladulasd identified it, never a field of the
 	// request. A receiver that does not share the project with the caller
 	// refuses them. Delivering a message twice stores it once.
-	Deliver(context.Context, *v1.DeliverRequest) (*v1.DeliverResponse, error)
+	Deliver(context.Context, *syncpeerv1.DeliverRequest) (*syncpeerv1.DeliverResponse, error)
 }
 
 // NewChatServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -95,7 +95,7 @@ type ChatServiceHandler interface {
 // By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
 // and JSON codecs. They also support gzip compression.
 func NewChatServiceHandler(svc ChatServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
-	chatServiceMethods := v1.File_ladulas_sync_peer_v1_chat_proto.Services().ByName("ChatService").Methods()
+	chatServiceMethods := syncpeerv1.File_ladulas_sync_peer_v1_chat_proto.Services().ByName("ChatService").Methods()
 	chatServiceDeliverHandler := connect.NewUnaryHandlerSimple(
 		ChatServiceDeliverProcedure,
 		svc.Deliver,
@@ -115,6 +115,6 @@ func NewChatServiceHandler(svc ChatServiceHandler, opts ...connect.HandlerOption
 // UnimplementedChatServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedChatServiceHandler struct{}
 
-func (UnimplementedChatServiceHandler) Deliver(context.Context, *v1.DeliverRequest) (*v1.DeliverResponse, error) {
+func (UnimplementedChatServiceHandler) Deliver(context.Context, *syncpeerv1.DeliverRequest) (*syncpeerv1.DeliverResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.sync.peer.v1.ChatService.Deliver is not implemented"))
 }

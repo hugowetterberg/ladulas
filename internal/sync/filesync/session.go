@@ -13,9 +13,10 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	peerv1 "github.com/hugowetterberg/ladulas/internal/sync/gen/peer/v1"
 	"github.com/hugowetterberg/ladulas/internal/sync/index"
 	"github.com/hugowetterberg/ladulas/internal/sync/pathsafe"
+	peerv1 "github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1"
+	"github.com/hugowetterberg/ladulas/pkg/replica"
 )
 
 const (
@@ -107,6 +108,11 @@ type session struct {
 	// remoteFirstScan holds the parent folders the peer's hello said it
 	// is still scanning for the first time.
 	remoteFirstScan map[string]bool
+	// replica is what the peer's hello asked for as a read-only replica
+	// (a phone, decision BL), or nil for an ordinary peer. A replica is
+	// announced and served only what its filter matches, and may send no
+	// index update.
+	replica *peerv1.Replica
 
 	mu      sync.Mutex
 	closing bool
@@ -334,7 +340,7 @@ func (s *session) hello() (*peerv1.SyncHello, error) {
 		}
 
 		listed[f.FolderID] = true
-		fs := peerv1.FolderState{FolderId: f.FolderID}
+		fs := peerv1.FolderState{FolderId: f.FolderID, Label: filepath.Base(f.Path)}
 
 		projects, err := e.ix.Projects(s.ctx, f.ID)
 		if err != nil {
@@ -375,6 +381,13 @@ func (s *session) hello() (*peerv1.SyncHello, error) {
 	return &hello, nil
 }
 
+// replicaFilter is what a replica peer is sent of a project. Only meaningful
+// when the peer is a replica: an ordinary peer is sent everything, .git
+// included, which a replica's filter never matches.
+func (s *session) replicaFilter(folderID, project string) replica.Filter {
+	return replica.FilterFor(s.replica, s.remote[projectKey{folderID, project}])
+}
+
 // listed reports whether this machine's hello listed a parent folder.
 // Only such a folder is announced to the peer or taken from it.
 func (s *session) listed(folderID string) bool {
@@ -393,6 +406,11 @@ func (s *session) onHello(h *peerv1.SyncHello) error {
 	s.remoteFolders = make(map[string]bool)
 	s.remote = make(map[projectKey]*peerv1.ProjectState)
 	s.remoteFirstScan = make(map[string]bool)
+	s.replica = h.GetReplica()
+
+	if s.replica != nil {
+		s.e.log.Info("peer syncs as a read-only replica", "peer", s.peer)
+	}
 
 	for _, id := range h.GetFirstScanFolders() {
 		s.remoteFirstScan[id] = true
@@ -682,6 +700,7 @@ func (s *session) announceProject(f index.Folder, p index.Project, maxSeq int64)
 		// until the peer acknowledges them.
 		own := sentChanges{upTo: upTo}
 		recent := time.Now().Add(-reconcileWindow).UnixNano()
+		filter := s.replicaFilter(f.FolderID, p.Name)
 
 		for _, en := range entries {
 			if gitLocal(en.Path, en.Kind) {
@@ -694,7 +713,16 @@ func (s *session) announceProject(f index.Folder, p index.Project, maxSeq int64)
 				continue
 			}
 
-			u.Entries = append(u.Entries, entryToProto(en))
+			pe := entryToProto(en)
+
+			// A replica is told only of what it takes; the update
+			// still covers the sequence numbers it skipped, so its
+			// acknowledgement releases them.
+			if s.replica != nil && !filter.Sends(pe) {
+				continue
+			}
+
+			u.Entries = append(u.Entries, pe)
 
 			if en.ModifiedBy == e.self && en.IndexedNS >= recent {
 				own.changes++
@@ -702,12 +730,14 @@ func (s *session) announceProject(f index.Folder, p index.Project, maxSeq int64)
 			}
 		}
 
-		lead, err := s.deletedGitDirs(p.ID, entries, last)
-		if err != nil {
-			return err
-		}
+		if s.replica == nil {
+			lead, err := s.deletedGitDirs(p.ID, entries, last)
+			if err != nil {
+				return err
+			}
 
-		u.Entries = append(lead, u.Entries...)
+			u.Entries = append(lead, u.Entries...)
+		}
 
 		err = s.waitWindow(p.ID, upTo)
 		if err != nil {
@@ -820,6 +850,12 @@ func (s *session) waitWindow(project, upTo int64) error {
 func (s *session) dispatch(m *peerv1.SyncMessage) error {
 	switch msg := m.GetMessage().(type) {
 	case *peerv1.SyncMessage_IndexUpdate:
+		if s.replica != nil {
+			// A replica receives and never sends: whatever it
+			// holds came from here, and nothing it says is applied.
+			return errors.New("a read-only replica sent an index update")
+		}
+
 		return s.onIndexUpdate(msg.IndexUpdate)
 	case *peerv1.SyncMessage_Progress:
 		return s.onProgress(msg.Progress)
