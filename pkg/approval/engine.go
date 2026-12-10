@@ -582,6 +582,11 @@ func (e *Engine) decide(
 		return e.decideTool(ctx, req, policy)
 	}
 
+	// A git hold is a person's to answer, always (decision BJ).
+	if msg.GetKind() == ladulasv1.RequestKind_REQUEST_KIND_GIT_HOLD {
+		return e.decideGitHold(ctx, req, policy)
+	}
+
 	// A request whose context describes a different commit from the one it would
 	// sign is the compromised-requester attack of §15, caught here rather than
 	// left for a human to spot in a prompt that is lying to them. It runs on a
@@ -785,6 +790,9 @@ func grantable(kind ladulasv1.RequestKind) bool {
 	// command — "every gh from that machine for eight hours" (decision BC).
 	case ladulasv1.RequestKind_REQUEST_KIND_TOOL_USE,
 		ladulasv1.RequestKind_REQUEST_KIND_SECRET_RESOLUTION:
+		return false
+	// A git hold applies one update and is never remembered (decision BJ).
+	case ladulasv1.RequestKind_REQUEST_KIND_GIT_HOLD:
 		return false
 	case ladulasv1.RequestKind_REQUEST_KIND_UNSPECIFIED,
 		ladulasv1.RequestKind_REQUEST_KIND_SSH_AUTH,

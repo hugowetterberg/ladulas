@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
@@ -12,11 +13,14 @@ import (
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/hugowetterberg/ladulas/internal/localapi"
+	"github.com/hugowetterberg/ladulas/pkg/identity"
 	"github.com/hugowetterberg/ladulas/pkg/peer"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 	"github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1/ladulasv1connect"
+	"github.com/hugowetterberg/ladulas/pkg/storepb"
 	"github.com/hugowetterberg/ladulas/pkg/trust"
 )
 
@@ -196,4 +200,76 @@ func (a *App) writeConnect(w http.ResponseWriter, r *http.Request, err error) {
 	if werr := connect.NewErrorWriter().Write(w, r, err); werr != nil {
 		a.log.Debug("answer a sync call", "path", r.URL.Path, "err", werr)
 	}
+}
+
+// DecideGitHold asks a person whether ladulas-sync may apply an update from an
+// agent machine to a repository's git configuration (decision BJ).
+//
+// The machine on the card is this instance's record of it, looked up by the
+// fingerprint the sync process names, so the card's "which agent machine" is
+// the pairing's word rather than the sync process's. A fingerprint that is not
+// a paired agent machine is refused: a trusted machine's updates are never
+// held, and an unknown one never synced.
+func (s syncRoute) DecideGitHold(
+	ctx context.Context, req *connect.Request[ladulasv1.DecideGitHoldRequest],
+) (*connect.Response[ladulasv1.DecideGitHoldResponse], error) {
+	hold := req.Msg.GetHold()
+	if hold == nil || hold.GetPath() == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument,
+			errors.New("a git hold names the update it is about"))
+	}
+
+	s.app.mu.RLock()
+	current := s.app.core
+	s.app.mu.RUnlock()
+
+	if current == nil || current.peer == nil {
+		return nil, connect.NewError(connect.CodeUnavailable,
+			errors.New("this instance is sealed, or has peering switched off"))
+	}
+
+	var record *storepb.TrustRecord
+
+	for _, r := range current.peer.SyncPeers() {
+		if r.GetFingerprint() == hold.GetMachineFingerprint() {
+			record = r
+		}
+	}
+
+	if record == nil {
+		return nil, connect.NewError(connect.CodeNotFound,
+			errors.New("the update's machine is not paired with this one"))
+	}
+
+	if tier, _ := peer.SyncTier(record); tier == peer.SyncTrusted {
+		return nil, connect.NewError(connect.CodeFailedPrecondition,
+			errors.New("updates from a trusted machine are not held"))
+	}
+
+	hold = proto.CloneOf(hold)
+	hold.Machine = record.GetName()
+
+	msg := &ladulasv1.ApprovalRequest{
+		RequestId: identity.NewRequestID(),
+		CreatedAt: timestamppb.Now(),
+		Kind:      ladulasv1.RequestKind_REQUEST_KIND_GIT_HOLD,
+		Operation: &ladulasv1.ApprovalRequest_GitHold{GitHold: hold},
+	}
+
+	requester := s.app.requesterInfo()
+	requester.Local = true
+	requester.Process = localapi.PeerFrom(ctx)
+	msg.Requester = requester
+
+	resp, _, err := s.app.Engine().SubmitSigned(ctx, msg)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("approval: %w", err))
+	}
+
+	return connect.NewResponse(&ladulasv1.DecideGitHoldResponse{
+		Decision:  resp.GetDecision(),
+		Source:    resp.GetSource(),
+		Reason:    resp.GetReason(),
+		RequestId: msg.GetRequestId(),
+	}), nil
 }

@@ -19,6 +19,7 @@ import (
 	"github.com/hugowetterberg/ladulas/internal/sync/config"
 	"github.com/hugowetterberg/ladulas/internal/sync/daemon"
 	"github.com/hugowetterberg/ladulas/internal/sync/filesync"
+	"github.com/hugowetterberg/ladulas/internal/sync/githold"
 	"github.com/hugowetterberg/ladulas/internal/sync/gitsync"
 	"github.com/hugowetterberg/ladulas/internal/sync/localapi"
 	"github.com/hugowetterberg/ladulas/internal/sync/peering"
@@ -56,6 +57,7 @@ type setup struct {
 	largeFile  int64
 	git        gitsync.Options
 	status     status.Options
+	holds      githold.Decider
 }
 
 // WithConfig sets locations explicitly. Fields left empty get fresh
@@ -92,6 +94,13 @@ func WithScanner(opts ...scanner.Option) Option {
 // changes quickly.
 func WithSync(opts filesync.Options) Option {
 	return func(s *setup) { s.sync = opts }
+}
+
+// WithHolds answers the instance's git holds (decision BJ) with d, as
+// ladulasd's engine would. Without it, holds are recorded and never asked
+// about.
+func WithHolds(d githold.Decider) Option {
+	return func(s *setup) { s.holds = d }
 }
 
 // WithRuleSync tunes rule replication (see daemon.Options.RuleSync).
@@ -281,6 +290,7 @@ func Open(tb testing.TB, name string, opts ...Option) (*daemon.Daemon, config.Co
 		LargeFileLimit: s.largeFile,
 		Git:            gitOpts,
 		Status:         s.status,
+		Holds:          s.holds,
 		// Tests are not throttled; WithScanner options apply on top.
 		ScannerOptions: append([]scanner.Option{
 			scanner.WithByteRate(0), scanner.WithFileRate(0), scanner.WithIdleIO(false),

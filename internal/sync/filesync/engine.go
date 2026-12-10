@@ -89,6 +89,9 @@ type Options struct {
 	// in place. This is how the watcher tells psync's own writes from the
 	// user's (see activity.Manager.ExpectWrite).
 	ExpectWrite func(abs string) (done func())
+	// OnHeld, if set, is called after an agent machine's update to git
+	// configuration was held rather than applied (decision BJ).
+	OnHeld func()
 
 	// PollInterval is how often the engine checks the index for local
 	// changes it was not told about with Notify.

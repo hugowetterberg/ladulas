@@ -68,3 +68,9 @@ func (routeService) WatchSyncPeers(
 
 	return nil
 }
+
+func (routeService) DecideGitHold(
+	context.Context, *connect.Request[ladulasv1.DecideGitHoldRequest],
+) (*connect.Response[ladulasv1.DecideGitHoldResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, nil)
+}

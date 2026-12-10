@@ -41,6 +41,9 @@ const (
 	// SyncRouteServiceWatchSyncPeersProcedure is the fully-qualified name of the SyncRouteService's
 	// WatchSyncPeers RPC.
 	SyncRouteServiceWatchSyncPeersProcedure = "/ladulas.v1.SyncRouteService/WatchSyncPeers"
+	// SyncRouteServiceDecideGitHoldProcedure is the fully-qualified name of the SyncRouteService's
+	// DecideGitHold RPC.
+	SyncRouteServiceDecideGitHoldProcedure = "/ladulas.v1.SyncRouteService/DecideGitHold"
 )
 
 // SyncRouteServiceClient is a client for the ladulas.v1.SyncRouteService service.
@@ -49,6 +52,10 @@ type SyncRouteServiceClient interface {
 	// whenever that changes, until the call ends. A sealed instance sends
 	// sealed and nobody: sync waits for the unlock.
 	WatchSyncPeers(context.Context, *connect.Request[ladulasv1.WatchSyncPeersRequest]) (*connect.ServerStreamForClient[ladulasv1.WatchSyncPeersResponse], error)
+	// DecideGitHold asks the approval engine whether to apply an update from
+	// an agent machine to a repository's .git/hooks, .git/config or .git/info,
+	// and waits for the answer. A person answers it, every time.
+	DecideGitHold(context.Context, *connect.Request[ladulasv1.DecideGitHoldRequest]) (*connect.Response[ladulasv1.DecideGitHoldResponse], error)
 }
 
 // NewSyncRouteServiceClient constructs a client for the ladulas.v1.SyncRouteService service. By
@@ -68,17 +75,29 @@ func NewSyncRouteServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(syncRouteServiceMethods.ByName("WatchSyncPeers")),
 			connect.WithClientOptions(opts...),
 		),
+		decideGitHold: connect.NewClient[ladulasv1.DecideGitHoldRequest, ladulasv1.DecideGitHoldResponse](
+			httpClient,
+			baseURL+SyncRouteServiceDecideGitHoldProcedure,
+			connect.WithSchema(syncRouteServiceMethods.ByName("DecideGitHold")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // syncRouteServiceClient implements SyncRouteServiceClient.
 type syncRouteServiceClient struct {
 	watchSyncPeers *connect.Client[ladulasv1.WatchSyncPeersRequest, ladulasv1.WatchSyncPeersResponse]
+	decideGitHold  *connect.Client[ladulasv1.DecideGitHoldRequest, ladulasv1.DecideGitHoldResponse]
 }
 
 // WatchSyncPeers calls ladulas.v1.SyncRouteService.WatchSyncPeers.
 func (c *syncRouteServiceClient) WatchSyncPeers(ctx context.Context, req *connect.Request[ladulasv1.WatchSyncPeersRequest]) (*connect.ServerStreamForClient[ladulasv1.WatchSyncPeersResponse], error) {
 	return c.watchSyncPeers.CallServerStream(ctx, req)
+}
+
+// DecideGitHold calls ladulas.v1.SyncRouteService.DecideGitHold.
+func (c *syncRouteServiceClient) DecideGitHold(ctx context.Context, req *connect.Request[ladulasv1.DecideGitHoldRequest]) (*connect.Response[ladulasv1.DecideGitHoldResponse], error) {
+	return c.decideGitHold.CallUnary(ctx, req)
 }
 
 // SyncRouteServiceHandler is an implementation of the ladulas.v1.SyncRouteService service.
@@ -87,6 +106,10 @@ type SyncRouteServiceHandler interface {
 	// whenever that changes, until the call ends. A sealed instance sends
 	// sealed and nobody: sync waits for the unlock.
 	WatchSyncPeers(context.Context, *connect.Request[ladulasv1.WatchSyncPeersRequest], *connect.ServerStream[ladulasv1.WatchSyncPeersResponse]) error
+	// DecideGitHold asks the approval engine whether to apply an update from
+	// an agent machine to a repository's .git/hooks, .git/config or .git/info,
+	// and waits for the answer. A person answers it, every time.
+	DecideGitHold(context.Context, *connect.Request[ladulasv1.DecideGitHoldRequest]) (*connect.Response[ladulasv1.DecideGitHoldResponse], error)
 }
 
 // NewSyncRouteServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -102,10 +125,18 @@ func NewSyncRouteServiceHandler(svc SyncRouteServiceHandler, opts ...connect.Han
 		connect.WithSchema(syncRouteServiceMethods.ByName("WatchSyncPeers")),
 		connect.WithHandlerOptions(opts...),
 	)
+	syncRouteServiceDecideGitHoldHandler := connect.NewUnaryHandler(
+		SyncRouteServiceDecideGitHoldProcedure,
+		svc.DecideGitHold,
+		connect.WithSchema(syncRouteServiceMethods.ByName("DecideGitHold")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/ladulas.v1.SyncRouteService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case SyncRouteServiceWatchSyncPeersProcedure:
 			syncRouteServiceWatchSyncPeersHandler.ServeHTTP(w, r)
+		case SyncRouteServiceDecideGitHoldProcedure:
+			syncRouteServiceDecideGitHoldHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -117,4 +148,8 @@ type UnimplementedSyncRouteServiceHandler struct{}
 
 func (UnimplementedSyncRouteServiceHandler) WatchSyncPeers(context.Context, *connect.Request[ladulasv1.WatchSyncPeersRequest], *connect.ServerStream[ladulasv1.WatchSyncPeersResponse]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.SyncRouteService.WatchSyncPeers is not implemented"))
+}
+
+func (UnimplementedSyncRouteServiceHandler) DecideGitHold(context.Context, *connect.Request[ladulasv1.DecideGitHoldRequest]) (*connect.Response[ladulasv1.DecideGitHoldResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.SyncRouteService.DecideGitHold is not implemented"))
 }

@@ -41,6 +41,10 @@ enum RequestKind {
   // A program on this machine asks whether to resolve an env file's secret
   // references and hand the values to an agent's command (decision BC).
   REQUEST_KIND_SECRET_RESOLUTION = 8;
+  // ladulas-sync holds an update from an agent machine to a repository's
+  // .git/hooks, .git/config or .git/info, and asks whether to apply it. No
+  // rule, grant or away mode answers it: a person does, every time.
+  REQUEST_KIND_GIT_HOLD = 9;
 }
 
 // KeyRef identifies an SSH key by its public half. The fingerprint is the
@@ -430,6 +434,46 @@ message AgentContext {
   string client = 3;
 }
 
+// GitHoldRequest is an update from an agent machine to git's own
+// configuration in a synced repository, which ladulas-sync has received and
+// not applied. Approving applies that one update, and nothing more: it is not
+// a grant, and the next update to the file asks again.
+message GitHoldRequest {
+  // The agent machine the update came from, as this machine's pairing
+  // records it: ladulasd fills these in from the fingerprint, not from the
+  // sync process's word.
+  string machine = 1;
+  string machine_fingerprint = 2;
+  // The synced project: its name, and its parent folder on this machine.
+  string project = 3;
+  string folder_path = 4;
+  // The file, relative to the project root, as ".git/hooks/pre-commit".
+  string path = 5;
+  // "add", "change" or "delete".
+  string change = 6;
+  // A unified diff of what this machine has against the update, capped.
+  // Empty when either side is not text.
+  string diff = 7;
+  // For a .git/config, the keys the update changes.
+  repeated GitConfigChange config_changes = 8;
+  // The update makes the file executable, which a hook needs to run.
+  bool executable = 9;
+  // The diff was cut short.
+  bool truncated = 10;
+}
+
+// GitConfigChange is one key a .git/config update adds, changes or removes.
+message GitConfigChange {
+  // The key as git spells it, section and subsection included:
+  // "core.sshcommand", "alias.st", "filter.lfs.smudge".
+  string key = 1;
+  string old_value = 2;
+  string new_value = 3;
+  // The key names something git runs: core.sshCommand, core.fsmonitor,
+  // core.hooksPath, an alias, a filter, and their like.
+  bool runs_something = 4;
+}
+
 // ToolUseRequest is an agent asking to run something with this machine's
 // credentials: an MCP tool call through a published server, or a published
 // command (decision BC). It is built by the program that will run it, from its
@@ -574,6 +618,7 @@ message ApprovalRequest {
     KeyListRequest key_list = 24;
     ToolUseRequest tool_use = 25;
     SecretResolutionRequest secret_resolution = 26;
+    GitHoldRequest git_hold = 27;
   }
 }
 

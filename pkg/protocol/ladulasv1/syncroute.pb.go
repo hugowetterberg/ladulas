@@ -27,6 +27,118 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type DecideGitHoldRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Hold          *GitHoldRequest        `protobuf:"bytes,1,opt,name=hold,proto3" json:"hold,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DecideGitHoldRequest) Reset() {
+	*x = DecideGitHoldRequest{}
+	mi := &file_ladulas_v1_syncroute_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DecideGitHoldRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DecideGitHoldRequest) ProtoMessage() {}
+
+func (x *DecideGitHoldRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_v1_syncroute_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DecideGitHoldRequest.ProtoReflect.Descriptor instead.
+func (*DecideGitHoldRequest) Descriptor() ([]byte, []int) {
+	return file_ladulas_v1_syncroute_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *DecideGitHoldRequest) GetHold() *GitHoldRequest {
+	if x != nil {
+		return x.Hold
+	}
+	return nil
+}
+
+type DecideGitHoldResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Decision      Decision               `protobuf:"varint,1,opt,name=decision,proto3,enum=ladulas.v1.Decision" json:"decision,omitempty"`
+	Source        DecisionSource         `protobuf:"varint,2,opt,name=source,proto3,enum=ladulas.v1.DecisionSource" json:"source,omitempty"`
+	Reason        string                 `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	RequestId     string                 `protobuf:"bytes,4,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DecideGitHoldResponse) Reset() {
+	*x = DecideGitHoldResponse{}
+	mi := &file_ladulas_v1_syncroute_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DecideGitHoldResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DecideGitHoldResponse) ProtoMessage() {}
+
+func (x *DecideGitHoldResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_v1_syncroute_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DecideGitHoldResponse.ProtoReflect.Descriptor instead.
+func (*DecideGitHoldResponse) Descriptor() ([]byte, []int) {
+	return file_ladulas_v1_syncroute_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *DecideGitHoldResponse) GetDecision() Decision {
+	if x != nil {
+		return x.Decision
+	}
+	return Decision_DECISION_UNSPECIFIED
+}
+
+func (x *DecideGitHoldResponse) GetSource() DecisionSource {
+	if x != nil {
+		return x.Source
+	}
+	return DecisionSource_DECISION_SOURCE_UNSPECIFIED
+}
+
+func (x *DecideGitHoldResponse) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *DecideGitHoldResponse) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
 type WatchSyncPeersRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -35,7 +147,7 @@ type WatchSyncPeersRequest struct {
 
 func (x *WatchSyncPeersRequest) Reset() {
 	*x = WatchSyncPeersRequest{}
-	mi := &file_ladulas_v1_syncroute_proto_msgTypes[0]
+	mi := &file_ladulas_v1_syncroute_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -47,7 +159,7 @@ func (x *WatchSyncPeersRequest) String() string {
 func (*WatchSyncPeersRequest) ProtoMessage() {}
 
 func (x *WatchSyncPeersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_syncroute_proto_msgTypes[0]
+	mi := &file_ladulas_v1_syncroute_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -60,7 +172,7 @@ func (x *WatchSyncPeersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchSyncPeersRequest.ProtoReflect.Descriptor instead.
 func (*WatchSyncPeersRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_syncroute_proto_rawDescGZIP(), []int{0}
+	return file_ladulas_v1_syncroute_proto_rawDescGZIP(), []int{2}
 }
 
 type WatchSyncPeersResponse struct {
@@ -77,7 +189,7 @@ type WatchSyncPeersResponse struct {
 
 func (x *WatchSyncPeersResponse) Reset() {
 	*x = WatchSyncPeersResponse{}
-	mi := &file_ladulas_v1_syncroute_proto_msgTypes[1]
+	mi := &file_ladulas_v1_syncroute_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -89,7 +201,7 @@ func (x *WatchSyncPeersResponse) String() string {
 func (*WatchSyncPeersResponse) ProtoMessage() {}
 
 func (x *WatchSyncPeersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_syncroute_proto_msgTypes[1]
+	mi := &file_ladulas_v1_syncroute_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -102,7 +214,7 @@ func (x *WatchSyncPeersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchSyncPeersResponse.ProtoReflect.Descriptor instead.
 func (*WatchSyncPeersResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_syncroute_proto_rawDescGZIP(), []int{1}
+	return file_ladulas_v1_syncroute_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *WatchSyncPeersResponse) GetSealed() bool {
@@ -145,7 +257,7 @@ type SyncMachine struct {
 
 func (x *SyncMachine) Reset() {
 	*x = SyncMachine{}
-	mi := &file_ladulas_v1_syncroute_proto_msgTypes[2]
+	mi := &file_ladulas_v1_syncroute_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -157,7 +269,7 @@ func (x *SyncMachine) String() string {
 func (*SyncMachine) ProtoMessage() {}
 
 func (x *SyncMachine) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_syncroute_proto_msgTypes[2]
+	mi := &file_ladulas_v1_syncroute_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -170,7 +282,7 @@ func (x *SyncMachine) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SyncMachine.ProtoReflect.Descriptor instead.
 func (*SyncMachine) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_syncroute_proto_rawDescGZIP(), []int{2}
+	return file_ladulas_v1_syncroute_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *SyncMachine) GetFingerprint() string {
@@ -206,7 +318,15 @@ var File_ladulas_v1_syncroute_proto protoreflect.FileDescriptor
 const file_ladulas_v1_syncroute_proto_rawDesc = "" +
 	"\n" +
 	"\x1aladulas/v1/syncroute.proto\x12\n" +
-	"ladulas.v1\"\x17\n" +
+	"ladulas.v1\x1a\x19ladulas/v1/approval.proto\"F\n" +
+	"\x14DecideGitHoldRequest\x12.\n" +
+	"\x04hold\x18\x01 \x01(\v2\x1a.ladulas.v1.GitHoldRequestR\x04hold\"\xb4\x01\n" +
+	"\x15DecideGitHoldResponse\x120\n" +
+	"\bdecision\x18\x01 \x01(\x0e2\x14.ladulas.v1.DecisionR\bdecision\x122\n" +
+	"\x06source\x18\x02 \x01(\x0e2\x1a.ladulas.v1.DecisionSourceR\x06source\x12\x16\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x04 \x01(\tR\trequestId\"\x17\n" +
 	"\x15WatchSyncPeersRequest\"\x8c\x01\n" +
 	"\x16WatchSyncPeersResponse\x12\x16\n" +
 	"\x06sealed\x18\x01 \x01(\bR\x06sealed\x12+\n" +
@@ -216,9 +336,10 @@ const file_ladulas_v1_syncroute_proto_rawDesc = "" +
 	"\vfingerprint\x18\x01 \x01(\tR\vfingerprint\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
 	"\atrusted\x18\x03 \x01(\bR\atrusted\x12 \n" +
-	"\vadministers\x18\x04 \x01(\bR\vadministers2m\n" +
+	"\vadministers\x18\x04 \x01(\bR\vadministers2\xc3\x01\n" +
 	"\x10SyncRouteService\x12Y\n" +
-	"\x0eWatchSyncPeers\x12!.ladulas.v1.WatchSyncPeersRequest\x1a\".ladulas.v1.WatchSyncPeersResponse0\x01BDZBgithub.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1;ladulasv1b\x06proto3"
+	"\x0eWatchSyncPeers\x12!.ladulas.v1.WatchSyncPeersRequest\x1a\".ladulas.v1.WatchSyncPeersResponse0\x01\x12T\n" +
+	"\rDecideGitHold\x12 .ladulas.v1.DecideGitHoldRequest\x1a!.ladulas.v1.DecideGitHoldResponseBDZBgithub.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1;ladulasv1b\x06proto3"
 
 var (
 	file_ladulas_v1_syncroute_proto_rawDescOnce sync.Once
@@ -232,22 +353,32 @@ func file_ladulas_v1_syncroute_proto_rawDescGZIP() []byte {
 	return file_ladulas_v1_syncroute_proto_rawDescData
 }
 
-var file_ladulas_v1_syncroute_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_ladulas_v1_syncroute_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_ladulas_v1_syncroute_proto_goTypes = []any{
-	(*WatchSyncPeersRequest)(nil),  // 0: ladulas.v1.WatchSyncPeersRequest
-	(*WatchSyncPeersResponse)(nil), // 1: ladulas.v1.WatchSyncPeersResponse
-	(*SyncMachine)(nil),            // 2: ladulas.v1.SyncMachine
+	(*DecideGitHoldRequest)(nil),   // 0: ladulas.v1.DecideGitHoldRequest
+	(*DecideGitHoldResponse)(nil),  // 1: ladulas.v1.DecideGitHoldResponse
+	(*WatchSyncPeersRequest)(nil),  // 2: ladulas.v1.WatchSyncPeersRequest
+	(*WatchSyncPeersResponse)(nil), // 3: ladulas.v1.WatchSyncPeersResponse
+	(*SyncMachine)(nil),            // 4: ladulas.v1.SyncMachine
+	(*GitHoldRequest)(nil),         // 5: ladulas.v1.GitHoldRequest
+	(Decision)(0),                  // 6: ladulas.v1.Decision
+	(DecisionSource)(0),            // 7: ladulas.v1.DecisionSource
 }
 var file_ladulas_v1_syncroute_proto_depIdxs = []int32{
-	2, // 0: ladulas.v1.WatchSyncPeersResponse.self:type_name -> ladulas.v1.SyncMachine
-	2, // 1: ladulas.v1.WatchSyncPeersResponse.peers:type_name -> ladulas.v1.SyncMachine
-	0, // 2: ladulas.v1.SyncRouteService.WatchSyncPeers:input_type -> ladulas.v1.WatchSyncPeersRequest
-	1, // 3: ladulas.v1.SyncRouteService.WatchSyncPeers:output_type -> ladulas.v1.WatchSyncPeersResponse
-	3, // [3:4] is the sub-list for method output_type
-	2, // [2:3] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	5, // 0: ladulas.v1.DecideGitHoldRequest.hold:type_name -> ladulas.v1.GitHoldRequest
+	6, // 1: ladulas.v1.DecideGitHoldResponse.decision:type_name -> ladulas.v1.Decision
+	7, // 2: ladulas.v1.DecideGitHoldResponse.source:type_name -> ladulas.v1.DecisionSource
+	4, // 3: ladulas.v1.WatchSyncPeersResponse.self:type_name -> ladulas.v1.SyncMachine
+	4, // 4: ladulas.v1.WatchSyncPeersResponse.peers:type_name -> ladulas.v1.SyncMachine
+	2, // 5: ladulas.v1.SyncRouteService.WatchSyncPeers:input_type -> ladulas.v1.WatchSyncPeersRequest
+	0, // 6: ladulas.v1.SyncRouteService.DecideGitHold:input_type -> ladulas.v1.DecideGitHoldRequest
+	3, // 7: ladulas.v1.SyncRouteService.WatchSyncPeers:output_type -> ladulas.v1.WatchSyncPeersResponse
+	1, // 8: ladulas.v1.SyncRouteService.DecideGitHold:output_type -> ladulas.v1.DecideGitHoldResponse
+	7, // [7:9] is the sub-list for method output_type
+	5, // [5:7] is the sub-list for method input_type
+	5, // [5:5] is the sub-list for extension type_name
+	5, // [5:5] is the sub-list for extension extendee
+	0, // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_ladulas_v1_syncroute_proto_init() }
@@ -255,13 +386,14 @@ func file_ladulas_v1_syncroute_proto_init() {
 	if File_ladulas_v1_syncroute_proto != nil {
 		return
 	}
+	file_ladulas_v1_approval_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ladulas_v1_syncroute_proto_rawDesc), len(file_ladulas_v1_syncroute_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   3,
+			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

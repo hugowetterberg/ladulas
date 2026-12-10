@@ -1,0 +1,580 @@
+// Package githold asks a person about the updates to git configuration that
+// file sync held back from an agent machine, and applies the ones approved
+// (decision BJ).
+//
+// File sync records a held update in git_hold and leaves the tree and the
+// index as they were (see filesync.Holdable). The manager takes one hold at
+// a time, shows the newest content against what this machine has, and asks
+// the approval engine through ladulasd: a person answers, never a rule. A
+// yes writes the content into the tree, where the scanner finds it as a
+// local change; a no leaves the hold declined, and this machine's version
+// stays. A newer update to the same path replaces a hold that is still
+// waiting, and an answer about the older one is dropped.
+package githold
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"io/fs"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+	"unicode/utf8"
+
+	"github.com/hugowetterberg/ladulas/internal/sync/conflictview"
+	"github.com/hugowetterberg/ladulas/internal/sync/pathsafe"
+	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
+)
+
+// Decision is the engine's answer about one hold.
+type Decision struct {
+	Approved bool
+	// Unanswered: nobody decided (a timeout, no approver reachable), which
+	// is not a refusal; the hold is asked about again later.
+	Unanswered bool
+	Reason     string
+}
+
+// Decider asks the approval engine. It is ladulasd's sync route in the
+// daemon (peering.LadulasdRoute), and a fake in tests.
+type Decider interface {
+	DecideGitHold(ctx context.Context, req *ladulasv1.GitHoldRequest) (*ladulasv1.DecideGitHoldResponse, error)
+}
+
+// DecisionOf reads the engine's answer: a timeout, or nobody to ask, is not
+// a refusal, and the hold is asked about again.
+func DecisionOf(resp *ladulasv1.DecideGitHoldResponse) Decision {
+	d := Decision{
+		Approved: resp.GetDecision() == ladulasv1.Decision_DECISION_APPROVE,
+		Reason:   resp.GetReason(),
+	}
+
+	switch resp.GetSource() {
+	case ladulasv1.DecisionSource_DECISION_SOURCE_TIMEOUT,
+		ladulasv1.DecisionSource_DECISION_SOURCE_NO_APPROVER,
+		ladulasv1.DecisionSource_DECISION_SOURCE_CANCELLED,
+		ladulasv1.DecisionSource_DECISION_SOURCE_ERROR:
+		d.Unanswered = !d.Approved
+	case ladulasv1.DecisionSource_DECISION_SOURCE_UNSPECIFIED,
+		ladulasv1.DecisionSource_DECISION_SOURCE_USER,
+		ladulasv1.DecisionSource_DECISION_SOURCE_POLICY,
+		ladulasv1.DecisionSource_DECISION_SOURCE_GRANT,
+		ladulasv1.DecisionSource_DECISION_SOURCE_HARD_RULE:
+	}
+
+	return d
+}
+
+// Options configures a Manager.
+type Options struct {
+	DB      *sql.DB
+	Decider Decider
+	Logger  *slog.Logger
+	// ExpectWrite, if set, announces the manager's own writes to the
+	// watcher, as file sync's are.
+	ExpectWrite func(abs string) (done func())
+	// Retry is how long an unanswered hold waits before it is asked about
+	// again. Zero is an hour.
+	Retry time.Duration
+}
+
+// Manager asks about and applies held updates.
+type Manager struct {
+	opts Options
+	log  *slog.Logger
+	wake chan struct{}
+	mu   sync.Mutex
+}
+
+// New makes a Manager.
+func New(opts Options) *Manager {
+	log := opts.Logger
+	if log == nil {
+		log = slog.New(slog.DiscardHandler)
+	}
+
+	if opts.Retry == 0 {
+		opts.Retry = time.Hour
+	}
+
+	return &Manager{opts: opts, log: log, wake: make(chan struct{}, 1)}
+}
+
+// Wake says a hold was recorded.
+func (m *Manager) Wake() {
+	select {
+	case m.wake <- struct{}{}:
+	default:
+	}
+}
+
+// Hold is one held update.
+type Hold struct {
+	ProjectID  int64
+	FolderPath string
+	Project    string
+	Path       string
+	Peer       string
+	Kind       string
+	Deleted    bool
+	Exec       bool
+	Content    []byte
+	Generation int64
+	State      string
+	Reason     string
+	ReceivedAt time.Time
+}
+
+// The states a hold is in.
+const (
+	StatePending    = "pending"
+	StateAsked      = "asked"
+	StateDeclined   = "declined"
+	StateUnanswered = "unanswered"
+)
+
+// Run asks about holds until ctx is done. A hold that was being asked
+// about when the daemon stopped is asked about again.
+func (m *Manager) Run(ctx context.Context) error {
+	_, err := m.opts.DB.ExecContext(ctx,
+		`UPDATE git_hold SET state = 'pending' WHERE state IN ('asked', 'unanswered')`)
+	if err != nil {
+		return fmt.Errorf("reset holds: %w", err)
+	}
+
+	retry := time.NewTicker(m.opts.Retry)
+	defer retry.Stop()
+
+	for {
+		for {
+			h, ok, err := m.next(ctx)
+			if err != nil {
+				return err
+			}
+
+			if !ok {
+				break
+			}
+
+			err = m.handle(ctx, h)
+			if ctx.Err() != nil {
+				return nil //nolint:nilerr // stopping, not failing
+			}
+
+			if err != nil {
+				m.log.Warn("ask about a held git update", "path", h.Path, "err", err)
+
+				m.setState(ctx, h, StateUnanswered, err.Error())
+			}
+		}
+
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-m.wake:
+		case <-retry.C:
+			_, err := m.opts.DB.ExecContext(ctx,
+				`UPDATE git_hold SET state = 'pending' WHERE state = 'unanswered'`)
+			if err != nil {
+				return fmt.Errorf("retry holds: %w", err)
+			}
+		}
+	}
+}
+
+const holdColumns = `h.project, f.path, p.name, h.path, h.peer, h.kind, h.deleted, h.exec,
+h.content, h.generation, h.state, h.reason, h.received_ns`
+
+func scanHold(rows interface{ Scan(dest ...any) error }) (Hold, error) {
+	var (
+		h        Hold
+		received int64
+	)
+
+	err := rows.Scan(&h.ProjectID, &h.FolderPath, &h.Project, &h.Path, &h.Peer, &h.Kind,
+		&h.Deleted, &h.Exec, &h.Content, &h.Generation, &h.State, &h.Reason, &received)
+	h.ReceivedAt = time.Unix(0, received)
+
+	return h, err //nolint:wrapcheck // the callers say what they were reading
+}
+
+func (m *Manager) next(ctx context.Context) (Hold, bool, error) {
+	row := m.opts.DB.QueryRowContext(ctx, `
+SELECT `+holdColumns+`
+FROM git_hold h JOIN project p ON p.id = h.project JOIN parent_folder f ON f.id = p.folder
+WHERE h.state = 'pending' ORDER BY h.received_ns LIMIT 1`)
+
+	h, err := scanHold(row)
+
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return Hold{}, false, nil
+	case err != nil:
+		return Hold{}, false, fmt.Errorf("read the next hold: %w", err)
+	}
+
+	return h, true, nil
+}
+
+// List returns every hold, oldest first.
+func (m *Manager) List(ctx context.Context) ([]Hold, error) {
+	return List(ctx, m.opts.DB)
+}
+
+// List returns every hold in db, oldest first.
+func List(ctx context.Context, db *sql.DB) ([]Hold, error) {
+	rows, err := db.QueryContext(ctx, `
+SELECT `+holdColumns+`
+FROM git_hold h JOIN project p ON p.id = h.project JOIN parent_folder f ON f.id = p.folder
+ORDER BY h.received_ns`)
+	if err != nil {
+		return nil, fmt.Errorf("list holds: %w", err)
+	}
+
+	defer func() { _ = rows.Close() }()
+
+	var out []Hold
+
+	for rows.Next() {
+		h, err := scanHold(rows)
+		if err != nil {
+			return nil, fmt.Errorf("list holds: %w", err)
+		}
+
+		out = append(out, h)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list holds: %w", err)
+	}
+
+	return out, nil
+}
+
+// abs is where the held path is on this machine.
+func (h Hold) abs() string {
+	return filepath.Join(h.FolderPath, h.Project, filepath.FromSlash(h.Path))
+}
+
+// local is what this machine has at the path.
+type local struct {
+	exists  bool
+	kind    string
+	exec    bool
+	content []byte
+}
+
+func readLocal(path string) (local, error) {
+	info, err := os.Lstat(path)
+
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return local{}, nil
+	case err != nil:
+		return local{}, fmt.Errorf("look at %s: %w", path, err)
+	}
+
+	l := local{exists: true}
+
+	switch {
+	case info.Mode()&fs.ModeSymlink != 0:
+		l.kind = "symlink"
+
+		target, err := os.Readlink(path)
+		if err != nil {
+			return local{}, fmt.Errorf("read %s: %w", path, err)
+		}
+
+		l.content = []byte(target)
+	case info.IsDir():
+		l.kind = "dir"
+	default:
+		l.kind = "file"
+		l.exec = info.Mode()&0o100 != 0
+
+		if info.Size() <= 1<<20 {
+			l.content, err = os.ReadFile(path) //nolint:gosec // a path in a synced tree
+			if err != nil {
+				return local{}, fmt.Errorf("read %s: %w", path, err)
+			}
+		}
+	}
+
+	return l, nil
+}
+
+// inPlace reports whether the tree already has what the hold would apply,
+// as when another trusted machine's approval of the same update arrived.
+func (h Hold) inPlace(l local) bool {
+	if h.Deleted {
+		return !l.exists
+	}
+
+	return l.exists && l.kind == h.Kind && l.exec == h.Exec && bytes.Equal(l.content, h.Content)
+}
+
+func (m *Manager) handle(ctx context.Context, h Hold) error {
+	if pathsafe.CheckPath(h.Path) != nil {
+		return m.drop(ctx, h, "the path is not one a tree may hold")
+	}
+
+	l, err := readLocal(h.abs())
+	if err != nil {
+		return err
+	}
+
+	if h.inPlace(l) {
+		return m.drop(ctx, h, "already in place")
+	}
+
+	m.setState(ctx, h, StateAsked, "")
+
+	req := request(h, l)
+
+	resp, err := m.opts.Decider.DecideGitHold(ctx, req)
+	if err != nil {
+		return fmt.Errorf("ask: %w", err)
+	}
+
+	d := DecisionOf(resp)
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	current, ok, err := m.generation(ctx, h)
+	if err != nil {
+		return err
+	}
+
+	if !ok || current != h.Generation {
+		// Superseded while the card was up: the newer update is asked
+		// about in its turn, and this answer was not about it.
+		m.log.Info("a held git update was replaced while it was being asked about",
+			"path", h.Path)
+
+		return nil
+	}
+
+	switch {
+	case d.Unanswered:
+		m.setState(ctx, h, StateUnanswered, d.Reason)
+
+		return nil
+	case !d.Approved:
+		m.log.Info("declined an agent machine's update to git configuration",
+			"peer", h.Peer, "project", h.Project, "path", h.Path, "reason", d.Reason)
+
+		m.setState(ctx, h, StateDeclined, d.Reason)
+
+		return nil
+	}
+
+	err = m.apply(h)
+	if err != nil {
+		return err
+	}
+
+	m.log.Info("applied an agent machine's update to git configuration",
+		"peer", h.Peer, "project", h.Project, "path", h.Path)
+
+	return m.remove(ctx, h)
+}
+
+func (m *Manager) generation(ctx context.Context, h Hold) (int64, bool, error) {
+	var g int64
+
+	err := m.opts.DB.QueryRowContext(ctx,
+		`SELECT generation FROM git_hold WHERE project = ? AND path = ?`,
+		h.ProjectID, h.Path).Scan(&g)
+
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return 0, false, nil
+	case err != nil:
+		return 0, false, fmt.Errorf("read the hold: %w", err)
+	}
+
+	return g, true, nil
+}
+
+func (m *Manager) setState(ctx context.Context, h Hold, state, reason string) {
+	_, err := m.opts.DB.ExecContext(context.WithoutCancel(ctx), `
+UPDATE git_hold SET state = ?, reason = ?, decided_ns = ?
+WHERE project = ? AND path = ? AND generation = ?`,
+		state, reason, time.Now().UnixNano(), h.ProjectID, h.Path, h.Generation)
+	if err != nil {
+		m.log.Warn("record a hold's state", "path", h.Path, "err", err)
+	}
+}
+
+func (m *Manager) remove(ctx context.Context, h Hold) error {
+	_, err := m.opts.DB.ExecContext(context.WithoutCancel(ctx),
+		`DELETE FROM git_hold WHERE project = ? AND path = ? AND generation = ?`,
+		h.ProjectID, h.Path, h.Generation)
+	if err != nil {
+		return fmt.Errorf("remove the hold: %w", err)
+	}
+
+	return nil
+}
+
+func (m *Manager) drop(ctx context.Context, h Hold, why string) error {
+	m.log.Debug("dropped a git hold", "path", h.Path, "why", why)
+
+	return m.remove(ctx, h)
+}
+
+// apply puts the held update into the tree: a file through a temporary
+// file beside it and a rename, so git never reads half a hook.
+func (m *Manager) apply(h Hold) error {
+	path := h.abs()
+
+	if m.opts.ExpectWrite != nil {
+		done := m.opts.ExpectWrite(path)
+		defer done()
+	}
+
+	if h.Deleted {
+		err := os.RemoveAll(path)
+		if err != nil {
+			return fmt.Errorf("delete %s: %w", path, err)
+		}
+
+		return nil
+	}
+
+	err := os.MkdirAll(filepath.Dir(path), 0o755) //nolint:gosec // git's own directories
+	if err != nil {
+		return fmt.Errorf("make the directory of %s: %w", path, err)
+	}
+
+	switch h.Kind {
+	case "dir":
+		err := os.MkdirAll(path, 0o755) //nolint:gosec // git's own directories
+		if err != nil {
+			return fmt.Errorf("make %s: %w", path, err)
+		}
+
+		return nil
+	case "symlink":
+		tmp := path + ".ladulas-hold"
+
+		_ = os.Remove(tmp)
+
+		err := os.Symlink(string(h.Content), tmp)
+		if err == nil {
+			err = os.Rename(tmp, path)
+		}
+
+		if err != nil {
+			_ = os.Remove(tmp)
+
+			return fmt.Errorf("write %s: %w", path, err)
+		}
+
+		return nil
+	}
+
+	perm := fs.FileMode(0o644)
+	if h.Exec {
+		perm = 0o755
+	}
+
+	// The temporary file goes in the parent folder's own directory, which
+	// the scanner does not index, so that a peer never sees it.
+	f, err := os.CreateTemp(filepath.Join(h.FolderPath, pathsafe.PsyncDir, "tmp"), "hold-*")
+	if err != nil {
+		f, err = os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".ladulas-hold-*")
+	}
+
+	if err != nil {
+		return fmt.Errorf("write %s: %w", path, err)
+	}
+
+	tmp := f.Name()
+
+	_, err = f.Write(h.Content)
+	if err == nil {
+		err = f.Chmod(perm)
+	}
+
+	if err == nil {
+		err = f.Sync()
+	}
+
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+
+	if err == nil {
+		err = os.Rename(tmp, path)
+	}
+
+	if err != nil {
+		_ = os.Remove(tmp)
+
+		return fmt.Errorf("write %s: %w", path, err)
+	}
+
+	return nil
+}
+
+// diffLimit caps the diff sent with a request.
+const diffLimit = 16000
+
+// request is the approval request for a hold, against what this machine
+// has. The machine's name is ladulasd's to fill in.
+func request(h Hold, l local) *ladulasv1.GitHoldRequest {
+	req := &ladulasv1.GitHoldRequest{
+		MachineFingerprint: h.Peer,
+		Project:            h.Project,
+		FolderPath:         h.FolderPath,
+		Path:               h.Path,
+		Executable:         !h.Deleted && h.Exec,
+	}
+
+	switch {
+	case h.Deleted:
+		req.Change = "delete"
+	case !l.exists:
+		req.Change = "add"
+	default:
+		req.Change = "change"
+	}
+
+	var oldText, newText []byte
+
+	if l.exists && l.kind == "file" {
+		oldText = l.content
+	}
+
+	if !h.Deleted && h.Kind == "file" {
+		newText = h.Content
+	}
+
+	if isText(oldText) && isText(newText) {
+		diff := conflictview.UnifiedDiff("this machine", string(oldText), "update", string(newText))
+		if len(diff) > diffLimit {
+			diff = diff[:diffLimit]
+			req.Truncated = true
+		}
+
+		req.Diff = diff
+	}
+
+	if strings.HasSuffix("/"+h.Path, "/.git/config") {
+		req.ConfigChanges = ConfigChanges(string(oldText), string(newText))
+	}
+
+	return req
+}
+
+func isText(b []byte) bool {
+	return utf8.Valid(b) && !bytes.ContainsRune(b, 0)
+}

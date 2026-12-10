@@ -1296,6 +1296,8 @@ func kindName(kind ladulasv1.RequestKind) string {
 		return "tool-use"
 	case ladulasv1.RequestKind_REQUEST_KIND_SECRET_RESOLUTION:
 		return "secret-resolution"
+	case ladulasv1.RequestKind_REQUEST_KIND_GIT_HOLD:
+		return "git-hold"
 	case ladulasv1.RequestKind_REQUEST_KIND_UNSPECIFIED:
 		return "unknown"
 	default:

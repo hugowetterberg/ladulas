@@ -1102,6 +1102,18 @@ running `ladulas-sync` (a phone is expected to be one) or reachable only
 over a relayed tunnel, which sync does not use; the peer's `last_error`
 says which.
 
+### A hook or git config change from an agent machine never arrives
+
+That is the hold (decision BJ): on a trusted machine, an agent machine's
+update to `.git/hooks`, `.git/config` or `.git/info` waits for a card,
+which nothing but a person answers. `journalctl --user -u ladulas-sync`
+says "held an agent machine's update to git configuration" when it
+arrives, and "declined" or "applied" after. The holds are rows in the
+`git_hold` table of `~/.local/state/ladulas/sync/sync.db`, with their
+state: `declined` stays declined (the next update to the file asks
+again), and `unanswered` — nobody answered, or no approver was reachable
+— is asked about again within the hour and at every start.
+
 ### Moving a machine from psync to `ladulas-sync`
 
 Stop psync first (`systemctl --user stop psync`), then run `ladulas-sync

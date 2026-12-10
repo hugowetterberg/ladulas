@@ -7,6 +7,8 @@ syntax = "proto3";
 // naming the peer in the Ladulas-Sync-Peer header.
 package ladulas.v1;
 
+import "ladulas/v1/approval.proto";
+
 option go_package = "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1;ladulasv1";
 
 service SyncRouteService {
@@ -15,6 +17,22 @@ service SyncRouteService {
   // sealed and nobody: sync waits for the unlock.
   rpc WatchSyncPeers(WatchSyncPeersRequest)
       returns (stream WatchSyncPeersResponse);
+
+  // DecideGitHold asks the approval engine whether to apply an update from
+  // an agent machine to a repository's .git/hooks, .git/config or .git/info,
+  // and waits for the answer. A person answers it, every time.
+  rpc DecideGitHold(DecideGitHoldRequest) returns (DecideGitHoldResponse);
+}
+
+message DecideGitHoldRequest {
+  GitHoldRequest hold = 1;
+}
+
+message DecideGitHoldResponse {
+  Decision decision = 1;
+  DecisionSource source = 2;
+  string reason = 3;
+  string request_id = 4;
 }
 
 message WatchSyncPeersRequest {}

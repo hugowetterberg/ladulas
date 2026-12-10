@@ -98,6 +98,12 @@ func RenderPrompt(req *ladulasv1.ApprovalRequest) Prompt {
 		if req.GetSecretResolution() != nil {
 			renderSecretResolution(&p, req)
 		}
+	case ladulasv1.RequestKind_REQUEST_KIND_GIT_HOLD:
+		p.Title = "Held git update"
+
+		if req.GetGitHold() != nil {
+			renderGitHold(&p, req)
+		}
 	case ladulasv1.RequestKind_REQUEST_KIND_UNSPECIFIED:
 		p.Title = "Unclassified request"
 	}

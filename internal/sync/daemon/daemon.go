@@ -26,6 +26,7 @@ import (
 	"github.com/hugowetterberg/ladulas/internal/sync/db"
 	"github.com/hugowetterberg/ladulas/internal/sync/filesync"
 	"github.com/hugowetterberg/ladulas/internal/sync/gen/local/v1/localv1connect"
+	"github.com/hugowetterberg/ladulas/internal/sync/githold"
 	"github.com/hugowetterberg/ladulas/internal/sync/gitsync"
 	"github.com/hugowetterberg/ladulas/internal/sync/history"
 	"github.com/hugowetterberg/ladulas/internal/sync/index"
@@ -60,6 +61,10 @@ type Options struct {
 	Logger *slog.Logger
 	// Migrations replaces the embedded schema migrations, for tests.
 	Migrations fs.FS
+	// Holds asks the approval engine about held updates to git
+	// configuration from agent machines (decision BJ): ladulasd's route in
+	// the daemon. Nil leaves them held.
+	Holds githold.Decider
 	// Import, for Migrate, brings psync's configuration in once the schema
 	// is current (see psyncimport). Nil imports nothing.
 	Import *psyncimport.Options
@@ -118,6 +123,9 @@ type Daemon struct {
 	ruleSync *rulesync.Engine
 	// git is nil when the git binary is missing.
 	git *gitsync.Engine
+	// holds asks about agent machines' updates to git configuration; nil
+	// when the options name no decider, and the holds then wait.
+	holds *githold.Manager
 
 	activity *activity.Manager
 
@@ -287,6 +295,24 @@ func Open(ctx context.Context, opts Options) (_ *Daemon, outErr error) {
 
 		if onApplied != nil {
 			onApplied(folder, project)
+		}
+	}
+
+	if opts.Holds != nil {
+		d.holds = githold.New(githold.Options{
+			DB:          conn,
+			Decider:     opts.Holds,
+			Logger:      logger,
+			ExpectWrite: d.activity.ExpectWrite,
+		})
+
+		onHeld := syncOpts.OnHeld
+		syncOpts.OnHeld = func() {
+			d.holds.Wake()
+
+			if onHeld != nil {
+				onHeld()
+			}
 		}
 	}
 
@@ -839,6 +865,21 @@ func (d *Daemon) Serve(ctx context.Context) error {
 		}
 	}()
 
+	holdsDone := make(chan struct{})
+
+	go func() {
+		defer close(holdsDone)
+
+		if d.holds == nil {
+			return
+		}
+
+		err := d.holds.Run(peerCtx)
+		if err != nil {
+			d.logger.Error("git holds stopped", "err", err)
+		}
+	}()
+
 	var serveErr error
 
 	select {
@@ -888,6 +929,7 @@ func (d *Daemon) Serve(ctx context.Context) error {
 
 	// Git's watch streams are requests on the peer listener too.
 	<-gitDone
+	<-holdsDone
 
 	if d.git != nil {
 		_ = d.git.Close()

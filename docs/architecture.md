@@ -3198,6 +3198,58 @@ to open a browser.
 **Not carried:** docat's built-in `tools` server, a `run` tool over the
 published commands; `ladulas exec` is their route.
 
+### Agent machines' git configuration waits for a person — **decision BJ** (2026-12-10)
+
+An agent machine syncs projects with the trusted machines, and sync
+carries a repository's `.git/hooks`, `.git/config` and `.git/info` as
+files (git's objects and refs go by git sync). Unheld, an agent machine
+could plant a hook that runs on the next `git commit` on a trusted
+machine, with its credentials, or a `core.sshCommand` that runs on the
+next fetch — the back door between the tiers that BF's tiers made
+visible. So **an update from an agent machine to any of those is synced
+and not applied on the machine that receives it** until somebody approves
+that one update.
+
+* **Where it is held.** File sync on the receiving machine fetches the
+  content as usual and records it in `git_hold` instead of moving it into
+  place (`filesync.Holdable`); the tree and the index keep the version
+  this machine had, so an old hook keeps running, a new one does not
+  exist and a deleted one stays. The received watermark moves on. A peer
+  is held when this machine recorded it as an agent machine at pairing;
+  updates from trusted machines are not held — they trust each other with
+  a shell already — and a peer whose row cannot be read is held.
+* **Who answers.** `ladulas-sync`'s hold manager asks `ladulasd` over the
+  sync route (`DecideGitHold`), which raises a card of its own kind,
+  `REQUEST_KIND_GIT_HOLD`, through the one engine, so it reaches every
+  front end and the phone. The machine on the card is `ladulasd`'s pairing
+  record, looked up by fingerprint, not the sync process's word. **No rule,
+  grant, "always" or away mode answers it**: a large file is approved by
+  pattern because its size is the risk, a hook one update at a time
+  because its content is. The card shows the newest content against what
+  this machine has as a diff, and for `.git/config` the keys that change,
+  with `core.sshCommand`, `core.fsmonitor`, `core.hooksPath`, aliases,
+  filters and the other keys that name something git runs called out.
+* **What an answer does.** A yes writes the content into the tree, through
+  a temporary file and a rename, and nothing more: the scanner finds it as
+  a local change, whose version is concurrent with the agent's and has the
+  same content, so the two merge without a conflict. It is not a grant;
+  the next update to the file asks again. A no leaves the hold declined
+  and this machine's version in place. Nobody answering (a timeout, no
+  approver) is not a no: the hold is asked about again an hour later, and
+  at the next start. A newer update supersedes one that is waiting, and an
+  answer about the older one is dropped, so a card never queues
+  intermediate versions. Another trusted machine's approval of the same
+  update reaches this one as a trusted machine's change and settles its
+  hold as already in place.
+
+What this leaves, stated rather than hidden: Makefiles, `package.json`
+scripts and the source itself still sync from an agent machine unheld and
+run when you build — reading the agent's work before running it is the
+same discipline as reviewing a pull request — and `.envrc` is gated by
+direnv's own `direnv allow`. The agent machine is not yet told that its
+update was declined; its copy and the trusted one differ, and the trusted
+machine's hold row says why.
+
 ## 10. Keys and key storage
 
 ### Where keys live
@@ -5998,6 +6050,7 @@ Added 2026-12-10:
 | # | Decision | Resolution |
 |---|----------|------------|
 | BI | How sync reaches its peers | **Through `ladulasd`, which terminates the peer TLS and routes sync's services to the sync process over unix sockets.** One identity, one pairing, one listener; sync trusts the paired machines with a tier; the sync process holds no key and never signs a handshake; sealing stops sync; bulk sync takes no relayed tunnel. Rationale in §8 |
+| BJ | Whether an agent machine's updates to git's own configuration are applied on a trusted machine | **Not until a person approves that one update.** `.git/hooks`, `.git/config` and `.git/info` from an agent machine are synced and held; a card of its own kind goes through the engine, answered by a person only (no rule, grant or away mode); a yes applies the content and nothing more, a newer update supersedes a waiting one. Rationale in §9 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the

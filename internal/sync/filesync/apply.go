@@ -137,6 +137,11 @@ type action struct {
 
 	tmpName   string
 	hasIntent bool
+	// held: an agent machine's update to git configuration, fetched and
+	// recorded rather than applied (decision BJ); op is opSkip.
+	held bool
+	// unavailable: the peer no longer had the content to send.
+	unavailable bool
 	// done: the tree holds the version.
 	done bool
 	stat treefs.Stat
@@ -437,6 +442,13 @@ func (e *Engine) applyBatch(
 
 	lap("fetch")
 
+	err = ap.storeHolds(ctx)
+	if err != nil {
+		ap.discardTmp()
+
+		return err
+	}
+
 	changes := ap.hasWork()
 
 	if changes {
@@ -649,6 +661,8 @@ func (ap *applier) classify(ctx context.Context) error {
 
 		ap.acts = append(ap.acts, a)
 	}
+
+	ap.markHolds(ctx)
 
 	return ap.addImplicitDirs(ctx)
 }
@@ -933,7 +947,7 @@ func (ap *applier) fetch(ctx context.Context, f fetcher) error {
 	)
 
 	for _, a := range ap.acts {
-		if a.op != opApply {
+		if a.op != opApply && !a.held {
 			continue
 		}
 
@@ -971,6 +985,7 @@ func (ap *applier) fetch(ctx context.Context, f fetcher) error {
 			// index entry for the path brings the newer version.
 			owner[i].op = opSkip
 			owner[i].conflicts = nil
+			owner[i].unavailable = true
 		}
 	}
 

@@ -19,6 +19,7 @@ import (
 	"github.com/hugowetterberg/ladulas/internal/sync/config"
 	"github.com/hugowetterberg/ladulas/internal/sync/daemontest"
 	"github.com/hugowetterberg/ladulas/internal/sync/filesync"
+	"github.com/hugowetterberg/ladulas/internal/sync/githold"
 	"github.com/hugowetterberg/ladulas/internal/sync/index"
 	"github.com/hugowetterberg/ladulas/internal/sync/scanner"
 )
@@ -38,6 +39,8 @@ type peer struct {
 	act    activity.Options
 	// scanOpts tune the daemon's scanner, after the test defaults.
 	scanOpts []scanner.Option
+	// holds answers the daemon's git holds, when set.
+	holds githold.Decider
 }
 
 // startPeer starts a daemon with an empty parent folder.
@@ -69,6 +72,7 @@ func (p *peer) start(cfg config.Config) {
 	p.t.Helper()
 
 	p.Instance = daemontest.Start(p.t, p.name,
+		daemontest.WithHolds(p.holds),
 		daemontest.WithSync(p.sync),
 		daemontest.WithActivity(p.act),
 		daemontest.WithScanner(p.scanOpts...),

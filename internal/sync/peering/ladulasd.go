@@ -152,3 +152,18 @@ func (t peerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 
 	return t.next.RoundTrip(req) //nolint:wrapcheck // the transport's own
 }
+
+// DecideGitHold asks ladulasd's approval engine about an update held from an
+// agent machine (decision BJ), and waits for the answer. It is the route's
+// half of githold.Decider.
+func (r *LadulasdRoute) DecideGitHold(
+	ctx context.Context, req *ladulasv1.GitHoldRequest,
+) (*ladulasv1.DecideGitHoldResponse, error) {
+	resp, err := r.client.DecideGitHold(ctx,
+		connect.NewRequest(&ladulasv1.DecideGitHoldRequest{Hold: req}))
+	if err != nil {
+		return nil, fmt.Errorf("ask ladulasd: %w", err)
+	}
+
+	return resp.Msg, nil
+}
