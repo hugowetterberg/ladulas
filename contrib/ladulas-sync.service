@@ -1,0 +1,29 @@
+# ladulas-sync keeps the projects in parent folders in sync between paired
+# machines (decision BI). It holds no key: ladulasd terminates the peer TLS
+# and carries its calls, so it syncs only while ladulasd's store is unlocked,
+# and waits for the unlock after a boot.
+#
+# It never migrates its own database. After installing a new version, and
+# before the first start, run `ladulas-sync migrate` with the unit stopped; a
+# database that needs migrating stops the unit with exit status 3, which it
+# does not restart on. So does psync still running beside it: disable
+# psync.service first.
+[Unit]
+Description=Ladulås sync: parent folders of projects, between paired machines
+Documentation=https://github.com/hugowetterberg/ladulas
+After=ladulas.service
+Wants=ladulas.service
+
+[Service]
+Type=notify
+ExecStart=%h/go/bin/ladulas-sync run
+# Waiting for the store to be unlocked is part of starting, and can take as
+# long as nobody unlocks it.
+TimeoutStartSec=infinity
+Restart=on-failure
+RestartSec=2
+RestartPreventExitStatus=3
+Environment=LADULAS_SOCK=%t/ladulas/control.sock
+
+[Install]
+WantedBy=default.target

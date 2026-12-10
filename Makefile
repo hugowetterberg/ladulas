@@ -78,9 +78,10 @@ install:
 	go install ./cmd/ladulasd
 	go install ./cmd/ladulas-sign
 	go install ./cmd/ladulas-broker
+	go install ./cmd/ladulas-sync
 	go install -tags $(GUI_TAGS) ./cmd/ladulas
 
-# install-headless installs the same four commands with no desktop application
+# install-headless installs the same five commands with no desktop application
 # in any of them, for a box that has no display, or no GL headers and no wish
 # to install them.
 #
@@ -94,8 +95,8 @@ install:
 # service that runs on one host, not part of a workstation install.
 .PHONY: install-headless
 install-headless:
-	go install ./cmd/ladulas ./cmd/ladulasd ./cmd/ladulas-sign ./cmd/ladulas-broker
-	@echo "installed ladulas, ladulasd, ladulas-sign and ladulas-broker into $(GOBIN) without the desktop application"
+	go install ./cmd/ladulas ./cmd/ladulasd ./cmd/ladulas-sign ./cmd/ladulas-broker ./cmd/ladulas-sync
+	@echo "installed ladulas, ladulasd, ladulas-sign, ladulas-broker and ladulas-sync into $(GOBIN) without the desktop application"
 
 # install-aliases links ttrun and docat to the installed ladulas, which runs
 # as either tool when called by that name (decision BD). It is a target of its

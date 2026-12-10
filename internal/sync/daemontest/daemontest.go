@@ -148,7 +148,13 @@ func NewConfig(tb testing.TB) config.Config {
 		StateDir:   filepath.Join(base, "state"),
 		ConfigDir:  filepath.Join(base, "config"),
 		SocketPath: filepath.Join(sockDir, config.SocketName),
-		MCPAddr:    "127.0.0.1:0",
+		// Start passes a loopback listener instead; a test that opens a
+		// daemon itself gets this, never the user's runtime directory.
+		PeerSocket: filepath.Join(sockDir, "peer.sock"),
+		// Never the user's own: a test must not lock or read the psync
+		// state of the machine it runs on.
+		PsyncStateDir: filepath.Join(base, "psync-state"),
+		MCPAddr:       "127.0.0.1:0",
 	}
 }
 
@@ -189,6 +195,14 @@ func Open(tb testing.TB, name string, opts ...Option) (*daemon.Daemon, config.Co
 
 	if cfg.MCPAddr == "" {
 		cfg.MCPAddr = fresh.MCPAddr
+	}
+
+	if cfg.PsyncStateDir == "" {
+		cfg.PsyncStateDir = fresh.PsyncStateDir
+	}
+
+	if cfg.PeerSocket == "" {
+		cfg.PeerSocket = fresh.PeerSocket
 	}
 
 	peerOpts := s.peering
@@ -241,6 +255,17 @@ func Open(tb testing.TB, name string, opts ...Option) (*daemon.Daemon, config.Co
 
 	id := idFor(cfg.StateDir)
 	mesh.register(id, name, peerListener.Addr().String())
+
+	// Migrating is a deliberate step, never the daemon's at start-up; a
+	// test takes it as the operator would.
+	_, err = daemon.Migrate(tb.Context(), daemon.Options{
+		Config: cfg, Logger: logger, Migrations: s.migrations,
+	})
+	if err != nil {
+		_ = peerListener.Close()
+
+		return nil, cfg, fmt.Errorf("migrate: %w", err)
+	}
 
 	d, err := daemon.Open(tb.Context(), daemon.Options{
 		Config:         cfg,

@@ -54,7 +54,36 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 func MainWithInput(
 	ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer,
 ) int {
-	cmd := Command()
+	return run(ctx, Command(), args, stdin, stdout, stderr)
+}
+
+// ServiceMain is ladulas-sync's command line: the daemon and the migration
+// step, and nothing that talks to a running daemon, which is `ladulas sync`'s.
+func ServiceMain(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	return run(ctx, ServiceCommand(), args, os.Stdin, stdout, stderr)
+}
+
+// ServiceCommand builds ladulas-sync's command tree.
+func ServiceCommand() *cli.Command {
+	daemon := daemonCommand()
+	daemon.Name = "run"
+	daemon.Aliases = []string{"daemon"}
+
+	return &cli.Command{
+		Name:    "ladulas-sync",
+		Usage:   "Ladulås's sync process: parent folders of projects, kept in sync between paired machines",
+		Version: version.Get(),
+		Flags:   locationFlags(),
+		ExitErrHandler: func(context.Context, *cli.Command, error) {
+			// run reports errors and picks the exit status.
+		},
+		Commands: []*cli.Command{daemon, migrateCommand()},
+	}
+}
+
+func run(
+	ctx context.Context, cmd *cli.Command, args []string, stdin io.Reader, stdout, stderr io.Writer,
+) int {
 	cmd.Reader = stdin
 	cmd.Writer = stdout
 	cmd.ErrWriter = stderr
@@ -64,9 +93,12 @@ func MainWithInput(
 		return 0
 	}
 
-	_, _ = fmt.Fprintf(stderr, "psync: %v\n", err)
+	_, _ = fmt.Fprintf(stderr, "%s: %v\n", cmd.Name, err)
 
-	if errors.Is(err, db.ErrSchemaTooNew) {
+	// The unit does not restart on these: each needs a person to act, and
+	// a restart loop would only fill the journal.
+	if errors.Is(err, db.ErrSchemaTooNew) || errors.Is(err, db.ErrMigrationsPending) ||
+		errors.Is(err, daemon.ErrPsyncRunning) {
 		return systemd.ExitIncompatibleState
 	}
 
@@ -79,29 +111,13 @@ func Command() *cli.Command {
 		Name:    "psync",
 		Usage:   "sync parent folders of projects between machines",
 		Version: version.Get(),
-		Flags: []cli.Flag{
-			&cli.StringFlag{
-				Name:    "state-dir",
-				Usage:   "state directory (default $XDG_STATE_HOME/psync)",
-				Sources: cli.EnvVars(config.EnvStateDir),
-			},
-			&cli.StringFlag{
-				Name:    "config-dir",
-				Usage:   "configuration directory (default ~/.config/psync)",
-				Sources: cli.EnvVars(config.EnvConfigDir),
-			},
-			&cli.StringFlag{
-				Name:    "socket",
-				Usage:   "local API socket (default $XDG_RUNTIME_DIR/psync/psync.sock)",
-				Sources: cli.EnvVars(config.EnvSocket),
-			},
+		Flags: append(locationFlags(),
 			&cli.StringFlag{
 				Name: "remote",
 				Usage: "run the command on this peer (an ID prefix, as 'psync peer list' shows it) " +
 					"instead of this machine; the peer must have granted this machine admin",
-				Sources: cli.EnvVars("PSYNC_REMOTE"),
-			},
-		},
+				Sources: cli.EnvVars("LADULAS_SYNC_REMOTE"),
+			}),
 		ExitErrHandler: func(context.Context, *cli.Command, error) {
 			// Main reports errors and picks the exit status.
 		},
@@ -109,6 +125,7 @@ func Command() *cli.Command {
 			auditCommand(),
 			conflictCommand(),
 			daemonCommand(),
+			migrateCommand(),
 			folderCommand(),
 			historyCommand(),
 			infoCommand(),
@@ -121,12 +138,39 @@ func Command() *cli.Command {
 	}
 }
 
+// locationFlags are the flags that locate an instance.
+func locationFlags() []cli.Flag {
+	return []cli.Flag{
+		&cli.StringFlag{
+			Name:    "state-dir",
+			Usage:   "state directory (default $XDG_STATE_HOME/ladulas/sync)",
+			Sources: cli.EnvVars(config.EnvStateDir),
+		},
+		&cli.StringFlag{
+			Name:    "config-dir",
+			Usage:   "configuration directory (default ~/.config/ladulas/sync)",
+			Sources: cli.EnvVars(config.EnvConfigDir),
+		},
+		&cli.StringFlag{
+			Name:    "psync-state-dir",
+			Usage:   "psync's state directory, locked while the daemon runs (default $XDG_STATE_HOME/psync)",
+			Sources: cli.EnvVars("LADULAS_SYNC_PSYNC_STATE_DIR"),
+		},
+		&cli.StringFlag{
+			Name:    "socket",
+			Usage:   "local API socket (default $XDG_RUNTIME_DIR/ladulas/sync.sock)",
+			Sources: cli.EnvVars(config.EnvSocket),
+		},
+	}
+}
+
 // resolveConfig reads the global location flags.
 func resolveConfig(cmd *cli.Command) (config.Config, error) {
 	cfg := config.Config{
-		StateDir:   cmd.String("state-dir"),
-		ConfigDir:  cmd.String("config-dir"),
-		SocketPath: cmd.String("socket"),
+		StateDir:      cmd.String("state-dir"),
+		ConfigDir:     cmd.String("config-dir"),
+		SocketPath:    cmd.String("socket"),
+		PsyncStateDir: cmd.String("psync-state-dir"),
 	}
 
 	cfg, err := cfg.Resolve()
@@ -256,6 +300,48 @@ func runDaemon(ctx context.Context, cmd *cli.Command) (outErr error) {
 	}
 
 	return nil
+}
+
+func migrateCommand() *cli.Command {
+	return &cli.Command{
+		Name:  "migrate",
+		Usage: "bring the sync database's schema up to this version, with the daemon stopped",
+		Description: "The daemon never migrates its own schema: a migration can take a while, and\n" +
+			"one at start-up turns every restart into a schema change. Run this after\n" +
+			"installing a new version, and before the first start, with the daemon\n" +
+			"stopped; it takes the daemon's locks, so it refuses while one is serving.\n" +
+			"An existing database is backed up first.",
+		Action: func(ctx context.Context, cmd *cli.Command) error {
+			cfg, err := resolveConfig(cmd)
+			if err != nil {
+				return err
+			}
+
+			res, err := daemon.Migrate(ctx, daemon.Options{Config: cfg})
+			if err != nil {
+				return err //nolint:wrapcheck // already says what it was doing
+			}
+
+			w := cmd.Root().Writer
+
+			if len(res.Applied) == 0 {
+				_, err = fmt.Fprintf(w, "The sync database is current (%s).\n", res.SchemaVersion)
+			} else {
+				_, err = fmt.Fprintf(w, "Applied %d migrations; the schema is now %s.\n",
+					len(res.Applied), res.SchemaVersion)
+			}
+
+			if err == nil && res.BackupPath != "" {
+				_, err = fmt.Fprintf(w, "The database before migrating is in %s.\n", res.BackupPath)
+			}
+
+			if err != nil {
+				return fmt.Errorf("write output: %w", err)
+			}
+
+			return nil
+		},
+	}
 }
 
 func infoCommand() *cli.Command {

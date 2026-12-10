@@ -48,6 +48,7 @@ this, and `ladulas status` says so in one line.
 | `cmd/ladulas` | The management CLI, and — in a build with `-tags gui` — the desktop application, `ladulas gui`. Both are clients of a running daemon; neither opens the store (decision Z). |
 | `cmd/ladulas-sign` | The git signer, run by git as `gpg.ssh.program`. Not a service. |
 | `cmd/ladulas-broker` | Runs published commands (`gh`, `kubectl`) as the operator for `ladulas exec`, and published MCP servers for `ladulas mcp serve` (decision BG), after asking ladulasd about each run and each call. Under `ladulas-broker.service`; holds no key and no secret (decision BD). |
+| `cmd/ladulas-sync` | psync's daemon (decision BI): file, git and rule sync of the projects in parent folders. Under `ladulas-sync.service`; holds no key, and reaches peers only through ladulasd's sync sockets. `ladulas-sync migrate` is its schema step, never taken at start-up. |
 | `cmd/ladulas-relay` | The wake-up relay. One instance, on guppy, on the tailnet. |
 | `pkg/` | The packages a mobile core builds against, which is why they are not `internal/` (§18, §21); `pkg/tunnel` is the tailcat engine, which a core links only by asking (decision BA). |
 
@@ -59,6 +60,7 @@ this, and `ladulas status` says so in one line.
 | Desktop application | `contrib/nu.wetterberg.ladulas.desktop`, started at login by the session's autostart and attached to the daemon over the control socket. Not a unit | Zero or one per session, `~/go/bin/ladulas gui` |
 | Headless instance | `contrib/ladulas.service` with `LADULAS_CONSOLE=off`; approvals come from a paired peer | One per account on the box |
 | Broker | `contrib/ladulas-broker.service`, beside `ladulas.service` on a machine that publishes commands | One per account, `~/go/bin/ladulas-broker` |
+| Sync | `contrib/ladulas-sync.service`, beside `ladulas.service`; `ladulas-sync migrate` once before the first start and after each upgrade, with the unit stopped | One per account, `~/go/bin/ladulas-sync` |
 | Relay | `~/.local/bin/ladulas-relay` under a user unit bound to guppy's tailnet address, APNs key through systemd `LoadCredential=` | Exactly one |
 
 **There is one unit on a desktop too, and the window is not it.** Until
@@ -1076,6 +1078,29 @@ is installed by `make install` and enabled by hand
 (`contrib/ladulas-broker.service`). A broker that is up but whose
 ladulasd is sealed or not running refuses every run with an error from
 the control socket, which is the seal working.
+
+### `ladulas-sync` exits with status 3 and is not restarted
+
+Status 3 is the three states a restart cannot fix, and the journal says
+which. **"the sync database needs migrating"**: the daemon never migrates
+its own schema (house rule, decision BI); stop the unit, run
+`ladulas-sync migrate`, start it. **"psync is still running"**: psync's
+daemon holds `~/.local/state/psync/psync.lock`, and two syncers on one
+parent folder lose data; `systemctl --user disable --now psync`, then start
+`ladulas-sync`. **"newer than this ladulas-sync knows"**: a newer binary
+migrated the database; install that version again, or restore the backup
+in `~/.local/state/ladulas/sync/backups/`.
+
+### `ladulas-sync` is running and nothing syncs
+
+`journalctl --user -u ladulas-sync` saying "waiting for ladulasd: sync
+starts once the store is unlocked" is the seal working: a sealed machine
+does not sync (decision BI), and after a boot that means until somebody
+runs `ladulas unlock`, over SSH on a headless box. Unlocked, a peer that
+never becomes "paired" in the sync process's peer list is either not
+running `ladulas-sync` (a phone is expected to be one) or reachable only
+over a relayed tunnel, which sync does not use; the peer's `last_error`
+says which.
 
 ### `ladulas exec` is refused without a card appearing anywhere
 

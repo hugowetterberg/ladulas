@@ -20,7 +20,13 @@ import (
 // ErrSchemaTooNew is returned when the database has migrations applied that
 // this binary does not know about: it was written by a newer psync. The
 // daemon refuses to open it rather than risk misreading it.
-var ErrSchemaTooNew = errors.New("database schema is newer than this psync knows")
+var ErrSchemaTooNew = errors.New("database schema is newer than this ladulas-sync knows")
+
+// ErrMigrationsPending is returned by a check-only Migrate when the database
+// lacks migrations this binary has: the daemon does not migrate its own
+// schema, and `ladulas-sync migrate` is the step that does.
+var ErrMigrationsPending = errors.New(
+	"the sync database needs migrating: run 'ladulas-sync migrate', then start the daemon again")
 
 // migrationName matches a migration file name: a UTC timestamp, an
 // underscore and a lowercase slug, as in 20261206141500_initial.sql.
@@ -95,6 +101,10 @@ type MigrateOptions struct {
 	Logger      *slog.Logger
 	// Now is used for backup names. Defaults to time.Now.
 	Now func() time.Time
+	// CheckOnly changes nothing: a database with pending migrations, a new
+	// one included, fails with ErrMigrationsPending. It is what the daemon
+	// opens with, since migrating is a deliberate step and never start-up.
+	CheckOnly bool
 }
 
 // DefaultKeepBackups is the number of pre-migration backups kept.
@@ -134,6 +144,10 @@ func Migrate(
 	existing, err := hasUserTables(ctx, db)
 	if err != nil {
 		return nil, err
+	}
+
+	if opts.CheckOnly && !existing {
+		return nil, fmt.Errorf("%w (the database is new)", ErrMigrationsPending)
 	}
 
 	_, err = db.ExecContext(ctx, `
@@ -189,6 +203,11 @@ CREATE TABLE IF NOT EXISTS schema_migrations(
 
 	if len(pending) == 0 {
 		return &res, nil
+	}
+
+	if opts.CheckOnly {
+		return nil, fmt.Errorf("%w (%d pending, from %s)",
+			ErrMigrationsPending, len(pending), pending[0].ID)
 	}
 
 	if existing {

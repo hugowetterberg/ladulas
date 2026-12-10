@@ -53,9 +53,15 @@ func startSync(t *testing.T, inst *peerInstance) *syncBox {
 		SocketPath: filepath.Join(runtime, "sync.sock"),
 		PeerSocket: filepath.Join(runtime, "sync-peer.sock"),
 		MCPAddr:    "127.0.0.1:0",
+		// Never the machine's own psync, which may well be running.
+		PsyncStateDir: filepath.Join(base, "psync"),
 	}.Resolve()
 	if err != nil {
 		t.Fatal(err)
+	}
+
+	if _, err := daemon.Migrate(t.Context(), daemon.Options{Config: cfg}); err != nil {
+		t.Fatalf("%s: migrate sync: %v", inst.name, err)
 	}
 
 	d, err := daemon.Open(t.Context(), daemon.Options{

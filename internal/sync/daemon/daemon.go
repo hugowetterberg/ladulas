@@ -43,7 +43,14 @@ import (
 
 // ErrAlreadyRunning is returned by Open when another daemon holds the state
 // directory or serves the socket.
-var ErrAlreadyRunning = errors.New("another psync daemon is running")
+var ErrAlreadyRunning = errors.New("another sync daemon is running")
+
+// ErrPsyncRunning is returned when psync's own daemon holds its lock: two
+// syncers on one parent folder is the way to lose data, so ladulas-sync does
+// not start beside it.
+var ErrPsyncRunning = errors.New(
+	"psync is still running: stop and disable psync.service (systemctl --user disable --now psync) " +
+		"before ladulas-sync starts")
 
 // Options controls Open.
 type Options struct {
@@ -93,7 +100,7 @@ type Daemon struct {
 	cfg    config.Config
 	logger *slog.Logger
 
-	lock     *os.File
+	locks    []*os.File
 	db       *sql.DB
 	listener net.Listener
 	server   *http.Server
@@ -173,6 +180,8 @@ func Open(ctx context.Context, opts Options) (_ *Daemon, outErr error) {
 		MigrateOptions: db.MigrateOptions{
 			BackupDir: cfg.BackupDir(),
 			Logger:    logger,
+			// Never at start-up: Migrate is the deliberate step.
+			CheckOnly: true,
 		},
 	})
 	if err != nil {
@@ -411,30 +420,153 @@ func (d *Daemon) openGit(ctx context.Context, gitOpts gitsync.Options) {
 // takeLock holds an exclusive flock on the state directory's lock file for
 // the life of the daemon, so that two daemons never share a database.
 func (d *Daemon) takeLock() error {
-	path := filepath.Join(d.cfg.StateDir, "psync.lock")
-
-	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o600)
+	locks, err := takeLocks(d.cfg)
 	if err != nil {
-		return fmt.Errorf("open lock file: %w", err)
+		return err
 	}
 
-	err = unix.Flock(int(f.Fd()), unix.LOCK_EX|unix.LOCK_NB)
+	d.locks = locks
+
+	return nil
+}
+
+// takeLocks takes the flock on the state directory's lock file, so two
+// daemons never share a database, and the one on psync's, so an old psync
+// daemon cannot start against the same parent folders (decision BI).
+//
+// psync's lock is taken only where psync has left a state directory: a
+// machine that never ran psync has nothing to keep out. Where it has, the
+// lock file is created if psync had not, since a psync that starts later
+// creates the same file and finds it locked.
+func takeLocks(cfg config.Config) ([]*os.File, error) {
+	own, err := flockFile(filepath.Join(cfg.StateDir, config.LockName))
+	if err != nil {
+		return nil, fmt.Errorf("lock state directory %q: %w", cfg.StateDir, err)
+	}
+
+	if cfg.PsyncStateDir == "" {
+		return []*os.File{own}, nil
+	}
+
+	info, err := os.Stat(cfg.PsyncStateDir)
+	if errors.Is(err, os.ErrNotExist) {
+		return []*os.File{own}, nil
+	}
+
+	if err != nil {
+		_ = own.Close()
+
+		return nil, fmt.Errorf("look for psync's state: %w", err)
+	}
+
+	if !info.IsDir() {
+		return []*os.File{own}, nil
+	}
+
+	psync, err := flockFile(cfg.PsyncLockPath())
+	if errors.Is(err, ErrAlreadyRunning) {
+		_ = own.Close()
+
+		return nil, ErrPsyncRunning
+	}
+
+	if err != nil {
+		_ = own.Close()
+
+		return nil, fmt.Errorf("take psync's lock: %w", err)
+	}
+
+	return []*os.File{own, psync}, nil
+}
+
+// lockPatience is how long a held lock is waited for before it counts as
+// another daemon's. A lock just released can still be held for a moment by a
+// child the process forked to run git, which shares the open file until it
+// execs; Migrate followed by Open, or a quick restart, would otherwise trip
+// over that.
+const lockPatience = time.Second
+
+// flockFile takes an exclusive flock on path, creating the file; a lock
+// somebody else holds for longer than lockPatience is ErrAlreadyRunning.
+func flockFile(path string) (*os.File, error) {
+	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o600)
+	if err != nil {
+		return nil, fmt.Errorf("open lock file: %w", err)
+	}
+
+	deadline := time.Now().Add(lockPatience)
+
+	for {
+		err = unix.Flock(int(f.Fd()), unix.LOCK_EX|unix.LOCK_NB)
+		if !errors.Is(err, unix.EWOULDBLOCK) || time.Now().After(deadline) {
+			break
+		}
+
+		time.Sleep(20 * time.Millisecond)
+	}
+
 	if errors.Is(err, unix.EWOULDBLOCK) {
 		_ = f.Close()
 
-		return fmt.Errorf("%w: state directory %q is locked",
-			ErrAlreadyRunning, d.cfg.StateDir)
+		return nil, fmt.Errorf("%w: %s is locked", ErrAlreadyRunning, path)
 	}
 
 	if err != nil {
 		_ = f.Close()
 
-		return fmt.Errorf("lock state directory: %w", err)
+		return nil, fmt.Errorf("lock %s: %w", path, err)
 	}
 
-	d.lock = f
+	return f, nil
+}
 
-	return nil
+// Migrate applies the schema migrations this binary has to the database,
+// under the same locks the daemon takes, so it cannot run under a daemon
+// that is serving. It is the deliberate step the daemon never takes itself
+// (Open fails with db.ErrMigrationsPending instead).
+func Migrate(ctx context.Context, opts Options) (*db.MigrateResult, error) {
+	cfg := opts.Config
+
+	logger := opts.Logger
+	if logger == nil {
+		logger = slog.New(slog.DiscardHandler)
+	}
+
+	for _, dir := range []string{cfg.StateDir, cfg.ConfigDir} {
+		_, err := config.EnsurePrivateDir(dir)
+		if err != nil {
+			return nil, fmt.Errorf("make directory private: %w", err)
+		}
+	}
+
+	locks, err := takeLocks(cfg)
+	if err != nil {
+		return nil, err
+	}
+
+	defer func() {
+		for _, f := range locks {
+			_ = f.Close()
+		}
+	}()
+
+	conn, res, err := db.Open(ctx, cfg.DatabasePath(), db.OpenOptions{
+		Migrations: opts.Migrations,
+		MigrateOptions: db.MigrateOptions{
+			BackupDir: cfg.BackupDir(),
+			Logger:    logger,
+		},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("migrate the sync database: %w", err)
+	}
+
+	err = conn.Close()
+	if err != nil {
+		return nil, fmt.Errorf("close the sync database: %w", err)
+	}
+
+	return res, nil
 }
 
 func (d *Daemon) listen(ctx context.Context) error {
@@ -802,8 +934,8 @@ func (d *Daemon) Close() error {
 			errs = append(errs, d.db.Close())
 		}
 
-		if d.lock != nil {
-			errs = append(errs, d.lock.Close())
+		for _, f := range d.locks {
+			errs = append(errs, f.Close())
 		}
 
 		d.closeErr = errors.Join(errs...)

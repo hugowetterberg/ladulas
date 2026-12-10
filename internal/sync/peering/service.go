@@ -274,9 +274,15 @@ func (s *Service) Serve(ctx context.Context) error {
 	return nil
 }
 
-// Close stops the listener.
+// Close stops the listener, served or not: a daemon opened and closed
+// without serving must not leave its socket bound.
 func (s *Service) Close() error {
 	err := s.server.Close()
+	if err != nil && !errors.Is(err, net.ErrClosed) {
+		return fmt.Errorf("close peer socket: %w", err)
+	}
+
+	err = s.listener.Close()
 	if err != nil && !errors.Is(err, net.ErrClosed) {
 		return fmt.Errorf("close peer socket: %w", err)
 	}

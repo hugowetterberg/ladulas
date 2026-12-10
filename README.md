@@ -48,6 +48,7 @@ cmd/
   ladulasd/       the headless daemon
   ladulas-sign/   git's signing program: rich commit prompts
   ladulas-relay/  the optional wake-up relay (APNs)
+  ladulas-sync/   the sync process: psync's daemon, run under its own unit
 pkg/              what a mobile core binds against, and so what is
                   public: an import path anybody can name, with no
                   compatibility promise attached to it (§18, §21)
@@ -1259,11 +1260,12 @@ Its replacement is a sync replica of the project filtered to `*.md`, which
 comes with merging psync into Ladulås and is not built. Until then there is
 no doc browser anywhere, and the `ladulas projects` verbs are gone.
 
-**Sync is in the tree and not yet a program.** psync's daemon is under
-`internal/sync`, and `ladulasd` already routes sync's peer traffic
-(decision BI), but there is no `ladulas-sync` binary or unit, no
-`ladulas sync` commands and no importer of psync's configuration yet: the
-rest of step 4 of the merge. psync itself keeps running until then.
+**Sync is half moved in.** `ladulas-sync` runs psync's daemon behind
+`ladulasd` (decision BI), under `contrib/ladulas-sync.service`, with
+`ladulas-sync migrate` as its schema step. There are no `ladulas sync`
+commands, no importer of psync's configuration and no sync pages in the
+window yet: the rest of step 4 of the merge. psync itself keeps running
+until then, and `ladulas-sync` refuses to start beside it.
 
 **Socket activation.** The unit starts the daemon directly, so the agent
 socket exists from start-up rather than on first connection.

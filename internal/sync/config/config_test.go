@@ -23,11 +23,12 @@ func TestDefaults(t *testing.T) {
 	}
 
 	want := config.Config{
-		StateDir:   "/xdg/state/psync",
-		ConfigDir:  "/xdg/config/psync",
-		SocketPath: "/run/user/1000/psync/psync.sock",
-		PeerSocket: "/run/user/1000/ladulas/sync-peer.sock",
-		MCPAddr:    config.DefaultMCPAddr,
+		StateDir:      "/xdg/state/ladulas/sync",
+		ConfigDir:     "/xdg/config/ladulas/sync",
+		SocketPath:    "/run/user/1000/ladulas/sync.sock",
+		PeerSocket:    "/run/user/1000/ladulas/sync-peer.sock",
+		PsyncStateDir: "/xdg/state/psync",
+		MCPAddr:       config.DefaultMCPAddr,
 	}
 	if cfg != want {
 		t.Fatalf("got %+v, want %+v", cfg, want)
@@ -48,11 +49,12 @@ func TestFallbacks(t *testing.T) {
 	}
 
 	want := config.Config{
-		StateDir:   filepath.Join(home, ".local/state/psync"),
-		ConfigDir:  filepath.Join(home, ".config/psync"),
-		SocketPath: filepath.Join(home, ".local/state/psync/psync.sock"),
-		PeerSocket: filepath.Join(home, ".ladulas/sync-peer.sock"),
-		MCPAddr:    config.DefaultMCPAddr,
+		StateDir:      filepath.Join(home, ".local/state/ladulas/sync"),
+		ConfigDir:     filepath.Join(home, ".config/ladulas/sync"),
+		SocketPath:    filepath.Join(home, ".ladulas/sync.sock"),
+		PeerSocket:    filepath.Join(home, ".ladulas/sync-peer.sock"),
+		PsyncStateDir: filepath.Join(home, ".local/state/psync"),
+		MCPAddr:       config.DefaultMCPAddr,
 	}
 	if cfg != want {
 		t.Fatalf("got %+v, want %+v", cfg, want)
@@ -73,7 +75,7 @@ func TestOverridesKept(t *testing.T) {
 		t.Fatalf("overrides lost: %+v", cfg)
 	}
 
-	if cfg.DatabasePath() != "/a/psync.db" || cfg.BackupDir() != "/a/backups" {
+	if cfg.DatabasePath() != "/a/sync.db" || cfg.BackupDir() != "/a/backups" {
 		t.Fatalf("derived paths: %q %q", cfg.DatabasePath(), cfg.BackupDir())
 	}
 }

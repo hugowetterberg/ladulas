@@ -3,6 +3,7 @@ package cli_test
 import (
 	"bytes"
 	"context"
+	"io"
 	"strings"
 	"sync"
 	"testing"
@@ -43,6 +44,13 @@ func TestDaemonAndInfo(t *testing.T) {
 		"--state-dir", cfg.StateDir,
 		"--config-dir", cfg.ConfigDir,
 		"--socket", cfg.SocketPath,
+		"--psync-state-dir", cfg.PsyncStateDir,
+	}
+
+	// The daemon does not migrate its own schema; the operator does, first.
+	if code := cli.Main(t.Context(), append(append([]string{}, global...), "migrate"),
+		io.Discard, io.Discard); code != 0 {
+		t.Fatalf("migrate: exit %d", code)
 	}
 
 	ctx, cancel := context.WithCancel(t.Context())
@@ -126,6 +134,7 @@ func TestNewerSchemaExitStatus(t *testing.T) {
 		"--state-dir", inst.Config.StateDir,
 		"--config-dir", inst.Config.ConfigDir,
 		"--socket", inst.Config.SocketPath,
+		"--psync-state-dir", inst.Config.PsyncStateDir,
 		"daemon", "--log-format", "text",
 		"--route-socket", route, "--peer-socket", peerSocket, "--mcp-addr", "127.0.0.1:0",
 	}, &out, &out)
@@ -135,7 +144,7 @@ func TestNewerSchemaExitStatus(t *testing.T) {
 			code, systemd.ExitIncompatibleState, out.String())
 	}
 
-	if !strings.Contains(out.String(), "newer than this psync knows") {
+	if !strings.Contains(out.String(), "newer than this ladulas-sync knows") {
 		t.Errorf("refusal not explained:\n%s", out.String())
 	}
 }

@@ -2316,6 +2316,21 @@ by hand. Peer IDs in git ref names and conflict file names use the
 fingerprint without `SHA256:` in base64's URL-safe alphabet, since git
 refuses a colon and reads a slash as a level (`refs/ladulas-conflict/`).
 
+**The sync process is `ladulas-sync`, a unit of its own** for decision Z's
+reason: it parses trees and packs that peers send, writes thousands of
+files and runs git, and none of that belongs beside the DEK. Its state is
+`$XDG_STATE_HOME/ladulas/sync` and its local API `sync.sock` beside the
+control socket. **It does not migrate its own schema.** psync did, at
+start-up, so that a headless box would sync before anybody logged in;
+sealing took that reason away (a sealed box does not sync anyway), and the
+house rule — a migration is a deliberate step, never a side effect of a
+restart — applies: `ladulas-sync migrate`, with the unit stopped, and the
+daemon refuses a database with migrations pending (exit status 3, which
+the unit does not restart on). **It takes psync's `psync.lock` as well as
+its own**, where psync has left a state directory, so neither daemon can
+start beside the other: two syncers on one parent folder is the way to
+lose data.
+
 ## 9. Approval engine and policies
 
 One engine serves both local prompts and remote requests; local GUI
