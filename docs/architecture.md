@@ -3580,6 +3580,21 @@ a trusted machine reaches another trusted machine only from a trusted
 machine; two trusted machines that are connected through nothing but an
 agent machine hear each other's rules as an agent's.
 
+**Git is not covered, on purpose.** Ignore rules govern what file sync
+carries, not what gitsync does: a file committed to a repository reaches
+an agent machine through git whatever the rules say about its path.
+Committing is a deliberate act of a person's, so BM promises that a
+person's ignore rule keeps a file off agent machines only as long as it
+stays out of git. (BJ's hold is about what an agent machine's git
+configuration may run, not about what content travels.) Stretching the rules over git would mean refusing commits, or
+rewriting history in transit, for a promise nobody asked of them
+(decided 2026-12-10).
+
+A trusted machine still on a binary from before BM sends rows with no
+owner, which count as an agent's, so a person's change made there is
+refused by upgraded machines until it is upgraded. That is the safe
+direction, and the fleet is migrated all at once anyway.
+
 ## 10. Keys and key storage
 
 ### Where keys live
