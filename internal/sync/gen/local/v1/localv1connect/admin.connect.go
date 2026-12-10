@@ -33,11 +33,6 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// AdminServiceGrantAdminProcedure is the fully-qualified name of the AdminService's GrantAdmin RPC.
-	AdminServiceGrantAdminProcedure = "/ladulas.sync.local.v1.AdminService/GrantAdmin"
-	// AdminServiceRevokeAdminProcedure is the fully-qualified name of the AdminService's RevokeAdmin
-	// RPC.
-	AdminServiceRevokeAdminProcedure = "/ladulas.sync.local.v1.AdminService/RevokeAdmin"
 	// AdminServiceListAuditLogProcedure is the fully-qualified name of the AdminService's ListAuditLog
 	// RPC.
 	AdminServiceListAuditLogProcedure = "/ladulas.sync.local.v1.AdminService/ListAuditLog"
@@ -48,13 +43,6 @@ const (
 
 // AdminServiceClient is a client for the ladulas.sync.local.v1.AdminService service.
 type AdminServiceClient interface {
-	// GrantAdmin lets an approved peer administer this machine. Like
-	// approving a peer, it needs an interactive confirmation, which the
-	// caller obtains (a TTY prompt in the CLI, a click in the app).
-	GrantAdmin(context.Context, *v1.GrantAdminRequest) (*v1.GrantAdminResponse, error)
-	// RevokeAdmin withdraws a grant. Calls the peer has in flight, streams
-	// included, end with PERMISSION_DENIED.
-	RevokeAdmin(context.Context, *v1.RevokeAdminRequest) (*v1.RevokeAdminResponse, error)
 	// ListAuditLog lists remote admin calls peers made on this machine,
 	// newest first.
 	ListAuditLog(context.Context, *v1.ListAuditLogRequest) (*v1.ListAuditLogResponse, error)
@@ -75,18 +63,6 @@ func NewAdminServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 	baseURL = strings.TrimRight(baseURL, "/")
 	adminServiceMethods := v1.File_ladulas_sync_local_v1_admin_proto.Services().ByName("AdminService").Methods()
 	return &adminServiceClient{
-		grantAdmin: connect.NewClient[v1.GrantAdminRequest, v1.GrantAdminResponse](
-			httpClient,
-			baseURL+AdminServiceGrantAdminProcedure,
-			connect.WithSchema(adminServiceMethods.ByName("GrantAdmin")),
-			connect.WithClientOptions(opts...),
-		),
-		revokeAdmin: connect.NewClient[v1.RevokeAdminRequest, v1.RevokeAdminResponse](
-			httpClient,
-			baseURL+AdminServiceRevokeAdminProcedure,
-			connect.WithSchema(adminServiceMethods.ByName("RevokeAdmin")),
-			connect.WithClientOptions(opts...),
-		),
 		listAuditLog: connect.NewClient[v1.ListAuditLogRequest, v1.ListAuditLogResponse](
 			httpClient,
 			baseURL+AdminServiceListAuditLogProcedure,
@@ -104,28 +80,8 @@ func NewAdminServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 
 // adminServiceClient implements AdminServiceClient.
 type adminServiceClient struct {
-	grantAdmin    *connect.Client[v1.GrantAdminRequest, v1.GrantAdminResponse]
-	revokeAdmin   *connect.Client[v1.RevokeAdminRequest, v1.RevokeAdminResponse]
 	listAuditLog  *connect.Client[v1.ListAuditLogRequest, v1.ListAuditLogResponse]
 	watchAuditLog *connect.Client[v1.WatchAuditLogRequest, v1.WatchAuditLogResponse]
-}
-
-// GrantAdmin calls ladulas.sync.local.v1.AdminService.GrantAdmin.
-func (c *adminServiceClient) GrantAdmin(ctx context.Context, req *v1.GrantAdminRequest) (*v1.GrantAdminResponse, error) {
-	response, err := c.grantAdmin.CallUnary(ctx, connect.NewRequest(req))
-	if response != nil {
-		return response.Msg, err
-	}
-	return nil, err
-}
-
-// RevokeAdmin calls ladulas.sync.local.v1.AdminService.RevokeAdmin.
-func (c *adminServiceClient) RevokeAdmin(ctx context.Context, req *v1.RevokeAdminRequest) (*v1.RevokeAdminResponse, error) {
-	response, err := c.revokeAdmin.CallUnary(ctx, connect.NewRequest(req))
-	if response != nil {
-		return response.Msg, err
-	}
-	return nil, err
 }
 
 // ListAuditLog calls ladulas.sync.local.v1.AdminService.ListAuditLog.
@@ -144,13 +100,6 @@ func (c *adminServiceClient) WatchAuditLog(ctx context.Context, req *v1.WatchAud
 
 // AdminServiceHandler is an implementation of the ladulas.sync.local.v1.AdminService service.
 type AdminServiceHandler interface {
-	// GrantAdmin lets an approved peer administer this machine. Like
-	// approving a peer, it needs an interactive confirmation, which the
-	// caller obtains (a TTY prompt in the CLI, a click in the app).
-	GrantAdmin(context.Context, *v1.GrantAdminRequest) (*v1.GrantAdminResponse, error)
-	// RevokeAdmin withdraws a grant. Calls the peer has in flight, streams
-	// included, end with PERMISSION_DENIED.
-	RevokeAdmin(context.Context, *v1.RevokeAdminRequest) (*v1.RevokeAdminResponse, error)
 	// ListAuditLog lists remote admin calls peers made on this machine,
 	// newest first.
 	ListAuditLog(context.Context, *v1.ListAuditLogRequest) (*v1.ListAuditLogResponse, error)
@@ -167,18 +116,6 @@ type AdminServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewAdminServiceHandler(svc AdminServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	adminServiceMethods := v1.File_ladulas_sync_local_v1_admin_proto.Services().ByName("AdminService").Methods()
-	adminServiceGrantAdminHandler := connect.NewUnaryHandlerSimple(
-		AdminServiceGrantAdminProcedure,
-		svc.GrantAdmin,
-		connect.WithSchema(adminServiceMethods.ByName("GrantAdmin")),
-		connect.WithHandlerOptions(opts...),
-	)
-	adminServiceRevokeAdminHandler := connect.NewUnaryHandlerSimple(
-		AdminServiceRevokeAdminProcedure,
-		svc.RevokeAdmin,
-		connect.WithSchema(adminServiceMethods.ByName("RevokeAdmin")),
-		connect.WithHandlerOptions(opts...),
-	)
 	adminServiceListAuditLogHandler := connect.NewUnaryHandlerSimple(
 		AdminServiceListAuditLogProcedure,
 		svc.ListAuditLog,
@@ -193,10 +130,6 @@ func NewAdminServiceHandler(svc AdminServiceHandler, opts ...connect.HandlerOpti
 	)
 	return "/ladulas.sync.local.v1.AdminService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case AdminServiceGrantAdminProcedure:
-			adminServiceGrantAdminHandler.ServeHTTP(w, r)
-		case AdminServiceRevokeAdminProcedure:
-			adminServiceRevokeAdminHandler.ServeHTTP(w, r)
 		case AdminServiceListAuditLogProcedure:
 			adminServiceListAuditLogHandler.ServeHTTP(w, r)
 		case AdminServiceWatchAuditLogProcedure:
@@ -209,14 +142,6 @@ func NewAdminServiceHandler(svc AdminServiceHandler, opts ...connect.HandlerOpti
 
 // UnimplementedAdminServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedAdminServiceHandler struct{}
-
-func (UnimplementedAdminServiceHandler) GrantAdmin(context.Context, *v1.GrantAdminRequest) (*v1.GrantAdminResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.sync.local.v1.AdminService.GrantAdmin is not implemented"))
-}
-
-func (UnimplementedAdminServiceHandler) RevokeAdmin(context.Context, *v1.RevokeAdminRequest) (*v1.RevokeAdminResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.sync.local.v1.AdminService.RevokeAdmin is not implemented"))
-}
 
 func (UnimplementedAdminServiceHandler) ListAuditLog(context.Context, *v1.ListAuditLogRequest) (*v1.ListAuditLogResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.sync.local.v1.AdminService.ListAuditLog is not implemented"))

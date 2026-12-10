@@ -20,9 +20,9 @@ import (
 
 // The preferences the activity panel's toggles are kept under.
 const (
-	prefActivityFiles     = "activity-files"
-	prefActivityDay       = "activity-day"
-	prefActivityDirection = "activity-direction"
+	prefActivityFiles     = "sync-activity-files"
+	prefActivityDay       = "sync-activity-day"
+	prefActivityDirection = "sync-activity-direction"
 )
 
 // activityRetry is how long the panel waits before following the

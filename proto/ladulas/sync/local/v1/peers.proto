@@ -6,23 +6,12 @@ option go_package = "github.com/hugowetterberg/ladulas/internal/sync/gen/local/v
 
 import "google/protobuf/timestamp.proto";
 
-// PeerService manages this machine's peers. Approving a peer (AddPeer and
-// AcceptPeer) also needs an interactive confirmation, which the CLI asks for
-// on a TTY and the desktop app with a click; the daemon cannot check that
-// itself, so it is a speed bump for processes running as the user, not a
-// wall.
+// PeerService lists this machine's sync peers. Sync pairs no machines of its
+// own (decision BI): its peers are ladulasd's paired machines, and pairing,
+// probing and granting admin are Ladulås's. psync's ProbePeer, AddPeer and
+// AcceptPeer, and AdminService's GrantAdmin and RevokeAdmin, were removed
+// with psync's pairing screens.
 service PeerService {
-  // ProbePeer connects to the first address that answers and reports the
-  // certificate fingerprint found there, without sending a pairing request
-  // or storing anything. It lets the caller show the fingerprint before
-  // AddPeer pins it.
-  rpc ProbePeer(ProbePeerRequest) returns (ProbePeerResponse);
-  // AddPeer pins the peer's fingerprint, which approves it on this machine,
-  // and sends it a pairing request. Every address is tried, and the one
-  // that worked is remembered.
-  rpc AddPeer(AddPeerRequest) returns (AddPeerResponse);
-  // AcceptPeer approves a pending pairing request.
-  rpc AcceptPeer(AcceptPeerRequest) returns (AcceptPeerResponse);
   // ForgetPeer removes a peer, approved or pending.
   rpc ForgetPeer(ForgetPeerRequest) returns (ForgetPeerResponse);
   // ListPeers lists every known peer, pending requests included.
@@ -65,46 +54,9 @@ message Peer {
   string last_error = 11;
   // When the pairing request was made or received.
   google.protobuf.Timestamp requested_at = 12;
-  // This machine accepts remote admin calls from the peer (see
-  // AdminService.GrantAdmin).
+  // This machine accepts remote admin calls from the peer, which follows
+  // the peer's Ladulås tier.
   bool admin = 13;
-}
-
-message ProbePeerRequest {
-  repeated string addresses = 1;
-}
-
-message ProbePeerResponse {
-  // Fingerprint of the certificate presented at address.
-  string id = 1;
-  // The address that answered.
-  string address = 2;
-}
-
-message AddPeerRequest {
-  repeated string addresses = 1;
-  // The fingerprint to pin, as ProbePeer reported it and the user
-  // confirmed. The peer is refused if it presents another certificate.
-  string id = 2;
-  // Also grant the peer admin on this machine. Only honoured on a call
-  // made on this machine's own socket: a forwarded call that sets it is
-  // refused, so that an admin peer cannot mint further admins.
-  bool grant_admin = 3;
-}
-
-message AddPeerResponse {
-  Peer peer = 1;
-}
-
-message AcceptPeerRequest {
-  string id = 1;
-  // Also grant the peer admin on this machine; as for AddPeerRequest, a
-  // forwarded call that sets it is refused.
-  bool grant_admin = 2;
-}
-
-message AcceptPeerResponse {
-  Peer peer = 1;
 }
 
 message ForgetPeerRequest {

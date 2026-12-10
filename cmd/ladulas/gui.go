@@ -10,6 +10,7 @@ import (
 
 	"github.com/hugowetterberg/ladulas/internal/desktopui"
 	"github.com/hugowetterberg/ladulas/internal/localapi"
+	"github.com/hugowetterberg/ladulas/internal/sync/appui"
 )
 
 // appID identifies the application to the desktop: the Wayland app id,
@@ -47,9 +48,17 @@ func runShell(ctx context.Context, client *localapi.Client, logger *slog.Logger)
 		}
 	}()
 
+	// psync's window is now the Sync page; its preferences come across
+	// once (step 4 of one Ladulås).
+	psyncPrefs, err := appui.PsyncPreferencesPath()
+	if err != nil {
+		logger.Debug("no configuration directory for psync's preferences", "error", err.Error())
+	}
+
 	return desktopui.Run(ctx, fyneapp.NewWithID(appID), desktopui.Options{
-		Client:   client,
-		Handover: handover,
-		Logger:   logger,
+		Client:           client,
+		Handover:         handover,
+		Logger:           logger,
+		PsyncPreferences: psyncPrefs,
 	})
 }

@@ -654,7 +654,7 @@ func (d *Daemon) listen(ctx context.Context) error {
 
 	d.folders = localapi.NewFolderService(d.index, d.scanner, d.activity, d.sync, d.logger)
 	adminSvc := localapi.NewAdminService(d.peers, d.audit)
-	conflictSvc := localapi.NewConflictService(d.sync, d.index)
+	conflictSvc := localapi.NewConflictService(d.sync, d.index, d.db)
 	trashSvc := localapi.NewTrashService(d.sync, d.index)
 
 	// The local API is mounted twice: on the socket, and as the admin

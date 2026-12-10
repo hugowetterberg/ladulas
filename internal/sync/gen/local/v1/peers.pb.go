@@ -104,8 +104,8 @@ type Peer struct {
 	LastError string `protobuf:"bytes,11,opt,name=last_error,json=lastError,proto3" json:"last_error,omitempty"`
 	// When the pairing request was made or received.
 	RequestedAt *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=requested_at,json=requestedAt,proto3" json:"requested_at,omitempty"`
-	// This machine accepts remote admin calls from the peer (see
-	// AdminService.GrantAdmin).
+	// This machine accepts remote admin calls from the peer, which follows
+	// the peer's Ladulås tier.
 	Admin         bool `protobuf:"varint,13,opt,name=admin,proto3" json:"admin,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -232,311 +232,6 @@ func (x *Peer) GetAdmin() bool {
 	return false
 }
 
-type ProbePeerRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Addresses     []string               `protobuf:"bytes,1,rep,name=addresses,proto3" json:"addresses,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ProbePeerRequest) Reset() {
-	*x = ProbePeerRequest{}
-	mi := &file_ladulas_sync_local_v1_peers_proto_msgTypes[1]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ProbePeerRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ProbePeerRequest) ProtoMessage() {}
-
-func (x *ProbePeerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_peers_proto_msgTypes[1]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ProbePeerRequest.ProtoReflect.Descriptor instead.
-func (*ProbePeerRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_peers_proto_rawDescGZIP(), []int{1}
-}
-
-func (x *ProbePeerRequest) GetAddresses() []string {
-	if x != nil {
-		return x.Addresses
-	}
-	return nil
-}
-
-type ProbePeerResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Fingerprint of the certificate presented at address.
-	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// The address that answered.
-	Address       string `protobuf:"bytes,2,opt,name=address,proto3" json:"address,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ProbePeerResponse) Reset() {
-	*x = ProbePeerResponse{}
-	mi := &file_ladulas_sync_local_v1_peers_proto_msgTypes[2]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ProbePeerResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ProbePeerResponse) ProtoMessage() {}
-
-func (x *ProbePeerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_peers_proto_msgTypes[2]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ProbePeerResponse.ProtoReflect.Descriptor instead.
-func (*ProbePeerResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_peers_proto_rawDescGZIP(), []int{2}
-}
-
-func (x *ProbePeerResponse) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *ProbePeerResponse) GetAddress() string {
-	if x != nil {
-		return x.Address
-	}
-	return ""
-}
-
-type AddPeerRequest struct {
-	state     protoimpl.MessageState `protogen:"open.v1"`
-	Addresses []string               `protobuf:"bytes,1,rep,name=addresses,proto3" json:"addresses,omitempty"`
-	// The fingerprint to pin, as ProbePeer reported it and the user
-	// confirmed. The peer is refused if it presents another certificate.
-	Id string `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
-	// Also grant the peer admin on this machine. Only honoured on a call
-	// made on this machine's own socket: a forwarded call that sets it is
-	// refused, so that an admin peer cannot mint further admins.
-	GrantAdmin    bool `protobuf:"varint,3,opt,name=grant_admin,json=grantAdmin,proto3" json:"grant_admin,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *AddPeerRequest) Reset() {
-	*x = AddPeerRequest{}
-	mi := &file_ladulas_sync_local_v1_peers_proto_msgTypes[3]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AddPeerRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AddPeerRequest) ProtoMessage() {}
-
-func (x *AddPeerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_peers_proto_msgTypes[3]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AddPeerRequest.ProtoReflect.Descriptor instead.
-func (*AddPeerRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_peers_proto_rawDescGZIP(), []int{3}
-}
-
-func (x *AddPeerRequest) GetAddresses() []string {
-	if x != nil {
-		return x.Addresses
-	}
-	return nil
-}
-
-func (x *AddPeerRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *AddPeerRequest) GetGrantAdmin() bool {
-	if x != nil {
-		return x.GrantAdmin
-	}
-	return false
-}
-
-type AddPeerResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Peer          *Peer                  `protobuf:"bytes,1,opt,name=peer,proto3" json:"peer,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *AddPeerResponse) Reset() {
-	*x = AddPeerResponse{}
-	mi := &file_ladulas_sync_local_v1_peers_proto_msgTypes[4]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AddPeerResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AddPeerResponse) ProtoMessage() {}
-
-func (x *AddPeerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_peers_proto_msgTypes[4]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AddPeerResponse.ProtoReflect.Descriptor instead.
-func (*AddPeerResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_peers_proto_rawDescGZIP(), []int{4}
-}
-
-func (x *AddPeerResponse) GetPeer() *Peer {
-	if x != nil {
-		return x.Peer
-	}
-	return nil
-}
-
-type AcceptPeerRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// Also grant the peer admin on this machine; as for AddPeerRequest, a
-	// forwarded call that sets it is refused.
-	GrantAdmin    bool `protobuf:"varint,2,opt,name=grant_admin,json=grantAdmin,proto3" json:"grant_admin,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *AcceptPeerRequest) Reset() {
-	*x = AcceptPeerRequest{}
-	mi := &file_ladulas_sync_local_v1_peers_proto_msgTypes[5]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AcceptPeerRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AcceptPeerRequest) ProtoMessage() {}
-
-func (x *AcceptPeerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_peers_proto_msgTypes[5]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AcceptPeerRequest.ProtoReflect.Descriptor instead.
-func (*AcceptPeerRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_peers_proto_rawDescGZIP(), []int{5}
-}
-
-func (x *AcceptPeerRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *AcceptPeerRequest) GetGrantAdmin() bool {
-	if x != nil {
-		return x.GrantAdmin
-	}
-	return false
-}
-
-type AcceptPeerResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Peer          *Peer                  `protobuf:"bytes,1,opt,name=peer,proto3" json:"peer,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *AcceptPeerResponse) Reset() {
-	*x = AcceptPeerResponse{}
-	mi := &file_ladulas_sync_local_v1_peers_proto_msgTypes[6]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AcceptPeerResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AcceptPeerResponse) ProtoMessage() {}
-
-func (x *AcceptPeerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_peers_proto_msgTypes[6]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AcceptPeerResponse.ProtoReflect.Descriptor instead.
-func (*AcceptPeerResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_peers_proto_rawDescGZIP(), []int{6}
-}
-
-func (x *AcceptPeerResponse) GetPeer() *Peer {
-	if x != nil {
-		return x.Peer
-	}
-	return nil
-}
-
 type ForgetPeerRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -546,7 +241,7 @@ type ForgetPeerRequest struct {
 
 func (x *ForgetPeerRequest) Reset() {
 	*x = ForgetPeerRequest{}
-	mi := &file_ladulas_sync_local_v1_peers_proto_msgTypes[7]
+	mi := &file_ladulas_sync_local_v1_peers_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -558,7 +253,7 @@ func (x *ForgetPeerRequest) String() string {
 func (*ForgetPeerRequest) ProtoMessage() {}
 
 func (x *ForgetPeerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_peers_proto_msgTypes[7]
+	mi := &file_ladulas_sync_local_v1_peers_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -571,7 +266,7 @@ func (x *ForgetPeerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForgetPeerRequest.ProtoReflect.Descriptor instead.
 func (*ForgetPeerRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_peers_proto_rawDescGZIP(), []int{7}
+	return file_ladulas_sync_local_v1_peers_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *ForgetPeerRequest) GetId() string {
@@ -589,7 +284,7 @@ type ForgetPeerResponse struct {
 
 func (x *ForgetPeerResponse) Reset() {
 	*x = ForgetPeerResponse{}
-	mi := &file_ladulas_sync_local_v1_peers_proto_msgTypes[8]
+	mi := &file_ladulas_sync_local_v1_peers_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -601,7 +296,7 @@ func (x *ForgetPeerResponse) String() string {
 func (*ForgetPeerResponse) ProtoMessage() {}
 
 func (x *ForgetPeerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_peers_proto_msgTypes[8]
+	mi := &file_ladulas_sync_local_v1_peers_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -614,7 +309,7 @@ func (x *ForgetPeerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForgetPeerResponse.ProtoReflect.Descriptor instead.
 func (*ForgetPeerResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_peers_proto_rawDescGZIP(), []int{8}
+	return file_ladulas_sync_local_v1_peers_proto_rawDescGZIP(), []int{2}
 }
 
 type ListPeersRequest struct {
@@ -625,7 +320,7 @@ type ListPeersRequest struct {
 
 func (x *ListPeersRequest) Reset() {
 	*x = ListPeersRequest{}
-	mi := &file_ladulas_sync_local_v1_peers_proto_msgTypes[9]
+	mi := &file_ladulas_sync_local_v1_peers_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -637,7 +332,7 @@ func (x *ListPeersRequest) String() string {
 func (*ListPeersRequest) ProtoMessage() {}
 
 func (x *ListPeersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_peers_proto_msgTypes[9]
+	mi := &file_ladulas_sync_local_v1_peers_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -650,7 +345,7 @@ func (x *ListPeersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPeersRequest.ProtoReflect.Descriptor instead.
 func (*ListPeersRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_peers_proto_rawDescGZIP(), []int{9}
+	return file_ladulas_sync_local_v1_peers_proto_rawDescGZIP(), []int{3}
 }
 
 type ListPeersResponse struct {
@@ -667,7 +362,7 @@ type ListPeersResponse struct {
 
 func (x *ListPeersResponse) Reset() {
 	*x = ListPeersResponse{}
-	mi := &file_ladulas_sync_local_v1_peers_proto_msgTypes[10]
+	mi := &file_ladulas_sync_local_v1_peers_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -679,7 +374,7 @@ func (x *ListPeersResponse) String() string {
 func (*ListPeersResponse) ProtoMessage() {}
 
 func (x *ListPeersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_peers_proto_msgTypes[10]
+	mi := &file_ladulas_sync_local_v1_peers_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -692,7 +387,7 @@ func (x *ListPeersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPeersResponse.ProtoReflect.Descriptor instead.
 func (*ListPeersResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_peers_proto_rawDescGZIP(), []int{10}
+	return file_ladulas_sync_local_v1_peers_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ListPeersResponse) GetPeers() []*Peer {
@@ -743,25 +438,7 @@ const file_ladulas_sync_local_v1_peers_proto_rawDesc = "" +
 	"\n" +
 	"last_error\x18\v \x01(\tR\tlastError\x12=\n" +
 	"\frequested_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\vrequestedAt\x12\x14\n" +
-	"\x05admin\x18\r \x01(\bR\x05admin\"0\n" +
-	"\x10ProbePeerRequest\x12\x1c\n" +
-	"\taddresses\x18\x01 \x03(\tR\taddresses\"=\n" +
-	"\x11ProbePeerResponse\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
-	"\aaddress\x18\x02 \x01(\tR\aaddress\"_\n" +
-	"\x0eAddPeerRequest\x12\x1c\n" +
-	"\taddresses\x18\x01 \x03(\tR\taddresses\x12\x0e\n" +
-	"\x02id\x18\x02 \x01(\tR\x02id\x12\x1f\n" +
-	"\vgrant_admin\x18\x03 \x01(\bR\n" +
-	"grantAdmin\"B\n" +
-	"\x0fAddPeerResponse\x12/\n" +
-	"\x04peer\x18\x01 \x01(\v2\x1b.ladulas.sync.local.v1.PeerR\x04peer\"D\n" +
-	"\x11AcceptPeerRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
-	"\vgrant_admin\x18\x02 \x01(\bR\n" +
-	"grantAdmin\"E\n" +
-	"\x12AcceptPeerResponse\x12/\n" +
-	"\x04peer\x18\x01 \x01(\v2\x1b.ladulas.sync.local.v1.PeerR\x04peer\"#\n" +
+	"\x05admin\x18\r \x01(\bR\x05admin\"#\n" +
 	"\x11ForgetPeerRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x14\n" +
 	"\x12ForgetPeerResponse\"\x12\n" +
@@ -775,12 +452,8 @@ const file_ladulas_sync_local_v1_peers_proto_rawDesc = "" +
 	"\x16PEER_STATE_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12PEER_STATE_PENDING\x10\x01\x12\x18\n" +
 	"\x14PEER_STATE_REQUESTED\x10\x02\x12\x15\n" +
-	"\x11PEER_STATE_PAIRED\x10\x032\xed\x03\n" +
-	"\vPeerService\x12^\n" +
-	"\tProbePeer\x12'.ladulas.sync.local.v1.ProbePeerRequest\x1a(.ladulas.sync.local.v1.ProbePeerResponse\x12X\n" +
-	"\aAddPeer\x12%.ladulas.sync.local.v1.AddPeerRequest\x1a&.ladulas.sync.local.v1.AddPeerResponse\x12a\n" +
-	"\n" +
-	"AcceptPeer\x12(.ladulas.sync.local.v1.AcceptPeerRequest\x1a).ladulas.sync.local.v1.AcceptPeerResponse\x12a\n" +
+	"\x11PEER_STATE_PAIRED\x10\x032\xd0\x01\n" +
+	"\vPeerService\x12a\n" +
 	"\n" +
 	"ForgetPeer\x12(.ladulas.sync.local.v1.ForgetPeerRequest\x1a).ladulas.sync.local.v1.ForgetPeerResponse\x12^\n" +
 	"\tListPeers\x12'.ladulas.sync.local.v1.ListPeersRequest\x1a(.ladulas.sync.local.v1.ListPeersResponseBFZDgithub.com/hugowetterberg/ladulas/internal/sync/gen/local/v1;localv1b\x06proto3"
@@ -798,44 +471,30 @@ func file_ladulas_sync_local_v1_peers_proto_rawDescGZIP() []byte {
 }
 
 var file_ladulas_sync_local_v1_peers_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_ladulas_sync_local_v1_peers_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_ladulas_sync_local_v1_peers_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_ladulas_sync_local_v1_peers_proto_goTypes = []any{
 	(PeerState)(0),                // 0: ladulas.sync.local.v1.PeerState
 	(*Peer)(nil),                  // 1: ladulas.sync.local.v1.Peer
-	(*ProbePeerRequest)(nil),      // 2: ladulas.sync.local.v1.ProbePeerRequest
-	(*ProbePeerResponse)(nil),     // 3: ladulas.sync.local.v1.ProbePeerResponse
-	(*AddPeerRequest)(nil),        // 4: ladulas.sync.local.v1.AddPeerRequest
-	(*AddPeerResponse)(nil),       // 5: ladulas.sync.local.v1.AddPeerResponse
-	(*AcceptPeerRequest)(nil),     // 6: ladulas.sync.local.v1.AcceptPeerRequest
-	(*AcceptPeerResponse)(nil),    // 7: ladulas.sync.local.v1.AcceptPeerResponse
-	(*ForgetPeerRequest)(nil),     // 8: ladulas.sync.local.v1.ForgetPeerRequest
-	(*ForgetPeerResponse)(nil),    // 9: ladulas.sync.local.v1.ForgetPeerResponse
-	(*ListPeersRequest)(nil),      // 10: ladulas.sync.local.v1.ListPeersRequest
-	(*ListPeersResponse)(nil),     // 11: ladulas.sync.local.v1.ListPeersResponse
-	(*timestamppb.Timestamp)(nil), // 12: google.protobuf.Timestamp
+	(*ForgetPeerRequest)(nil),     // 2: ladulas.sync.local.v1.ForgetPeerRequest
+	(*ForgetPeerResponse)(nil),    // 3: ladulas.sync.local.v1.ForgetPeerResponse
+	(*ListPeersRequest)(nil),      // 4: ladulas.sync.local.v1.ListPeersRequest
+	(*ListPeersResponse)(nil),     // 5: ladulas.sync.local.v1.ListPeersResponse
+	(*timestamppb.Timestamp)(nil), // 6: google.protobuf.Timestamp
 }
 var file_ladulas_sync_local_v1_peers_proto_depIdxs = []int32{
-	0,  // 0: ladulas.sync.local.v1.Peer.state:type_name -> ladulas.sync.local.v1.PeerState
-	12, // 1: ladulas.sync.local.v1.Peer.last_seen:type_name -> google.protobuf.Timestamp
-	12, // 2: ladulas.sync.local.v1.Peer.requested_at:type_name -> google.protobuf.Timestamp
-	1,  // 3: ladulas.sync.local.v1.AddPeerResponse.peer:type_name -> ladulas.sync.local.v1.Peer
-	1,  // 4: ladulas.sync.local.v1.AcceptPeerResponse.peer:type_name -> ladulas.sync.local.v1.Peer
-	1,  // 5: ladulas.sync.local.v1.ListPeersResponse.peers:type_name -> ladulas.sync.local.v1.Peer
-	2,  // 6: ladulas.sync.local.v1.PeerService.ProbePeer:input_type -> ladulas.sync.local.v1.ProbePeerRequest
-	4,  // 7: ladulas.sync.local.v1.PeerService.AddPeer:input_type -> ladulas.sync.local.v1.AddPeerRequest
-	6,  // 8: ladulas.sync.local.v1.PeerService.AcceptPeer:input_type -> ladulas.sync.local.v1.AcceptPeerRequest
-	8,  // 9: ladulas.sync.local.v1.PeerService.ForgetPeer:input_type -> ladulas.sync.local.v1.ForgetPeerRequest
-	10, // 10: ladulas.sync.local.v1.PeerService.ListPeers:input_type -> ladulas.sync.local.v1.ListPeersRequest
-	3,  // 11: ladulas.sync.local.v1.PeerService.ProbePeer:output_type -> ladulas.sync.local.v1.ProbePeerResponse
-	5,  // 12: ladulas.sync.local.v1.PeerService.AddPeer:output_type -> ladulas.sync.local.v1.AddPeerResponse
-	7,  // 13: ladulas.sync.local.v1.PeerService.AcceptPeer:output_type -> ladulas.sync.local.v1.AcceptPeerResponse
-	9,  // 14: ladulas.sync.local.v1.PeerService.ForgetPeer:output_type -> ladulas.sync.local.v1.ForgetPeerResponse
-	11, // 15: ladulas.sync.local.v1.PeerService.ListPeers:output_type -> ladulas.sync.local.v1.ListPeersResponse
-	11, // [11:16] is the sub-list for method output_type
-	6,  // [6:11] is the sub-list for method input_type
-	6,  // [6:6] is the sub-list for extension type_name
-	6,  // [6:6] is the sub-list for extension extendee
-	0,  // [0:6] is the sub-list for field type_name
+	0, // 0: ladulas.sync.local.v1.Peer.state:type_name -> ladulas.sync.local.v1.PeerState
+	6, // 1: ladulas.sync.local.v1.Peer.last_seen:type_name -> google.protobuf.Timestamp
+	6, // 2: ladulas.sync.local.v1.Peer.requested_at:type_name -> google.protobuf.Timestamp
+	1, // 3: ladulas.sync.local.v1.ListPeersResponse.peers:type_name -> ladulas.sync.local.v1.Peer
+	2, // 4: ladulas.sync.local.v1.PeerService.ForgetPeer:input_type -> ladulas.sync.local.v1.ForgetPeerRequest
+	4, // 5: ladulas.sync.local.v1.PeerService.ListPeers:input_type -> ladulas.sync.local.v1.ListPeersRequest
+	3, // 6: ladulas.sync.local.v1.PeerService.ForgetPeer:output_type -> ladulas.sync.local.v1.ForgetPeerResponse
+	5, // 7: ladulas.sync.local.v1.PeerService.ListPeers:output_type -> ladulas.sync.local.v1.ListPeersResponse
+	6, // [6:8] is the sub-list for method output_type
+	4, // [4:6] is the sub-list for method input_type
+	4, // [4:4] is the sub-list for extension type_name
+	4, // [4:4] is the sub-list for extension extendee
+	0, // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_ladulas_sync_local_v1_peers_proto_init() }
@@ -849,7 +508,7 @@ func file_ladulas_sync_local_v1_peers_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ladulas_sync_local_v1_peers_proto_rawDesc), len(file_ladulas_sync_local_v1_peers_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   11,
+			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

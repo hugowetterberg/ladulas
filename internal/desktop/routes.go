@@ -26,7 +26,16 @@ const (
 	RoutePeer     = "peer"
 	RoutePair     = "pair"
 	RouteRequest  = "request"
+	// RouteSync is sync's pages (step 4 of one Ladulås), mounted from
+	// ladulas-sync's own window. Its ID, when set, is the sync page to
+	// open, by its name there: SyncConflicts, or empty for where it was.
+	RouteSync = "sync"
 )
+
+// SyncConflicts is sync's conflicts page, as a RouteSync ID. It is the
+// sync pages' own name for it (appui.PageConflicts), which a test holds the
+// two to.
+const SyncConflicts = "Conflicts"
 
 // Home is where a window opens when nobody asked for anything in particular.
 var Home = Route{Name: RouteHome}

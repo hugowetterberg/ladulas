@@ -32,6 +32,7 @@ import (
 	"github.com/hugowetterberg/ladulas/internal/desktop"
 	"github.com/hugowetterberg/ladulas/internal/desktopui/kit"
 	"github.com/hugowetterberg/ladulas/internal/frontend"
+	"github.com/hugowetterberg/ladulas/internal/sync/appui"
 	"github.com/hugowetterberg/ladulas/pkg/bridge"
 )
 
@@ -155,6 +156,11 @@ type UI struct {
 	pair *pairPage
 	// sheet is the sheet up over the window, if one is (decision AF).
 	sheet *sheet
+
+	// syncSocket is ladulas-sync's local API, empty when the window does
+	// not watch it; syncUI is sync's pages, once somebody has opened them.
+	syncSocket string
+	syncUI     *appui.UI
 }
 
 var _ desktop.Screen = (*UI)(nil)

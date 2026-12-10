@@ -66,14 +66,7 @@ func TestPairedThroughTheRoute(t *testing.T) {
 func TestPsyncPairingIsRefused(t *testing.T) {
 	a := daemontest.Start(t, "a")
 
-	_, err := a.Client.Peers.AddPeer(t.Context(), &localv1.AddPeerRequest{
-		Addresses: []string{"127.0.0.1:1"}, Id: "SHA256:x",
-	})
-	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
-		t.Errorf("AddPeer: %v, want failed precondition", err)
-	}
-
-	_, err = a.Client.Peers.ForgetPeer(t.Context(), &localv1.ForgetPeerRequest{Id: "SHA256:x"})
+	_, err := a.Client.Peers.ForgetPeer(t.Context(), &localv1.ForgetPeerRequest{Id: "SHA256:x"})
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("ForgetPeer: %v, want failed precondition", err)
 	}

@@ -45,117 +45,11 @@ func peerRank(p *localv1.Peer) int {
 	return 2
 }
 
-// ProbePeer finds the certificate fingerprint at the first address that
-// answers, so that the user can compare it before it is pinned.
-func (s *Session) ProbePeer(ctx context.Context, addresses []string) (*localv1.ProbePeerResponse, error) {
-	res, err := s.c.Peers.ProbePeer(ctx, &localv1.ProbePeerRequest{Addresses: addresses})
-	if err != nil {
-		return nil, fmt.Errorf("probe: %w", err)
-	}
-
-	return res, nil
-}
-
-// AddPeer pins the fingerprint id and sends the peer a pairing request,
-// once the user confirmed the fingerprint. Admin can be granted with it
-// only on this machine.
-func (s *Session) AddPeer(
-	ctx context.Context, addresses []string, id string, grantAdmin bool, ask Confirmer,
-) (*localv1.Peer, error) {
-	if grantAdmin && s.target.Remote() {
-		return nil, ErrLocalOnly
-	}
-
-	err := confirm(ctx, ask, Confirmation{
-		Title: "Approve peer",
-		Message: fmt.Sprintf("Approve the peer at %s%s with the fingerprint\n\n%s\n\n"+
-			"An approved peer can change every synced file, git hooks included.%s",
-			strings.Join(addresses, ", "), s.on(), id, adminNote(grantAdmin)),
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	res, err := s.c.Peers.AddPeer(ctx, &localv1.AddPeerRequest{
-		Addresses: addresses, Id: id, GrantAdmin: grantAdmin,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("add peer: %w", err)
-	}
-
-	return res.GetPeer(), nil
-}
-
-// AcceptPeer approves a pending pairing request, once the user
-// confirmed it.
-func (s *Session) AcceptPeer(
-	ctx context.Context, p *localv1.Peer, grantAdmin bool, ask Confirmer,
-) (*localv1.Peer, error) {
-	if grantAdmin && s.target.Remote() {
-		return nil, ErrLocalOnly
-	}
-
-	err := confirm(ctx, ask, Confirmation{
-		Title: "Accept pairing request",
-		Message: fmt.Sprintf("Accept %q%s with the fingerprint\n\n%s\n\n"+
-			"An approved peer can change every synced file, git hooks included.%s",
-			p.GetName(), s.on(), p.GetId(), adminNote(grantAdmin)),
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	res, err := s.c.Peers.AcceptPeer(ctx, &localv1.AcceptPeerRequest{Id: p.GetId(), GrantAdmin: grantAdmin})
-	if err != nil {
-		return nil, fmt.Errorf("accept peer: %w", err)
-	}
-
-	return res.GetPeer(), nil
-}
-
 // ForgetPeer removes a peer, approved or pending.
 func (s *Session) ForgetPeer(ctx context.Context, id string) error {
 	_, err := s.c.Peers.ForgetPeer(ctx, &localv1.ForgetPeerRequest{Id: id})
 	if err != nil {
 		return fmt.Errorf("forget peer: %w", err)
-	}
-
-	return nil
-}
-
-// GrantAdmin lets a peer administer this machine. It is done only
-// locally, and needs a confirmation.
-func (s *Session) GrantAdmin(ctx context.Context, p *localv1.Peer, ask Confirmer) error {
-	if s.target.Remote() {
-		return ErrLocalOnly
-	}
-
-	err := confirm(ctx, ask, Confirmation{
-		Title: "Grant admin",
-		Message: fmt.Sprintf("Let %q (%s) administer this machine: change its rules, "+
-			"resolve its conflicts and approve and forget its peers.", p.GetName(), p.GetId()),
-	})
-	if err != nil {
-		return err
-	}
-
-	_, err = s.c.Admin.GrantAdmin(ctx, &localv1.GrantAdminRequest{Id: p.GetId()})
-	if err != nil {
-		return fmt.Errorf("grant admin: %w", err)
-	}
-
-	return nil
-}
-
-// RevokeAdmin withdraws a peer's admin grant. It is done only locally.
-func (s *Session) RevokeAdmin(ctx context.Context, id string) error {
-	if s.target.Remote() {
-		return ErrLocalOnly
-	}
-
-	_, err := s.c.Admin.RevokeAdmin(ctx, &localv1.RevokeAdminRequest{Id: id})
-	if err != nil {
-		return fmt.Errorf("revoke admin: %w", err)
 	}
 
 	return nil
@@ -167,14 +61,6 @@ func (s *Session) on() string {
 	}
 
 	return ""
-}
-
-func adminNote(grant bool) string {
-	if !grant {
-		return ""
-	}
-
-	return "\n\nIt will also be able to administer this machine."
 }
 
 func short(id string) string {
@@ -191,6 +77,17 @@ func (s *Session) Conflicts(ctx context.Context, includeResolved bool) ([]*local
 	}
 
 	return res.GetConflicts(), nil
+}
+
+// GitHolds lists the agent machines' updates to git configuration that wait
+// for a person's approval through Ladulås (decision BJ).
+func (s *Session) GitHolds(ctx context.Context) ([]*localv1.GitHold, error) {
+	res, err := s.c.Conflicts.ListGitHolds(ctx, &localv1.ListGitHoldsRequest{})
+	if err != nil {
+		return nil, fmt.Errorf("list git holds: %w", err)
+	}
+
+	return res.GetHolds(), nil
 }
 
 // Conflict shows both versions of a conflict and their diff.

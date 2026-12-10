@@ -15,6 +15,37 @@ service ConflictService {
   // GetConflict shows a conflict: both versions of the file, and a
   // unified diff from the version in place to the loser.
   rpc GetConflict(GetConflictRequest) returns (GetConflictResponse);
+  // ListGitHolds lists the updates an agent machine made to a project's
+  // .git/hooks, .git/config or .git/info that wait here for a person's
+  // approval through Ladulås (decision BJ), oldest first. They are answered
+  // on the approval card, never here.
+  rpc ListGitHolds(ListGitHoldsRequest) returns (ListGitHoldsResponse);
+}
+
+// GitHold is one held update to a project's git configuration.
+message GitHold {
+  // The parent folder's path on this machine, and the project in it.
+  string folder_path = 1;
+  string project = 2;
+  // Relative to the project root, such as ".git/hooks/pre-commit".
+  string path = 3;
+  // The agent machine the update came from.
+  string peer = 4;
+  // "file", "dir" or "symlink".
+  string kind = 5;
+  // The update deletes the path.
+  bool deleted = 6;
+  // "pending", "asked", "unanswered" or "declined".
+  string state = 7;
+  // Why it was declined or went unanswered, if it was.
+  string reason = 8;
+  google.protobuf.Timestamp received_at = 9;
+}
+
+message ListGitHoldsRequest {}
+
+message ListGitHoldsResponse {
+  repeated GitHold holds = 1;
 }
 
 message Conflict {

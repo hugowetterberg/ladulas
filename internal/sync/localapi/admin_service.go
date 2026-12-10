@@ -12,12 +12,9 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
-// AdminService implements localv1connect.AdminServiceHandler: admin
-// grants and the audit log of remote admin calls.
-//
-// GrantAdmin and RevokeAdmin are refused when forwarded, both by the
-// forwarder and by the receiving peer (remoteadmin.LocalOnly), so they
-// only ever run for a caller on this machine's own socket.
+// AdminService implements localv1connect.AdminServiceHandler: the audit
+// log of remote admin calls. Admin itself follows the Ladulås tier
+// (decision BI) and is granted nowhere here.
 type AdminService struct {
 	peers *peering.Service
 	audit *remoteadmin.Audit
@@ -28,30 +25,6 @@ var _ localv1connect.AdminServiceHandler = (*AdminService)(nil)
 // NewAdminService creates the service.
 func NewAdminService(peers *peering.Service, audit *remoteadmin.Audit) *AdminService {
 	return &AdminService{peers: peers, audit: audit}
-}
-
-// GrantAdmin implements localv1connect.AdminServiceHandler.
-func (s *AdminService) GrantAdmin(
-	ctx context.Context, req *localv1.GrantAdminRequest,
-) (*localv1.GrantAdminResponse, error) {
-	err := s.peers.GrantAdmin(ctx, req.GetId())
-	if err != nil {
-		return nil, peerError(err)
-	}
-
-	return &localv1.GrantAdminResponse{}, nil
-}
-
-// RevokeAdmin implements localv1connect.AdminServiceHandler.
-func (s *AdminService) RevokeAdmin(
-	ctx context.Context, req *localv1.RevokeAdminRequest,
-) (*localv1.RevokeAdminResponse, error) {
-	err := s.peers.RevokeAdmin(ctx, req.GetId())
-	if err != nil {
-		return nil, peerError(err)
-	}
-
-	return &localv1.RevokeAdminResponse{}, nil
 }
 
 // ListAuditLog implements localv1connect.AdminServiceHandler.

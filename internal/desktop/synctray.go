@@ -13,7 +13,8 @@ import (
 // without sync installed is not a machine with a problem, and a sealed one
 // already says so in the approvals' part.
 //
-// The items open the window's Home until sync's pages are mounted in it.
+// The items open sync's pages in the window: a conflict its conflicts page,
+// a peer that is behind its Home.
 func SyncTray(t syncapp.Tray) TrayPart {
 	sum := t.Summary
 
@@ -25,8 +26,8 @@ func SyncTray(t syncapp.Tray) TrayPart {
 			Rank:  RankSyncConflict,
 			Title: "Sync — " + plural(int(n), "conflict", "conflicts"),
 			Items: []TrayItem{{
-				Label: "Resolve sync conflicts (ladulas sync conflict list)",
-				Route: Route{Name: RouteHome},
+				Label: "Resolve sync conflicts",
+				Route: Route{Name: RouteSync, ID: SyncConflicts},
 			}},
 		}
 	case syncapp.TraySyncing:
@@ -38,7 +39,7 @@ func SyncTray(t syncapp.Tray) TrayPart {
 		return TrayPart{
 			Rank:  RankPeerBehind,
 			Title: "Sync — " + label,
-			Items: []TrayItem{{Label: label, Route: Route{Name: RouteHome}}},
+			Items: []TrayItem{{Label: label, Route: Route{Name: RouteSync}}},
 		}
 	case syncapp.TrayOffline, syncapp.TraySynced:
 	}

@@ -42,6 +42,9 @@ const (
 	// ConflictServiceGetConflictProcedure is the fully-qualified name of the ConflictService's
 	// GetConflict RPC.
 	ConflictServiceGetConflictProcedure = "/ladulas.sync.local.v1.ConflictService/GetConflict"
+	// ConflictServiceListGitHoldsProcedure is the fully-qualified name of the ConflictService's
+	// ListGitHolds RPC.
+	ConflictServiceListGitHoldsProcedure = "/ladulas.sync.local.v1.ConflictService/ListGitHolds"
 )
 
 // ConflictServiceClient is a client for the ladulas.sync.local.v1.ConflictService service.
@@ -53,6 +56,11 @@ type ConflictServiceClient interface {
 	// GetConflict shows a conflict: both versions of the file, and a
 	// unified diff from the version in place to the loser.
 	GetConflict(context.Context, *v1.GetConflictRequest) (*v1.GetConflictResponse, error)
+	// ListGitHolds lists the updates an agent machine made to a project's
+	// .git/hooks, .git/config or .git/info that wait here for a person's
+	// approval through Ladulås (decision BJ), oldest first. They are answered
+	// on the approval card, never here.
+	ListGitHolds(context.Context, *v1.ListGitHoldsRequest) (*v1.ListGitHoldsResponse, error)
 }
 
 // NewConflictServiceClient constructs a client for the ladulas.sync.local.v1.ConflictService
@@ -84,6 +92,12 @@ func NewConflictServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(conflictServiceMethods.ByName("GetConflict")),
 			connect.WithClientOptions(opts...),
 		),
+		listGitHolds: connect.NewClient[v1.ListGitHoldsRequest, v1.ListGitHoldsResponse](
+			httpClient,
+			baseURL+ConflictServiceListGitHoldsProcedure,
+			connect.WithSchema(conflictServiceMethods.ByName("ListGitHolds")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -92,6 +106,7 @@ type conflictServiceClient struct {
 	listConflicts   *connect.Client[v1.ListConflictsRequest, v1.ListConflictsResponse]
 	resolveConflict *connect.Client[v1.ResolveConflictRequest, v1.ResolveConflictResponse]
 	getConflict     *connect.Client[v1.GetConflictRequest, v1.GetConflictResponse]
+	listGitHolds    *connect.Client[v1.ListGitHoldsRequest, v1.ListGitHoldsResponse]
 }
 
 // ListConflicts calls ladulas.sync.local.v1.ConflictService.ListConflicts.
@@ -121,6 +136,15 @@ func (c *conflictServiceClient) GetConflict(ctx context.Context, req *v1.GetConf
 	return nil, err
 }
 
+// ListGitHolds calls ladulas.sync.local.v1.ConflictService.ListGitHolds.
+func (c *conflictServiceClient) ListGitHolds(ctx context.Context, req *v1.ListGitHoldsRequest) (*v1.ListGitHoldsResponse, error) {
+	response, err := c.listGitHolds.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
 // ConflictServiceHandler is an implementation of the ladulas.sync.local.v1.ConflictService service.
 type ConflictServiceHandler interface {
 	// ListConflicts lists conflicts, oldest first.
@@ -130,6 +154,11 @@ type ConflictServiceHandler interface {
 	// GetConflict shows a conflict: both versions of the file, and a
 	// unified diff from the version in place to the loser.
 	GetConflict(context.Context, *v1.GetConflictRequest) (*v1.GetConflictResponse, error)
+	// ListGitHolds lists the updates an agent machine made to a project's
+	// .git/hooks, .git/config or .git/info that wait here for a person's
+	// approval through Ladulås (decision BJ), oldest first. They are answered
+	// on the approval card, never here.
+	ListGitHolds(context.Context, *v1.ListGitHoldsRequest) (*v1.ListGitHoldsResponse, error)
 }
 
 // NewConflictServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -157,6 +186,12 @@ func NewConflictServiceHandler(svc ConflictServiceHandler, opts ...connect.Handl
 		connect.WithSchema(conflictServiceMethods.ByName("GetConflict")),
 		connect.WithHandlerOptions(opts...),
 	)
+	conflictServiceListGitHoldsHandler := connect.NewUnaryHandlerSimple(
+		ConflictServiceListGitHoldsProcedure,
+		svc.ListGitHolds,
+		connect.WithSchema(conflictServiceMethods.ByName("ListGitHolds")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/ladulas.sync.local.v1.ConflictService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ConflictServiceListConflictsProcedure:
@@ -165,6 +200,8 @@ func NewConflictServiceHandler(svc ConflictServiceHandler, opts ...connect.Handl
 			conflictServiceResolveConflictHandler.ServeHTTP(w, r)
 		case ConflictServiceGetConflictProcedure:
 			conflictServiceGetConflictHandler.ServeHTTP(w, r)
+		case ConflictServiceListGitHoldsProcedure:
+			conflictServiceListGitHoldsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -184,4 +221,8 @@ func (UnimplementedConflictServiceHandler) ResolveConflict(context.Context, *v1.
 
 func (UnimplementedConflictServiceHandler) GetConflict(context.Context, *v1.GetConflictRequest) (*v1.GetConflictResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.sync.local.v1.ConflictService.GetConflict is not implemented"))
+}
+
+func (UnimplementedConflictServiceHandler) ListGitHolds(context.Context, *v1.ListGitHoldsRequest) (*v1.ListGitHoldsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.sync.local.v1.ConflictService.ListGitHolds is not implemented"))
 }

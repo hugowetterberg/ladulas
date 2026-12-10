@@ -20,11 +20,19 @@ func TestSyncTrayRanks(t *testing.T) {
 		t.Errorf("conflicts: %+v", conflicts)
 	}
 
+	if r := conflicts.Items[0].Route; r != (desktop.Route{Name: desktop.RouteSync, ID: desktop.SyncConflicts}) {
+		t.Errorf("a conflict opens %+v, not sync's conflicts", r)
+	}
+
 	behind := desktop.SyncTray(syncapp.TrayOf(&localv1.GetSyncSummaryResponse{
 		State: localv1.SyncState_SYNC_STATE_SYNCING, SyncingProjects: 1,
 	}, nil))
 	if behind.Rank != desktop.RankPeerBehind {
 		t.Errorf("syncing: %+v", behind)
+	}
+
+	if r := behind.Items[0].Route; r.Name != desktop.RouteSync {
+		t.Errorf("a peer behind opens %+v, not sync's pages", r)
 	}
 
 	off := desktop.SyncTray(syncapp.TrayOf(nil, errors.New("no daemon")))

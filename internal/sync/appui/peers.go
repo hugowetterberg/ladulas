@@ -7,38 +7,28 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 	"github.com/hugowetterberg/ladulas/internal/sync/app"
 	localv1 "github.com/hugowetterberg/ladulas/internal/sync/gen/local/v1"
 )
 
-// peersView is Settings' devices: every peer by name and whether it is
-// online, pairing requests first. A device's details show what it needs
-// done; its fingerprint, addresses and admin access are under Advanced.
+// peersView is Settings' devices: every machine sync knows, by name and
+// whether it is online. The machines are Ladulås's paired ones (decision
+// BI), so there is nothing to add, accept, forget or grant here — psync's
+// pairing screens went with its pairing — and a device's fingerprint,
+// addresses and whether it administers this machine are under Advanced.
 type peersView struct {
 	u    *UI
 	obj  fyne.CanvasObject
 	list *picker[*localv1.Peer]
 
-	name       *widget.Label
-	detail     *widget.Label
-	advanced   *widget.Label
-	grantAdmin *widget.Check
-	accept     *widget.Button
-	manage     *widget.Button
-	forget     *widget.Button
-	grant      *widget.Button
-	revoke     *widget.Button
-	right      *fyne.Container
-	card       *container.Scroll
-
-	addresses   *widget.Entry
-	probeResult *widget.Label
-	approve     *widget.Button
-	probed      *localv1.ProbePeerResponse
-	probedAddrs []string
+	name     *widget.Label
+	detail   *widget.Label
+	advanced *widget.Label
+	manage   *widget.Button
+	right    *fyne.Container
+	card     *container.Scroll
 
 	snap *snapshot
 }
@@ -82,119 +72,25 @@ func newPeersView(u *UI) *peersView {
 		dotv.set(c, c)
 	})
 
-	v.grantAdmin = widget.NewCheck("Also let it administer this machine", nil)
-
-	v.accept = highButton("Accept…", func() {
-		p, ok := v.list.Selected()
-		if !ok {
-			return
-		}
-
-		grant := v.grantAdmin.Checked
-
-		u.act(func(ctx context.Context, s *app.Session) error {
-			_, err := s.AcceptPeer(ctx, p, grant, u.Confirm)
-
-			return err //nolint:wrapcheck // described by app.Describe
-		})
-	})
-
 	v.manage = widget.NewButton("Manage…", func() {
 		if p, ok := v.list.Selected(); ok {
 			u.manage(p.GetId())
 		}
 	})
 
-	v.forget = widget.NewButton("Forget", func() {
-		p, ok := v.list.Selected()
-		if !ok {
-			return
-		}
-
-		u.act(func(ctx context.Context, s *app.Session) error { return s.ForgetPeer(ctx, p.GetId()) })
-	})
-	v.forget.Importance = widget.DangerImportance
-
-	v.grant = widget.NewButton("Grant admin…", func() {
-		p, ok := v.list.Selected()
-		if !ok {
-			return
-		}
-
-		u.act(func(ctx context.Context, s *app.Session) error { return s.GrantAdmin(ctx, p, u.Confirm) })
-	})
-
-	v.revoke = widget.NewButton("Revoke admin", func() {
-		p, ok := v.list.Selected()
-		if !ok {
-			return
-		}
-
-		u.act(func(ctx context.Context, s *app.Session) error { return s.RevokeAdmin(ctx, p.GetId()) })
-	})
-
-	v.addresses = widget.NewEntry()
-	v.addresses.SetPlaceHolder("192.168.1.20:8486 host.tailnet.ts.net:8486")
-
-	v.probeResult = wrapped("")
-	v.probeResult.Selectable = true
-
-	find := widget.NewButton("Find", func() {
-		addrs := strings.Fields(v.addresses.Text)
-		if len(addrs) == 0 {
-			return
-		}
-
-		u.Go(func() { v.probe(addrs) })
-	})
-
-	v.approve = highButton("Approve…", func() {
-		probed, addrs := v.probed, v.probedAddrs
-		if probed == nil {
-			return
-		}
-
-		grant := v.grantAdmin.Checked
-
-		u.act(func(ctx context.Context, s *app.Session) error {
-			_, err := s.AddPeer(ctx, addrs, probed.GetId(), grant, u.Confirm)
-			if err == nil {
-				v.u.do(v.clearProbe)
-			}
-
-			return err //nolint:wrapcheck // described by app.Describe
-		})
-	})
-
-	v.clearProbe()
-
-	addForm := container.NewVBox(
-		muted("Give its addresses, separated by spaces. Its fingerprint is shown before it is pinned."),
-		container.NewBorder(nil, nil, nil, find, v.addresses),
-		v.probeResult,
-		container.NewHBox(v.approve),
-	)
-
-	add := u.iconButton("plus", "Add device", func() {
-		d := dialog.NewCustom("Add a device", "Close", addForm, u.Window)
-		d.Resize(fyne.NewSize(560, 320))
-		d.Show()
-	})
-
-	advanced := widget.NewAccordion(widget.NewAccordionItem("Advanced",
-		container.NewVBox(v.advanced, container.NewHBox(v.grant, v.revoke))))
+	advanced := widget.NewAccordion(widget.NewAccordionItem("Advanced", v.advanced))
 
 	v.right = container.NewVBox(
 		v.name,
 		v.detail,
-		v.grantAdmin,
-		container.NewHBox(v.accept, secondary(v.manage)),
+		container.NewHBox(secondary(v.manage)),
 		advanced,
-		divider(),
-		container.NewHBox(secondary(v.forget)),
 	)
 
-	left := container.NewBorder(nil, pad(8, 0, 0, 0, container.NewHBox(secondary(add))), nil, nil, v.list.List)
+	pairing := muted("Machines are paired, and given a tier, in Ladulås: Add a machine, in the sidebar.")
+	pairing.Wrapping = fyne.TextWrapWord
+
+	left := container.NewBorder(nil, pad(8, 0, 0, 0, pairing), nil, nil, v.list.List)
 	hint := muted("Select a device to see how it is doing.")
 	hint.Wrapping = fyne.TextWrapWord
 	hint.Alignment = fyne.TextAlignCenter
@@ -212,19 +108,9 @@ func (v *peersView) content() fyne.CanvasObject {
 	return v.obj
 }
 
-func (v *peersView) load(_ context.Context, s *app.Session, snap *snapshot) (func(), error) {
-	remote := s.Target().Remote()
-
+func (v *peersView) load(_ context.Context, _ *app.Session, snap *snapshot) (func(), error) {
 	return func() {
 		v.snap = snap
-
-		// Admin is granted only on the machine itself.
-		if remote {
-			v.grantAdmin.SetChecked(false)
-			v.grantAdmin.Disable()
-		} else {
-			v.grantAdmin.Enable()
-		}
 
 		v.list.set(snap.peers)
 
@@ -239,7 +125,7 @@ func (v *peersView) peerState(p *localv1.Peer) string {
 	case localv1.PeerState_PEER_STATE_PENDING:
 		return "waiting for approval here"
 	case localv1.PeerState_PEER_STATE_REQUESTED:
-		return "waiting for approval there"
+		return "not answering sync"
 	case localv1.PeerState_PEER_STATE_PAIRED:
 		if p.GetNeedsUpgrade() {
 			return "needs an upgrade"
@@ -267,13 +153,13 @@ func (v *peersView) show(p *localv1.Peer, ok bool) {
 	text := strings.ToUpper(v.peerState(p)[:1]) + v.peerState(p)[1:] + "."
 
 	switch p.GetState() {
-	case localv1.PeerState_PEER_STATE_PENDING:
-		text += " Accept it once its fingerprint, under Advanced, matches psync peer list on that machine."
 	case localv1.PeerState_PEER_STATE_PAIRED:
 		if p.GetAdmin() {
-			text += " It may administer this machine."
+			text += " Its tier lets it administer this machine."
 		}
-	case localv1.PeerState_PEER_STATE_REQUESTED, localv1.PeerState_PEER_STATE_UNSPECIFIED:
+	case localv1.PeerState_PEER_STATE_REQUESTED:
+		text += " A paired phone is listed here and does not sync yet."
+	case localv1.PeerState_PEER_STATE_PENDING, localv1.PeerState_PEER_STATE_UNSPECIFIED:
 	}
 
 	if p.GetNeedsUpgrade() {
@@ -300,18 +186,10 @@ func (v *peersView) show(p *localv1.Peer, ok bool) {
 	v.advanced.SetText(fmt.Sprintf("Fingerprint: %s\nAddresses: %s\nLast seen: %s\nMay administer this machine: %s",
 		p.GetId(), addrs, when(p.GetLastSeen().AsTime()), admin))
 
-	pending := p.GetState() == localv1.PeerState_PEER_STATE_PENDING
 	paired := p.GetState() == localv1.PeerState_PEER_STATE_PAIRED
 
-	showIf(v.accept, pending)
-	showIf(v.grantAdmin, pending)
 	showIf(v.manage, paired && !remote)
-
-	enable(v.accept, pending)
 	enable(v.manage, paired && !remote)
-	enable(v.forget, true)
-	enable(v.grant, !remote && !p.GetAdmin() && paired)
-	enable(v.revoke, !remote && p.GetAdmin())
 
 	v.manage.SetText("Manage " + nameOr(p.GetName(), "it") + "…")
 }
@@ -322,34 +200,6 @@ func showIf(o fyne.CanvasObject, on bool) {
 	} else {
 		o.Hide()
 	}
-}
-
-func (v *peersView) probe(addrs []string) {
-	ctx, cancel := context.WithTimeout(v.u.ctx, callTimeout)
-	defer cancel()
-
-	res, err := v.u.session().ProbePeer(ctx, addrs)
-
-	v.u.do(func() {
-		if err != nil {
-			v.clearProbe()
-			v.probeResult.SetText(app.Describe(err))
-
-			return
-		}
-
-		v.probed, v.probedAddrs = res, addrs
-		v.probeResult.SetText(fmt.Sprintf("Found at %s, with the fingerprint\n%s\n"+
-			"Compare it with psync peer list on that machine before approving.",
-			res.GetAddress(), res.GetId()))
-		v.approve.Enable()
-	})
-}
-
-func (v *peersView) clearProbe() {
-	v.probed, v.probedAddrs = nil, nil
-	v.probeResult.SetText("")
-	v.approve.Disable()
 }
 
 func nameOr(name, fallback string) string {

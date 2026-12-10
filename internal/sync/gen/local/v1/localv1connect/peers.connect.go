@@ -33,12 +33,6 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// PeerServiceProbePeerProcedure is the fully-qualified name of the PeerService's ProbePeer RPC.
-	PeerServiceProbePeerProcedure = "/ladulas.sync.local.v1.PeerService/ProbePeer"
-	// PeerServiceAddPeerProcedure is the fully-qualified name of the PeerService's AddPeer RPC.
-	PeerServiceAddPeerProcedure = "/ladulas.sync.local.v1.PeerService/AddPeer"
-	// PeerServiceAcceptPeerProcedure is the fully-qualified name of the PeerService's AcceptPeer RPC.
-	PeerServiceAcceptPeerProcedure = "/ladulas.sync.local.v1.PeerService/AcceptPeer"
 	// PeerServiceForgetPeerProcedure is the fully-qualified name of the PeerService's ForgetPeer RPC.
 	PeerServiceForgetPeerProcedure = "/ladulas.sync.local.v1.PeerService/ForgetPeer"
 	// PeerServiceListPeersProcedure is the fully-qualified name of the PeerService's ListPeers RPC.
@@ -47,17 +41,6 @@ const (
 
 // PeerServiceClient is a client for the ladulas.sync.local.v1.PeerService service.
 type PeerServiceClient interface {
-	// ProbePeer connects to the first address that answers and reports the
-	// certificate fingerprint found there, without sending a pairing request
-	// or storing anything. It lets the caller show the fingerprint before
-	// AddPeer pins it.
-	ProbePeer(context.Context, *v1.ProbePeerRequest) (*v1.ProbePeerResponse, error)
-	// AddPeer pins the peer's fingerprint, which approves it on this machine,
-	// and sends it a pairing request. Every address is tried, and the one
-	// that worked is remembered.
-	AddPeer(context.Context, *v1.AddPeerRequest) (*v1.AddPeerResponse, error)
-	// AcceptPeer approves a pending pairing request.
-	AcceptPeer(context.Context, *v1.AcceptPeerRequest) (*v1.AcceptPeerResponse, error)
 	// ForgetPeer removes a peer, approved or pending.
 	ForgetPeer(context.Context, *v1.ForgetPeerRequest) (*v1.ForgetPeerResponse, error)
 	// ListPeers lists every known peer, pending requests included.
@@ -75,24 +58,6 @@ func NewPeerServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 	baseURL = strings.TrimRight(baseURL, "/")
 	peerServiceMethods := v1.File_ladulas_sync_local_v1_peers_proto.Services().ByName("PeerService").Methods()
 	return &peerServiceClient{
-		probePeer: connect.NewClient[v1.ProbePeerRequest, v1.ProbePeerResponse](
-			httpClient,
-			baseURL+PeerServiceProbePeerProcedure,
-			connect.WithSchema(peerServiceMethods.ByName("ProbePeer")),
-			connect.WithClientOptions(opts...),
-		),
-		addPeer: connect.NewClient[v1.AddPeerRequest, v1.AddPeerResponse](
-			httpClient,
-			baseURL+PeerServiceAddPeerProcedure,
-			connect.WithSchema(peerServiceMethods.ByName("AddPeer")),
-			connect.WithClientOptions(opts...),
-		),
-		acceptPeer: connect.NewClient[v1.AcceptPeerRequest, v1.AcceptPeerResponse](
-			httpClient,
-			baseURL+PeerServiceAcceptPeerProcedure,
-			connect.WithSchema(peerServiceMethods.ByName("AcceptPeer")),
-			connect.WithClientOptions(opts...),
-		),
 		forgetPeer: connect.NewClient[v1.ForgetPeerRequest, v1.ForgetPeerResponse](
 			httpClient,
 			baseURL+PeerServiceForgetPeerProcedure,
@@ -110,38 +75,8 @@ func NewPeerServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 
 // peerServiceClient implements PeerServiceClient.
 type peerServiceClient struct {
-	probePeer  *connect.Client[v1.ProbePeerRequest, v1.ProbePeerResponse]
-	addPeer    *connect.Client[v1.AddPeerRequest, v1.AddPeerResponse]
-	acceptPeer *connect.Client[v1.AcceptPeerRequest, v1.AcceptPeerResponse]
 	forgetPeer *connect.Client[v1.ForgetPeerRequest, v1.ForgetPeerResponse]
 	listPeers  *connect.Client[v1.ListPeersRequest, v1.ListPeersResponse]
-}
-
-// ProbePeer calls ladulas.sync.local.v1.PeerService.ProbePeer.
-func (c *peerServiceClient) ProbePeer(ctx context.Context, req *v1.ProbePeerRequest) (*v1.ProbePeerResponse, error) {
-	response, err := c.probePeer.CallUnary(ctx, connect.NewRequest(req))
-	if response != nil {
-		return response.Msg, err
-	}
-	return nil, err
-}
-
-// AddPeer calls ladulas.sync.local.v1.PeerService.AddPeer.
-func (c *peerServiceClient) AddPeer(ctx context.Context, req *v1.AddPeerRequest) (*v1.AddPeerResponse, error) {
-	response, err := c.addPeer.CallUnary(ctx, connect.NewRequest(req))
-	if response != nil {
-		return response.Msg, err
-	}
-	return nil, err
-}
-
-// AcceptPeer calls ladulas.sync.local.v1.PeerService.AcceptPeer.
-func (c *peerServiceClient) AcceptPeer(ctx context.Context, req *v1.AcceptPeerRequest) (*v1.AcceptPeerResponse, error) {
-	response, err := c.acceptPeer.CallUnary(ctx, connect.NewRequest(req))
-	if response != nil {
-		return response.Msg, err
-	}
-	return nil, err
 }
 
 // ForgetPeer calls ladulas.sync.local.v1.PeerService.ForgetPeer.
@@ -164,17 +99,6 @@ func (c *peerServiceClient) ListPeers(ctx context.Context, req *v1.ListPeersRequ
 
 // PeerServiceHandler is an implementation of the ladulas.sync.local.v1.PeerService service.
 type PeerServiceHandler interface {
-	// ProbePeer connects to the first address that answers and reports the
-	// certificate fingerprint found there, without sending a pairing request
-	// or storing anything. It lets the caller show the fingerprint before
-	// AddPeer pins it.
-	ProbePeer(context.Context, *v1.ProbePeerRequest) (*v1.ProbePeerResponse, error)
-	// AddPeer pins the peer's fingerprint, which approves it on this machine,
-	// and sends it a pairing request. Every address is tried, and the one
-	// that worked is remembered.
-	AddPeer(context.Context, *v1.AddPeerRequest) (*v1.AddPeerResponse, error)
-	// AcceptPeer approves a pending pairing request.
-	AcceptPeer(context.Context, *v1.AcceptPeerRequest) (*v1.AcceptPeerResponse, error)
 	// ForgetPeer removes a peer, approved or pending.
 	ForgetPeer(context.Context, *v1.ForgetPeerRequest) (*v1.ForgetPeerResponse, error)
 	// ListPeers lists every known peer, pending requests included.
@@ -188,24 +112,6 @@ type PeerServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewPeerServiceHandler(svc PeerServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	peerServiceMethods := v1.File_ladulas_sync_local_v1_peers_proto.Services().ByName("PeerService").Methods()
-	peerServiceProbePeerHandler := connect.NewUnaryHandlerSimple(
-		PeerServiceProbePeerProcedure,
-		svc.ProbePeer,
-		connect.WithSchema(peerServiceMethods.ByName("ProbePeer")),
-		connect.WithHandlerOptions(opts...),
-	)
-	peerServiceAddPeerHandler := connect.NewUnaryHandlerSimple(
-		PeerServiceAddPeerProcedure,
-		svc.AddPeer,
-		connect.WithSchema(peerServiceMethods.ByName("AddPeer")),
-		connect.WithHandlerOptions(opts...),
-	)
-	peerServiceAcceptPeerHandler := connect.NewUnaryHandlerSimple(
-		PeerServiceAcceptPeerProcedure,
-		svc.AcceptPeer,
-		connect.WithSchema(peerServiceMethods.ByName("AcceptPeer")),
-		connect.WithHandlerOptions(opts...),
-	)
 	peerServiceForgetPeerHandler := connect.NewUnaryHandlerSimple(
 		PeerServiceForgetPeerProcedure,
 		svc.ForgetPeer,
@@ -220,12 +126,6 @@ func NewPeerServiceHandler(svc PeerServiceHandler, opts ...connect.HandlerOption
 	)
 	return "/ladulas.sync.local.v1.PeerService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case PeerServiceProbePeerProcedure:
-			peerServiceProbePeerHandler.ServeHTTP(w, r)
-		case PeerServiceAddPeerProcedure:
-			peerServiceAddPeerHandler.ServeHTTP(w, r)
-		case PeerServiceAcceptPeerProcedure:
-			peerServiceAcceptPeerHandler.ServeHTTP(w, r)
 		case PeerServiceForgetPeerProcedure:
 			peerServiceForgetPeerHandler.ServeHTTP(w, r)
 		case PeerServiceListPeersProcedure:
@@ -238,18 +138,6 @@ func NewPeerServiceHandler(svc PeerServiceHandler, opts ...connect.HandlerOption
 
 // UnimplementedPeerServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedPeerServiceHandler struct{}
-
-func (UnimplementedPeerServiceHandler) ProbePeer(context.Context, *v1.ProbePeerRequest) (*v1.ProbePeerResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.sync.local.v1.PeerService.ProbePeer is not implemented"))
-}
-
-func (UnimplementedPeerServiceHandler) AddPeer(context.Context, *v1.AddPeerRequest) (*v1.AddPeerResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.sync.local.v1.PeerService.AddPeer is not implemented"))
-}
-
-func (UnimplementedPeerServiceHandler) AcceptPeer(context.Context, *v1.AcceptPeerRequest) (*v1.AcceptPeerResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.sync.local.v1.PeerService.AcceptPeer is not implemented"))
-}
 
 func (UnimplementedPeerServiceHandler) ForgetPeer(context.Context, *v1.ForgetPeerRequest) (*v1.ForgetPeerResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.sync.local.v1.PeerService.ForgetPeer is not implemented"))

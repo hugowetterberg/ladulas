@@ -27,29 +27,6 @@ func NewPeerService(peers *peering.Service) *PeerService {
 	return &PeerService{peers: peers}
 }
 
-// ProbePeer implements localv1connect.PeerServiceHandler. Sync pairs no
-// machines of its own since decision BI, so it is refused, as are AddPeer
-// and AcceptPeer.
-func (s *PeerService) ProbePeer(
-	context.Context, *localv1.ProbePeerRequest,
-) (*localv1.ProbePeerResponse, error) {
-	return nil, peerError(peering.ErrPairedByLadulas)
-}
-
-// AddPeer implements localv1connect.PeerServiceHandler.
-func (s *PeerService) AddPeer(
-	context.Context, *localv1.AddPeerRequest,
-) (*localv1.AddPeerResponse, error) {
-	return nil, peerError(peering.ErrPairedByLadulas)
-}
-
-// AcceptPeer implements localv1connect.PeerServiceHandler.
-func (s *PeerService) AcceptPeer(
-	context.Context, *localv1.AcceptPeerRequest,
-) (*localv1.AcceptPeerResponse, error) {
-	return nil, peerError(peering.ErrPairedByLadulas)
-}
-
 // ForgetPeer implements localv1connect.PeerServiceHandler.
 func (s *PeerService) ForgetPeer(
 	ctx context.Context, req *localv1.ForgetPeerRequest,

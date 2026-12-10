@@ -277,17 +277,8 @@ func (s *Server) finish(ctx context.Context, id int64, caller peering.Caller, pr
 	}
 }
 
-// authorize checks a call against the grant, on every call, and refuses
-// what is only ever done locally.
+// authorize checks a call against the grant, on every call.
 func (s *Server) authorize(ctx context.Context, caller peering.Caller, procedure string, msg any) error {
-	if LocalOnly(procedure) {
-		return connect.NewError(connect.CodePermissionDenied, ErrLocalOnly)
-	}
-
-	if grantsAdmin(msg) {
-		return connect.NewError(connect.CodePermissionDenied, ErrGrantAdmin)
-	}
-
 	if errors.Is(context.Cause(ctx), ErrRevoked) {
 		return connect.NewError(connect.CodePermissionDenied, ErrRevoked)
 	}

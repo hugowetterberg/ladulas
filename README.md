@@ -1286,9 +1286,11 @@ no doc browser anywhere, and the `ladulas projects` verbs are gone.
 `ladulasd` (decision BI), under `contrib/ladulas-sync.service`, with
 `ladulas-sync migrate` as its schema step, and `ladulas sync` drives it.
 The first `ladulas-sync migrate` imports psync's configuration
-([ops](docs/ops.md#moving-a-machine-from-psync-to-ladulas-sync)). There are
-no sync pages in the window yet: the rest of step 4 of the merge. psync itself keeps running
-until then, and `ladulas-sync` refuses to start beside it.
+([ops](docs/ops.md#moving-a-machine-from-psync-to-ladulas-sync)). psync's
+window is the **Sync** page of `ladulas gui`, and its preferences come across
+at the first start. What is left of step 4 is the project as the shared noun
+(git cards naming the project, docat's cwd, chat rooms). psync itself keeps
+running until a machine migrates, and `ladulas-sync` refuses to start beside it.
 
 **Socket activation.** The unit starts the daemon directly, so the agent
 socket exists from start-up rather than on first connection.

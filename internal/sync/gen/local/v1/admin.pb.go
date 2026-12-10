@@ -22,166 +22,6 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-type GrantAdminRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GrantAdminRequest) Reset() {
-	*x = GrantAdminRequest{}
-	mi := &file_ladulas_sync_local_v1_admin_proto_msgTypes[0]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GrantAdminRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GrantAdminRequest) ProtoMessage() {}
-
-func (x *GrantAdminRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_admin_proto_msgTypes[0]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GrantAdminRequest.ProtoReflect.Descriptor instead.
-func (*GrantAdminRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_admin_proto_rawDescGZIP(), []int{0}
-}
-
-func (x *GrantAdminRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-type GrantAdminResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GrantAdminResponse) Reset() {
-	*x = GrantAdminResponse{}
-	mi := &file_ladulas_sync_local_v1_admin_proto_msgTypes[1]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GrantAdminResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GrantAdminResponse) ProtoMessage() {}
-
-func (x *GrantAdminResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_admin_proto_msgTypes[1]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GrantAdminResponse.ProtoReflect.Descriptor instead.
-func (*GrantAdminResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_admin_proto_rawDescGZIP(), []int{1}
-}
-
-type RevokeAdminRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RevokeAdminRequest) Reset() {
-	*x = RevokeAdminRequest{}
-	mi := &file_ladulas_sync_local_v1_admin_proto_msgTypes[2]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RevokeAdminRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RevokeAdminRequest) ProtoMessage() {}
-
-func (x *RevokeAdminRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_admin_proto_msgTypes[2]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RevokeAdminRequest.ProtoReflect.Descriptor instead.
-func (*RevokeAdminRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_admin_proto_rawDescGZIP(), []int{2}
-}
-
-func (x *RevokeAdminRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-type RevokeAdminResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RevokeAdminResponse) Reset() {
-	*x = RevokeAdminResponse{}
-	mi := &file_ladulas_sync_local_v1_admin_proto_msgTypes[3]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RevokeAdminResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RevokeAdminResponse) ProtoMessage() {}
-
-func (x *RevokeAdminResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_admin_proto_msgTypes[3]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RevokeAdminResponse.ProtoReflect.Descriptor instead.
-func (*RevokeAdminResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_admin_proto_rawDescGZIP(), []int{3}
-}
-
 // AuditEntry is one remote admin call.
 type AuditEntry struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -210,7 +50,7 @@ type AuditEntry struct {
 
 func (x *AuditEntry) Reset() {
 	*x = AuditEntry{}
-	mi := &file_ladulas_sync_local_v1_admin_proto_msgTypes[4]
+	mi := &file_ladulas_sync_local_v1_admin_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -222,7 +62,7 @@ func (x *AuditEntry) String() string {
 func (*AuditEntry) ProtoMessage() {}
 
 func (x *AuditEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_admin_proto_msgTypes[4]
+	mi := &file_ladulas_sync_local_v1_admin_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -235,7 +75,7 @@ func (x *AuditEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuditEntry.ProtoReflect.Descriptor instead.
 func (*AuditEntry) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_admin_proto_rawDescGZIP(), []int{4}
+	return file_ladulas_sync_local_v1_admin_proto_rawDescGZIP(), []int{0}
 }
 
 func (x *AuditEntry) GetId() int64 {
@@ -320,7 +160,7 @@ type ListAuditLogRequest struct {
 
 func (x *ListAuditLogRequest) Reset() {
 	*x = ListAuditLogRequest{}
-	mi := &file_ladulas_sync_local_v1_admin_proto_msgTypes[5]
+	mi := &file_ladulas_sync_local_v1_admin_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -332,7 +172,7 @@ func (x *ListAuditLogRequest) String() string {
 func (*ListAuditLogRequest) ProtoMessage() {}
 
 func (x *ListAuditLogRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_admin_proto_msgTypes[5]
+	mi := &file_ladulas_sync_local_v1_admin_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -345,7 +185,7 @@ func (x *ListAuditLogRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAuditLogRequest.ProtoReflect.Descriptor instead.
 func (*ListAuditLogRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_admin_proto_rawDescGZIP(), []int{5}
+	return file_ladulas_sync_local_v1_admin_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *ListAuditLogRequest) GetLimit() int32 {
@@ -371,7 +211,7 @@ type ListAuditLogResponse struct {
 
 func (x *ListAuditLogResponse) Reset() {
 	*x = ListAuditLogResponse{}
-	mi := &file_ladulas_sync_local_v1_admin_proto_msgTypes[6]
+	mi := &file_ladulas_sync_local_v1_admin_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -383,7 +223,7 @@ func (x *ListAuditLogResponse) String() string {
 func (*ListAuditLogResponse) ProtoMessage() {}
 
 func (x *ListAuditLogResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_admin_proto_msgTypes[6]
+	mi := &file_ladulas_sync_local_v1_admin_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -396,7 +236,7 @@ func (x *ListAuditLogResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAuditLogResponse.ProtoReflect.Descriptor instead.
 func (*ListAuditLogResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_admin_proto_rawDescGZIP(), []int{6}
+	return file_ladulas_sync_local_v1_admin_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *ListAuditLogResponse) GetEntries() []*AuditEntry {
@@ -416,7 +256,7 @@ type WatchAuditLogRequest struct {
 
 func (x *WatchAuditLogRequest) Reset() {
 	*x = WatchAuditLogRequest{}
-	mi := &file_ladulas_sync_local_v1_admin_proto_msgTypes[7]
+	mi := &file_ladulas_sync_local_v1_admin_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -428,7 +268,7 @@ func (x *WatchAuditLogRequest) String() string {
 func (*WatchAuditLogRequest) ProtoMessage() {}
 
 func (x *WatchAuditLogRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_admin_proto_msgTypes[7]
+	mi := &file_ladulas_sync_local_v1_admin_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -441,7 +281,7 @@ func (x *WatchAuditLogRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchAuditLogRequest.ProtoReflect.Descriptor instead.
 func (*WatchAuditLogRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_admin_proto_rawDescGZIP(), []int{7}
+	return file_ladulas_sync_local_v1_admin_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *WatchAuditLogRequest) GetAfterSeq() int64 {
@@ -460,7 +300,7 @@ type WatchAuditLogResponse struct {
 
 func (x *WatchAuditLogResponse) Reset() {
 	*x = WatchAuditLogResponse{}
-	mi := &file_ladulas_sync_local_v1_admin_proto_msgTypes[8]
+	mi := &file_ladulas_sync_local_v1_admin_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -472,7 +312,7 @@ func (x *WatchAuditLogResponse) String() string {
 func (*WatchAuditLogResponse) ProtoMessage() {}
 
 func (x *WatchAuditLogResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_admin_proto_msgTypes[8]
+	mi := &file_ladulas_sync_local_v1_admin_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -485,7 +325,7 @@ func (x *WatchAuditLogResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchAuditLogResponse.ProtoReflect.Descriptor instead.
 func (*WatchAuditLogResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_admin_proto_rawDescGZIP(), []int{8}
+	return file_ladulas_sync_local_v1_admin_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *WatchAuditLogResponse) GetEntries() []*AuditEntry {
@@ -499,13 +339,7 @@ var File_ladulas_sync_local_v1_admin_proto protoreflect.FileDescriptor
 
 const file_ladulas_sync_local_v1_admin_proto_rawDesc = "" +
 	"\n" +
-	"!ladulas/sync/local/v1/admin.proto\x12\x15ladulas.sync.local.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"#\n" +
-	"\x11GrantAdminRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\x14\n" +
-	"\x12GrantAdminResponse\"$\n" +
-	"\x12RevokeAdminRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\x15\n" +
-	"\x13RevokeAdminResponse\"\xb4\x02\n" +
+	"!ladulas/sync/local/v1/admin.proto\x12\x15ladulas.sync.local.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb4\x02\n" +
 	"\n" +
 	"AuditEntry\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x10\n" +
@@ -527,11 +361,8 @@ const file_ladulas_sync_local_v1_admin_proto_rawDesc = "" +
 	"\x14WatchAuditLogRequest\x12\x1b\n" +
 	"\tafter_seq\x18\x01 \x01(\x03R\bafterSeq\"T\n" +
 	"\x15WatchAuditLogResponse\x12;\n" +
-	"\aentries\x18\x01 \x03(\v2!.ladulas.sync.local.v1.AuditEntryR\aentries2\xae\x03\n" +
-	"\fAdminService\x12a\n" +
-	"\n" +
-	"GrantAdmin\x12(.ladulas.sync.local.v1.GrantAdminRequest\x1a).ladulas.sync.local.v1.GrantAdminResponse\x12d\n" +
-	"\vRevokeAdmin\x12).ladulas.sync.local.v1.RevokeAdminRequest\x1a*.ladulas.sync.local.v1.RevokeAdminResponse\x12g\n" +
+	"\aentries\x18\x01 \x03(\v2!.ladulas.sync.local.v1.AuditEntryR\aentries2\xe5\x01\n" +
+	"\fAdminService\x12g\n" +
 	"\fListAuditLog\x12*.ladulas.sync.local.v1.ListAuditLogRequest\x1a+.ladulas.sync.local.v1.ListAuditLogResponse\x12l\n" +
 	"\rWatchAuditLog\x12+.ladulas.sync.local.v1.WatchAuditLogRequest\x1a,.ladulas.sync.local.v1.WatchAuditLogResponse0\x01BFZDgithub.com/hugowetterberg/ladulas/internal/sync/gen/local/v1;localv1b\x06proto3"
 
@@ -547,34 +378,26 @@ func file_ladulas_sync_local_v1_admin_proto_rawDescGZIP() []byte {
 	return file_ladulas_sync_local_v1_admin_proto_rawDescData
 }
 
-var file_ladulas_sync_local_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_ladulas_sync_local_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_ladulas_sync_local_v1_admin_proto_goTypes = []any{
-	(*GrantAdminRequest)(nil),     // 0: ladulas.sync.local.v1.GrantAdminRequest
-	(*GrantAdminResponse)(nil),    // 1: ladulas.sync.local.v1.GrantAdminResponse
-	(*RevokeAdminRequest)(nil),    // 2: ladulas.sync.local.v1.RevokeAdminRequest
-	(*RevokeAdminResponse)(nil),   // 3: ladulas.sync.local.v1.RevokeAdminResponse
-	(*AuditEntry)(nil),            // 4: ladulas.sync.local.v1.AuditEntry
-	(*ListAuditLogRequest)(nil),   // 5: ladulas.sync.local.v1.ListAuditLogRequest
-	(*ListAuditLogResponse)(nil),  // 6: ladulas.sync.local.v1.ListAuditLogResponse
-	(*WatchAuditLogRequest)(nil),  // 7: ladulas.sync.local.v1.WatchAuditLogRequest
-	(*WatchAuditLogResponse)(nil), // 8: ladulas.sync.local.v1.WatchAuditLogResponse
-	(*timestamppb.Timestamp)(nil), // 9: google.protobuf.Timestamp
+	(*AuditEntry)(nil),            // 0: ladulas.sync.local.v1.AuditEntry
+	(*ListAuditLogRequest)(nil),   // 1: ladulas.sync.local.v1.ListAuditLogRequest
+	(*ListAuditLogResponse)(nil),  // 2: ladulas.sync.local.v1.ListAuditLogResponse
+	(*WatchAuditLogRequest)(nil),  // 3: ladulas.sync.local.v1.WatchAuditLogRequest
+	(*WatchAuditLogResponse)(nil), // 4: ladulas.sync.local.v1.WatchAuditLogResponse
+	(*timestamppb.Timestamp)(nil), // 5: google.protobuf.Timestamp
 }
 var file_ladulas_sync_local_v1_admin_proto_depIdxs = []int32{
-	9, // 0: ladulas.sync.local.v1.AuditEntry.started:type_name -> google.protobuf.Timestamp
-	9, // 1: ladulas.sync.local.v1.AuditEntry.finished:type_name -> google.protobuf.Timestamp
-	4, // 2: ladulas.sync.local.v1.ListAuditLogResponse.entries:type_name -> ladulas.sync.local.v1.AuditEntry
-	4, // 3: ladulas.sync.local.v1.WatchAuditLogResponse.entries:type_name -> ladulas.sync.local.v1.AuditEntry
-	0, // 4: ladulas.sync.local.v1.AdminService.GrantAdmin:input_type -> ladulas.sync.local.v1.GrantAdminRequest
-	2, // 5: ladulas.sync.local.v1.AdminService.RevokeAdmin:input_type -> ladulas.sync.local.v1.RevokeAdminRequest
-	5, // 6: ladulas.sync.local.v1.AdminService.ListAuditLog:input_type -> ladulas.sync.local.v1.ListAuditLogRequest
-	7, // 7: ladulas.sync.local.v1.AdminService.WatchAuditLog:input_type -> ladulas.sync.local.v1.WatchAuditLogRequest
-	1, // 8: ladulas.sync.local.v1.AdminService.GrantAdmin:output_type -> ladulas.sync.local.v1.GrantAdminResponse
-	3, // 9: ladulas.sync.local.v1.AdminService.RevokeAdmin:output_type -> ladulas.sync.local.v1.RevokeAdminResponse
-	6, // 10: ladulas.sync.local.v1.AdminService.ListAuditLog:output_type -> ladulas.sync.local.v1.ListAuditLogResponse
-	8, // 11: ladulas.sync.local.v1.AdminService.WatchAuditLog:output_type -> ladulas.sync.local.v1.WatchAuditLogResponse
-	8, // [8:12] is the sub-list for method output_type
-	4, // [4:8] is the sub-list for method input_type
+	5, // 0: ladulas.sync.local.v1.AuditEntry.started:type_name -> google.protobuf.Timestamp
+	5, // 1: ladulas.sync.local.v1.AuditEntry.finished:type_name -> google.protobuf.Timestamp
+	0, // 2: ladulas.sync.local.v1.ListAuditLogResponse.entries:type_name -> ladulas.sync.local.v1.AuditEntry
+	0, // 3: ladulas.sync.local.v1.WatchAuditLogResponse.entries:type_name -> ladulas.sync.local.v1.AuditEntry
+	1, // 4: ladulas.sync.local.v1.AdminService.ListAuditLog:input_type -> ladulas.sync.local.v1.ListAuditLogRequest
+	3, // 5: ladulas.sync.local.v1.AdminService.WatchAuditLog:input_type -> ladulas.sync.local.v1.WatchAuditLogRequest
+	2, // 6: ladulas.sync.local.v1.AdminService.ListAuditLog:output_type -> ladulas.sync.local.v1.ListAuditLogResponse
+	4, // 7: ladulas.sync.local.v1.AdminService.WatchAuditLog:output_type -> ladulas.sync.local.v1.WatchAuditLogResponse
+	6, // [6:8] is the sub-list for method output_type
+	4, // [4:6] is the sub-list for method input_type
 	4, // [4:4] is the sub-list for extension type_name
 	4, // [4:4] is the sub-list for extension extendee
 	0, // [0:4] is the sub-list for field type_name
@@ -591,7 +414,7 @@ func file_ladulas_sync_local_v1_admin_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ladulas_sync_local_v1_admin_proto_rawDesc), len(file_ladulas_sync_local_v1_admin_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

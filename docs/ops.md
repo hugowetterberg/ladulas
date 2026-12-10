@@ -1129,6 +1129,12 @@ not come across: the first scan rebuilds the index, and each folder's
 `--no-import` skips all of it. A database that already has parent folders
 is not imported into, and says so.
 
+psync's desktop application is not needed afterwards: its pages are the
+**Sync** page of `ladulas gui`, and the first start of `ladulas gui` copies
+its preferences from `~/.config/fyne/se.wetterberg.psync/preferences.json`,
+once (the `sync-psync-preferences-imported` preference records it). Remove
+psync's desktop entry and its autostart, if it had one.
+
 ### `ladulas exec` is refused without a card appearing anywhere
 
 Refusals that never reach a person are the broker's own: a command that

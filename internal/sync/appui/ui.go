@@ -1,10 +1,14 @@
-// Package appui is the desktop app's Fyne GUI: the main window, with a
-// sidebar of Home and the parent folders and their projects, a page for
-// whatever is selected there, Settings for what is rarely needed, and the
-// tray icon and menu. The logic lives in internal/app; this package only
-// lays it out. It imports Fyne but not its GL driver
-// (fyne.io/fyne/v2/app), so its tests run on Fyne's test driver without a
-// display; cmd/psync-app supplies the real app.
+// Package appui is sync's pages, drawn with Fyne and mounted in Ladulås's
+// window: a sidebar of Home and the parent folders and their projects, a page
+// for whatever is selected there, and Settings for what is rarely needed. The
+// logic lives in internal/sync/app; this package only lays it out. It imports
+// Fyne but not its GL driver (fyne.io/fyne/v2/app), so its tests run on
+// Fyne's test driver without a display.
+//
+// It was psync's whole desktop application. Inside Ladulås it owns no window,
+// no theme and no tray: the window is Ladulås's (Content is what goes in its
+// pane), the theme is kit's, and sync's state is on the one tray through
+// internal/desktop's SyncTray.
 package appui
 
 import (
@@ -20,6 +24,7 @@ import (
 	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
+	"github.com/hugowetterberg/ladulas/internal/desktopui/kit"
 	"github.com/hugowetterberg/ladulas/internal/sync/app"
 	localv1 "github.com/hugowetterberg/ladulas/internal/sync/gen/local/v1"
 )
@@ -42,7 +47,6 @@ const (
 	PageTrash       = "Trash"
 	PageHistory     = "Rule history"
 	PageDiagnostics = "Diagnostics"
-	PageAppearance  = "Appearance"
 )
 
 // loader is something on screen that loads what it shows.
@@ -59,9 +63,11 @@ type page interface {
 	content() fyne.CanvasObject
 }
 
-// UI is the main window.
+// UI is sync's part of the window.
 type UI struct {
-	App     fyne.App
+	App fyne.App
+	// Window is the window the pages are drawn in, which their dialogs,
+	// menus and toasts are shown over. It is not this package's.
 	Window  fyne.Window
 	Backend *app.Backend
 	// Confirm asks the user before approving a peer or granting admin.
@@ -93,6 +99,7 @@ type UI struct {
 	main       *fyne.Container
 	nav        *sidebar
 	split      *sideSplit
+	obj        fyne.CanvasObject
 
 	// current is the page on screen and key its place in the sidebar;
 	// both are used on the UI goroutine.
@@ -118,20 +125,16 @@ type UI struct {
 	toastTimer *time.Timer
 }
 
-// New builds the main window for the daemon behind b. ctx bounds every
-// call the window makes.
-func New(ctx context.Context, a fyne.App, b *app.Backend) *UI {
-	u := UI{App: a, Backend: b, ctx: ctx, do: fyne.Do, doWait: fyne.DoAndWait}
+// New builds sync's pages for the daemon behind b, to be drawn in w. ctx
+// bounds every call they make. It sets neither the window's content nor the
+// app's theme: Content is what to put in the window.
+func New(ctx context.Context, a fyne.App, w fyne.Window, b *app.Backend) *UI {
+	u := UI{App: a, Window: w, Backend: b, ctx: ctx, do: fyne.Do, doWait: fyne.DoAndWait}
 	u.Confirm = u.dialogConfirm
 
 	// Before anything is laid out: layouts built from here on ask this
 	// window, and it ignores them until it is built.
 	relayout = u.relayout
-
-	a.Settings().SetTheme(Theme{Appearance: savedAppearance(a)})
-
-	u.Window = a.NewWindow("psync")
-	u.Window.Resize(fyne.NewSize(1200, 760))
 
 	u.icons = make(map[*widget.Button]iconSpec)
 	u.machine = newMachinePicker(&u, u.selectMachine)
@@ -159,7 +162,7 @@ func New(ctx context.Context, a fyne.App, b *app.Backend) *UI {
 	body := container.NewHScroll(container.NewBorder(nil, u.messageBox, nil, nil, u.main))
 	u.split = newSideSplit(a, u.nav.obj, body)
 
-	u.Window.SetContent(u.split.obj)
+	u.obj = u.split.obj
 
 	u.ready.Store(true)
 
@@ -169,6 +172,11 @@ func New(ctx context.Context, a fyne.App, b *app.Backend) *UI {
 	u.showPage(u.home, keyHome, false)
 
 	return &u
+}
+
+// Content is the pages, to be put in the window.
+func (u *UI) Content() fyne.CanvasObject {
+	return u.obj
 }
 
 // Go runs fn off the UI goroutine. Wait waits for everything started
@@ -221,7 +229,7 @@ func (u *UI) Show(name string) {
 		u.showPage(u.home, keyHome, true)
 	case PageConflicts:
 		u.showPage(u.conflicts, keyConflicts, true)
-	case PageDevices, PageFolders, PageGlobalRules, PageTrash, PageHistory, PageDiagnostics, PageAppearance:
+	case PageDevices, PageFolders, PageGlobalRules, PageTrash, PageHistory, PageDiagnostics:
 		u.settings.selectTab(name)
 		u.showPage(u.settings, keySettings, true)
 	}
@@ -497,7 +505,7 @@ func (u *UI) toast(msg string, undo func()) {
 		pop = widget.NewPopUp(pad(0, 0, 6, 2, row), u.Window.Canvas())
 		// The toast is dark in either appearance, as the design has it:
 		// the pop-up and what is in it are drawn in the dark variant.
-		_ = container.NewThemeOverride(pop, Theme{Appearance: AppearanceDark})
+		_ = container.NewThemeOverride(pop, kit.Theme{Appearance: kit.AppearanceDark})
 
 		size, area := pop.MinSize(), u.Window.Canvas().Size()
 		pop.ShowAtPosition(fyne.NewPos((area.Width-size.Width)/2, area.Height-size.Height-24))

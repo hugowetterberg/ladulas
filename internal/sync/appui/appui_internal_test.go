@@ -65,7 +65,9 @@ func newUI(t *testing.T, socket string) (*UI, func(func())) {
 	t.Helper()
 
 	a := test.NewTempApp(t)
-	u := New(t.Context(), a, app.NewBackend(socket))
+	w := a.NewWindow("Ladulås")
+	u := New(t.Context(), a, w, app.NewBackend(socket))
+	w.SetContent(u.Content())
 
 	var mu sync.Mutex
 
@@ -381,118 +383,6 @@ func TestDialogConfirm(t *testing.T) {
 	}
 }
 
-// fakeDesk records what is put in the tray.
-type fakeDesk struct {
-	mu   sync.Mutex
-	menu *fyne.Menu
-	icon fyne.Resource
-}
-
-func (d *fakeDesk) SetSystemTrayMenu(m *fyne.Menu) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-
-	d.menu = m
-}
-
-func (d *fakeDesk) SetSystemTrayIcon(r fyne.Resource) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-
-	d.icon = r
-}
-
-func (d *fakeDesk) SetSystemTrayWindow(fyne.Window) {}
-
-func (d *fakeDesk) title() (string, string) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-
-	return d.menu.Items[0].Label, d.icon.Name()
-}
-
-// TestTray: the tray's icon and menu follow the daemon, and the menu
-// opens the window on the right page.
-func TestTray(t *testing.T) {
-	_ = test.NewTempApp(t)
-	w, _ := desk(t)
-
-	var d fakeDesk
-
-	opened := make(chan string, 10)
-	b := app.NewBackend(w.Config.SocketPath)
-
-	StartTray(t.Context(), &d, app.NewMonitor(b, 100*time.Millisecond),
-		func(tab string) { opened <- tab }, nil)
-
-	eventually(t, "the tray shows synced", func() bool {
-		title, icon := d.title()
-
-		return title == "psync: synced" && icon == "psync-synced.svg"
-	})
-
-	must(t, w.Stop())
-
-	eventually(t, "the tray shows the daemon down", func() bool {
-		title, icon := d.title()
-
-		return title == "psync: daemon not running" && icon == "psync-offline.svg"
-	})
-}
-
-// TestTrayMenuTabs: each line of the tray menu opens the page that deals
-// with it.
-func TestTrayMenuTabs(t *testing.T) {
-	tray := app.TrayOf(&localv1.GetSyncSummaryResponse{
-		Conflicts: 1, PendingPeers: 1, PendingLargeFiles: 1, SyncingProjects: 2, UnpreparedFolders: 1,
-		FirstScanFolders: 1,
-	}, nil)
-
-	var opened string
-
-	menu := TrayMenu(tray, func(tab string) { opened = tab })
-
-	want := map[string]string{
-		"1 conflict":                        PageConflicts,
-		"1 pairing request":                 PageDevices,
-		"1 large file waiting for approval": PageHome,
-		"2 projects syncing":                PageHome,
-		"1 parent folder missing":           PageHome,
-		"1 parent folder in its first scan": PageHome,
-	}
-
-	for _, it := range menu.Items {
-		tab, ok := want[it.Label]
-		if !ok {
-			continue
-		}
-
-		delete(want, it.Label)
-		it.Action()
-
-		if opened != tab {
-			t.Errorf("%q opens %q, want %q", it.Label, opened, tab)
-		}
-	}
-
-	if len(want) != 0 {
-		t.Errorf("missing lines %v in %v", want, tray.Lines())
-	}
-}
-
-func TestTrayIcons(t *testing.T) {
-	seen := map[string]bool{}
-
-	for _, s := range []app.TrayState{app.TrayOffline, app.TraySynced, app.TraySyncing, app.TrayConflicts} {
-		r := TrayIcon(s)
-		if seen[string(r.Content())] || !strings.HasPrefix(string(r.Content()), "<svg") {
-			t.Errorf("icon for %v", s)
-		}
-
-		seen[string(r.Content())] = true
-	}
-}
-
 // findButtonIn looks for a button through containers and widgets'
 // renderers.
 func findButtonIn(o fyne.CanvasObject, text string) *widget.Button {
@@ -756,37 +646,6 @@ func selectable(t *testing.T, u *UI, onUI func(func()), prefix string) string {
 	return label
 }
 
-// TestAppearance: the appearance is chosen in Settings, kept in the
-// preferences, and redraws the app in it.
-func TestAppearance(t *testing.T) {
-	u, onUI := newUI(t, t.TempDir()+"/none.sock")
-	look := u.settings.look
-
-	show(u, onUI, PageAppearance)
-
-	if s := read(onUI, func() string { return look.choice.Selected }); s != "Automatic" {
-		t.Fatalf("appearance at first = %q", s)
-	}
-
-	onUI(func() { look.choice.SetSelected("Dark") })
-
-	if ap := savedAppearance(u.App); ap != AppearanceDark {
-		t.Errorf("saved appearance = %q", ap)
-	}
-
-	th, ok := u.App.Settings().Theme().(Theme)
-	if !ok || th.Appearance != AppearanceDark {
-		t.Fatalf("theme = %#v", u.App.Settings().Theme())
-	}
-
-	dark := th.Color(theme.ColorNameBackground, theme.VariantLight)
-	light := Theme{Appearance: AppearanceLight}.Color(theme.ColorNameBackground, theme.VariantDark)
-
-	if dark == light {
-		t.Error("dark and light draw the same background")
-	}
-}
-
 // TestSidebarResizes: no page is so wide that the sidebar's divider
 // cannot move in a window of an ordinary size.
 func TestSidebarResizes(t *testing.T) {
@@ -797,7 +656,7 @@ func TestSidebarResizes(t *testing.T) {
 		u.Window.Show()
 	})
 
-	for _, page := range []string{PageHome, PageDevices, PageFolders, PageHistory, PageAppearance} {
+	for _, page := range []string{PageHome, PageDevices, PageFolders, PageHistory} {
 		show(u, onUI, page)
 
 		room := read(onUI, func() float32 {

@@ -10,6 +10,7 @@ import (
 
 	"github.com/hugowetterberg/ladulas/internal/sync/daemontest"
 	"github.com/hugowetterberg/ladulas/internal/sync/filesync"
+	localv1 "github.com/hugowetterberg/ladulas/internal/sync/gen/local/v1"
 	"github.com/hugowetterberg/ladulas/internal/sync/githold"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 )
@@ -120,6 +121,17 @@ func TestAgentGitConfigurationIsHeld(t *testing.T) {
 
 	if got := trusted.read("proj/.git/config"); got != config {
 		t.Errorf("the declined config was applied: %q", got)
+	}
+
+	// The local API lists it, for the window's conflicts page.
+	listed, err := trusted.Client.Conflicts.ListGitHolds(t.Context(), &localv1.ListGitHoldsRequest{})
+	must(t, err)
+
+	if !slices.ContainsFunc(listed.GetHolds(), func(h *localv1.GitHold) bool {
+		return h.GetPath() == ".git/config" && h.GetState() == githold.StateDeclined &&
+			h.GetProject() == "proj" && h.GetPeer() == agent.ID()
+	}) {
+		t.Errorf("ListGitHolds: %v", listed.GetHolds())
 	}
 
 	req := engine.request(".git/config")

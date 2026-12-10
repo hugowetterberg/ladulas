@@ -28,6 +28,10 @@ type conflictsView struct {
 	buttons []*widget.Button
 	names   map[string]string
 	detail  *localv1.GetConflictResponse
+	// holds lists the git holds (decision BJ), and holdsBox is hidden
+	// while there are none.
+	holds    *widget.Label
+	holdsBox fyne.CanvasObject
 }
 
 var (
@@ -93,7 +97,17 @@ func newConflictsView(u *UI) *conflictsView {
 	split := container.NewHSplit(left, right)
 	split.Offset = 0.35
 
-	v.obj = pad(24, 0, 36, 36, container.NewBorder(pad(0, 12, 0, 0, heading("Conflicts")), nil, nil, nil, split))
+	v.holds = wrapped("")
+	v.holdsBox = pad(0, 12, 0, 0, banner(container.NewVBox(
+		bold("Git configuration waiting for approval"),
+		muted("An agent machine changed these hooks, config or info files. They are answered on the "+
+			"Ladulås approval card, and stay as they are here until somebody approves."),
+		v.holds,
+	)))
+	v.holdsBox.Hide()
+
+	top := container.NewVBox(pad(0, 12, 0, 0, heading("Conflicts")), v.holdsBox)
+	v.obj = pad(24, 0, 36, 36, container.NewBorder(top, nil, nil, nil, split))
 
 	return &v
 }
@@ -108,12 +122,41 @@ func (v *conflictsView) load(ctx context.Context, s *app.Session, snap *snapshot
 		return nil, err //nolint:wrapcheck // described by app.Describe
 	}
 
+	holds, err := s.GitHolds(ctx)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // described by app.Describe
+	}
+
 	names := snap.names()
 
 	return func() {
 		v.names = names
 		v.list.set(list)
+		v.holds.SetText(holdLines(holds, names))
+		showIf(v.holdsBox, len(holds) > 0)
 	}, nil
+}
+
+// holdLines is the held updates, a line each.
+func holdLines(holds []*localv1.GitHold, names map[string]string) string {
+	lines := make([]string, 0, len(holds))
+
+	for _, h := range holds {
+		what := "changed"
+		if h.GetDeleted() {
+			what = "deleted"
+		}
+
+		line := fmt.Sprintf("%s/%s, %s by %s — %s", h.GetProject(), h.GetPath(), what,
+			nameOr(names[h.GetPeer()], shortID(h.GetPeer())), h.GetState())
+		if h.GetReason() != "" {
+			line += ": " + h.GetReason()
+		}
+
+		lines = append(lines, line)
+	}
+
+	return strings.Join(lines, "\n")
 }
 
 func (v *conflictsView) loadDetail(id string) {

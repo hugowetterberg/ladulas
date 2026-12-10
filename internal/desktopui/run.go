@@ -13,6 +13,7 @@ import (
 	"github.com/hugowetterberg/ladulas/internal/desktop"
 	"github.com/hugowetterberg/ladulas/internal/localapi"
 	syncapp "github.com/hugowetterberg/ladulas/internal/sync/app"
+	"github.com/hugowetterberg/ladulas/internal/sync/appui"
 )
 
 // Options configure Run and Start.
@@ -31,8 +32,13 @@ type Options struct {
 	Do func(func())
 	// SyncSocket is ladulas-sync's local API, which the tray watches for
 	// conflicts and peers that are behind. Empty is the default socket;
-	// "off" watches nothing, as the package's tests do.
+	// "off" watches nothing, as the package's tests do. The Sync page
+	// reads it too.
 	SyncSocket string
+	// PsyncPreferences is psync's desktop preferences file, brought into
+	// this app's preferences once (appui.ImportPsyncPreferences). Empty
+	// looks for none.
+	PsyncPreferences string
 }
 
 // Run starts the desktop application and blocks until it quits.
@@ -75,6 +81,17 @@ func Start(ctx context.Context, a fyne.App, opts Options) (*UI, error) {
 	logger := opts.Logger
 	if logger == nil {
 		logger = slog.Default()
+	}
+
+	// Before the window is built: psync's appearance, when Ladulås has
+	// none, is the one New draws in.
+	if opts.PsyncPreferences != "" {
+		copied, err := appui.ImportPsyncPreferences(opts.PsyncPreferences, a.Preferences())
+		if err != nil {
+			logger.Warn("could not bring psync's preferences across", "error", err.Error())
+		} else if copied {
+			logger.Info("brought psync's desktop preferences across")
+		}
 	}
 
 	u := New(ctx, a, logger)
@@ -147,6 +164,8 @@ func Start(ctx context.Context, a fyne.App, opts Options) (*UI, error) {
 		if socket == "" {
 			socket = localapi.DefaultSyncSocketPath()
 		}
+
+		u.syncSocket = socket
 
 		monitor := syncapp.NewMonitor(syncapp.NewBackend(socket), 0)
 

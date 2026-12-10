@@ -6,25 +6,15 @@ option go_package = "github.com/hugowetterberg/ladulas/internal/sync/gen/local/v
 
 import "google/protobuf/timestamp.proto";
 
-// AdminService manages remote admin: which peers may administer this
-// machine over the peer connection, and the audit log of what they did.
+// AdminService is the audit log of remote admin: what peers did on this
+// machine over the peer connection.
 //
-// Any local API call can be sent to a peer instead of this machine by
-// setting the Psync-Remote request header to the peer's ID. The daemon
-// forwards it over the mutual-TLS peer connection, and the peer runs it
-// only if it granted this machine admin. Forwarding is a single hop.
-//
-// GrantAdmin and RevokeAdmin are never forwarded: admin is granted and
-// revoked only on the machine itself, so that a compromised admin peer
-// cannot mint further admins or lock the owner out.
+// Any local API call can be sent to a peer instead of this machine (`ladulas
+// sync --on`). ladulasd carries it, and the peer runs it only if the caller's
+// Ladulås tier administers it (decision BI). Forwarding is a single hop.
+// Which peers administer a machine is decided by pairing in Ladulås, so this
+// service grants nothing; psync's GrantAdmin and RevokeAdmin are gone.
 service AdminService {
-  // GrantAdmin lets an approved peer administer this machine. Like
-  // approving a peer, it needs an interactive confirmation, which the
-  // caller obtains (a TTY prompt in the CLI, a click in the app).
-  rpc GrantAdmin(GrantAdminRequest) returns (GrantAdminResponse);
-  // RevokeAdmin withdraws a grant. Calls the peer has in flight, streams
-  // included, end with PERMISSION_DENIED.
-  rpc RevokeAdmin(RevokeAdminRequest) returns (RevokeAdminResponse);
   // ListAuditLog lists remote admin calls peers made on this machine,
   // newest first.
   rpc ListAuditLog(ListAuditLogRequest) returns (ListAuditLogResponse);
@@ -33,18 +23,6 @@ service AdminService {
   // they happen. An entry is sent again when its call completes.
   rpc WatchAuditLog(WatchAuditLogRequest) returns (stream WatchAuditLogResponse);
 }
-
-message GrantAdminRequest {
-  string id = 1;
-}
-
-message GrantAdminResponse {}
-
-message RevokeAdminRequest {
-  string id = 1;
-}
-
-message RevokeAdminResponse {}
 
 // AuditEntry is one remote admin call.
 message AuditEntry {

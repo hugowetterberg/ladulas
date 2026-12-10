@@ -271,6 +271,8 @@ func (u *UI) pageFor(route desktop.Route, in bridge.InstanceView) fyne.CanvasObj
 		u.req = u.newRequestPage(route.ID)
 
 		return u.req.obj
+	case desktop.RouteSync:
+		return u.syncPage(route)
 	default:
 		return u.homePage(in)
 	}

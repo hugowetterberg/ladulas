@@ -13,7 +13,7 @@ const (
 	sidebarMin      = 180
 	sidebarMax      = 480
 	pageMin         = 360
-	prefSidebarSize = "sidebar-width"
+	prefSidebarSize = "sync-sidebar-width"
 	handleWidth     = 9
 )
 

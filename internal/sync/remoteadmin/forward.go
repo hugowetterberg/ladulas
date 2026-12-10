@@ -73,10 +73,6 @@ func (f *Forwarder) forward(w http.ResponseWriter, r *http.Request, target strin
 	ctx := r.Context()
 	procedure := r.URL.Path
 
-	if LocalOnly(procedure) {
-		return connect.NewError(connect.CodePermissionDenied, ErrLocalOnly)
-	}
-
 	if strings.HasPrefix(r.Header.Get("Content-Type"), "application/grpc") {
 		return connect.NewError(connect.CodeUnimplemented,
 			errors.New("remote admin forwards the Connect protocol only"))

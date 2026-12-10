@@ -2,6 +2,7 @@ package localapi
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -13,6 +14,7 @@ import (
 	"github.com/hugowetterberg/ladulas/internal/sync/filesync"
 	localv1 "github.com/hugowetterberg/ladulas/internal/sync/gen/local/v1"
 	"github.com/hugowetterberg/ladulas/internal/sync/gen/local/v1/localv1connect"
+	"github.com/hugowetterberg/ladulas/internal/sync/githold"
 	"github.com/hugowetterberg/ladulas/internal/sync/index"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -22,13 +24,43 @@ import (
 type ConflictService struct {
 	sync  *filesync.Engine
 	index *index.Index
+	db    *sql.DB
 }
 
 var _ localv1connect.ConflictServiceHandler = (*ConflictService)(nil)
 
-// NewConflictService creates the service.
-func NewConflictService(sync *filesync.Engine, ix *index.Index) *ConflictService {
-	return &ConflictService{sync: sync, index: ix}
+// NewConflictService creates the service. db is the daemon's database,
+// which holds the git holds.
+func NewConflictService(sync *filesync.Engine, ix *index.Index, db *sql.DB) *ConflictService {
+	return &ConflictService{sync: sync, index: ix, db: db}
+}
+
+// ListGitHolds implements localv1connect.ConflictServiceHandler.
+func (s *ConflictService) ListGitHolds(
+	ctx context.Context, _ *localv1.ListGitHoldsRequest,
+) (*localv1.ListGitHoldsResponse, error) {
+	holds, err := githold.List(ctx, s.db)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+
+	res := localv1.ListGitHoldsResponse{}
+
+	for _, h := range holds {
+		res.Holds = append(res.Holds, &localv1.GitHold{
+			FolderPath: h.FolderPath,
+			Project:    h.Project,
+			Path:       h.Path,
+			Peer:       h.Peer,
+			Kind:       h.Kind,
+			Deleted:    h.Deleted,
+			State:      h.State,
+			Reason:     h.Reason,
+			ReceivedAt: timestamppb.New(h.ReceivedAt),
+		})
+	}
+
+	return &res, nil
 }
 
 // ListConflicts implements localv1connect.ConflictServiceHandler.

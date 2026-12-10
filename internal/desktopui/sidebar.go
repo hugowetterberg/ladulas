@@ -19,8 +19,8 @@ import (
 )
 
 // sidebar is the window's navigation, as the viewer's shell drew it: who
-// this is and what its store is doing, Home with what is waiting, Keys and
-// Activity, the paired machines and adding one, and Settings at the foot.
+// this is and what its store is doing, Home with what is waiting, Keys,
+// Activity, Rules and Sync, the paired machines and adding one, and Settings at the foot.
 // It has no text field in it, so the poll may redraw it freely. It is used
 // on the UI goroutine.
 type sidebar struct {
@@ -31,7 +31,7 @@ type sidebar struct {
 	name   *kit.TapLabel
 	state  *widget.Label
 
-	home, keys, activity, rules, add, settings *kit.NavItem
+	home, keys, activity, rules, sync, add, settings *kit.NavItem
 
 	machinesLabel *widget.Label
 	machines      *fyne.Container
@@ -71,6 +71,7 @@ func newSidebar(u *UI) *sidebar {
 	n.keys = kit.NewNavItem(kit.IconKey, "Keys", goTo(desktop.RouteKeys))
 	n.activity = kit.NewNavItem(kit.IconHistory, "Activity", goTo(desktop.RouteActivity))
 	n.rules = kit.NewNavItem(kit.IconCheck, desktop.RulesTitle, goTo(desktop.RouteRules))
+	n.sync = kit.NewNavItem(kit.IconSync, "Sync", goTo(desktop.RouteSync))
 	n.add = kit.NewNavItem(kit.IconPlus, "Add a machine", goTo(desktop.RoutePair))
 	n.settings = kit.NewNavItem(kit.IconSettings, "Settings", goTo(desktop.RouteSettings))
 
@@ -84,6 +85,7 @@ func newSidebar(u *UI) *sidebar {
 		n.keys,
 		n.activity,
 		n.rules,
+		n.sync,
 		kit.Pad(12, 0, 0, 0, n.machinesLabel),
 		n.machines,
 		n.add,
@@ -167,6 +169,7 @@ func (n *sidebar) highlight(route desktop.Route) {
 	n.keys.SetSelected(route.Name == desktop.RouteKeys)
 	n.activity.SetSelected(route.Name == desktop.RouteActivity)
 	n.rules.SetSelected(route.Name == desktop.RouteRules)
+	n.sync.SetSelected(route.Name == desktop.RouteSync)
 	n.add.SetSelected(route.Name == desktop.RoutePair)
 	n.settings.SetSelected(route.Name == desktop.RouteSettings)
 

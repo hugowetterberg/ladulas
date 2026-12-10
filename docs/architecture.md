@@ -2312,7 +2312,10 @@ process until it does (step 5 of the merge), never answers `Hello`, so it
 stays "requested" and the engines leave it alone. Who may administer a
 machine's sync follows the tier: psync's per-peer admin grants are
 written from `trust.Administers` and can no longer be granted or revoked
-by hand. Peer IDs in git ref names and conflict file names use the
+by hand. psync's `ProbePeer`, `AddPeer` and `AcceptPeer` and its
+`GrantAdmin` and `RevokeAdmin` were refused for a while and are now gone from
+the local API, with the window's pairing screens: pairing and tiers are
+Ladulås's, and the sync pages say so. Peer IDs in git ref names and conflict file names use the
 fingerprint without `SHA256:` in base64's URL-safe alphabet, since git
 refuses a colon and reads a slash as a level (`refs/ladulas-conflict/`).
 
@@ -4958,7 +4961,17 @@ decision it needs was moved into `internal/desktop` first.
   approval waiting, then a sealed or unattached store, then a sync
   conflict, then a peer behind, then a soft lock, then all well. A sync
   process that is not running adds nothing: a machine without sync is not
-  a machine with a problem.
+  a machine with a problem. The sync items open **Sync**, psync's window
+  mounted as a page of this one (`desktop.RouteSync`, `appui` drawn into
+  the pane): the conflicts line opens its conflicts page, which also lists
+  the git holds waiting for approval (decision BJ). psync's window had its
+  own theme, set on the whole app, and a tray of its own; mounted, it
+  draws its colour names through `kit.Theme`, the same palette it was
+  copied from, its appearance choice is Ladulås's, and psync's tray is
+  gone. Its preferences (`se.wetterberg.psync`: the appearance, when
+  Ladulås has none, and the sync pages' sidebar width and activity
+  toggles, under `sync-` keys) are copied once into the app's at the first
+  start.
 * **Screen-reader access.** Fyne has no AT-SPI.
 * **Text selection in the diff.** `widget.TextGrid` cannot select; each
   file has a Copy button that copies all its rows as a unified diff.

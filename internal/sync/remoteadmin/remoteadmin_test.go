@@ -275,41 +275,6 @@ FROM parent_folder WHERE folder_id = ?`,
 	return id, loser
 }
 
-// Granting and revoking admin are refused remotely: by the forwarder, and
-// by the peer itself when a caller goes around the forwarder.
-func TestGrantAdminCannotBeForwarded(t *testing.T) {
-	ws, hl, remote := workstationAndHeadless(t)
-	ctx := t.Context()
-
-	grant(t, hl, ws)
-
-	_, err := remote.Admin.GrantAdmin(ctx, &localv1.GrantAdminRequest{Id: ws.ID()})
-	wantCode(t, "forwarded GrantAdmin", err, connect.CodePermissionDenied)
-
-	_, err = remote.Admin.RevokeAdmin(ctx, &localv1.RevokeAdminRequest{Id: ws.ID()})
-	wantCode(t, "forwarded RevokeAdmin", err, connect.CodePermissionDenied)
-
-	// Straight to the admin mount with the workstation's certificate,
-	// as a compromised workstation could.
-	direct := directClients(ws, hl, nil)
-
-	_, err = direct.Admin.GrantAdmin(ctx, &localv1.GrantAdminRequest{Id: ws.ID()})
-	wantCode(t, "GrantAdmin on the admin mount", err, connect.CodePermissionDenied)
-
-	wantAudit(t, hl, ws, localv1connect.AdminServiceGrantAdminProcedure, "permission_denied")
-
-	_, err = direct.Peers.AddPeer(ctx, &localv1.AddPeerRequest{
-		Addresses: []string{ws.PeerAddr()}, Id: ws.ID(), GrantAdmin: true,
-	})
-	wantCode(t, "AddPeer with grant_admin on the admin mount", err, connect.CodePermissionDenied)
-
-	// The grant is still the one made locally, and still works.
-	_, err = direct.Daemon.GetInfo(ctx, &localv1.GetInfoRequest{})
-	if err != nil {
-		t.Fatalf("an ordinary call on the admin mount: %v", err)
-	}
-}
-
 // directClients talk to to's admin mount with from's certificate, without
 // going through from's forwarder; header, if set, is added to every call.
 func directClients(from, to *daemontest.Instance, header http.Header) localapi.Clients {

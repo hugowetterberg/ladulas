@@ -143,10 +143,6 @@ type Confirmer func(ctx context.Context, c Confirmation) bool
 // ErrNotConfirmed is returned when the user declined a confirmation.
 var ErrNotConfirmed = errors.New("not confirmed")
 
-// ErrLocalOnly is returned for an operation that is done only on the
-// machine itself, such as granting admin, when it is asked of a peer.
-var ErrLocalOnly = remoteadmin.ErrLocalOnly
-
 func confirm(ctx context.Context, ask Confirmer, c Confirmation) error {
 	if ask == nil || !ask(ctx, c) {
 		return ErrNotConfirmed
