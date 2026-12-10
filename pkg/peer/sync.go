@@ -179,7 +179,21 @@ const relayedCheck = 10 * time.Second
 // The paths are tried in turn only until the request has been sent on one of
 // them; after that a failure is the call's, as with ExecOn, because a second
 // path would deliver part of a stream twice.
+//
+// The call goes out as this instance, with its identity, on behalf of
+// whatever connected to the sync route: that is safe because the route is a
+// unix socket for this user alone, and because only a sync procedure is
+// carried. Anything else on the peer channel — signing, approvals, remote
+// administration, execution — has its own door with its own checks, and
+// the sync route must not be a second one that skips them.
 func (n *Node) ForwardSync(w http.ResponseWriter, r *http.Request, fingerprint string) {
+	if !isSync(r.URL.Path) || strings.Contains(r.URL.Path, "..") {
+		writeConnectError(w, r, connect.NewError(connect.CodePermissionDenied,
+			fmt.Errorf("%s is not a sync procedure, which is all the sync route carries", r.URL.Path)))
+
+		return
+	}
+
 	record, ok := n.trust.Peer(fingerprint)
 	if !ok {
 		writeConnectError(w, r, connect.NewError(connect.CodeNotFound,

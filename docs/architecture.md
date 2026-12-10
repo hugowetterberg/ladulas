@@ -2280,7 +2280,12 @@ whether the caller administers this machine, and proxies the call over
 HTTP/2 without TLS to the sync process's `sync-peer.sock`. Outbound, the
 sync process makes its call to `ladulasd`'s `sync-route.sock` naming the
 peer in `Ladulas-Sync-Peer`, and the node carries it over the paths it
-uses for every call (`Node.ForwardSync`, decision AY's order). The same
+uses for every call (`Node.ForwardSync`, decision AY's order). It
+carries procedures under `/ladulas.sync.` and nothing else: the call goes
+out as this instance, so a route that carried any path would be a second
+door to signing, approvals and remote administration, beside the ones
+with their own checks. Until 2026-12-10 it carried whatever path it was
+given. The same
 socket's `SyncRouteService.WatchSyncPeers` tells the sync process who it
 is and whom it syncs with, and that the store is sealed when it is. Both
 sockets sit beside the control socket with its access control.
