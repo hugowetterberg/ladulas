@@ -14,6 +14,9 @@ import (
 // test's fake is another.
 type Rules interface {
 	ToolRules(requestID string, candidate *frontend.ToolRule) (frontend.ToolRules, error)
+	// ProposeToolRule is the proposal for a waiting request that pins its
+	// first argvPrefix arguments: the argument selector's every move.
+	ProposeToolRule(requestID string, argvPrefix int) (frontend.ToolRules, error)
 	SaveToolRule(rule frontend.ToolRule) (frontend.ToolRules, error)
 	DeleteToolRule(id string) (frontend.ToolRules, error)
 	SetReadOnlyAutoApprove(enabled bool) (frontend.ToolRules, error)
@@ -49,6 +52,16 @@ const (
 		"read-only approval are not answering: every request goes to a person."
 	HereNote = "Somebody is at this machine, so rules that allow answer. " +
 		"When no window or terminal is attached, they stop until one is."
+	BackToRulesLabel = "Rules"
+	RuleMatchesLabel = "What it matches"
+	EditAsTextLabel  = "Edit the match as text"
+	SelectorLabel    = "The request's command line"
+	FewerArgsLabel   = "Fewer"
+	MoreArgsLabel    = "More"
+	SelectorNote     = "Fewer and More (or ← and →) pin fewer or more of the " +
+		"request's arguments. Pinned arguments have to be exactly these; " +
+		"** takes whatever follows them."
+
 	MatchNote = "The match is the JSON a docat rules file uses: command, " +
 		"argv (* is one argument, ** the rest), argv_excludes, server, tool, " +
 		"where, envfile, refs, kind."

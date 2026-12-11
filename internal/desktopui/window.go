@@ -163,6 +163,7 @@ func (u *UI) apply(snap desktop.Snapshot) {
 // navigate moves the pane to a route. Nothing navigates on its own: a route
 // changes because somebody asked for one. Call it on the UI goroutine.
 func (u *UI) navigate(route desktop.Route) {
+	u.slideNext = desktop.SlideOf(u.route, route)
 	u.route = route
 	u.unlocking = false
 
@@ -206,6 +207,9 @@ func (u *UI) paint(force bool) {
 
 	if desktop.Gated(lock) || u.unlocking {
 		u.painted = desktop.Stamp{}
+		// The gate goes up in place, and a page under it does not slide
+		// in later as if it had just been asked for.
+		u.slideNext = desktop.SlideNone
 
 		if u.gate != nil && u.gate.shows == gate && u.gate.soft == !desktop.Gated(lock) {
 			u.gate.identify(u.snap.Instance)
@@ -244,9 +248,11 @@ func (u *UI) setPane(obj fyne.CanvasObject) {
 		u.pair = nil
 	}
 
+	dir := u.slideNext
+	u.slideNext = desktop.SlideNone
+
 	u.page = obj
-	u.pane.Objects = []fyne.CanvasObject{obj}
-	u.pane.Refresh()
+	u.slide.show(obj, dir)
 }
 
 // pageFor builds the page for a route. Call it on the UI goroutine.
@@ -265,7 +271,7 @@ func (u *UI) pageFor(route desktop.Route, in bridge.InstanceView) fyne.CanvasObj
 
 		return u.activityPage(in)
 	case desktop.RouteRules:
-		return u.rulesPage(in)
+		return u.rulesPage(in, route)
 	case desktop.RoutePeer:
 		return u.peerPage(in, route.ID)
 	case desktop.RoutePair:

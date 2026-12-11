@@ -4,7 +4,10 @@ import (
 	"time"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
+	fynedesktop "fyne.io/fyne/v2/driver/desktop"
+	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/hugowetterberg/ladulas/internal/desktop"
@@ -19,11 +22,21 @@ import (
 // rule is written in a sheet. The rules are not in the instance view — the
 // bridge does not carry them, because a phone serves the bridge too — so the
 // page reads them itself when it is drawn.
+//
+// The landing page lists what the rules are about — a row per command, a
+// row per MCP server, and Other — and a row opens that group's rules on a
+// page of its own (desktop.RuleGroupRoute), which slides in over the list.
+// A rule there is drawn as chips rather than as its JSON.
 
-// rulesPage lists the rules, says whether they are answering, and holds the
-// read-only switch. Call it on the UI goroutine.
-func (u *UI) rulesPage(in bridge.InstanceView) fyne.CanvasObject {
-	holder := container.NewStack(page(kit.Heading(desktop.RulesTitle), kit.Muted("Reading the rules…")))
+// rulesPage is the Rules page at route: the list of groups, or one group.
+// Call it on the UI goroutine.
+func (u *UI) rulesPage(in bridge.InstanceView, route desktop.Route) fyne.CanvasObject {
+	title := kit.Heading(desktop.RulesTitle)
+	if route.ID != "" {
+		title = kit.Heading(desktop.RuleGroupOf(route.ID, nil).Title())
+	}
+
+	holder := container.NewStack(page(title, kit.Muted("Reading the rules…")))
 
 	rules := u.host.Rules()
 	if rules == nil {
@@ -39,7 +52,12 @@ func (u *UI) rulesPage(in bridge.InstanceView) fyne.CanvasObject {
 				return
 			}
 
-			holder.Objects = []fyne.CanvasObject{u.rulesBody(in, list, err)}
+			body := u.rulesBody(in, list, err)
+			if route.ID != "" {
+				body = u.ruleGroupBody(route.ID, list, err)
+			}
+
+			holder.Objects = []fyne.CanvasObject{body}
 			holder.Refresh()
 		})
 	})
@@ -80,44 +98,15 @@ func (u *UI) rulesBody(in bridge.InstanceView, list frontend.ToolRules, err erro
 		})
 	}
 
-	rows := make([]fyne.CanvasObject, 0, len(list.Rules))
-	now := time.Now()
+	groups := desktop.RuleGroups(list.Rules)
+	rows := make([]fyne.CanvasObject, 0, len(groups))
 
-	for _, rule := range list.Rules {
-		title, detail := desktop.RuleRow(rule, now)
+	for _, g := range groups {
+		key := g.Key
 
-		edit := widget.NewButton("Edit", func() {
-			u.openRuleSheet("", &rule)
-		})
-		edit.Importance = widget.LowImportance
-
-		remove := widget.NewButton("Delete", func() {
-			u.Confirm("Delete "+rule.ID+"?",
-				"Requests it answered will be asked about again.", "Delete", func() {
-					u.Go(func() {
-						_, err := u.host.Rules().DeleteToolRule(rule.ID)
-
-						if err != nil {
-							u.toast(sentence(err.Error()))
-
-							return
-						}
-
-						u.do(func() {
-							u.navigate(desktop.Route{Name: desktop.RouteRules})
-						})
-					})
-				})
-		})
-		remove.Importance = widget.DangerImportance
-
-		name := kit.Bold(title)
-		name.Truncation = fyne.TextTruncateEllipsis
-
-		text := container.New(kit.HeadBody{}, name, kit.Wrapped(detail))
-
-		rows = append(rows, container.NewBorder(nil, nil, nil,
-			kit.InsetTrailing(container.NewHBox(edit, remove)), text))
+		rows = append(rows, newTapRow(ruleGroupRow(g), func() {
+			u.navigate(desktop.RuleGroupRoute(key))
+		}))
 	}
 
 	if len(rows) == 0 {
@@ -132,13 +121,235 @@ func (u *UI) rulesBody(in bridge.InstanceView, list frontend.ToolRules, err erro
 	return page(
 		kit.Heading(desktop.RulesTitle),
 		kit.Wrapped(desktop.RulesNote),
-		kit.Section("Who answers", presence,
-			container.New(kit.HeadBody{}, kit.InsetLeading(readOnly), note(desktop.ReadOnlyNote))),
 		kit.Section(titled("Rules", len(list.Rules)), list.Path, rows...),
 		// On the page rather than on a card: lined up with the cards' edges.
 		container.NewHBox(add),
+		kit.Section("Who answers", presence,
+			container.New(kit.HeadBody{}, kit.InsetLeading(readOnly), note(desktop.ReadOnlyNote))),
 		u.executionSection(),
 	)
+}
+
+// ruleGroupRow is a group's row on the landing page: its name, what it is
+// and how many rules it holds, and a chevron saying the row opens.
+func ruleGroupRow(g desktop.RuleGroup) fyne.CanvasObject {
+	name := kit.Bold(g.Title())
+	name.Truncation = fyne.TextTruncateEllipsis
+
+	if g.Kind != desktop.GroupOther {
+		name.TextStyle.Monospace = true
+	}
+
+	summary := kit.Muted(g.Summary())
+	summary.Truncation = fyne.TextTruncateEllipsis
+
+	chevron := widget.NewIcon(theme.NavigateNextIcon())
+
+	return container.NewBorder(nil, nil, nil, kit.InsetTrailing(container.NewCenter(chevron)),
+		container.New(kit.HeadBody{}, name, summary))
+}
+
+// ruleGroupBody is one group's rules, each drawn as chips, under a way back
+// to the list.
+func (u *UI) ruleGroupBody(key string, list frontend.ToolRules, err error) fyne.CanvasObject {
+	back := widget.NewButtonWithIcon(desktop.BackToRulesLabel, theme.NavigateBackIcon(), func() {
+		u.navigate(desktop.Route{Name: desktop.RouteRules})
+	})
+	back.Importance = widget.LowImportance
+
+	head := container.NewHBox(back)
+
+	if err != nil {
+		return page(head, kit.Heading(desktop.RulesTitle),
+			kit.Wrapped(sentence("the rules could not be read: "+err.Error())))
+	}
+
+	g := desktop.RuleGroupOf(key, list.Rules)
+	now := time.Now()
+
+	rows := make([]fyne.CanvasObject, 0, len(g.Rules))
+
+	for _, rule := range g.Rules {
+		rows = append(rows, u.ruleView(rule, key, now))
+	}
+
+	if len(rows) == 0 {
+		rows = append(rows, note("No rules are left here."))
+	}
+
+	// Broken anywhere rather than cut short: a command's name is the one
+	// thing on the page there is no other way to read.
+	title := kit.Heading(g.Title())
+	title.Wrapping = fyne.TextWrapBreak
+
+	if g.Kind != desktop.GroupOther {
+		title.TextStyle.Monospace = true
+	}
+
+	return page(
+		head,
+		title,
+		kit.Section(g.Summary(), "", rows...),
+	)
+}
+
+// ruleView is one rule, drawn: its name and what it does, the command line
+// it matches as chips, its other conditions, the reason and the expiry,
+// and Edit and Delete.
+func (u *UI) ruleView(rule frontend.ToolRule, key string, now time.Time) fyne.CanvasObject {
+	edit := widget.NewButton("Edit", func() {
+		u.openRuleSheet("", &rule)
+	})
+	edit.Importance = widget.LowImportance
+
+	remove := widget.NewButton("Delete", func() {
+		u.Confirm("Delete "+rule.ID+"?",
+			"Requests it answered will be asked about again.", "Delete", func() {
+				u.Go(func() {
+					_, err := u.host.Rules().DeleteToolRule(rule.ID)
+
+					if err != nil {
+						u.toast(sentence(err.Error()))
+
+						return
+					}
+
+					u.do(func() {
+						u.navigate(desktop.RuleGroupRoute(key))
+					})
+				})
+			})
+	})
+	remove.Importance = widget.DangerImportance
+
+	name := kit.Bold(rule.ID)
+	name.Truncation = fyne.TextTruncateEllipsis
+
+	word, tone := desktop.RulePill(rule)
+
+	head := container.NewBorder(nil, nil,
+		kit.InsetLeading(container.NewCenter(pill(word, tone))),
+		kit.InsetTrailing(container.NewHBox(edit, remove)), name)
+
+	parts := []fyne.CanvasObject{head}
+
+	m, err := desktop.ParseRuleMatch(rule.Match)
+	if err != nil {
+		raw := kit.Mono(rule.Match)
+		raw.Wrapping = fyne.TextWrapBreak
+
+		parts = append(parts, note("This match does not read as a rule: "+err.Error()), raw)
+	} else {
+		line, conditions := desktop.MatchChips(m)
+
+		parts = append(parts, kit.InsetSides(newChipFlow(line...)))
+
+		if len(conditions) > 0 {
+			parts = append(parts, kit.InsetSides(newChipFlow(conditions...)))
+		}
+	}
+
+	if rule.Reason != "" {
+		parts = append(parts, kit.Wrapped(rule.Reason))
+	}
+
+	if expiry := desktop.RuleExpiryLine(rule, now); expiry != "" {
+		parts = append(parts, kit.Muted(expiry))
+	}
+
+	return container.NewVBox(parts...)
+}
+
+// tapRow is a whole row that opens something, with the pointing cursor and
+// a wash under it while the pointer is over it. Use it on the UI goroutine.
+type tapRow struct {
+	widget.BaseWidget
+
+	content fyne.CanvasObject
+	tapped  func()
+	hovered bool
+}
+
+var (
+	_ fyne.Tappable          = (*tapRow)(nil)
+	_ fynedesktop.Cursorable = (*tapRow)(nil)
+	_ fynedesktop.Hoverable  = (*tapRow)(nil)
+)
+
+func newTapRow(content fyne.CanvasObject, tapped func()) *tapRow {
+	r := &tapRow{content: content, tapped: tapped}
+	r.ExtendBaseWidget(r)
+
+	return r
+}
+
+// Tapped implements fyne.Tappable.
+func (r *tapRow) Tapped(*fyne.PointEvent) {
+	if r.tapped != nil {
+		r.tapped()
+	}
+}
+
+// Cursor implements desktop.Cursorable.
+func (r *tapRow) Cursor() fynedesktop.Cursor {
+	return fynedesktop.PointerCursor
+}
+
+// MouseIn implements desktop.Hoverable.
+func (r *tapRow) MouseIn(*fynedesktop.MouseEvent) {
+	r.hovered = true
+	r.Refresh()
+}
+
+// MouseMoved implements desktop.Hoverable.
+func (r *tapRow) MouseMoved(*fynedesktop.MouseEvent) {
+	// Nothing changes as the pointer moves within the row.
+}
+
+// MouseOut implements desktop.Hoverable.
+func (r *tapRow) MouseOut() {
+	r.hovered = false
+	r.Refresh()
+}
+
+// CreateRenderer implements fyne.Widget.
+func (r *tapRow) CreateRenderer() fyne.WidgetRenderer {
+	bg := canvas.NewRectangle(theme.Color(theme.ColorNameHover))
+	bg.CornerRadius = 6
+	bg.Hide()
+
+	return &tapRowRenderer{r: r, bg: bg}
+}
+
+type tapRowRenderer struct {
+	r  *tapRow
+	bg *canvas.Rectangle
+}
+
+func (t *tapRowRenderer) Layout(size fyne.Size) {
+	// The wash reaches a little past the row, into the card's padding.
+	t.bg.Move(fyne.NewPos(-4, -2))
+	t.bg.Resize(size.AddWidthHeight(8, 4))
+	t.r.content.Resize(size)
+}
+
+func (t *tapRowRenderer) MinSize() fyne.Size {
+	return t.r.content.MinSize()
+}
+
+func (t *tapRowRenderer) Refresh() {
+	t.bg.FillColor = theme.Color(theme.ColorNameHover)
+	kit.ShowIf(t.bg, t.r.hovered)
+	t.bg.Refresh()
+	t.r.content.Refresh()
+}
+
+func (t *tapRowRenderer) Objects() []fyne.CanvasObject {
+	return []fyne.CanvasObject{t.bg, t.r.content}
+}
+
+func (t *tapRowRenderer) Destroy() {
+	// Nothing to release.
 }
 
 // executionSection is docat's take-over (decision BE), which is `T` in the
@@ -179,173 +390,4 @@ func (u *UI) executionSection() fyne.CanvasObject {
 
 	return kit.Section(desktop.ExecutionHeading, desktop.ExecutionNote,
 		buttons(take, release), said)
-}
-
-// openRuleSheet writes a rule: from the request with the given id, starting
-// from the rule proposed for it and checked against it as it is typed, or
-// from an existing rule, or from nothing. Call it on the UI goroutine.
-func (u *UI) openRuleSheet(requestID string, existing *frontend.ToolRule) {
-	rules := u.host.Rules()
-	if rules == nil {
-		return
-	}
-
-	u.openSheet(desktop.RuleSheetTitle, func(s *sheet) []fyne.CanvasObject {
-		id, idField := textField("Name", "gh-pr-view", "")
-
-		match := widget.NewMultiLineEntry()
-		match.SetMinRowsVisible(5)
-		match.TextStyle = fyne.TextStyle{Monospace: true}
-
-		reason, reasonField := textField("Reason, shown when it denies", "", "")
-
-		labels := make([]string, 0, len(desktop.RuleEffects))
-		for _, e := range desktop.RuleEffects {
-			labels = append(labels, e.Label)
-		}
-
-		effect := widget.NewSelect(labels, nil)
-		effect.SetSelected(labels[0])
-
-		expiryLabels := make([]string, 0, len(desktop.RuleExpiries))
-		for _, e := range desktop.RuleExpiries {
-			expiryLabels = append(expiryLabels, e.Label)
-		}
-
-		expiry := widget.NewSelect(expiryLabels, nil)
-		expiry.SetSelected(expiryLabels[0])
-
-		check := note("")
-		said := newSaid()
-
-		if existing != nil {
-			id.SetText(existing.ID)
-			match.SetText(existing.Match)
-			reason.SetText(existing.Reason)
-			effect.SetSelected(desktop.RuleEffectOf(*existing).Label)
-		}
-
-		candidate := func() frontend.ToolRule {
-			rule := frontend.ToolRule{ID: id.Text, Match: match.Text, Reason: reason.Text}
-
-			for _, e := range desktop.RuleEffects {
-				if e.Label == effect.Selected {
-					rule.Effect, rule.Class = e.Effect, e.Class
-				}
-			}
-
-			for _, e := range desktop.RuleExpiries {
-				if e.Label == expiry.Selected && e.For > 0 {
-					at := time.Now().Add(e.For)
-					rule.Expires = &at
-				}
-			}
-
-			return rule
-		}
-
-		// The live check: each change asks the daemon whether the rule
-		// as it stands matches the request, and only the latest answer
-		// is drawn.
-		var asked int
-
-		recheck := func() {
-			if requestID == "" {
-				return
-			}
-
-			asked++
-			mine := asked
-			rule := candidate()
-
-			u.Go(func() {
-				result, err := rules.ToolRules(requestID, &rule)
-
-				u.do(func() {
-					if mine != asked || s.closed {
-						return
-					}
-
-					if err != nil {
-						check.SetText(sentence(err.Error()))
-
-						return
-					}
-
-					check.SetText(desktop.CheckLine(result))
-				})
-			})
-		}
-
-		match.OnChanged = func(string) { recheck() }
-		effect.OnChanged = func(string) { recheck() }
-		id.OnChanged = func(string) { recheck() }
-
-		if requestID != "" && existing == nil {
-			check.SetText("Proposing a rule from the request…")
-
-			u.Go(func() {
-				result, err := rules.ToolRules(requestID, nil)
-
-				u.do(func() {
-					if s.closed {
-						return
-					}
-
-					if err != nil || result.Proposed == nil {
-						check.SetText("This request is no longer waiting; the rule " +
-							"can still be written and saved.")
-
-						return
-					}
-
-					id.SetText(result.Proposed.ID)
-					match.SetText(result.Proposed.Match)
-					recheck()
-				})
-			})
-		}
-
-		save := widget.NewButton("Save the rule", nil)
-		save.Importance = widget.HighImportance
-		save.OnTapped = func() {
-			save.Disable()
-			setSaid(said, "")
-
-			rule := candidate()
-
-			u.Go(func() {
-				_, err := rules.SaveToolRule(rule)
-
-				u.do(func() {
-					if err != nil {
-						save.Enable()
-						setSaid(said, sentence(err.Error()))
-
-						return
-					}
-
-					s.close()
-				})
-
-				if err == nil {
-					u.toast("Rule " + rule.ID + " saved.")
-				}
-			})
-		}
-
-		return []fyne.CanvasObject{
-			note("A rule answers every request it matches, from now on, without " +
-				"asking — while somebody is at this machine. Deny always wins over allow."),
-			idField,
-			field("What it does", effect),
-			field("Match", match),
-			note(desktop.MatchNote),
-			check,
-			reasonField,
-			field("How long", expiry),
-			buttons(save),
-			said,
-		}
-	})
 }

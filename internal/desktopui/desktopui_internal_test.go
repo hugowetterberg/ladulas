@@ -367,6 +367,14 @@ func walk(o fyne.CanvasObject, visit func(fyne.CanvasObject)) {
 		}
 	case *container.Scroll:
 		walk(c.Content, visit)
+	case *chipFlow:
+		for _, child := range c.objs {
+			walk(child, visit)
+		}
+	case *tapRow:
+		walk(c.content, visit)
+	case *clip:
+		walk(c.content, visit)
 	}
 }
 
@@ -406,6 +414,8 @@ func texts(o fyne.CanvasObject) string {
 			out = append(out, l.Text)
 		case *kit.GroupLabel:
 			out = append(out, l.Text)
+		case *chip:
+			out = append(out, l.text)
 		}
 	})
 

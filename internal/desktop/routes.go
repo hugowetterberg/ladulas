@@ -59,3 +59,41 @@ var gates = map[string]bool{
 func Gated(lock bridge.LockView) bool {
 	return gates[lock.State]
 }
+
+// RuleGroupRoute is the Rules page of one group of rules, by its key
+// (RuleGroup.Key). RouteRules with no ID is the landing page, which lists
+// the groups.
+func RuleGroupRoute(key string) Route {
+	return Route{Name: RouteRules, ID: key}
+}
+
+// The ways a page can arrive.
+const (
+	// SlideNone puts the page in place at once.
+	SlideNone = 0
+	// SlideIn is going deeper: the page comes in from the right over the
+	// one it replaces, which moves a little to the left.
+	SlideIn = 1
+	// SlideBack is coming back out: the page leaves to the right and
+	// uncovers the one under it.
+	SlideBack = -1
+)
+
+// SlideOf is how a move from one route to another is drawn. Only the Rules
+// pages slide today: from the list of groups into one group and back,
+// which is a hierarchy a reader walks down and up. The sidebar's screens
+// are siblings, and replace each other in place.
+func SlideOf(from, to Route) int {
+	if from.Name != RouteRules || to.Name != RouteRules {
+		return SlideNone
+	}
+
+	switch {
+	case from.ID == "" && to.ID != "":
+		return SlideIn
+	case from.ID != "" && to.ID == "":
+		return SlideBack
+	default:
+		return SlideNone
+	}
+}

@@ -1060,7 +1060,8 @@ is what away mode exists to stop.
 
 A rule in `~/.config/ladulas/tools.json` has a glob that does not compile.
 A broken rule denies rather than being skipped (decision BC). Fix or delete
-it — the Rules page shows the list — and the next request is evaluated
+it — the Rules page lists the rules under the command or server each is
+about, and one whose match does not read at all under Other — and the next request is evaluated
 again. A `tools.json` that does not parse at all is logged at start-up as
 "the tool rules could not be read", and until it is fixed and reloaded the
 daemon holds no tool rules, so every tool request asks. Saving or deleting a

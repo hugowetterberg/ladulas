@@ -148,7 +148,11 @@ type UI struct {
 	gateLayer *fyne.Container
 	cover     *fader
 
-	pane       *fyne.Container
+	pane  *fyne.Container
+	slide *slider
+	// slideNext is how the next page put in the pane arrives
+	// (desktop.SlideOf), set by navigate and spent by setPane.
+	slideNext  int
 	message    *widget.Label
 	messageBox fyne.CanvasObject
 	nav        *sidebar
@@ -214,9 +218,11 @@ func New(ctx context.Context, a fyne.App, logger *slog.Logger) *UI {
 	u.messageBox.Hide()
 
 	u.pane = container.NewStack()
+	_, animated := u.Window.Canvas().(fynedesk.Canvas)
+	u.slide = &slider{pane: u.pane, animated: animated}
 	u.nav = newSidebar(&u)
 
-	body := container.NewBorder(u.messageBox, nil, nil, nil, u.pane)
+	body := container.NewBorder(u.messageBox, nil, nil, nil, newClip(u.pane))
 	u.split = kit.NewSideSplit(a, u.nav.obj, body)
 
 	u.gateLayer = container.NewStack()

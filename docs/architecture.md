@@ -3359,7 +3359,8 @@ delete every rule written by hand, the deny rules among them.
 
 **Unlike the signing policy, these rules are written from a front end**:
 the desktop application's Rules page and rule sheet, which checks the
-rule being written against the request in front of you as it is typed,
+rule being written against the request in front of you as it is typed
+(the page and the sheet's argument selector are below),
 `A` on a tool card in `ladulas tui`, which shows the proposed rule
 and saves it on a second press, `e` there, docat's rule editor with
 the same live check (decision BH), and `ladulas rules` on the command
@@ -3371,6 +3372,29 @@ The argument above (decision AJ) against a screen that writes rules is about
 signatures and stands for them: a rule that approves a signature unseen
 is what this project exists to prevent, and a rule that approves
 `kubectl get pods` is what docat existed to provide.
+
+**The desktop's Rules page, and writing a rule from a request.** *Added
+2026-12-11.* The page lists what the rules are about rather than the
+rules: a row per command (`match.command`), a row per MCP server
+(`match.server`) and an Other row for the rest, each with its count, and
+a row opens that group's rules as `RouteRules` with the group's key as
+the ID (`command:kubectl`), sliding in from the right and back out again
+— the only pages that slide, since they are the only ones walked down a
+level. There a rule is drawn rather than spelled out: its effect as a
+pill, its command line as chips (literal, glob and `**` told apart), its
+other conditions as chips of their own. It used to be one list of every
+rule with its match as raw JSON, which stopped being readable at about
+the size docat's own rule files reached. The rule sheet opened over a
+waiting request with a command line carries docat's argument selector:
+the request's command line, the pinned arguments highlighted, `**` after
+them and the rest dimmed, with ← and → pinning one fewer or one more,
+starting from the literal prefix (`LiteralArgs`) as docat's did. **The
+daemon makes every proposal**: `ToolRules` takes `argv_prefix`, and
+answers with the proposal at that many pinned arguments
+(`WithArgvPrefix`) and with the request itself as `ToolRuleSubject`, so
+the window draws the command line from the request's own fields rather
+than from a card's text and never reimplements `ProposeMatch`. The match
+as text stays one link away, for what the selector cannot say.
 
 **Away.** docat's holder was "up" only while its terminal was open, so a
 closed terminal stopped every rule; a daemon is always up, and a rule

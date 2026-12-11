@@ -566,9 +566,11 @@ marked as the asking program's word.
 Those requests have rules of their own in `~/.config/ladulas/tools.json`,
 which is docat's `rules.json` with one setting beside the list, and which —
 unlike `policy.json` — the screens write: the desktop application's **Rules**
-page and its rule sheet, which checks the rule against the request in front of
-you as you type, `A` and `e` in `ladulas tui`, and `ladulas rules` (docat's
-`hpc rules`). A phone answers a request once and writes no rule. Deny wins over
+page, which lists the commands and MCP servers the rules cover and opens each
+one's rules drawn as chips, and its rule sheet, which over a waiting request
+draws the request's command line for ← and → to pin fewer or more of its
+arguments and checks the rule against the request as it changes; `A` and `e`
+in `ladulas tui`; and `ladulas rules` (docat's `hpc rules`). A phone answers a request once and writes no rule. Deny wins over
 allow; a rule whose glob does not compile denies until it is fixed.
 
 ```
