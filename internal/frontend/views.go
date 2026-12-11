@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"time"
 
 	"connectrpc.com/connect"
@@ -479,12 +480,55 @@ func (f *Frontend) history(limit int) ([]*ladulasv1.AuditEntry, error) {
 		return nil, errors.New("the instance did not say where its audit log is")
 	}
 
+	// The log is only ever appended to, so a file that has the size and
+	// modification time it had last time holds the entries it held then. The
+	// window asks on every poll whether anything changed, and the answer is
+	// almost always no; the stat is what makes that answer cost nothing.
+	info, err := os.Stat(path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("look at the audit log: %w", err)
+	}
+
+	key := auditKey{path: path, limit: limit}
+	if info != nil {
+		key.size, key.modified = info.Size(), info.ModTime()
+	}
+
+	f.mu.Lock()
+	cached := f.audit
+	f.mu.Unlock()
+
+	if cached != nil && cached.key == key {
+		return cached.entries, nil
+	}
+
 	entries, err := approval.ReadAuditLog(path, limit*auditEntriesPerDecision)
 	if err != nil {
 		return nil, fmt.Errorf("read the audit log: %w", err)
 	}
 
+	f.mu.Lock()
+	f.audit = &auditRead{key: key, entries: entries}
+	f.mu.Unlock()
+
 	return entries, nil
+}
+
+// auditKey is what an audit log read depends on: what was asked for, and the
+// file as it stood when it was read.
+type auditKey struct {
+	path     string
+	limit    int
+	size     int64
+	modified time.Time
+}
+
+// auditRead is the last read of the audit log, kept for as long as the file
+// has not changed. The entries are shared with every caller handed them, and
+// are not to be changed.
+type auditRead struct {
+	key     auditKey
+	entries []*ladulasv1.AuditEntry
 }
 
 // settings is the policy a settings screen draws (§9). It is asked for on every

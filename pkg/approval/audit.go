@@ -2,6 +2,7 @@ package approval
 
 import (
 	"bufio"
+	"bytes"
 	"errors"
 	"fmt"
 	"os"
@@ -156,6 +157,15 @@ const maxAuditLine = 4 << 20
 // ReadAuditLog reads the last limit entries, newest last. A limit of zero reads
 // everything.
 //
+// With a limit it reads from the end of the file backwards, so its cost is the
+// entries asked for and not the length of the log. The log is never trimmed and
+// each request and its decision carry the commit's whole diff, so on a machine
+// that signs a lot it reaches hundreds of megabytes; the window asks for the
+// last fifty decisions every few seconds while it is open, and reading forwards
+// from the start and keeping the tail parsed the whole history each time — a
+// core's worth of CPU and most of a gigabyte of garbage, for a window nobody
+// was touching.
+//
 // Fields it does not know are discarded rather than refused. A log is written
 // over years by whichever build was installed at the time, and one line naming
 // a field this build has dropped or not yet heard of must not make the whole
@@ -176,17 +186,21 @@ func ReadAuditLog(path string, limit int) ([]*ladulasv1.AuditEntry, error) {
 		_ = file.Close()
 	}()
 
-	scanner := bufio.NewScanner(file)
-	scanner.Buffer(make([]byte, 0, 64<<10), maxAuditLine)
+	var lines [][]byte
 
-	var entries []*ladulasv1.AuditEntry
+	if limit > 0 {
+		lines, err = tailLines(file, limit)
+	} else {
+		lines, err = allLines(file)
+	}
 
-	for scanner.Scan() {
-		line := scanner.Bytes()
-		if len(line) == 0 {
-			continue
-		}
+	if err != nil {
+		return nil, err
+	}
 
+	entries := make([]*ladulasv1.AuditEntry, 0, len(lines))
+
+	for _, line := range lines {
 		var entry ladulasv1.AuditEntry
 
 		if err := readOptions.Unmarshal(line, &entry); err != nil {
@@ -194,15 +208,102 @@ func ReadAuditLog(path string, limit int) ([]*ladulasv1.AuditEntry, error) {
 		}
 
 		entries = append(entries, &entry)
+	}
 
-		if limit > 0 && len(entries) > limit {
-			entries = entries[1:]
+	return entries, nil
+}
+
+// allLines is every non-empty line of the log, oldest first.
+func allLines(file *os.File) ([][]byte, error) {
+	scanner := bufio.NewScanner(file)
+	scanner.Buffer(make([]byte, 0, 64<<10), maxAuditLine)
+
+	var lines [][]byte
+
+	for scanner.Scan() {
+		line := scanner.Bytes()
+		if len(line) == 0 {
+			continue
 		}
+
+		lines = append(lines, bytes.Clone(line))
 	}
 
 	if err := scanner.Err(); err != nil {
 		return nil, fmt.Errorf("read audit log: %w", err)
 	}
 
-	return entries, nil
+	return lines, nil
+}
+
+// tailChunk is how much tailLines reads in its first step back from the end.
+// Each further step reads as much again as it already holds, so that a long
+// stretch of large entries costs a handful of reads rather than one per chunk.
+const tailChunk = 256 << 10
+
+// tailLines is the last limit non-empty lines of the log, oldest first, read
+// from the end of the file backwards. A line longer than maxAuditLine is an
+// error, as it is when reading forwards.
+func tailLines(file *os.File, limit int) ([][]byte, error) {
+	info, err := file.Stat()
+	if err != nil {
+		return nil, fmt.Errorf("read audit log: %w", err)
+	}
+
+	// buf holds the file from pos to its end. Unless pos is the start of the
+	// file, everything before buf's first newline may be the tail of a line
+	// that began earlier, and is not counted.
+	var buf []byte
+
+	pos := info.Size()
+
+	for {
+		lines, partial := splitTail(buf, pos == 0)
+
+		for _, line := range append(lines, partial) {
+			if len(line) > maxAuditLine {
+				return nil, fmt.Errorf("read audit log: %w", bufio.ErrTooLong)
+			}
+		}
+
+		if len(lines) >= limit || pos == 0 {
+			return lines[max(len(lines)-limit, 0):], nil
+		}
+
+		n := min(max(int64(tailChunk), int64(len(buf))), pos)
+		pos -= n
+
+		next := make([]byte, int(n)+len(buf))
+
+		if _, err := file.ReadAt(next[:n], pos); err != nil {
+			return nil, fmt.Errorf("read audit log: %w", err)
+		}
+
+		copy(next[n:], buf)
+		buf = next
+	}
+}
+
+// splitTail splits the end of the log into its non-empty lines. When whole is
+// false, buf may start part-way through a line, and that leading part is
+// handed back separately rather than counted as a line.
+//
+// The lines are slices of buf.
+func splitTail(buf []byte, whole bool) (lines [][]byte, partial []byte) {
+	if !whole {
+		i := bytes.IndexByte(buf, '\n')
+		if i < 0 {
+			return nil, buf
+		}
+
+		partial, buf = buf[:i], buf[i+1:]
+	}
+
+	for line := range bytes.SplitSeq(buf, []byte{'\n'}) {
+		if len(line) > 0 {
+			lines = append(lines, line)
+		}
+	}
+
+	return lines, partial
 }

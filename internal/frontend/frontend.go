@@ -104,6 +104,8 @@ type Frontend struct {
 	// — so the desktop's popup stayed up after the terminal had answered
 	// (decision AM).
 	tokens map[string]string
+	// audit is the last read of the audit log (history).
+	audit *auditRead
 }
 
 // New builds a front end. It makes no call: a desktop application starts
