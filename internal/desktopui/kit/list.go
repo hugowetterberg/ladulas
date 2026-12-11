@@ -328,7 +328,7 @@ func Pad(top, bottom, left, right float32, o fyne.CanvasObject) fyne.CanvasObjec
 func Secondary(b *widget.Button) fyne.CanvasObject {
 	b.Importance = widget.LowImportance
 
-	return container.NewStack(NewSurface(theme.ColorNameButton, theme.ColorNameInputBorder, 8), b)
+	return container.NewStack(NewSurface(theme.ColorNameBackground, theme.ColorNameInputBorder, 8), b)
 }
 
 // Gap is empty room of a height.

@@ -105,8 +105,12 @@ func rgb(hex uint32) color.NRGBA {
 }
 
 var lightColors = map[fyne.ThemeColorName]color.Color{
-	theme.ColorNameBackground:        color.White,
-	theme.ColorNameButton:            color.White,
+	theme.ColorNameBackground: color.White,
+	// A button is filled, a shade darker than the sidebar, so that one on
+	// a white card or on the sidebar reads as something to press. It was
+	// the card's own white, and every ordinary button read as a line of
+	// text.
+	theme.ColorNameButton:            rgb(0xebedf0),
 	theme.ColorNameForeground:        rgb(0x1a1d21),
 	theme.ColorNamePlaceHolder:       rgb(0x5f6670),
 	theme.ColorNameDisabled:          rgb(0x5f6670),
@@ -136,7 +140,7 @@ var lightColors = map[fyne.ThemeColorName]color.Color{
 
 var darkColors = map[fyne.ThemeColorName]color.Color{
 	theme.ColorNameBackground:        rgb(0x17191c),
-	theme.ColorNameButton:            rgb(0x17191c),
+	theme.ColorNameButton:            rgb(0x2c3035),
 	theme.ColorNameForeground:        rgb(0xe8eaed),
 	theme.ColorNamePlaceHolder:       rgb(0x9aa1ab),
 	theme.ColorNameDisabled:          rgb(0x9aa1ab),
