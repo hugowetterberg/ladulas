@@ -5,6 +5,7 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
@@ -61,6 +62,19 @@ type ruleSheet struct {
 	// checked and proposed count the calls asked, so that only the
 	// latest answer of each is drawn.
 	checked, proposed int
+
+	// save is the footer's primary button, and said the line above the
+	// footer that says why a save failed. The host places the footer.
+	save *widget.Button
+	said *widget.Label
+}
+
+// footer is the rule writer's two buttons, Save as the primary action at
+// the right with Cancel beside it.
+func (r *ruleSheet) footer(cancel func()) []fyne.CanvasObject {
+	c := widget.NewButton("Cancel", cancel)
+
+	return []fyne.CanvasObject{c, r.save}
 }
 
 // openRuleSheet writes a rule: from the request with the given id, starting
@@ -79,6 +93,9 @@ func (u *UI) openRuleSheet(requestID string, existing *frontend.ToolRule) {
 
 		return r.build(existing)
 	})
+
+	s.rule = r
+	s.dlg.SetButtons(r.footer(s.close))
 
 	if requestID == "" {
 		return
@@ -154,23 +171,28 @@ func (u *UI) newInlineRule(requestID string, leave func()) (fyne.CanvasObject, f
 	host := &inlineHost{leave: leave}
 	r := &ruleSheet{u: u, rules: rules, requestID: requestID, s: host}
 
-	back := widget.NewButtonWithIcon(desktop.BackToRequestLabel, theme.NavigateBackIcon(), leave)
-	back.Importance = widget.LowImportance
+	parts := append([]fyne.CanvasObject{kit.Subheading(desktop.RuleSheetTitle)}, r.build(nil)...)
 
-	parts := append([]fyne.CanvasObject{
-		container.NewHBox(back),
-		kit.Subheading(desktop.RuleSheetTitle),
-	}, r.build(nil)...)
+	body := container.NewVScroll(kit.Pad(16, 16, kit.PageMargin, kit.PageMargin, container.NewVBox(parts...)))
 
-	obj := container.NewVScroll(kit.Pad(16, 16, kit.PageMargin, kit.PageMargin, container.NewVBox(parts...)))
+	// Cancel goes back to the request, still waiting; Save is the primary
+	// action, at the right, as it is on the card's own footer.
+	buttons := append([]fyne.CanvasObject{layout.NewSpacer()}, r.footer(leave)...)
+	foot := container.NewVBox(widget.NewSeparator(),
+		kit.Pad(8, 12, kit.PageMargin, kit.PageMargin, container.NewHBox(buttons...)))
+
+	obj := container.NewBorder(nil, foot, nil, nil, body)
 
 	return obj, r.keys(leave), host
 }
 
 func (r *ruleSheet) build(existing *frontend.ToolRule) []fyne.CanvasObject {
-	var idField, reasonField fyne.CanvasObject
+	var reasonField fyne.CanvasObject
 
-	r.id, idField = textField("Name", "gh-pr-view", "")
+	// A rule's id is the daemon's: proposed with the match, kept when a
+	// rule is edited, and assigned on saving when there is none. Nobody
+	// types one.
+	r.id = widget.NewEntry()
 	r.reason, reasonField = textField("Reason, shown when it denies", "", "")
 
 	r.match = widget.NewMultiLineEntry()
@@ -194,14 +216,15 @@ func (r *ruleSheet) build(existing *frontend.ToolRule) []fyne.CanvasObject {
 	r.expiry.SetSelected(expiryLabels[0])
 
 	r.check = note("")
-	said := newSaid()
+	r.said = newSaid()
+	said := r.said
 
 	r.matchLine = newChipFlow()
 	r.matchConditions = newChipFlow()
 	r.matchConditions.Hide()
 	r.matches = field(desktop.RuleMatchesLabel, container.NewVBox(r.matchLine, r.matchConditions))
 
-	r.text = container.NewVBox(field("Match", r.match), note(desktop.MatchNote))
+	r.text = container.NewVBox(field("Match", r.match))
 	r.editAsText = kit.Hyperlink(desktop.EditAsTextLabel, func() {
 		r.text.Show()
 		r.editAsText.Hide()
@@ -223,15 +246,15 @@ func (r *ruleSheet) build(existing *frontend.ToolRule) []fyne.CanvasObject {
 		r.recheck()
 	}
 	r.effect.OnChanged = func(string) { r.recheck() }
-	r.id.OnChanged = func(string) { r.recheck() }
 
 	if r.requestID != "" && existing == nil {
 		r.check.SetText("Proposing a rule from the request…")
 		r.start()
 	}
 
-	save := widget.NewButton("Save the rule", nil)
+	save := widget.NewButton("Save", nil)
 	save.Importance = widget.HighImportance
+	r.save = save
 	save.OnTapped = func() {
 		save.Disable()
 		setSaid(said, "")
@@ -259,24 +282,19 @@ func (r *ruleSheet) build(existing *frontend.ToolRule) []fyne.CanvasObject {
 			})
 
 			if err == nil {
-				r.u.toast("Rule " + rule.ID + " saved.")
+				r.u.toast("Rule saved.")
 			}
 		})
 	}
 
 	return []fyne.CanvasObject{
-		note("A rule answers every request it matches, from now on, without " +
-			"asking — while somebody is at this machine. Deny always wins over allow."),
 		r.selector,
-		idField,
-		field("What it does", r.effect),
+		container.NewGridWithColumns(2, field("What it does", r.effect), field("How long", r.expiry)),
 		r.matches,
 		container.NewHBox(r.editAsText),
 		r.text,
 		r.check,
 		reasonField,
-		field("How long", r.expiry),
-		buttons(save),
 		said,
 	}
 }

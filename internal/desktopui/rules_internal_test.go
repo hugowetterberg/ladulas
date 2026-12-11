@@ -203,7 +203,7 @@ func TestRulesPageListsTheRules(t *testing.T) {
 	}
 
 	eventually(t, "the group's rules are drawn", func() bool {
-		return strings.Contains(read(onUI, func() string { return texts(u.page) }), "gh-pr-view")
+		return read(onUI, func() bool { return button(u.page, "Edit") != nil })
 	})
 
 	page = read(onUI, func() string { return texts(u.page) })
@@ -279,7 +279,7 @@ func TestRuleSheetArgumentSelector(t *testing.T) {
 			"Matches this request.")
 	})
 
-	if id := read(onUI, func() string { return sheetEntry(u, false) }); id != "kubectl-context-gate-tt-se-stage-ele000-0-get-hr" {
+	if id := read(onUI, func() string { return u.sheet.rule.id.Text }); id != "kubectl-context-gate-tt-se-stage-ele000-0-get-hr" {
 		t.Errorf("proposed id %q", id)
 	}
 
@@ -329,12 +329,7 @@ func TestRuleSheetFromARequest(t *testing.T) {
 			"Matches this request.")
 	})
 
-	save := read(onUI, func() any { return button(u.sheet.body, "Save the rule") })
-	if save == nil {
-		t.Fatal("no save button")
-	}
-
-	tap(t, u, onUI, read(onUI, func() *widget.Button { return button(u.sheet.body, "Save the rule") }))
+	tap(t, u, onUI, read(onUI, func() *widget.Button { return u.sheet.rule.save }))
 
 	eventually(t, "the rule is saved", func() bool {
 		return len(rules.savedRules()) == 1

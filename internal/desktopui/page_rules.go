@@ -193,7 +193,7 @@ func (u *UI) ruleGroupBody(key string, list frontend.ToolRules, err error) fyne.
 	)
 }
 
-// ruleView is one rule, drawn: its name and what it does, the command line
+// ruleView is one rule, drawn: what it does, the command line
 // it matches as chips, its other conditions, the reason and the expiry,
 // and Edit and Delete.
 func (u *UI) ruleView(rule frontend.ToolRule, key string, now time.Time) fyne.CanvasObject {
@@ -203,7 +203,7 @@ func (u *UI) ruleView(rule frontend.ToolRule, key string, now time.Time) fyne.Ca
 	edit.Importance = widget.LowImportance
 
 	remove := widget.NewButton("Delete", func() {
-		u.Confirm("Delete "+rule.ID+"?",
+		u.Confirm("Delete this rule?",
 			"Requests it answered will be asked about again.", "Delete", func() {
 				u.Go(func() {
 					_, err := u.host.Rules().DeleteToolRule(rule.ID)
@@ -222,14 +222,13 @@ func (u *UI) ruleView(rule frontend.ToolRule, key string, now time.Time) fyne.Ca
 	})
 	remove.Importance = widget.DangerImportance
 
-	name := kit.Bold(rule.ID)
-	name.Truncation = fyne.TextTruncateEllipsis
-
+	// A rule's id is the daemon's bookkeeping, and the chips under the
+	// pill say what the rule is better than any name could.
 	word, tone := desktop.RulePill(rule)
 
 	head := container.NewBorder(nil, nil,
 		kit.InsetLeading(container.NewCenter(pill(word, tone))),
-		kit.InsetTrailing(container.NewHBox(edit, remove)), name)
+		kit.InsetTrailing(container.NewHBox(edit, remove)), nil)
 
 	parts := []fyne.CanvasObject{head}
 

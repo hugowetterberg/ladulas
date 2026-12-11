@@ -42,11 +42,8 @@ const (
 	RuleSheetTitle = "A rule for tool requests"
 	WriteRuleLabel = "Write a rule for requests like this…"
 	NewRuleLabel   = "New rule…"
-	// BackToRequestLabel leaves a rule being written over a request for
-	// the request, still waiting for its answer.
-	BackToRequestLabel = "Back to the request"
-	ReadOnlyLabel      = "Approve read-only requests without asking"
-	ReadOnlyNote       = "A rule is what calls a request read-only."
+	ReadOnlyLabel  = "Approve read-only requests without asking"
+	ReadOnlyNote   = "A rule is what calls a request read-only."
 
 	RulesNote = "These answer the tools and secrets agents ask for. " +
 		"Signing is decided by the policy file, which no screen edits: a rule " +
@@ -64,10 +61,6 @@ const (
 	SelectorNote     = "Fewer and More (or ← and →) pin fewer or more of the " +
 		"request's arguments. Pinned arguments have to be exactly these; " +
 		"** takes whatever follows them."
-
-	MatchNote = "The match is the JSON a docat rules file uses: command, " +
-		"argv (* is one argument, ** the rest), argv_excludes, server, tool, " +
-		"where, envfile, refs, kind."
 )
 
 // RuleEffects are the choices a rule's effect is made from, worded for a

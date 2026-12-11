@@ -40,6 +40,9 @@ type sheet struct {
 	body *fyne.Container
 	// send is a key sheet's hand-over card, for the same reason.
 	send *sendKeyCard
+	// rule is a rule sheet's writer, whose Save is in the dialog's own
+	// button row rather than in body.
+	rule *ruleSheet
 
 	closed  bool
 	onClose []func()
