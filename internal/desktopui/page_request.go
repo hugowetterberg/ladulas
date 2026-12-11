@@ -73,6 +73,7 @@ func (p *requestPage) draw(view bridge.RequestView, err error) {
 	}
 
 	p.view = newAnswerView(p.u, desktop.CardOf(view), nil, p.answered)
+	p.view.canvas = p.u.Window.Canvas()
 	p.set(p.view.obj)
 }
 

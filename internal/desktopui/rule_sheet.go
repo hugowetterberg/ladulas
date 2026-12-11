@@ -29,8 +29,10 @@ import (
 // ruleSheet is the sheet's state between its fields. Use it on the UI
 // goroutine.
 type ruleSheet struct {
-	u         *UI
-	s         *sheet
+	u *UI
+	// s is where the rule is being written: a sheet over the main window,
+	// or the approval card's own place (see answerView.writeRule).
+	s         ruleHost
 	rules     desktop.Rules
 	requestID string
 
@@ -71,7 +73,7 @@ func (u *UI) openRuleSheet(requestID string, existing *frontend.ToolRule) {
 	r := &ruleSheet{u: u, rules: rules, requestID: requestID}
 
 	s := u.openSheet(desktop.RuleSheetTitle, func(s *sheet) []fyne.CanvasObject {
-		r.s = s
+		r.s = sheetHost{s}
 
 		return r.build(existing)
 	})
@@ -82,16 +84,85 @@ func (u *UI) openRuleSheet(requestID string, existing *frontend.ToolRule) {
 
 	// The arrow keys move the selector while no field has the focus; a
 	// focused field keeps them for its cursor. Escape still closes.
-	u.Window.Canvas().SetOnTypedKey(func(ev *fyne.KeyEvent) {
+	u.Window.Canvas().SetOnTypedKey(r.keys(s.close))
+}
+
+// keys is the canvas's key handling while the rule is being written: the
+// arrows move the selector, and Escape does leave.
+func (r *ruleSheet) keys(leave func()) func(*fyne.KeyEvent) {
+	return func(ev *fyne.KeyEvent) {
 		switch ev.Name {
 		case fyne.KeyEscape:
-			s.close()
+			leave()
 		case fyne.KeyLeft:
 			r.move(-1)
 		case fyne.KeyRight:
 			r.move(1)
 		}
-	})
+	}
+}
+
+// ruleHost is where a rule is being written.
+type ruleHost interface {
+	// isClosed says the rule's place has gone, and an answer arriving for
+	// it is dropped.
+	isClosed() bool
+	// saved is the rule having been saved: the place closes.
+	saved()
+}
+
+// sheetHost is a rule written in a sheet over the main window.
+type sheetHost struct {
+	s *sheet
+}
+
+func (h sheetHost) isClosed() bool {
+	return h.s.closed
+}
+
+func (h sheetHost) saved() {
+	h.s.close()
+}
+
+// inlineHost is a rule written in the approval card's place, in the popup
+// or on the request page: the window the request is answered in, so that
+// writing the rule never puts a sheet behind a popup that stays on top.
+type inlineHost struct {
+	closed bool
+	leave  func()
+}
+
+func (h *inlineHost) isClosed() bool {
+	return h.closed
+}
+
+func (h *inlineHost) saved() {
+	h.leave()
+}
+
+// newInlineRule builds the rule writer for a request in place, and leave is
+// what takes it away again, saved or not. It returns what to draw and the
+// key handling to give the canvas while it is drawn.
+func (u *UI) newInlineRule(requestID string, leave func()) (fyne.CanvasObject, func(*fyne.KeyEvent), *inlineHost) {
+	rules := u.host.Rules()
+	if rules == nil {
+		return nil, nil, nil
+	}
+
+	host := &inlineHost{leave: leave}
+	r := &ruleSheet{u: u, rules: rules, requestID: requestID, s: host}
+
+	back := widget.NewButtonWithIcon(desktop.BackToRequestLabel, theme.NavigateBackIcon(), leave)
+	back.Importance = widget.LowImportance
+
+	parts := append([]fyne.CanvasObject{
+		container.NewHBox(back),
+		kit.Subheading(desktop.RuleSheetTitle),
+	}, r.build(nil)...)
+
+	obj := container.NewVScroll(kit.Pad(16, 16, kit.PageMargin, kit.PageMargin, container.NewVBox(parts...)))
+
+	return obj, r.keys(leave), host
 }
 
 func (r *ruleSheet) build(existing *frontend.ToolRule) []fyne.CanvasObject {
@@ -175,7 +246,7 @@ func (r *ruleSheet) build(existing *frontend.ToolRule) []fyne.CanvasObject {
 					return
 				}
 
-				r.s.close()
+				r.s.saved()
 
 				// The Rules page under the sheet drew the rules
 				// as they were.
@@ -239,7 +310,7 @@ func (r *ruleSheet) start() {
 		result, err := r.rules.ToolRules(r.requestID, nil)
 
 		r.u.do(func() {
-			if r.s.closed {
+			if r.s.isClosed() {
 				return
 			}
 
@@ -275,7 +346,7 @@ func (r *ruleSheet) start() {
 // move pins one argument fewer or one more. Without a selector, or at
 // either end, it does nothing.
 func (r *ruleSheet) move(delta int) {
-	if r.s.closed || r.argv == nil {
+	if r.s.isClosed() || r.argv == nil {
 		return
 	}
 
@@ -309,7 +380,7 @@ func (r *ruleSheet) propose() {
 		result, err := r.rules.ProposeToolRule(r.requestID, n)
 
 		r.u.do(func() {
-			if mine != r.proposed || r.s.closed {
+			if mine != r.proposed || r.s.isClosed() {
 				return
 			}
 
@@ -383,7 +454,7 @@ func (r *ruleSheet) recheck() {
 		result, err := r.rules.ToolRules(r.requestID, &rule)
 
 		r.u.do(func() {
-			if mine != r.checked || r.s.closed {
+			if mine != r.checked || r.s.isClosed() {
 				return
 			}
 

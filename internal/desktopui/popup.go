@@ -176,6 +176,7 @@ func (p *popup) draw(view bridge.RequestView, err error) {
 	}
 
 	p.view = newAnswerView(p.u, desktop.CardOf(view), p.dismiss, p.answered)
+	p.view.canvas = p.win.Canvas()
 
 	p.win.SetContent(p.view.obj)
 	p.win.Canvas().Focus(p.view.focus)
@@ -271,6 +272,13 @@ type answerView struct {
 	obj  fyne.CanvasObject
 	card *cardView
 
+	// stack holds the answer, or the rule being written over the request
+	// in its place; answer is the card with its footer. canvas is the
+	// canvas it is drawn on, whose key handling the rule borrows.
+	stack  *fyne.Container
+	answer fyne.CanvasObject
+	canvas fyne.Canvas
+
 	// approve is nil on a grant-only request (decision AO).
 	approve *answerButton
 	deny    *answerButton
@@ -294,7 +302,7 @@ func newAnswerView(u *UI, card desktop.Card, escape func(),
 ) *answerView {
 	v := answerView{u: u, id: card.ID, answered: answered}
 
-	v.card = newCardView(u, card, cardOptions{fetch: true})
+	v.card = newCardView(u, card, cardOptions{fetch: true, writeRule: v.writeRule})
 
 	model := card.Answer
 
@@ -354,9 +362,53 @@ func newAnswerView(u *UI, card desktop.Card, escape func(),
 	foot := container.NewVBox(widget.NewSeparator(),
 		kit.Pad(8, 12, kit.PageMargin, kit.PageMargin, container.NewVBox(footer...)))
 
-	v.obj = container.NewBorder(nil, foot, nil, nil, body)
+	v.answer = container.NewBorder(nil, foot, nil, nil, body)
+	v.stack = container.NewStack(v.answer)
+	v.obj = v.stack
 
 	return &v
+}
+
+// writeRule puts the rule writer for the request in the card's place, in
+// the same window: from a popup, a sheet on the main window would open
+// under the popup, which stays on top. Leaving it, saved or not, brings the
+// card back with the request still waiting. Use it on the UI goroutine.
+func (v *answerView) writeRule(id string) {
+	canvas := v.canvas
+	if canvas == nil {
+		v.u.openRuleSheet(id, nil)
+
+		return
+	}
+
+	var host *inlineHost
+
+	prev := canvas.OnTypedKey()
+
+	leave := func() {
+		if host == nil || host.closed {
+			return
+		}
+
+		host.closed = true
+
+		canvas.SetOnTypedKey(prev)
+		v.stack.Objects = []fyne.CanvasObject{v.answer}
+		v.stack.Refresh()
+		canvas.Focus(v.focus)
+	}
+
+	obj, keys, h := v.u.newInlineRule(id, leave)
+	if obj == nil {
+		return
+	}
+
+	host = h
+
+	canvas.SetOnTypedKey(keys)
+	v.stack.Objects = []fyne.CanvasObject{obj}
+	v.stack.Refresh()
+	canvas.Unfocus()
 }
 
 // send answers through the bridge (decision AK), off the UI goroutine.

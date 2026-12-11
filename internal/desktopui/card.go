@@ -40,6 +40,9 @@ type cardOptions struct {
 	// fetch is set while the request is waiting, which is while the
 	// machine that asked can still be asked for the rest of its diff.
 	fetch bool
+	// writeRule writes a rule over the request where the card is, and nil
+	// opens a sheet on the main window for it.
+	writeRule func(id string)
 }
 
 func newCardView(u *UI, card desktop.Card, opts cardOptions) *cardView {
@@ -99,6 +102,12 @@ func newCardView(u *UI, card desktop.Card, opts cardOptions) *cardView {
 		id := card.ID
 
 		parts = append(parts, container.NewHBox(kit.Hyperlink(desktop.WriteRuleLabel, func() {
+			if opts.writeRule != nil {
+				opts.writeRule(id)
+
+				return
+			}
+
 			u.openRuleSheet(id, nil)
 		})))
 	}
