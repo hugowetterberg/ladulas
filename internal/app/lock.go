@@ -223,6 +223,8 @@ func (a *App) adopt(vault *keystore.Vault) (string, error) {
 
 	a.core = built
 
+	a.rememberFace(vault)
+
 	for _, slot := range a.approvers {
 		slot.detach = built.engine.Register(slot.handler)
 	}

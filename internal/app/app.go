@@ -273,6 +273,9 @@ type App struct {
 	// kids supervises the sync process and the broker (decision BO); nil
 	// for an instance that starts none.
 	kids Children
+	// face is the name and fingerprint last written beside the store, for
+	// a sealed instance to show (face.go).
+	face faceCache
 	// announced is told how each pairing announcement went (decision AW),
 	// for the metrics port. Set once by internal/observe.
 	announced func(outcome string)
@@ -470,6 +473,11 @@ func build(cfg Config) (*App, error) {
 		state:  state,
 		since:  time.Now(),
 	}
+
+	// A rule saved, deleted or reloaded settles the waiting requests it now
+	// decides (decision BC). The store outlives every engine, so it asks for
+	// whichever one is current rather than holding one.
+	tools.OnChange(instance.toolRulesChanged)
 
 	// A sealed instance parks nothing: seal means the machine holds nothing
 	// usable, and a key accepted into a sealed daemon would make that false.
@@ -744,6 +752,14 @@ func (a *App) Engine() *approval.Engine {
 	}
 
 	return a.core.engine
+}
+
+// toolRulesChanged has the current engine look at its waiting tool requests
+// again. A sealed instance has none waiting.
+func (a *App) toolRulesChanged() {
+	if engine := a.Engine(); engine != nil {
+		engine.ReconsiderToolRequests()
+	}
 }
 
 // Peer is the peer channel, or nil while sealed or with peering switched off.

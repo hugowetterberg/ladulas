@@ -3396,6 +3396,42 @@ the window draws the command line from the request's own fields rather
 than from a card's text and never reimplements `ProposeMatch`. The match
 as text stays one link away, for what the selector cannot say.
 
+**A saved rule settles the requests it decides.** *Added 2026-12-11.*
+Until then a rule was evaluated once, at submit, so a rule written from
+a card answered the next request like it and left the one on the card
+waiting for a person: write the rule, then approve the request it was
+written from, which was asking twice. Now every change to the rules in
+force — a save, a delete, the read-only setting, a reload, docat's
+import — has `toolrules.Store` tell the engine (`OnChange`), and
+`Engine.ReconsiderToolRequests` puts every waiting local tool or secrets
+request in front of the rules again, through the same function submit
+uses (`toolRuleDecision`), so the two cannot drift: a deny rule denies
+with the rule's reason, an allow rule or read-only auto-approval
+approves only while somebody is here, and a peer's request is left to
+the person it was put in front of. The decision is not written anywhere
+on the side. It goes into the request's own loop in `prompt` as one more
+thing the loop selects on, so it is settled exactly as an approver's
+answer is — audited, logged, every card withdrawn by the cancel, the
+requester answered, an approval announced — and a person answering at
+the same moment is the race between two approvers, settled by whichever
+the loop takes first; the other is dropped. A rule that decides nothing
+new changes nothing on the screen, and the warning on a card that says
+a rule was held back by away mode stays as it was written.
+
+**A rule needs no name from a person.** *Added 2026-12-11.* The rule
+sheet used to ask for an id, which said nothing the match did not. Now
+`SaveToolRule` names a rule sent without one from its match
+(`toolrules.MatchID`): the server and tool, or the command and the
+literal arguments before the first glob, `secrets` in front of a rule
+about env files, `rule` when the match names nothing usable — made
+unique among the rules in force with `UniqueID`, so a new rule is added
+rather than replacing one that happens to share the name. A rule sent
+with an id keeps it, which is what editing one is, and what
+`ladulas tui` and `ladulas rules` still send. The response's `saved_id`
+says what the rule was saved as, and the candidate check `ToolRules`
+makes no longer counts a missing id as a problem with a rule being
+written.
+
 **Away.** docat's holder was "up" only while its terminal was open, so a
 closed terminal stopped every rule; a daemon is always up, and a rule
 that allows would run with nobody at the desk. So **the engine is away
@@ -6313,6 +6349,16 @@ answered prompt unseals a store the socket has not been asked about.
 `Status` reports which prompt is standing while one is, since "sealed
 with a question waiting in somebody's session" and "sealed with nothing
 happening" want different things done about them.
+
+**A sealed instance still says which machine it is.** The name and the
+identity fingerprint are inside the store, so until 2026-12-11 a sealed
+`Status` had neither, and the unlock screen — the one place somebody is
+asked for the passphrase — showed a grey disc and "Ladulås". Both are
+public: they are what the machine shows every peer it pairs with. So the
+open store writes them to `face.json` beside it, rewritten when they
+change, and a sealed `Status` reports them from there. It is display and
+nothing else; no decision reads it, and the sealed instance still has no
+key, no listener and no identity to prove.
 
 **A verb that does not exist starts nothing, and `ladulas` on its own
 starts nothing either — decision Y.** `ladulasd` alone is still the

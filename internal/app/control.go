@@ -107,13 +107,20 @@ func (s *controlService) Status(
 
 	vault := s.app.Vault()
 	if vault == nil {
-		// A sealed instance knows its own name from the directory it was
-		// started with and nothing else: the instance name and the identity key
-		// are both inside the store.
+		// The instance name and the identity key are both inside the store;
+		// a sealed instance says them from the face written beside it the
+		// last time it was open (face.go), which is display and nothing
+		// else.
 		resp.PassphraseWrapping = keystore.Exists(s.app.Config.DataDir)
+
+		f := s.app.sealedFace()
+		resp.InstanceName = f.Name
+		resp.Fingerprint = f.Fingerprint
 
 		return connect.NewResponse(resp), nil
 	}
+
+	s.app.rememberFace(vault)
 
 	resp.InstanceName = vault.InstanceName()
 	resp.Fingerprint = vault.Identity().Fingerprint()

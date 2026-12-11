@@ -171,6 +171,8 @@ func TestSealedInstanceRefusesWhatItPromisesTo(t *testing.T) {
 		t.Fatalf("the unlocked instance listens on %v", inst.PeerAddresses())
 	}
 
+	identity := inst.Vault().Identity().Fingerprint()
+
 	inst.lock(t, true)
 
 	status := inst.status(t)
@@ -196,12 +198,11 @@ func TestSealedInstanceRefusesWhatItPromisesTo(t *testing.T) {
 			status.GetListenAddresses())
 	}
 
-	// The identity and the instance name live inside the store, so a sealed
-	// instance cannot report them — which is the same fact as the listener
-	// being down.
-	if status.GetFingerprint() != "" {
-		t.Errorf("a sealed instance reported an identity: %s",
-			status.GetFingerprint())
+	// The identity key lives inside the store, and is gone; what a sealed
+	// instance reports is the face written beside the store when it was
+	// open, for the unlock screen to show which machine it is (face.go).
+	if status.GetFingerprint() != identity {
+		t.Errorf("a sealed instance reported the identity %q", status.GetFingerprint())
 	}
 
 	// Everything else on the control service is refused, and says why.

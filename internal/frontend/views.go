@@ -69,8 +69,8 @@ func (f *Frontend) status() (*ladulasv1.StatusResponse, error) {
 	return resp.Msg, nil
 }
 
-// instanceName is what to call the machine before it can say. A sealed store
-// holds the instance name, so there is nothing to show until it opens.
+// instanceName is what to call the machine before it can say: before a
+// store was ever open on it, when even a sealed one has no face to report.
 func instanceName(status *ladulasv1.StatusResponse) string {
 	if name := status.GetInstanceName(); name != "" {
 		return name
