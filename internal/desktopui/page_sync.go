@@ -162,15 +162,15 @@ func (u *UI) syncCard(fingerprint string) fyne.CanvasObject {
 	icon := kit.NewIconView(kit.IconSync, theme.ColorNameForeground, 24)
 
 	detail := note(m.Detail)
+	title := kit.Bold("Sync")
 
 	advanced := widget.NewLabel(m.Advanced)
 	advanced.Wrapping = fyne.TextWrapWord
 	advanced.Selectable = true
 
 	rows := []fyne.CanvasObject{
-		container.NewBorder(nil, nil, kit.Pad(0, 0, kit.TextInset(), 0, icon),
-			kit.Pad(0, 0, 0, kit.TextInset(), container.NewCenter(kit.NewPill(m.State))),
-			container.New(kit.HeadBody{}, kit.Bold("Sync"), detail)),
+		container.NewBorder(nil, nil, besideHeading(icon, title, 24), cornerPill(kit.NewPill(m.State), title),
+			container.New(kit.HeadBody{}, title, detail)),
 	}
 
 	if m.Manageable {

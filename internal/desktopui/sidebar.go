@@ -303,28 +303,6 @@ func newAvatar(size float32) *avatar {
 	}
 }
 
-// newFillAvatar is a picture that takes whatever square it is laid out in;
-// its layout calls round with the side it gave it.
-func newFillAvatar() *avatar {
-	disc := canvas.NewCircle(kit.ColorIdle)
-
-	face := canvas.NewImageFromResource(nil)
-	face.FillMode = canvas.ImageFillContain
-	face.Hide()
-
-	return &avatar{disc: disc, face: face, obj: container.NewStack(disc, face)}
-}
-
-// round rounds the picture's corners into a circle of the given side.
-func (a *avatar) round(side float32) {
-	if a.face.CornerRadius == side/2 {
-		return
-	}
-
-	a.face.CornerRadius = side / 2
-	a.face.Refresh()
-}
-
 func (a *avatar) set(fingerprint string) {
 	if a.fingerprint == fingerprint && (a.face.Visible() || fingerprint == "") {
 		return

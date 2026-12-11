@@ -55,13 +55,16 @@ func (u *UI) peerPage(in bridge.InstanceView, fingerprint string) fyne.CanvasObj
 	return page(sections...)
 }
 
-// peerCard is the page's heading: the machine's picture, as tall as the
-// card, its name at the size of a page title with its state after it, which
-// way the pairing runs, and the cog in the top right corner.
+// peerCard is the page's heading: the machine's picture, its name at the
+// size of a page title with its state after it, which way the pairing runs,
+// and the cog in the top right corner.
+//
+// The picture is as tall as the name and a one-line direction under it, and
+// stays that size whatever the direction says, so that it does not change
+// size from one machine to the next. It is inset by kit.TextInset on every
+// side, which lines it up with the text in the cards below and puts its top
+// level with the top of the name.
 func peerCard(peer bridge.PeerView, cog fyne.CanvasObject) fyne.CanvasObject {
-	face := newFillAvatar()
-	face.set(peer.Fingerprint)
-
 	name := widget.NewLabelWithStyle(peer.Name, fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
 	name.SizeName = theme.SizeNameHeadingText
 	name.Truncation = fyne.TextTruncateEllipsis
@@ -74,38 +77,23 @@ func peerCard(peer bridge.PeerView, cog fyne.CanvasObject) fyne.CanvasObject {
 	direction := kit.Muted(peer.Direction)
 	direction.Wrapping = fyne.TextWrapWord
 
-	text := container.New(kit.HeadBody{}, title, direction)
+	side := title.MinSize().Height + kit.Muted(peer.Direction).MinSize().Height - kit.TextInset()
 
-	return kit.Card(nil, container.NewBorder(nil, nil, nil,
+	face := newAvatar(side)
+	face.set(peer.Fingerprint)
+
+	inset := kit.TextInset()
+
+	text := container.NewVBox(layout.NewSpacer(), container.New(kit.HeadBody{}, title, direction), layout.NewSpacer())
+
+	return kit.Card(nil, container.NewBorder(nil, nil,
+		kit.Pad(inset, inset, inset, faceGap, face.obj),
 		container.NewVBox(cog, layout.NewSpacer()),
-		kit.Pad(0, 0, kit.TextInset(), 0, container.New(&besideFace{face: face}, face.obj, text))))
-}
-
-// besideFace lays a picture out as a square as tall as the text beside it,
-// and the text in what is left of the width.
-type besideFace struct {
-	face *avatar
+		text))
 }
 
 // faceGap is the room between the picture and the text.
 const faceGap = 12
-
-func (b *besideFace) Layout(objs []fyne.CanvasObject, size fyne.Size) {
-	side := size.Height
-
-	objs[0].Move(fyne.NewPos(0, 0))
-	objs[0].Resize(fyne.NewSize(side, side))
-	b.face.round(side)
-
-	objs[1].Move(fyne.NewPos(side+faceGap, 0))
-	objs[1].Resize(fyne.NewSize(max(size.Width-side-faceGap, 0), size.Height))
-}
-
-func (b *besideFace) MinSize(objs []fyne.CanvasObject) fyne.Size {
-	text := objs[1].MinSize()
-
-	return fyne.NewSize(text.Height+faceGap+text.Width, text.Height)
-}
 
 // reachCard says what not being connected means for a machine that dials in.
 func reachCard(reach desktop.PeerReach) fyne.CanvasObject {
@@ -116,8 +104,10 @@ func reachCard(reach desktop.PeerReach) fyne.CanvasObject {
 
 	sub := note(reach.Sub)
 
-	return kit.Card(nil, container.NewBorder(nil, nil, kit.Pad(0, 0, kit.TextInset(), 0, icon), nil,
-		container.New(kit.HeadBody{}, kit.Bold(reach.Title), sub)))
+	title := kit.Bold(reach.Title)
+
+	return kit.Card(nil, container.NewBorder(nil, nil, besideHeading(icon, title, 24), nil,
+		container.New(kit.HeadBody{}, title, sub)))
 }
 
 // openPairingSheet is the cog (decision AF): the facts, the name and the key
@@ -323,4 +313,21 @@ func (u *UI) endPairingCard(s *sheet, peer bridge.PeerView) fyne.CanvasObject {
 	})
 
 	return panel(container.NewVBox(note(desktop.EndNote), buttons(end.button), end.said))
+}
+
+// besideHeading is an icon of a size on a card's left edge, level with the
+// line of the heading beside it rather than centred on the whole card, and
+// inset by kit.TextInset to line up with the card's text.
+func besideHeading(icon fyne.CanvasObject, heading *widget.Label, size float32) fyne.CanvasObject {
+	top := max((heading.MinSize().Height-size)/2, 0)
+
+	return container.NewVBox(kit.Pad(top, 0, kit.TextInset(), 0, icon), layout.NewSpacer())
+}
+
+// cornerPill is a card's state in its top right corner, level with the line
+// of the card's heading and inset by kit.TextInset to line up with its text.
+func cornerPill(pill fyne.CanvasObject, heading *widget.Label) fyne.CanvasObject {
+	top := max((heading.MinSize().Height-pill.MinSize().Height)/2, 0)
+
+	return container.NewVBox(kit.Pad(top, 0, 0, kit.TextInset(), pill), layout.NewSpacer())
 }
