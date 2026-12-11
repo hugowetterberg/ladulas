@@ -1,6 +1,10 @@
 package kit
 
 import (
+	"image/color"
+	"strconv"
+	"strings"
+
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
@@ -171,12 +175,150 @@ func (r *navRenderer) Destroy() {
 	// Nothing to release.
 }
 
-// Pill is a small count on a tinted, fully rounded background. Empty, it
-// takes no room. Use it on the UI goroutine.
+// Pill is a short state or a count on a tinted, fully rounded background,
+// coloured by its Tone. Empty, it takes no room. Use it on the UI goroutine.
 type Pill struct {
 	widget.BaseWidget
 
 	text string
+	// tone is set by SetTone; ToneAuto takes it from the text.
+	tone Tone
+}
+
+// Tone is what a pill's colour says.
+type Tone int
+
+const (
+	// ToneAuto reads the tone off the text (ToneOf).
+	ToneAuto Tone = iota
+	// ToneGood is green: connected, in sync, unlocked, approved.
+	ToneGood
+	// ToneWarn is amber: something wants a person, or is on its way.
+	ToneWarn
+	// ToneBad is red: offline, refused, sealed, broken.
+	ToneBad
+	// ToneNeutral is grey: a fact with no judgement in it.
+	ToneNeutral
+	// ToneCount is the badge's orange, for a number.
+	ToneCount
+)
+
+// toneWords are the words a pill's tone is read from, most specific first:
+// "not connected" has to be found before "connected", "unlocked" before
+// "locked", "offline" before "online".
+var toneWords = []struct {
+	word string
+	tone Tone
+}{
+	{"not connected", ToneBad},
+	{"unreachable", ToneBad},
+	{"offline", ToneBad},
+	{"disconnected", ToneBad},
+	{"not applied", ToneWarn},
+	{"unlocked", ToneGood},
+	{"sealed", ToneBad},
+	{"denied", ToneBad},
+	{"deny", ToneBad},
+	{"refused", ToneBad},
+	{"failed", ToneBad},
+	{"error", ToneBad},
+	{"blocked", ToneBad},
+	{"conflict", ToneBad},
+	{"down", ToneBad},
+	{"stopped", ToneBad},
+	{"retracted", ToneBad},
+	{"revoked", ToneBad},
+	{"expired", ToneBad},
+	{"deleted", ToneBad},
+	{"locked", ToneWarn},
+	{"waiting", ToneWarn},
+	{"pending", ToneWarn},
+	{"requested", ToneWarn},
+	{"behind", ToneWarn},
+	{"needs", ToneWarn},
+	{"degraded", ToneWarn},
+	{"restarting", ToneWarn},
+	{"starting", ToneWarn},
+	{"syncing", ToneWarn},
+	{"modified", ToneWarn},
+	{"renamed", ToneWarn},
+	{"connected", ToneGood},
+	{"online", ToneGood},
+	{"in sync", ToneGood},
+	{"approved", ToneGood},
+	{"allow", ToneGood},
+	{"available", ToneGood},
+	{"held here", ToneGood},
+	{"signing", ToneGood},
+	{"running", ToneGood},
+	{"ready", ToneGood},
+	{"active", ToneGood},
+	{"paired", ToneGood},
+	{"all well", ToneGood},
+	{"added", ToneGood},
+}
+
+// ToneOf is the tone a pill's text reads as: a number is a count, a word
+// from toneWords takes its tone, and anything else is neutral.
+func ToneOf(text string) Tone {
+	t := strings.ToLower(strings.TrimSpace(text))
+	if t == "" {
+		return ToneNeutral
+	}
+
+	if _, err := strconv.Atoi(t); err == nil {
+		return ToneCount
+	}
+
+	for _, w := range toneWords {
+		if strings.Contains(t, w.word) {
+			return w.tone
+		}
+	}
+
+	return ToneNeutral
+}
+
+// SetTone fixes the pill's tone, for a pill whose words do not say it.
+func (p *Pill) SetTone(t Tone) {
+	if p.tone != t {
+		p.tone = t
+		p.Refresh()
+	}
+}
+
+// look is the pill's fill and text colour for its tone.
+func (p *Pill) look() (fill, text color.Color) {
+	tone := p.tone
+	if tone == ToneAuto {
+		tone = ToneOf(p.text)
+	}
+
+	wash := func(name fyne.ThemeColorName) (color.Color, color.Color) {
+		c := theme.Color(name)
+
+		n, ok := color.NRGBAModel.Convert(c).(color.NRGBA)
+		if !ok {
+			return c, theme.Color(theme.ColorNameForeground)
+		}
+
+		n.A = 0x2e
+
+		return n, c
+	}
+
+	switch tone {
+	case ToneGood:
+		return wash(theme.ColorNameSuccess)
+	case ToneWarn:
+		return wash(theme.ColorNameWarning)
+	case ToneBad:
+		return wash(theme.ColorNameError)
+	case ToneCount:
+		return theme.Color(ColorNameBadge), theme.Color(ColorNameBadgeText)
+	default:
+		return theme.Color(theme.ColorNameButton), theme.Color(theme.ColorNamePlaceHolder)
+	}
 }
 
 // NewPill makes a pill showing text.
@@ -237,8 +379,7 @@ func (r *pillRenderer) MinSize() fyne.Size {
 func (r *pillRenderer) Refresh() {
 	r.text.Text = r.p.text
 	r.text.TextSize = theme.Size(theme.SizeNameCaptionText)
-	r.text.Color = theme.Color(ColorNameBadgeText)
-	r.bg.FillColor = theme.Color(ColorNameBadge)
+	r.bg.FillColor, r.text.Color = r.p.look()
 
 	if r.p.text == "" {
 		r.bg.Hide()

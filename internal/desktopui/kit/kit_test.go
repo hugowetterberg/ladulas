@@ -622,3 +622,33 @@ func TestToaster(t *testing.T) {
 		return read(onUI, toasts.Message) == ""
 	})
 }
+
+// TestToneOf: a pill's colour follows its words, the specific ones before
+// the words they contain.
+func TestToneOf(t *testing.T) {
+	cases := map[string]kit.Tone{
+		"connected":                  kit.ToneGood,
+		"not connected":              kit.ToneBad,
+		"offline: deadline exceeded": kit.ToneBad,
+		"online":                     kit.ToneGood,
+		"in sync":                    kit.ToneGood,
+		"unlocked":                   kit.ToneGood,
+		"locked":                     kit.ToneWarn,
+		"sealed":                     kit.ToneBad,
+		"waiting for you":            kit.ToneWarn,
+		"pending revoke":             kit.ToneWarn,
+		"requested":                  kit.ToneWarn,
+		"approved":                   kit.ToneGood,
+		"denied":                     kit.ToneBad,
+		"unreachable":                kit.ToneBad,
+		"not applied here":           kit.ToneWarn,
+		"12":                         kit.ToneCount,
+		"binary":                     kit.ToneNeutral,
+	}
+
+	for text, want := range cases {
+		if got := kit.ToneOf(text); got != want {
+			t.Errorf("ToneOf(%q) = %v, want %v", text, got, want)
+		}
+	}
+}
