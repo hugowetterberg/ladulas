@@ -9,7 +9,9 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/signal"
 	"sync"
+	"syscall"
 
 	"connectrpc.com/connect"
 
@@ -84,6 +86,14 @@ func Attach(r io.Reader, w io.Writer, opts LinkOptions) (*Link, error) {
 	}()
 
 	return l, nil
+}
+
+// SignalContext is ctx, cancelled by SIGTERM or an interrupt: systemd
+// stops the whole unit with SIGTERM, children included, and a terminal's ^C
+// reaches the whole process group, and either is a shutdown, as ladulasd's
+// own request is.
+func SignalContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	return signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 }
 
 // Report sets the health the parent sees.

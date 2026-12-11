@@ -39,7 +39,16 @@ func TestMain(m *testing.M) {
 		os.Exit(0)
 	}
 
-	os.Exit(m.Run())
+	cleanup, err := isolateChildren()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "isolate the daemons' children: %v\n", err)
+		os.Exit(1)
+	}
+
+	code := m.Run()
+
+	cleanup()
+	os.Exit(code)
 }
 
 func fakeMCPServer(name string) {

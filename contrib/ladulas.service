@@ -23,6 +23,10 @@ Type=simple
 # `ladulas init`, and picks the store up without a restart when one is made
 # (§10, §14). Nothing but this process ever writes the store.
 ExecStart=%h/go/bin/ladulasd run
+# ladulasd starts the sync process itself, by running itself again as its
+# child, and keeps it running (decision BO); there is no unit of sync's own,
+# and the child inherits this unit's environment. `ladulas child` shows it,
+# and `journalctl --user -u ladulas` has its log among the daemon's.
 ExecReload=/bin/kill -HUP $MAINPID
 Restart=on-failure
 RestartSec=2

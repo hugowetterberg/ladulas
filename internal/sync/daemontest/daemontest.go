@@ -167,9 +167,6 @@ func NewConfig(tb testing.TB) config.Config {
 		StateDir:   filepath.Join(base, "state"),
 		ConfigDir:  filepath.Join(base, "config"),
 		SocketPath: filepath.Join(sockDir, config.SocketName),
-		// Start passes a loopback listener instead; a test that opens a
-		// daemon itself gets this, never the user's runtime directory.
-		PeerSocket: filepath.Join(sockDir, "peer.sock"),
 		// Never the user's own: a test must not lock or read the psync
 		// state of the machine it runs on.
 		PsyncStateDir: filepath.Join(base, "psync-state"),
@@ -218,10 +215,6 @@ func Open(tb testing.TB, name string, opts ...Option) (*daemon.Daemon, config.Co
 
 	if cfg.PsyncStateDir == "" {
 		cfg.PsyncStateDir = fresh.PsyncStateDir
-	}
-
-	if cfg.PeerSocket == "" {
-		cfg.PeerSocket = fresh.PeerSocket
 	}
 
 	peerOpts := s.peering

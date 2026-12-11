@@ -1,11 +1,12 @@
-// Package service is ladulas-sync's command line: the daemon and the
-// migration step. Everything that talks to a running daemon is `ladulas
-// sync`, in internal/sync/cli, which is why this is a package of its own: the
-// `ladulas` binary links the client commands and none of the daemon.
+// Package service is the sync process's command line, which is ladulasd's:
+// `ladulasd child sync`, the daemon as ladulasd's child (decision BO), and
+// `ladulasd sync migrate`, the migration step run by hand. Everything that
+// talks to a running daemon is `ladulas sync`, in internal/sync/cli, which
+// is why this is a package of its own: the `ladulas` binary links the client
+// commands and none of the daemon.
 //
-// Flags that locate an instance (--state-dir, --config-dir, --socket) are
-// global, and every flag has a LADULAS_SYNC_* environment variable, so that a
-// test or a second instance can be pointed elsewhere wholesale.
+// Every flag has a LADULAS_SYNC_* environment variable, so that a test or a
+// second instance can be pointed elsewhere wholesale.
 package service
 
 import (
@@ -13,13 +14,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
-	"os/signal"
 	"strings"
-	"syscall"
 
 	"github.com/urfave/cli/v3"
 
+	"github.com/hugowetterberg/ladulas/internal/child"
 	"github.com/hugowetterberg/ladulas/internal/sync/config"
 	"github.com/hugowetterberg/ladulas/internal/sync/daemon"
 	"github.com/hugowetterberg/ladulas/internal/sync/db"
@@ -29,45 +30,18 @@ import (
 	"github.com/hugowetterberg/ladulas/internal/sync/peering"
 	"github.com/hugowetterberg/ladulas/internal/sync/psyncimport"
 	"github.com/hugowetterberg/ladulas/internal/sync/scanner"
-	"github.com/hugowetterberg/ladulas/internal/sync/systemd"
-	"github.com/hugowetterberg/ladulas/internal/sync/version"
+	ladulasversion "github.com/hugowetterberg/ladulas/internal/version"
+	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 )
 
-// Main runs ladulas-sync's command line and returns the process exit status.
-func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	cmd := Command()
-	cmd.Reader = os.Stdin
-	cmd.Writer = stdout
-	cmd.ErrWriter = stderr
-
-	err := cmd.Run(ctx, args)
-	if err == nil {
-		return 0
-	}
-
-	_, _ = fmt.Fprintf(stderr, "%s: %v\n", cmd.Name, err)
-
-	// The unit does not restart on these: each needs a person to act, and
-	// a restart loop would only fill the journal.
-	if errors.Is(err, db.ErrSchemaTooNew) || errors.Is(err, db.ErrMigrationsPending) ||
-		errors.Is(err, daemon.ErrPsyncRunning) {
-		return systemd.ExitIncompatibleState
-	}
-
-	return 1
-}
-
-// Command builds ladulas-sync's command tree.
+// Command is `ladulasd sync`: what there is of the sync process to run by
+// hand. The daemon itself is ladulasd's child (decision BO), started by
+// ladulasd as `ladulasd child sync` and never by a person.
 func Command() *cli.Command {
 	return &cli.Command{
-		Name:    "ladulas-sync",
-		Usage:   "Ladulås's sync process: parent folders of projects, kept in sync between paired machines",
-		Version: version.Get(),
-		Flags:   locationFlags(),
-		ExitErrHandler: func(context.Context, *cli.Command, error) {
-			// Main reports errors and picks the exit status.
-		},
-		Commands: []*cli.Command{runCommand(), migrateCommand()},
+		Name:     "sync",
+		Usage:    "the sync process's own steps, run by hand: migrate",
+		Commands: []*cli.Command{migrateCommand()},
 	}
 }
 
@@ -80,8 +54,8 @@ func locationFlags() []cli.Flag {
 			Sources: cli.EnvVars(config.EnvStateDir),
 		},
 		&cli.StringFlag{
-			Name:    "config-dir",
-			Usage:   "configuration directory (default ~/.config/ladulas/sync)",
+			Name:    "sync-config-dir",
+			Usage:   "sync's configuration directory (default ~/.config/ladulas/sync)",
 			Sources: cli.EnvVars(config.EnvConfigDir),
 		},
 		&cli.StringFlag{
@@ -90,19 +64,19 @@ func locationFlags() []cli.Flag {
 			Sources: cli.EnvVars("LADULAS_SYNC_PSYNC_STATE_DIR"),
 		},
 		&cli.StringFlag{
-			Name:    "socket",
+			Name:    "sync-socket",
 			Usage:   "local API socket (default $XDG_RUNTIME_DIR/ladulas/sync.sock)",
 			Sources: cli.EnvVars(config.EnvSocket),
 		},
 	}
 }
 
-// resolveConfig reads the global location flags.
+// resolveConfig reads the location flags.
 func resolveConfig(cmd *cli.Command) (config.Config, error) {
 	cfg := config.Config{
 		StateDir:      cmd.String("state-dir"),
-		ConfigDir:     cmd.String("config-dir"),
-		SocketPath:    cmd.String("socket"),
+		ConfigDir:     cmd.String("sync-config-dir"),
+		SocketPath:    cmd.String("sync-socket"),
 		PsyncStateDir: cmd.String("psync-state-dir"),
 	}
 
@@ -114,20 +88,13 @@ func resolveConfig(cmd *cli.Command) (config.Config, error) {
 	return cfg, nil
 }
 
-func runCommand() *cli.Command {
+// ChildCommand is `ladulasd child sync`: the sync daemon, on the channel
+// to the ladulasd that started it.
+func ChildCommand() *cli.Command {
 	return &cli.Command{
-		Name:  "run",
-		Usage: "run the sync daemon",
-		Flags: []cli.Flag{
-			&cli.StringFlag{
-				Name:    "peer-socket",
-				Usage:   "unix socket ladulasd hands peers' calls to",
-				Sources: cli.EnvVars(config.EnvPeerSocket),
-			},
-			&cli.StringFlag{
-				Name:  "route-socket",
-				Usage: "ladulasd's sync route socket (default beside its control socket)",
-			},
+		Name:  child.Sync,
+		Usage: "the sync daemon, as ladulasd's child",
+		Flags: append(locationFlags(),
 			&cli.StringFlag{
 				Name:    "mcp-socket",
 				Usage:   "unix socket the MCP tools are served on (default beside the local API's)",
@@ -140,38 +107,60 @@ func runCommand() *cli.Command {
 				Sources: cli.EnvVars("LADULAS_SYNC_GIT"),
 			},
 			&cli.StringFlag{
-				Name:    "log-format",
-				Usage:   "auto, journal, text or json; auto uses the journal under systemd",
-				Value:   string(logging.FormatAuto),
-				Sources: cli.EnvVars("LADULAS_SYNC_LOG_FORMAT"),
-			},
-			&cli.StringFlag{
 				Name:    "log-level",
 				Usage:   "debug, info, warn or error",
 				Value:   "info",
 				Sources: cli.EnvVars("LADULAS_SYNC_LOG_LEVEL"),
 			},
+		),
+		Action: func(ctx context.Context, cmd *cli.Command) error {
+			ctx, stop := child.SignalContext(ctx)
+			defer stop()
+
+			level, err := logging.ParseLevel(cmd.String("log-level"))
+			if err != nil {
+				return fmt.Errorf("parse --log-level: %w", err)
+			}
+
+			logger := child.NewChildLogger(os.Stderr, level)
+
+			cfg, err := resolveConfig(cmd)
+			if err != nil {
+				return err
+			}
+
+			if socket := cmd.String("mcp-socket"); socket != "" {
+				cfg.MCPSocket = socket
+			}
+
+			link, err := child.AttachStdio(child.LinkOptions{
+				Name: child.Sync, Version: ladulasversion.String(), Logger: logger,
+			})
+			if err != nil {
+				return err //nolint:wrapcheck // says what it was doing
+			}
+
+			defer func() { _ = link.Close() }()
+
+			return RunChild(ctx, link, logger, daemon.Options{
+				Config: cfg,
+				Git:    gitsync.Options{Git: cmd.String("git")},
+			})
 		},
-		Action: runDaemon,
 	}
 }
 
-func runDaemon(ctx context.Context, cmd *cli.Command) (outErr error) {
-	level, err := logging.ParseLevel(cmd.String("log-level"))
-	if err != nil {
-		return fmt.Errorf("parse --log-level: %w", err)
-	}
-
-	logger, closeLog, err := logging.New(logging.Options{
-		Format: logging.Format(cmd.String("log-format")),
-		Level:  level,
-		Stderr: cmd.Root().ErrWriter,
-	})
-	if err != nil {
-		return fmt.Errorf("set up logging: %w", err)
-	}
-
-	defer func() { _ = closeLog() }()
+// RunChild runs the sync daemon on link until ladulasd stops it. opts is
+// the daemon's, less what the link provides: the route, the identity it
+// reports and the listener for peers' calls.
+//
+// A state restarting cannot fix — a database that needs migrating or is
+// newer than this build, psync still running — is reported as blocked, with
+// what to run, and the child waits to be stopped: ladulasd does not start
+// it again until somebody asks it to.
+func RunChild(ctx context.Context, link *child.Link, logger *slog.Logger, opts daemon.Options) (outErr error) {
+	ctx, stop := link.Context(ctx)
+	defer stop()
 
 	defer func() {
 		if outErr != nil {
@@ -179,57 +168,48 @@ func runDaemon(ctx context.Context, cmd *cli.Command) (outErr error) {
 		}
 	}()
 
-	cfg, err := resolveConfig(cmd)
-	if err != nil {
-		return err
-	}
-
-	if socket := cmd.String("peer-socket"); socket != "" {
-		cfg.PeerSocket = socket
-	}
-
-	if socket := cmd.String("mcp-socket"); socket != "" {
-		cfg.MCPSocket = socket
-	}
-
-	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
-	defer stop()
-
 	// Sync is this machine's Ladulås identity to its peers, which ladulasd
 	// holds and reports only while the store is unlocked: a sealed machine
 	// does not sync (decision BI), and sync waits here until it is not.
-	route := peering.NewLadulasdRoute(cmd.String("route-socket"))
+	route := peering.NewLadulasdRoute(link.Transport())
 
 	view, err := peering.FirstView(ctx, route, func() {
 		logger.Info("waiting for ladulasd: sync starts once the store is unlocked")
 
-		_ = systemd.Notify("STATUS=waiting for the store to be unlocked")
+		link.Report(ladulasv1.ChildState_CHILD_WAITING, "waiting for the store to be unlocked")
 	})
 	if err != nil {
-		return err
+		if ctx.Err() != nil {
+			return nil
+		}
+
+		return err //nolint:wrapcheck // says what it was waiting for
 	}
 
-	d, err := daemon.Open(ctx, daemon.Options{
-		Config:  cfg,
-		Logger:  logger,
-		Route:   route,
-		Self:    view.Self,
-		Protect: route,
-		Git:     gitsync.Options{Git: cmd.String("git")},
-	})
+	link.Report(ladulasv1.ChildState_CHILD_STARTING, "opening the sync database")
+
+	opts.Logger = logger
+	opts.Route = route
+	opts.Self = view.Self
+	opts.Protect = route
+	opts.PeerListener = link.Listener()
+
+	d, err := daemon.Open(ctx, opts)
+	if reason := blockedReason(err); reason != "" {
+		return link.Block(ctx, err, reason)
+	}
+
 	if err != nil {
 		return fmt.Errorf("open daemon: %w", err)
 	}
 
-	err = systemd.Notify("READY=1")
-	if err != nil {
-		logger.Warn("could not notify systemd of readiness", "err", err)
+	if opts.Opened != nil {
+		opts.Opened(d)
 	}
 
+	link.Report(ladulasv1.ChildState_CHILD_READY, "")
+
 	err = d.Serve(ctx)
-
-	_ = systemd.Notify("STOPPING=1")
-
 	if err != nil {
 		return fmt.Errorf("serve: %w", err)
 	}
@@ -237,14 +217,36 @@ func runDaemon(ctx context.Context, cmd *cli.Command) (outErr error) {
 	return nil
 }
 
+// blockedReason is what a person has to do about an error restarting the
+// sync process cannot fix, or empty for one it might.
+func blockedReason(err error) string {
+	switch {
+	case err == nil:
+		return ""
+	case errors.Is(err, db.ErrMigrationsPending):
+		return "the sync database needs migrating: run `ladulasd sync migrate`, " +
+			"then `ladulas child start sync`"
+	case errors.Is(err, db.ErrSchemaTooNew):
+		return "the sync database was written by a newer Ladulås than this one: " +
+			"install that version or a later one"
+	case errors.Is(err, daemon.ErrPsyncRunning):
+		return "psync is running, and two syncers on one parent folder lose data: " +
+			"run `systemctl --user disable --now psync.service`, then `ladulas child start sync`"
+	}
+
+	return ""
+}
+
 func migrateCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "migrate",
-		Usage: "bring the sync database's schema up to this version, with the daemon stopped",
+		Usage: "bring the sync database's schema up to this version, with the sync process stopped",
 		Description: "The daemon never migrates its own schema: a migration can take a while, and\n" +
-			"one at start-up turns every restart into a schema change. Run this after\n" +
-			"installing a new version, and before the first start, with the daemon\n" +
-			"stopped; it takes the daemon's locks, so it refuses while one is serving.\n" +
+			"one at start-up turns every restart into a schema change. Run this when\n" +
+			"`ladulas status` says the sync process is blocked on a migration, and then\n" +
+			"`ladulas child start sync`. It takes the daemon's locks, so it refuses while\n" +
+			"the sync process is running; `ladulas child stop sync` stops it without\n" +
+			"stopping ladulasd, which would seal the store.\n" +
 			"An existing database is backed up first.\n\n" +
 			"The first time, it also brings psync's configuration across from\n" +
 			"psync's state directory — parent folders, rules, opt-outs and pauses,\n" +
@@ -253,12 +255,10 @@ func migrateCommand() *cli.Command {
 			"psync's own files are read and never changed.\n\n" +
 			"Every time, it renames each parent folder's .psync directory to\n" +
 			".ladulas-sync, where that has not been done.",
-		Flags: []cli.Flag{
-			&cli.BoolFlag{
-				Name:  "no-import",
-				Usage: "do not import psync's configuration or disable the old units",
-			},
-		},
+		Flags: append(locationFlags(), &cli.BoolFlag{
+			Name:  "no-import",
+			Usage: "do not import psync's configuration or disable the old units",
+		}),
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			cfg, err := resolveConfig(cmd)
 			if err != nil {

@@ -20,13 +20,13 @@ import (
 // ErrSchemaTooNew is returned when the database has migrations applied that
 // this binary does not know about: it was written by a newer ladulas-sync. The
 // daemon refuses to open it rather than risk misreading it.
-var ErrSchemaTooNew = errors.New("database schema is newer than this ladulas-sync knows")
+var ErrSchemaTooNew = errors.New("database schema is newer than this build of Ladulås knows")
 
 // ErrMigrationsPending is returned by a check-only Migrate when the database
 // lacks migrations this binary has: the daemon does not migrate its own
-// schema, and `ladulas-sync migrate` is the step that does.
+// schema, and `ladulasd sync migrate` is the step that does.
 var ErrMigrationsPending = errors.New(
-	"the sync database needs migrating: run 'ladulas-sync migrate', then start the daemon again")
+	"the sync database needs migrating: run 'ladulasd sync migrate', then 'ladulas child start sync'")
 
 // migrationName matches a migration file name: a UTC timestamp, an
 // underscore and a lowercase slug, as in 20261206141500_initial.sql.

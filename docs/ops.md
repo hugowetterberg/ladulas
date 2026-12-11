@@ -44,11 +44,10 @@ this, and `ladulas status` says so in one line.
 
 | Repository path | What it is to us |
 |---|---|
-| `cmd/ladulasd` | The daemon. What runs under `ladulas.service`. |
+| `cmd/ladulasd` | The daemon. What runs under `ladulas.service`, and what it starts beside itself (decision BO): the sync process as `ladulasd child sync`. `ladulasd sync migrate` is sync's schema step, never taken at start-up. |
 | `cmd/ladulas` | The management CLI, and — in a build with `-tags gui` — the desktop application, `ladulas gui`. Both are clients of a running daemon; neither opens the store (decision Z). |
 | `cmd/ladulas-sign` | The git signer, run by git as `gpg.ssh.program`. Not a service. |
 | `cmd/ladulas-broker` | Runs published commands (`gh`, `kubectl`) as the operator for `ladulas exec`, and published MCP servers for `ladulas mcp serve` (decision BG), after asking ladulasd about each run and each call. Under `ladulas-broker.service`; holds no key and no secret (decision BD). |
-| `cmd/ladulas-sync` | The sync daemon (decision BI): file, git and rule sync of the projects in parent folders. Under `ladulas-sync.service`; holds no key, and reaches peers only through ladulasd's sync sockets. `ladulas-sync migrate` is its schema step, never taken at start-up. |
 | `cmd/ladulas-relay` | The wake-up relay. One instance, on guppy, on the tailnet. |
 | `pkg/` | The packages a mobile core builds against, which is why they are not `internal/` (§18, §21); `pkg/tunnel` is the tailcat engine, which a core links only by asking (decision BA). |
 
@@ -60,7 +59,7 @@ this, and `ladulas status` says so in one line.
 | Desktop application | `contrib/nu.wetterberg.ladulas.desktop`, started at login by the session's autostart and attached to the daemon over the control socket. Not a unit | Zero or one per session, `~/go/bin/ladulas gui` |
 | Headless instance | `contrib/ladulas.service` with `LADULAS_CONSOLE=off`; approvals come from a paired peer | One per account on the box |
 | Broker | `contrib/ladulas-broker.service`, beside `ladulas.service` on a machine that publishes commands | One per account, `~/go/bin/ladulas-broker` |
-| Sync | `contrib/ladulas-sync.service`, beside `ladulas.service`; `ladulas-sync migrate` once before the first start and after each upgrade, with the unit stopped | One per account, `~/go/bin/ladulas-sync` |
+| Sync | Not a unit: `ladulasd` starts it as its child (decision BO). `ladulasd sync migrate` when `ladulas child` says it is blocked on a migration, then `ladulas child start sync` | One per instance, `ladulasd child sync` |
 | Relay | `~/.local/bin/ladulas-relay` under a user unit bound to guppy's tailnet address, APNs key through systemd `LoadCredential=` | Exactly one |
 
 **There is one unit on a desktop too, and the window is not it.** Until
@@ -135,6 +134,7 @@ calls a normal state.
 | Agent socket | `$XDG_RUNTIME_DIR/ladulas/agent.sock` | The SSH agent. `SSH_AUTH_SOCK` points here. 0600 in a 0700 directory, plus a peer-uid check |
 | Control socket | `$XDG_RUNTIME_DIR/ladulas/control.sock` | `SigningService` (`ladulas-sign`) and `ControlService` (the CLI). HTTP/1.1, and HTTP/2 with prior knowledge for the broker's `RemoteMCPSession` streams (decision BG). Same gate |
 | Broker socket | `$XDG_RUNTIME_DIR/ladulas/broker.sock` | `BrokerService`: `ladulas exec`, `ladulas commands list` and the `ladulas mcp serve` sessions. HTTP/1.1 and HTTP/2 with prior knowledge, as the control socket. Same gate as the control socket |
+| Sync sockets | `$XDG_RUNTIME_DIR/ladulas/sync.sock`, `sync-mcp.sock` | The sync process's local API (`ladulas sync`, the window) and its MCP tools (`ladulas sync mcp`). Same gate as the control socket. Between `ladulasd` and the sync process there is no socket: they talk over the child's standard input and output (decision BO), where `sync-route.sock` and `sync-peer.sock` used to be |
 | Peer channel | TCP 7373, on the tailnet **and** the local network, whichever the machine has; loopback only when it has neither | Pinned-TLS connect RPCs from paired instances. `ladulas listen` says what was chosen and what was passed over; public binds need `--peer-listen-public` |
 | Pairing discovery | UDP 5353 multicast (mDNS), shared with Avahi | `_ladulas-pair._tcp`, announced only while a PIN is on screen and browsed only while a joining screen or `ladulas pair --join` is listing ([decision AW](architecture.md#7-identity-pairing-and-trust)). Nothing is sent or listened for at any other time; a firewall that drops it costs the list, never the pairing |
 | Tunnel (opt-in) | **off**; when on, a UDP socket on a random port, plus outbound HTTPS/WebSocket to the DERP region | The long-lived tailcat server ([decision AX](architecture.md#19-decisions-resolved-2026-08-08-extended-2026-08-09)). Nothing new listens on TCP: inside the tunnel the peer handler is served on 7373 behind its own gate, reachable from anywhere the DERP region is, for client keys paired machines offered. The first start ever also fetches `https://tailcat.dev/derpmap.json` (or the configured map) to pick the region; no later start does |
@@ -229,7 +229,7 @@ rotation that works while the phone is in a drawer.
 | The tool rules | `~/.config/ladulas/tools.json` | Rules for tool-use and secret-resolution requests, and read-only auto-approval (decision BC). Written by the daemon for the desktop and the terminal; re-read on `Reload` |
 | Env-file configuration | `~/.config/ladulas/secrets/config.json`, `profiles.yaml` | ttrun's Vault address, cache setting, `api://` template and profiles, in ttrun's format (decision BD). Read per resolution |
 | Broker configuration | `~/.config/ladulas/broker/commands.json`, `mcp.json` | The published commands and MCP servers, in docat's format, brought in by the first-unlock import (decision BD) |
-| Sync's database | `~/.local/state/ladulas/sync/sync.db`, backups beside it in `backups/` | Parent folders, the index, rules and their history, peers' watermarks, conflicts and trash rows, chat. Migrated only by `ladulas-sync migrate` (decision BI) |
+| Sync's database | `~/.local/state/ladulas/sync/sync.db`, backups beside it in `backups/` | Parent folders, the index, rules and their history, peers' watermarks, conflicts and trash rows, chat. Migrated only by `ladulasd sync migrate` (decision BI) |
 | Sync's per-folder directory | `<parent folder>/.ladulas-sync/` (`.psync/` until migrated, decision BN) | Temporary files, conflict losers and the trash of one parent folder; its presence says the folder's disk is there |
 | Relay registrations | `%S/ladulas-relay/devices.json` | Device tokens by opaque instance id. The whole of the relay's state |
 
@@ -253,28 +253,32 @@ involved. That is the recovery path of last resort and it is deliberate.
 2. **`ladulas init`** — creates the store, the identity key and the default
    policy through the running daemon, and leaves it unlocked. Asks for the
    passphrase twice.
-3. **`ladulas keys generate <name>`** — or `keys import`. Add the public
+3. **`ladulasd sync migrate`, then `ladulas child start sync`** — the
+   sync process `ladulasd` starts (decision BO) finds no database the
+   first time, and since nothing migrates at start-up it reports itself
+   blocked until this has been run. `ladulas child` shows it.
+4. **`ladulas keys generate <name>`** — or `keys import`. Add the public
    half wherever it needs to go; nothing does that for you.
-4. **`ladulas pair --listen --tier <trusted|agent|this-agent>`** on the
+5. **`ladulas pair --listen --tier <trusted|agent|this-agent>`** on the
    machine displaying the PIN and **`ladulas pair --address <host:port>
    --pin <PIN>`** on the other (or `--code` with the full code, which needs
    no address), then **`ladulas pairings approve`** if the
    confirmation outlived the command. The tier is required and settles
    both sides; the joining side has no flag of its own
    ([decision BF](architecture.md#7-identity-pairing-and-trust)). A trusted
-   pairing lends every key; an agent machine borrows only what step 5
+   pairing lends every key; an agent machine borrows only what step 6
    lends it.
-5. **`ladulas peers allow <peer> --approve --key <label>`** (or
+6. **`ladulas peers allow <peer> --approve --key <label>`** (or
    `--all-keys`) — the separate decision that lends a key. Its flags
    describe the state wanted, so anything left out is withdrawn. A pairing
    that skipped this is correct and useless, which is
    [M12's discovery](architecture.md#20-milestones).
-6. **`make install-env`**, and set `gpg.ssh.program`/`user.signingkey` for
+7. **`make install-env`**, and set `gpg.ssh.program`/`user.signingkey` for
    signing. That writes `SSH_AUTH_SOCK` into `~/.config/environment.d/`,
    which reaches everything systemd starts from the next login; a session
    systemd did not start — an `ssh` into the box, a bare TTY — still needs
    `export SSH_AUTH_SOCK=$XDG_RUNTIME_DIR/ladulas/agent.sock` in a shell rc.
-7. **`ladulas doctor`**, which is how you find out that any of the above did
+8. **`ladulas doctor`**, which is how you find out that any of the above did
    not take.
 
 Out of order, the failures are quiet rather than loud: a pairing with no
@@ -1081,32 +1085,41 @@ is installed by `make install` and enabled by hand
 ladulasd is sealed or not running refuses every run with an error from
 the control socket, which is the seal working.
 
-### `ladulas-sync` exits with status 3 and is not restarted
+### `ladulas child` says sync is blocked
 
-Status 3 is the three states a restart cannot fix, and the journal says
-which. **"the sync database needs migrating"**: the daemon never migrates
-its own schema (house rule, decision BI); stop the unit, run
-`ladulas-sync migrate`, start it. **"psync is still running"**: psync's
-daemon holds `~/.local/state/psync/psync.lock`, and two syncers on one
-parent folder lose data; `systemctl --user disable --now psync`, then start
-`ladulas-sync`. **"newer than this ladulas-sync knows"**: a newer binary
-migrated the database; install that version again, or restore the backup
-in `~/.local/state/ladulas/sync/backups/`.
+Blocked is the states a restart cannot fix, and the reason says which and
+what to run; `ladulasd` does not start a blocked child again until
+`ladulas child start sync`, so do what it says first. **"the sync database
+needs migrating"**: the sync process never migrates its own schema (house
+rule, decision BI); run `ladulasd sync migrate`, then `ladulas child start
+sync`. The sync process is already stopped when it is blocked, which is
+what lets the migrate take its locks without stopping `ladulasd` — which
+would seal the store. **"psync is running"**: psync's daemon holds
+`~/.local/state/psync/psync.lock`, and two syncers on one parent folder
+lose data; `systemctl --user disable --now psync`, then `ladulas child
+start sync`. **"written by a newer Ladulås"**: a newer binary migrated the
+database; install that version again, or restore the backup in
+`~/.local/state/ladulas/sync/backups/`. **"the old unit
+ladulas-sync.service is still running"**: see
+[upgrading to one unit](#upgrading-to-one-unit).
 
-### `ladulas-sync` is running and nothing syncs
+Before decision BO these were exit status 3 from `ladulas-sync.service`,
+which its unit did not restart on.
+
+### The sync process is running and nothing syncs
 
 Its journal lines are tagged `ladulas-sync` (`journalctl --user -t
-ladulas-sync`, or `-u ladulas-sync`); a build from before decision BN
-tagged them `psync`.
+ladulas-sync`); `journalctl --user -u ladulas` has them among the
+daemon's, since the sync process is in its unit. A build from before
+decision BN tagged them `psync`.
 
-`journalctl --user -u ladulas-sync` saying "waiting for ladulasd: sync
-starts once the store is unlocked" is the seal working: a sealed machine
-does not sync (decision BI), and after a boot that means until somebody
-runs `ladulas unlock`, over SSH on a headless box. Unlocked, a peer that
-never becomes "paired" in the sync process's peer list is either not
-running `ladulas-sync` (a phone is expected to be one) or reachable only
-over a relayed tunnel, which sync does not use; the peer's `last_error`
-says which.
+`ladulas child` saying sync is waiting, "waiting for the store to be
+unlocked", is the seal working: a sealed machine does not sync (decision
+BI), and after a boot that means until somebody runs `ladulas unlock`,
+over SSH on a headless box. Unlocked, a peer that never becomes "paired"
+in the sync process's peer list is either not running sync (a phone is
+expected to be one) or reachable only over a relayed tunnel, which sync
+does not use; the peer's `last_error` says which.
 
 ### A peer is connected in `ladulas status` and not in `ladulas sync status`
 
@@ -1126,7 +1139,7 @@ then `resume`) closes all its streams, and the next dial reconnects.
 
 That is the hold (decision BJ): on a trusted machine, an agent machine's
 update to `.git/hooks`, `.git/config` or `.git/info` waits for a card,
-which nothing but a person answers. `journalctl --user -u ladulas-sync`
+which nothing but a person answers. `journalctl --user -t ladulas-sync`
 says "held an agent machine's update to git configuration" when it
 arrives, and "declined" or "applied" after. The holds are rows in the
 `git_hold` table of `~/.local/state/ladulas/sync/sync.db`, with their
@@ -1143,8 +1156,8 @@ retried, and the trusted machine's `git_hold` row is the record then.
 
 ### Moving a machine from psync to `ladulas-sync`
 
-Stop psync first (`systemctl --user stop psync`), then run `ladulas-sync
-migrate`. The first migrate creates the database and imports psync's
+Stop psync first (`systemctl --user stop psync`), then run `ladulasd sync
+migrate` and `ladulas child start sync`. The first migrate creates the database and imports psync's
 parent folders, rules, opt-outs and pauses from
 `~/.local/state/psync/psync.db`, which it reads and never writes; it lists
 the machines psync was paired with, which have to be paired again with
@@ -1167,10 +1180,11 @@ psync's desktop entry and its autostart, if it had one.
 
 Each parent folder's state directory — temporary files, conflict losers,
 the trash, the clock file — is `.ladulas-sync/` since decision BN, and
-`ladulas-sync migrate` renames psync's `.psync/` to it, printing a line
+`ladulasd sync migrate` renames psync's `.psync/` to it, printing a line
 per folder it renamed. Until then the folder works from `.psync/`, so a
-machine that was deployed without the migrate syncs as before; stop the
-unit, run `ladulas-sync migrate`, start it. A folder whose disk was not
+machine that was deployed without the migrate syncs as before; run
+`ladulas child stop sync`, `ladulasd sync migrate`, `ladulas child start
+sync`. A folder whose disk was not
 mounted at the time keeps `.psync/` until the next migrate, which says so:
 "has neither .ladulas-sync nor .psync; is its disk mounted?" is printed
 for every such folder on every migrate.
@@ -1181,7 +1195,7 @@ a folder without `.psync/` for an unmounted disk and leaves it alone.
 Removing the folder and adding it back under that build makes a fresh
 `.psync/` and turns `.ladulas-sync/` — trash and conflicts included — into
 a project it offers to its peers. Rename `.ladulas-sync/` back to
-`.psync/` by hand instead, with the unit stopped.
+`.psync/` by hand instead, with the sync process stopped.
 
 A folder with **both** is left alone and works from `.ladulas-sync/`;
 migrate says so every time. `.psync/` then holds what an older build kept
@@ -1331,11 +1345,41 @@ call. A token only exported in a shell profile is not seen.
   forget <label>` drops one, and `keys promote <key> --label <name>`
   keeps one in the store
   ([decision AU](architecture.md#10-keys-and-key-storage)).
+* **See, stop and start what ladulasd starts.** `ladulas child` lists the
+  sync process with its state, pid, restarts and why it last ended;
+  `ladulas child stop sync` holds it stopped without stopping `ladulasd`
+  (which would seal the store), and `ladulas child start sync` starts it,
+  including after it was blocked
+  ([decision BO](architecture.md#3-system-overview)).
 * **Read what happened.** `ladulas audit -n 50`. The metrics say a decision
   was made; this says which and to whom.
 * **Keep `main` compiling.** A consumer of `pkg/` builds against a
   pseudo-version of this branch and not against a release, so a change it
   needs is a change pushed to `main` (§21).
+
+## Upgrading to one unit
+
+Since decision BO `ladulasd` starts the sync process itself, and the
+`ladulas-sync` binary and `ladulas-sync.service` are gone. A machine that
+ran the old unit is upgraded once, in this order:
+
+1. `systemctl --user disable --now ladulas-sync.service`, and remove its
+   unit file: `rm ~/.config/systemd/user/ladulas-sync.service` for a
+   hand-installed one, then `systemctl --user daemon-reload`.
+2. Install, and remove the old binary so nothing runs it by hand:
+   `make install` (or `make install-headless`), `rm
+   ~/go/bin/ladulas-sync`.
+3. `systemctl --user restart ladulas.service`, then `ladulas unlock`: the
+   restart seals the store, as every restart does.
+4. `ladulas child`. Sync should be running; if it is blocked on a
+   migration, `ladulasd sync migrate` and `ladulas child start sync`.
+
+Skipping the first step is safe and loud: while `ladulas-sync.service` is
+active `ladulasd` refuses to start the sync process beside it, and `ladulas
+child`, `ladulas status`, `ladulas doctor`, the tray and the window say
+which unit and what to run. It looks again every ten seconds, so the child
+starts once the unit is gone. An old `ladulas-sync` left running has
+nothing to talk to anyway: the sockets it used went with it.
 
 ## Security
 

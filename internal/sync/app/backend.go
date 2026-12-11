@@ -76,7 +76,7 @@ func (b *Backend) Session(t Target) *Session {
 
 // ErrDaemonDown is what Describe reports, and errors.Is finds, when this
 // machine's daemon is not running.
-var ErrDaemonDown = errors.New("ladulas-sync is not running")
+var ErrDaemonDown = errors.New("the sync process is not running")
 
 // DaemonDown reports whether err means that nothing answers on the
 // daemon's socket: the socket file is missing, or nothing listens on it.
@@ -103,7 +103,7 @@ func Describe(err error) string {
 	}
 
 	if DaemonDown(err) {
-		return ErrDaemonDown.Error() + ": start it with systemctl --user start ladulas-sync"
+		return ErrDaemonDown.Error() + ": ladulasd starts it; `ladulas child` says why it is not running"
 	}
 
 	var ce *connect.Error

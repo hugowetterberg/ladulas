@@ -48,7 +48,7 @@ var (
 const StateDir = ".ladulas-sync"
 
 // LegacyStateDir is the same directory under the name psync gave it. A
-// folder keeps it until `ladulas-sync migrate` renames it to StateDir, and
+// folder keeps it until `ladulasd sync migrate` renames it to StateDir, and
 // until then it is used in StateDir's place (decision BN): a folder has
 // one state directory at a time, never a trash in each.
 const LegacyStateDir = ".psync"

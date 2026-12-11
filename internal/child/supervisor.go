@@ -667,6 +667,14 @@ func (s *Supervisor) watch(
 	select {
 	case h := <-hello:
 		if h.err != nil {
+			// A child that ended before it could answer is an exit, and
+			// its status says more than the channel's end does.
+			select {
+			case <-exit.done:
+				return watched{exited: true}
+			case <-time.After(time.Second):
+			}
+
 			return watched{why: fmt.Sprintf("did not answer its hello: %v", h.err)}
 		}
 

@@ -38,6 +38,8 @@ type daemonBox struct {
 	askedPID string
 	logPath  string
 	env      []string
+	// daemonBinary is the ladulasd it runs, for `ladulasd sync migrate`.
+	daemonBinary string
 }
 
 // startDaemonBox creates a store, then hands it to a `ladulasd run` started the
@@ -45,6 +47,13 @@ type daemonBox struct {
 // directory is its own, and nothing about the environment offers a way to type
 // a passphrase except the ask-password stand-in on the PATH.
 func startDaemonBox(t *testing.T, unlock string) *daemonBox {
+	t.Helper()
+
+	return startDaemonBoxWith(t, unlock)
+}
+
+// startDaemonBoxWith is startDaemonBox with more of the environment.
+func startDaemonBoxWith(t *testing.T, unlock string, env ...string) *daemonBox {
 	t.Helper()
 
 	daemon := buildDaemon(t)
@@ -59,6 +68,8 @@ func startDaemonBox(t *testing.T, unlock string) *daemonBox {
 		agent:     filepath.Join(runtime, "agent.sock"),
 		askedPID:  filepath.Join(runtime, "ask-password.pid"),
 		logPath:   filepath.Join(runtime, "daemon.log"),
+
+		daemonBinary: daemon,
 	}
 
 	createStore(t, box)
@@ -81,6 +92,7 @@ func startDaemonBox(t *testing.T, unlock string) *daemonBox {
 		// The first-unlock import would read the developer's own ttrun and
 		// docat configuration (decision BD).
 		"LADULAS_IMPORT=off")
+	box.env = append(box.env, env...)
 
 	log, err := os.Create(box.logPath)
 	if err != nil {

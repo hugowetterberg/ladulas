@@ -212,7 +212,8 @@ live on its paired key holders and forwards sign requests to them.
 ### Process model
 
 What the daemon starts, in the order it starts it. Everything here is one
-process: there is no supervisor, no leader election and no work queue,
+process — the processes it starts beside it are decision BO's, below, and
+share none of this — and there is no leader election and no work queue,
 because an instance serves one account on one machine.
 
 * **The outer half exists from start-up** and does not depend on the store:
@@ -380,6 +381,20 @@ stays on the parent, which also keeps a child — the same uid — from
 attaching to it. Children start before the unlock and wait for it where
 they need it. On Linux a child is sent `SIGTERM` if its parent dies
 without stopping it, and every child also stops when its channel closes.
+
+**What rides the channels is everything that went between `ladulasd` and
+a child over a socket.** The children are `ChildSpecs`' list:
+
+* **The sync process** (`ladulasd child sync`, §8). Its channel carries
+  the sync route — `WatchSyncPeers`, `DecideGitHold`, `DecideRuleProtect`
+  and the calls to peers it names in `Ladulas-Sync-Peer` — one way, and
+  the peers' calls `ladulasd` has admitted the other. `sync-route.sock`
+  and `sync-peer.sock` are gone; `sync.sock` and `sync-mcp.sock` stay,
+  because the command line, the window and agents are their clients.
+
+Client-facing sockets stay sockets; only the doors between `ladulasd` and
+its own children moved, which is what takes away a socket any process of
+this user could open and be carried out as this instance.
 
 **A call from a child is named as that child's process.** The control
 socket names a caller from `SO_PEERCRED`; the channel has no socket, so
@@ -2373,18 +2388,22 @@ sync's own admin mount under `/ladulas.sync.admin/`) are procedures under
 against its trust record, removes whatever the caller sent under the
 `Ladulas-Sync-*` header names, writes the fingerprint, name, tier and
 whether the caller administers this machine, and proxies the call over
-HTTP/2 without TLS to the sync process's `sync-peer.sock`. Outbound, the
-sync process makes its call to `ladulasd`'s `sync-route.sock` naming the
-peer in `Ladulas-Sync-Peer`, and the node carries it over the paths it
+HTTP/2 to the sync process over its channel (decision BO). Outbound, the
+sync process makes its call to `ladulasd` over the same channel, naming
+the peer in `Ladulas-Sync-Peer`, and the node carries it over the paths it
 uses for every call (`Node.ForwardSync`, decision AY's order). It
 carries procedures under `/ladulas.sync.` and nothing else: the call goes
 out as this instance, so a route that carried any path would be a second
 door to signing, approvals and remote administration, beside the ones
 with their own checks. Until 2026-12-10 it carried whatever path it was
 given. The same
-socket's `SyncRouteService.WatchSyncPeers` tells the sync process who it
-is and whom it syncs with, and that the store is sealed when it is. Both
-sockets sit beside the control socket with its access control.
+channel's `SyncRouteService.WatchSyncPeers` tells the sync process who it
+is and whom it syncs with, and that the store is sealed when it is. Until
+decision BO the two directions were unix sockets beside the control
+socket, `sync-peer.sock` and `sync-route.sock`: any process of this user
+could open the route and have its calls carried out as this instance, as
+far as `/ladulas.sync.` went, and the channel is no door to anybody but
+the sync process `ladulasd` started.
 
 The rejected shortcut, recorded so it is not taken later: **the sync
 process asking `ladulasd` to sign its handshakes.** The transcript hash is
@@ -2453,35 +2472,42 @@ Ladulås's, and the sync pages say so. Peer IDs in git ref names and conflict fi
 fingerprint without `SHA256:` in base64's URL-safe alphabet, since git
 refuses a colon and reads a slash as a level (`refs/ladulas-conflict/`).
 
-**The sync process is `ladulas-sync`, a unit of its own** for decision Z's
-reason: it parses trees and packs that peers send, writes thousands of
-files and runs git, and none of that belongs beside the DEK. Its state is
-`$XDG_STATE_HOME/ladulas/sync` and its local API `sync.sock` beside the
-control socket. **It does not migrate its own schema.** psync did, at
-start-up, so that a headless box would sync before anybody logged in;
-sealing took that reason away (a sealed box does not sync anyway), and the
-house rule — a migration is a deliberate step, never a side effect of a
-restart — applies: `ladulas-sync migrate`, with the unit stopped, and the
-daemon refuses a database with migrations pending (exit status 3, which
-the unit does not restart on). **It takes psync's `psync.lock` as well as
-its own**, where psync has left a state directory, so neither daemon can
-start beside the other: two syncers on one parent folder is the way to
-lose data.
+**The sync process is `ladulasd`'s child** (decision BO), `ladulasd
+child sync`, for decision Z's reason: it parses trees and packs that peers
+send, writes thousands of files and runs git, and none of that belongs
+beside the DEK. It goes by `ladulas-sync` in the journal and in `ps`'s
+eyes. Its state is `$XDG_STATE_HOME/ladulas/sync` and its local API
+`sync.sock` beside the control socket. **It does not migrate its own
+schema.** psync did, at start-up, so that a headless box would sync before
+anybody logged in; sealing took that reason away (a sealed box does not
+sync anyway), and the house rule — a migration is a deliberate step, never
+a side effect of a restart — applies: `ladulasd sync migrate`, with the
+sync process stopped, and the sync process refuses a database with
+migrations pending by reporting itself blocked, with what to run, which
+`ladulasd` does not restart until `ladulas child start sync`. That is the
+same as the exit status 3 its unit did not restart on, until decision BO
+took the unit away; it no longer needs `ladulasd` stopped, which sealed
+the store. **It takes psync's `psync.lock` as well as its own**, where
+psync has left a state directory, so neither daemon can start beside the
+other: two syncers on one parent folder is the way to lose data.
 
 **What talks to it is `ladulas sync`**, psync's client commands under the
 one command line, with no `psync` alias (its users are Hugo and at most
-one colleague). `ladulas-sync` keeps only `run` and `migrate`, in a package
-of its own, so the `ladulas` binary links none of the daemon. psync's
+one colleague). What is left to run by hand is `ladulasd sync migrate`,
+in a package of its own, so the `ladulas` binary links none of the
+daemon. The `ladulas-sync` binary, with `run` and `migrate`, went with its
+unit (decision BO): a second binary is a second build that can drift from
+the one `ladulasd` is. psync's
 `--remote` became the root's `--on`: `ladulas --on lazlo sync status` is
 lazlo's sync, carried by this machine's sync process and admitted on
 lazlo by the tier, as every other `--on` is (decision BF). psync's
-`systemd unit` command went with psync's own unit; the unit is
-`contrib/ladulas-sync.service`.
+`systemd unit` command went with psync's own unit; there is no unit of
+sync's own at all since decision BO.
 
 **Sync's MCP tools are on a unix socket, reached through a stdio shim.**
 psync served them over plain HTTP on `127.0.0.1:8485`, open to every local
 user by its own admission, and defended it against browsers with Host and
-cross-origin checks. `ladulas-sync` serves the same tools on
+cross-origin checks. The sync process serves the same tools on
 `sync-mcp.sock` beside its local API, with the same access control (a 0700
 directory, a 0600 socket), and an agent runs `ladulas sync mcp`, which
 carries the session between its standard input and output and the socket
@@ -2491,7 +2517,7 @@ install` registers it with Claude Code as `ladulas-sync`. The Host and
 origin checks went with the TCP listener: no browser and no other user can
 open the socket.
 
-**psync's configuration comes across at the first `ladulas-sync migrate`,
+**psync's configuration comes across at the first `ladulasd sync migrate`,
 and its history does not.** The migrate that creates the database reads
 psync's (read-only, under psync's lock, so psync is not running) and
 copies the parent folders, the rules that stand, and the projects this
@@ -2689,7 +2715,7 @@ works in, so its name is seen.
   file in it, so there is no trash in each and no conflict found in one
   and resolved into the other. `PrepareFolder` keeps the one a folder has
   and makes `.ladulas-sync` only in a folder with neither.
-* `ladulas-sync migrate` renames `.psync` to `.ladulas-sync` in every
+* `ladulasd sync migrate` renames `.psync` to `.ladulas-sync` in every
   parent folder it knows (`scanner.MoveLegacyStateDir`), with the daemon
   stopped and under its locks — the deliberate step a deploy already
   takes, rather than a side effect of a restart. The rename is within the
@@ -3591,8 +3617,8 @@ that one update.
   is held when this machine recorded it as an agent machine at pairing;
   updates from trusted machines are not held — they trust each other with
   a shell already — and a peer whose row cannot be read is held.
-* **Who answers.** `ladulas-sync`'s hold manager asks `ladulasd` over the
-  sync route (`DecideGitHold`), which raises a card of its own kind,
+* **Who answers.** The sync process's hold manager asks `ladulasd` over the
+  sync route on its channel (`DecideGitHold`), which raises a card of its own kind,
   `REQUEST_KIND_GIT_HOLD`, through the one engine, so it reaches every
   front end and the phone. The machine on the card is `ladulasd`'s pairing
   record, looked up by fingerprint, not the sync process's word. **No rule,
@@ -6676,7 +6702,7 @@ Added 2026-12-11:
 
 | # | Decision | Resolution |
 |---|----------|------------|
-| BN | What sync is called on disk and at runtime | **Ladulås's names; psync's only where psync's own state is read.** Journal identifier, reflog and keep messages, the remote-admin header (read and sent under psync's name too, for windows across an upgrade) and backups say `ladulas-sync`; nothing between machines changed. The per-folder directory is `.ladulas-sync`, `.psync` used in its place until `ladulas-sync migrate` renames it, both names reserved for good. Rationale in §8 |
+| BN | What sync is called on disk and at runtime | **Ladulås's names; psync's only where psync's own state is read.** Journal identifier, reflog and keep messages, the remote-admin header (read and sent under psync's name too, for windows across an upgrade) and backups say `ladulas-sync`; nothing between machines changed. The per-folder directory is `.ladulas-sync`, `.psync` used in its place until `ladulasd sync migrate` (`ladulas-sync migrate` before decision BO) renames it, both names reserved for good. Rationale in §8 |
 | BO | How ladulasd runs what it does not hold | **As its own children, started from its own executable and supervised over their standard input and output.** One unit; a yamux session on the pipe with Connect on top; restarted with backoff, never on a state a person has to fix. Rationale in §3 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K

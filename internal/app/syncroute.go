@@ -7,14 +7,13 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
-	"os"
-	"path/filepath"
 	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/hugowetterberg/ladulas/internal/child"
 	"github.com/hugowetterberg/ladulas/internal/localapi"
 	"github.com/hugowetterberg/ladulas/pkg/identity"
 	"github.com/hugowetterberg/ladulas/pkg/peer"
@@ -24,73 +23,49 @@ import (
 	"github.com/hugowetterberg/ladulas/pkg/trust"
 )
 
-// ladulasd's half of sync (decision BI). Two doors, both unix sockets for this
-// user only:
+// ladulasd's half of sync (decision BI). Two doors, both on the sync
+// process's channel (decision BO):
 //
 //   - inbound, a paired machine's sync call that the peer channel has
-//     authorized is proxied to ladulas-sync's peer socket (syncProxy);
-//   - outbound, ladulas-sync's calls to its peers arrive on the sync route
-//     socket naming the peer, and the peer channel carries them
-//     (syncRouteHandler), and the same socket tells ladulas-sync whom it syncs
-//     with.
+//     authorized is proxied to the sync process's own services (syncProxy);
+//   - outbound, the sync process's calls to its peers arrive naming the
+//     peer, and the peer channel carries them (syncRouteHandler), and the
+//     same door tells the sync process whom it syncs with.
 //
 // Neither door exists for a sealed instance's peers: the peer channel is torn
 // down with the store, so nothing arrives, and the route answers that it is
 // sealed. That is how sealing stops sync.
+//
+// Until decision BO both were unix sockets beside the control socket,
+// sync-peer.sock and sync-route.sock, which any process of this user could
+// open: the route would carry anybody's call out as this instance.
 
 // syncPeersInterval is how often the route looks for a change in whom this
 // machine syncs with. Pairings change by a person's hand, so seconds are fine.
 const syncPeersInterval = 2 * time.Second
 
-// syncProxy is the peer channel's Options.Sync: a reverse proxy to
-// ladulas-sync's peer socket, over HTTP/2 without TLS so that sync's
-// bidirectional streams pass.
+// syncProxy is the peer channel's Options.Sync: a reverse proxy to the sync
+// process over its channel, over HTTP/2 so that sync's bidirectional
+// streams pass.
 func (a *App) syncProxy() http.Handler {
 	target := &url.URL{Scheme: "http", Host: "ladulas-sync.local"}
-	client := localapi.NewSocketTransport(a.syncPeerSocket(), localapi.ErrNoSync)
 
 	return &httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.SetURL(target)
 		},
-		Transport:     client,
+		Transport:     a.childTransport(child.Sync),
 		FlushInterval: -1,
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
 			a.log.Debug("sync call from a peer not delivered", "path", r.URL.Path, "err", err)
 
 			a.writeConnect(w, r, connect.NewError(connect.CodeUnavailable,
-				errors.New("ladulas-sync is not running on this machine")))
+				errors.New("the sync process is not running on this machine")))
 		},
 	}
 }
 
-func (a *App) syncPeerSocket() string {
-	if a.Config.SyncPeerSocket != "" {
-		return a.Config.SyncPeerSocket
-	}
-
-	if path := os.Getenv(localapi.SyncPeerSocketEnv); path != "" {
-		return path
-	}
-
-	// Beside the control socket this instance actually uses, so that a test's
-	// or a scratch instance's never lands in the user's runtime directory.
-	return filepath.Join(filepath.Dir(a.Config.ControlSocket), "sync-peer.sock")
-}
-
-func (a *App) syncRouteSocket() string {
-	if a.Config.SyncRouteSocket != "" {
-		return a.Config.SyncRouteSocket
-	}
-
-	if path := os.Getenv(localapi.SyncRouteSocketEnv); path != "" {
-		return path
-	}
-
-	return filepath.Join(filepath.Dir(a.Config.ControlSocket), "sync-route.sock")
-}
-
-// syncRouteHandler is what the sync route socket serves.
+// syncRouteHandler is what the sync process's channel serves.
 func (a *App) syncRouteHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle(ladulasv1connect.NewSyncRouteServiceHandler(syncRoute{app: a}))
@@ -113,15 +88,6 @@ func (a *App) syncRouteHandler() http.Handler {
 
 		node.ForwardSync(w, r, target)
 	})
-}
-
-// serveSyncRoute serves the sync route socket until ctx is done. A route that
-// cannot listen is logged and not fatal: signing does not depend on sync.
-func (a *App) serveSyncRoute(ctx context.Context) {
-	err := localapi.ServeUnix(ctx, a.syncRouteSocket(), a.syncRouteHandler(), a.log)
-	if err != nil {
-		a.log.Error("the sync route socket stopped", "err", err)
-	}
 }
 
 type syncRoute struct {

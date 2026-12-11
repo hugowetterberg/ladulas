@@ -13,7 +13,9 @@ import (
 
 	"github.com/urfave/cli/v3"
 
+	"github.com/hugowetterberg/ladulas/internal/child"
 	"github.com/hugowetterberg/ladulas/internal/command"
+	"github.com/hugowetterberg/ladulas/internal/sync/service"
 	"github.com/hugowetterberg/ladulas/internal/tunnel"
 	"github.com/hugowetterberg/ladulas/internal/version"
 )
@@ -33,7 +35,7 @@ func main() {
 		Usage:   "the Ladulås daemon: SSH agent, approval engine, audit log",
 		Version: version.String(),
 		Flags:   command.GlobalFlags(),
-		Commands: append(command.Commands(), &cli.Command{
+		Commands: append(command.Commands(), childCommand(), service.Command(), &cli.Command{
 			Name:  "run",
 			Usage: "run the agent, approving at the terminal or from a paired peer",
 			Flags: append([]cli.Flag{command.ConsoleFlag(), command.UnlockFlag(),
@@ -48,6 +50,19 @@ func main() {
 
 	if err := cmd.Run(context.Background(), os.Args); err != nil {
 		fmt.Fprintf(os.Stderr, "ladulasd: %v\n", err)
-		os.Exit(1)
+		os.Exit(child.ExitStatus(err))
+	}
+}
+
+// childCommand is the hidden mode ladulasd's children run in (decision BO):
+// `ladulasd child sync`, started by ladulasd with the channel to it on its
+// standard input and output. It is not for running by hand; with nothing on
+// the other end of the pipe the child waits for a hello that never comes.
+func childCommand() *cli.Command {
+	return &cli.Command{
+		Name:     "child",
+		Usage:    "run as one of ladulasd's children; ladulasd starts these",
+		Hidden:   true,
+		Commands: []*cli.Command{service.ChildCommand()},
 	}
 }

@@ -72,7 +72,11 @@ func forward(r io.Reader, h slog.Handler, ring *lineRing) {
 
 		rec := parseRecord(line)
 
-		ring.add(rec.Message)
+		// What a child ended with is the last thing it complained about,
+		// not the last thing it said.
+		if rec.Level >= slog.LevelWarn {
+			ring.add(rec.Message)
+		}
 
 		if h.Enabled(context.Background(), rec.Level) {
 			_ = h.Handle(context.Background(), rec)

@@ -45,10 +45,10 @@ runs as part of `make test`: a relative link that does not resolve, or an
 ```
 cmd/
   ladulas/        desktop application and management CLI (one binary)
-  ladulasd/       the headless daemon
+  ladulasd/       the headless daemon, and the sync process and the
+                  broker as its children (decision BO)
   ladulas-sign/   git's signing program: rich commit prompts
   ladulas-relay/  the optional wake-up relay (APNs)
-  ladulas-sync/   the sync process, run under its own unit
 pkg/              what a mobile core binds against, and so what is
                   public: an import path anybody can name, with no
                   compatibility promise attached to it (§18, §21)
@@ -655,8 +655,7 @@ ladulas chat rooms
 
 `--project <name>` names the room from outside the project. Messages go
 machine to machine through `ladulasd`, and a member that was away gets what
-it missed when it is next connected. `ladulas-sync` keeps the rooms, so a
-machine without sync has none.
+it missed when it is next connected. The sync process keeps the rooms.
 
 ### MCP servers: `ladulas mcp`
 
@@ -737,8 +736,9 @@ starts.
 
 ### Sync: `ladulas sync`
 
-`ladulas-sync` keeps parent folders of projects in sync between paired
-machines (decision BI), and `ladulas sync` is how it is driven:
+The sync process, which `ladulasd` starts as its child (decision BO),
+keeps parent folders of projects in sync between paired machines
+(decision BI), and `ladulas sync` is how it is driven:
 
 ```
 ladulas sync folder add ~/Projects           # prints the folder's ID
@@ -766,9 +766,10 @@ the agent runs `ladulas sync mcp`, a stdio shim to the daemon's MCP
 socket (psync's loopback HTTP server is gone; `claude mcp remove psync`
 drops its old entry). Its peers are the paired machines; there is no
 pairing of its own. The
-daemon is the `ladulas-sync` unit, whose commands are `run` and `migrate`
-and nothing else. `--sync-socket` (or `LADULAS_SYNC_SOCK`) points the
-commands at another instance. There is no `psync` alias.
+daemon is `ladulasd`'s child, `ladulas child` says how it is, and the one
+step run by hand is `ladulasd sync migrate`, when the child is blocked on
+it. `--sync-socket` (or `LADULAS_SYNC_SOCK`) points the commands at
+another instance. There is no `psync` alias.
 
 ### ladulasd's children: `ladulas child`
 
@@ -1190,7 +1191,6 @@ APNS_KEY_FILE=AuthKey_XXXX.p8 APNS_KEY_ID=… APNS_TEAM_ID=… \
 | `--resolve-on` | `LADULAS_RESOLVE_ON` | `auto` | Where env files are resolved: `here`, `holder`, or `auto` — on a trusted machine when this one is an agent machine by its pairings and has no secrets or env-file configuration of its own (decisions BE, BF) |
 | `--on` | `LADULAS_ON` | none | Make the command's control calls on this paired trusted machine or agent machine, over the peer channel (decision BF). CLI only |
 | `--broker-socket` | `LADULAS_BROKER_SOCK` | `$XDG_RUNTIME_DIR/ladulas/broker.sock` | Where `ladulas-broker` listens, for the CLI, the `ladulas mcp serve` shims and `ladulasd` handing it an agent machine's exec or MCP session |
-| — | `LADULAS_SYNC_ROUTE_SOCK`, `LADULAS_SYNC_PEER_SOCK` | `sync-route.sock` and `sync-peer.sock` beside the control socket | Between `ladulasd` and the sync process (decision BI): `ladulasd` serves the route; sync serves the peer socket |
 | `--import` | `LADULAS_IMPORT` | `on` | `off` leaves ttrun's and docat's state alone at the first unlock (decision BD) |
 | `--log-level` | `LADULAS_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 
@@ -1351,15 +1351,15 @@ a phone keeps a read-only replica of each project filtered to `*.md`, or
 the whole project when asked (decision BL). The `ladulas projects` verbs are
 gone.
 
-**Sync is half moved in.** `ladulas-sync` runs behind `ladulasd`
-(decision BI), under `contrib/ladulas-sync.service`, with `ladulas-sync
-migrate` as its schema step, and `ladulas sync` drives it. The first
-`ladulas-sync migrate` imports psync's configuration
+**Sync is half moved in.** The sync process runs behind `ladulasd`
+(decision BI), as its child (decision BO), with `ladulasd sync migrate`
+as its schema step, and `ladulas sync` drives it. The first
+`ladulasd sync migrate` imports psync's configuration
 ([ops](docs/ops.md#moving-a-machine-from-psync-to-ladulas-sync)), and
 every migrate renames a parent folder's `.psync/` to `.ladulas-sync/`
 (decision BN). psync's window is the **Sync** page of `ladulas gui`, and
 its preferences come across at the first start. psync itself keeps running
-until a machine migrates, and `ladulas-sync` refuses to start beside it.
+until a machine migrates, and the sync process refuses to start beside it.
 
 **Socket activation.** The unit starts the daemon directly, so the agent
 socket exists from start-up rather than on first connection.

@@ -1,5 +1,5 @@
 // Package psyncimport brings psync's configuration into ladulas-sync's
-// database, once, as `ladulas-sync migrate` creates it.
+// database, once, as `ladulasd sync migrate` creates it.
 //
 // What comes across is what somebody chose: the parent folders, the rules
 // (ignore, demote, approve) as they stand, and the projects this machine

@@ -22,11 +22,10 @@ import (
 // Environment variables that override the defaults. The CLI binds each of
 // them to the flag of the same name (LADULAS_SYNC_STATE_DIR is --state-dir).
 const (
-	EnvStateDir   = "LADULAS_SYNC_STATE_DIR"
-	EnvConfigDir  = "LADULAS_SYNC_CONFIG_DIR"
-	EnvSocket     = localapi.SyncSocketEnv
-	EnvPeerSocket = localapi.SyncPeerSocketEnv
-	EnvMCPSocket  = localapi.SyncMCPSocketEnv
+	EnvStateDir  = "LADULAS_SYNC_STATE_DIR"
+	EnvConfigDir = "LADULAS_SYNC_CONFIG_DIR"
+	EnvSocket    = localapi.SyncSocketEnv
+	EnvMCPSocket = localapi.SyncMCPSocketEnv
 )
 
 const (
@@ -57,9 +56,6 @@ type Config struct {
 	// SocketPath is the unix socket the local API is served on. Its
 	// directory is kept at mode 0700.
 	SocketPath string
-	// PeerSocket is the unix socket ladulasd hands peers' calls to
-	// (decision BI): sync listens on no network address of its own.
-	PeerSocket string
 	// PsyncStateDir is psync's state directory, read by the importer and
 	// locked so that psync cannot start beside this daemon.
 	PsyncStateDir string
@@ -107,10 +103,6 @@ func (c Config) Resolve() (Config, error) {
 		if err != nil {
 			return Config{}, err
 		}
-	}
-
-	if c.PeerSocket == "" {
-		c.PeerSocket = localapi.DefaultSyncPeerSocketPath()
 	}
 
 	if c.MCPSocket == "" {

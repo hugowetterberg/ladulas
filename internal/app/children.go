@@ -44,9 +44,46 @@ func (a *App) children() Children {
 // ErrNoChildren is a call for a child on an instance that starts none.
 var ErrNoChildren = errors.New("this instance starts no sync process and no broker; ladulasd does")
 
-// ChildSpecs are the children this instance starts.
+// childTransport carries a call to the named child, over whichever process
+// is current when the call is made.
+func (a *App) childTransport(name string) http.RoundTripper {
+	return roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		kids := a.children()
+		if kids == nil {
+			return nil, ErrNoChildren
+		}
+
+		return kids.Transport(name).RoundTrip(req) //nolint:wrapcheck // a transport passes the error through as it came
+	})
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
+	return f(req)
+}
+
+// ChildSpecs are the children this instance starts: the sync process, with
+// the sync route its calls are served with.
 func (a *App) ChildSpecs() []child.Spec {
-	return nil
+	// Where the children find their files and sockets is this instance's,
+	// whatever flags it was started with, so that a scratch instance's
+	// children never land in the user's runtime directory.
+	env := []string{
+		"LADULAS_SOCK=" + a.Config.ControlSocket,
+		"LADULAS_CONFIG_DIR=" + a.Config.ConfigDir,
+	}
+
+	return []child.Spec{
+		{
+			Name:       child.Sync,
+			Identifier: "ladulas-sync",
+			Args:       []string{"child", child.Sync},
+			Env:        env,
+			Unit:       "ladulas-sync.service",
+			Handler:    a.syncRouteHandler(),
+		},
+	}
 }
 
 // ChildControl stops, starts or restarts a child.

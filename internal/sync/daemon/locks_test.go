@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -21,6 +22,25 @@ import (
 	"github.com/hugowetterberg/ladulas/internal/sync/scanner"
 )
 
+// peerListener is where ladulasd would hand in peers' calls; here nothing
+// does.
+func peerListener(t *testing.T) net.Listener {
+	t.Helper()
+
+	var lc net.ListenConfig
+
+	l, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() {
+		_ = l.Close()
+	})
+
+	return l
+}
+
 // TestNoMigrationAtStartUp: the daemon refuses a database that needs
 // migrating, a new one included, and opens once the deliberate step ran.
 func TestNoMigrationAtStartUp(t *testing.T) {
@@ -30,9 +50,10 @@ func TestNoMigrationAtStartUp(t *testing.T) {
 	}
 
 	opts := daemon.Options{
-		Config: cfg,
-		Route:  stillRoute{},
-		Self:   peering.Machine{ID: "SHA256:self", Name: "self"},
+		Config:       cfg,
+		Route:        stillRoute{},
+		Self:         peering.Machine{ID: "SHA256:self", Name: "self"},
+		PeerListener: peerListener(t),
 	}
 
 	_, err = daemon.Open(t.Context(), opts)
@@ -97,6 +118,7 @@ func TestPsyncKeptOut(t *testing.T) {
 
 	opts.Route = stillRoute{}
 	opts.Self = peering.Machine{ID: "SHA256:self", Name: "self"}
+	opts.PeerListener = peerListener(t)
 
 	d, err := daemon.Open(t.Context(), opts)
 	if err != nil {

@@ -351,7 +351,7 @@ func (s *Service) apply(ctx context.Context, v View) {
 
 	if v.Self.ID != "" && v.Self.ID != s.self.ID {
 		s.logger.ErrorContext(ctx, "ladulasd names a different identity than the one sync opened with; "+
-			"restart ladulas-sync", "opened_as", s.self.ID, "now", v.Self.ID)
+			"run `ladulas child restart sync`", "opened_as", s.self.ID, "now", v.Self.ID)
 
 		return
 	}

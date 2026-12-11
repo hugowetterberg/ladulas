@@ -8,28 +8,21 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/hugowetterberg/ladulas/internal/localapi"
 	"github.com/hugowetterberg/ladulas/pkg/peer"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 	"github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1/ladulasv1connect"
 )
 
-// LadulasdRoute is the route through ladulasd's sync route socket (decision
-// BI).
+// LadulasdRoute is the route through ladulasd (decision BI), over the sync
+// process's channel to it (decision BO).
 type LadulasdRoute struct {
-	transport *http.Transport
+	transport http.RoundTripper
 	client    ladulasv1connect.SyncRouteServiceClient
 }
 
-// NewLadulasdRoute is the route through the socket at path; empty is the
-// default beside the control socket.
-func NewLadulasdRoute(path string) *LadulasdRoute {
-	if path == "" {
-		path = localapi.DefaultSyncRouteSocketPath()
-	}
-
-	transport := localapi.NewSocketTransport(path, localapi.ErrNoRoute)
-
+// NewLadulasdRoute is the route over transport, which reaches ladulasd's
+// sync route.
+func NewLadulasdRoute(transport http.RoundTripper) *LadulasdRoute {
 	return &LadulasdRoute{
 		transport: transport,
 		client: ladulasv1connect.NewSyncRouteServiceClient(

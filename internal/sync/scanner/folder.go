@@ -84,7 +84,7 @@ const (
 // the folder, so the conflicts and trash in it stay where the database
 // expects them relative to the directory. It never merges: where both
 // names are there it changes nothing. Run it only with the daemon stopped,
-// as `ladulas-sync migrate` does.
+// as `ladulasd sync migrate` does.
 func MoveLegacyStateDir(parent string) (StateDirMove, error) {
 	isDir := func(name string) (bool, error) {
 		info, err := os.Lstat(filepath.Join(parent, name))

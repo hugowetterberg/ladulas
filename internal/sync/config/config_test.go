@@ -26,7 +26,6 @@ func TestDefaults(t *testing.T) {
 		StateDir:      "/xdg/state/ladulas/sync",
 		ConfigDir:     "/xdg/config/ladulas/sync",
 		SocketPath:    "/run/user/1000/ladulas/sync.sock",
-		PeerSocket:    "/run/user/1000/ladulas/sync-peer.sock",
 		PsyncStateDir: "/xdg/state/psync",
 		MCPSocket:     "/run/user/1000/ladulas/sync-mcp.sock",
 	}
@@ -52,7 +51,6 @@ func TestFallbacks(t *testing.T) {
 		StateDir:      filepath.Join(home, ".local/state/ladulas/sync"),
 		ConfigDir:     filepath.Join(home, ".config/ladulas/sync"),
 		SocketPath:    filepath.Join(home, ".ladulas/sync.sock"),
-		PeerSocket:    filepath.Join(home, ".ladulas/sync-peer.sock"),
 		PsyncStateDir: filepath.Join(home, ".local/state/psync"),
 		MCPSocket:     filepath.Join(home, ".ladulas/sync-mcp.sock"),
 	}

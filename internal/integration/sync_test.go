@@ -7,9 +7,11 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/hugowetterberg/ladulas/internal/child"
 	"github.com/hugowetterberg/ladulas/internal/sync/chat"
 	"github.com/hugowetterberg/ladulas/internal/sync/config"
 	"github.com/hugowetterberg/ladulas/internal/sync/daemon"
@@ -19,42 +21,37 @@ import (
 	"github.com/hugowetterberg/ladulas/internal/sync/peering"
 	"github.com/hugowetterberg/ladulas/internal/sync/rulesync"
 	"github.com/hugowetterberg/ladulas/internal/sync/scanner"
+	"github.com/hugowetterberg/ladulas/internal/sync/service"
+	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 	"github.com/hugowetterberg/ladulas/pkg/replica"
 	"github.com/hugowetterberg/ladulas/pkg/trust"
 )
 
-// syncBox is a ladulas-sync daemon beside a peer instance, wired the way the
-// unit wires it: the route and the peer socket beside the control socket.
+// syncBox is a sync process beside a peer instance, wired the way ladulasd
+// wires it: a child of the instance, on a channel to it (decision BO). The
+// child runs in this process, over pipes rather than its standard input and
+// output, so that the test can reach the daemon it opened.
 type syncBox struct {
 	daemon *daemon.Daemon
 	folder index.Folder
 	root   string
+	sup    *child.Supervisor
 }
 
+// startSync attaches a sync process to inst and waits for it to open.
 func startSync(t *testing.T, inst *peerInstance) *syncBox {
 	t.Helper()
 
+	box := &syncBox{}
+	opened := make(chan *daemon.Daemon, 1)
+
 	runtime := filepath.Dir(inst.control)
-	route := peering.NewLadulasdRoute(filepath.Join(runtime, "sync-route.sock"))
-
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
-	defer cancel()
-
-	view, err := peering.FirstView(ctx, route, nil)
-	if err != nil {
-		t.Fatalf("%s: the sync route: %v", inst.name, err)
-	}
-
-	if view.Self.ID != inst.fingerprint() {
-		t.Fatalf("%s: sync opens as %s, want the instance's %s", inst.name, view.Self.ID, inst.fingerprint())
-	}
-
 	base := t.TempDir()
+
 	cfg, err := config.Config{
 		StateDir:   filepath.Join(base, "state"),
 		ConfigDir:  filepath.Join(base, "config"),
 		SocketPath: filepath.Join(runtime, "sync.sock"),
-		PeerSocket: filepath.Join(runtime, "sync-peer.sock"),
 		MCPSocket:  filepath.Join(runtime, "sync-mcp.sock"),
 		// Never the machine's own psync, which may well be running.
 		PsyncStateDir: filepath.Join(base, "psync"),
@@ -67,11 +64,8 @@ func startSync(t *testing.T, inst *peerInstance) *syncBox {
 		t.Fatalf("%s: migrate sync: %v", inst.name, err)
 	}
 
-	d, err := daemon.Open(t.Context(), daemon.Options{
+	opts := daemon.Options{
 		Config: cfg,
-		Logger: slog.New(slog.DiscardHandler),
-		Route:  route,
-		Self:   view.Self,
 		// The intervals daemontest uses: production's dial every fifteen
 		// seconds, which a loaded test run cannot wait out.
 		Peering:  peering.Options{ConnectInterval: 200 * time.Millisecond},
@@ -84,44 +78,93 @@ func startSync(t *testing.T, inst *peerInstance) *syncBox {
 		ScannerOptions: []scanner.Option{
 			scanner.WithByteRate(0), scanner.WithFileRate(0), scanner.WithIdleIO(false),
 		},
-	})
-	if err != nil {
-		t.Fatalf("%s: open sync: %v", inst.name, err)
+		Opened: func(d *daemon.Daemon) {
+			select {
+			case opened <- d:
+			default:
+			}
+		},
 	}
 
-	serveCtx, stop := context.WithCancel(context.Background())
-	done := make(chan error, 1)
+	box.sup = attachChildren(t, inst, map[string]child.RunFunc{
+		child.Sync: func(ctx context.Context, link *child.Link, log *slog.Logger) error {
+			return service.RunChild(ctx, link, log, opts)
+		},
+	})
+
+	select {
+	case box.daemon = <-opened:
+	case <-time.After(15 * time.Second):
+		t.Fatalf("%s: sync never opened: %+v", inst.name, box.sup.Status())
+	}
+
+	box.root = filepath.Join(base, "tree")
+
+	if err := os.MkdirAll(box.root, 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := scanner.PrepareFolder(box.root); err != nil {
+		t.Fatal(err)
+	}
+
+	box.folder, err = box.daemon.Index().AddFolder(t.Context(), "shared", box.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return box
+}
+
+// attachChildren gives inst a supervisor whose children run in this
+// process: the ones named in runs, each served with what the instance
+// serves that child's calls with.
+func attachChildren(t *testing.T, inst *peerInstance, runs map[string]child.RunFunc) *child.Supervisor {
+	t.Helper()
+
+	var specs []child.Spec
+
+	for _, spec := range inst.app.ChildSpecs() {
+		if runs[spec.Name] != nil {
+			spec.Unit = ""
+			specs = append(specs, spec)
+		}
+	}
+
+	sup, err := child.New(child.Options{
+		Version: "test",
+		Launch: child.InProcess("test", func(spec child.Spec) child.RunFunc {
+			return runs[spec.Name]
+		}),
+		Environ: []string{},
+		Logger:  slog.New(slog.DiscardHandler),
+	}, specs...)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	inst.app.SetChildren(sup)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
 
 	go func() {
-		done <- d.Serve(serveCtx)
+		defer close(done)
+
+		sup.Run(ctx)
 	}()
 
 	t.Cleanup(func() {
-		stop()
+		cancel()
 
-		if err := <-done; err != nil && !errors.Is(err, context.Canceled) {
-			t.Errorf("%s: sync: %v", inst.name, err)
+		select {
+		case <-done:
+		case <-time.After(15 * time.Second):
+			t.Errorf("%s: the children did not stop", inst.name)
 		}
-
-		_ = d.Close()
 	})
 
-	root := filepath.Join(base, "tree")
-
-	if err := os.MkdirAll(root, 0o700); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := scanner.PrepareFolder(root); err != nil {
-		t.Fatal(err)
-	}
-
-	folder, err := d.Index().AddFolder(t.Context(), "shared", root)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return &syncBox{daemon: d, folder: folder, root: root}
+	return sup
 }
 
 // TestSyncRidesThePeerChannel: decision BI. Two paired machines sync a file
@@ -192,29 +235,29 @@ func TestSyncRidesThePeerChannel(t *testing.T) {
 }
 
 // TestSealingStopsSync: a sealed instance has no peer channel, so nothing
-// reaches its sync process and the route says sealed.
+// reaches its sync process, and a sync process started while it is sealed
+// waits for the unlock.
 func TestSealingStopsSync(t *testing.T) {
 	desk := startPeerInstance(t, "desk")
-	route := peering.NewLadulasdRoute(filepath.Join(filepath.Dir(desk.control), "sync-route.sock"))
 
 	if err := desk.app.Seal("test"); err != nil {
 		t.Fatal(err)
 	}
 
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-	defer cancel()
-
-	var sealed bool
-
-	_ = route.Watch(ctx, func(v peering.View) {
-		sealed = v.Sealed && v.Self.ID == "" && len(v.Peers) == 0
-
-		cancel()
+	sup := attachChildren(t, desk, map[string]child.RunFunc{
+		child.Sync: func(ctx context.Context, link *child.Link, log *slog.Logger) error {
+			return service.RunChild(ctx, link, log, daemon.Options{Config: config.Config{
+				StateDir: t.TempDir(), ConfigDir: t.TempDir(),
+			}})
+		},
 	})
 
-	if !sealed {
-		t.Error("a sealed instance's route does not say sealed")
-	}
+	waitFor(t, "sync to wait for the unlock", func() bool {
+		st := sup.Status()[0]
+
+		return st.GetState() == ladulasv1.ChildState_CHILD_WAITING &&
+			strings.Contains(st.GetReason(), "unlocked")
+	})
 }
 
 // TestAPhoneReadsAReplica: decision BL. A machine that runs no sync process —

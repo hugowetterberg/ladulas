@@ -86,8 +86,8 @@ type Options struct {
 	// Self is this machine as the route described it. Required: rule
 	// changes are versioned under its ID.
 	Self peering.Machine
-	// PeerListener is where ladulasd hands in peers' calls. Nil listens on
-	// Config.PeerSocket.
+	// PeerListener is where ladulasd hands in peers' calls: the sync
+	// process's channel (decision BO), or a test's. Required.
 	PeerListener net.Listener
 	// Activity tunes the activity states and the watcher: the state
 	// timeouts, scan intervals and watch budget. Logger is filled in by
@@ -109,6 +109,10 @@ type Options struct {
 	// Status tunes what status reports, such as how old a lock file
 	// has to be to count as stale.
 	Status status.Options
+	// Opened, when set, is handed the daemon once it is open and before it
+	// serves, by whatever runs it: a test that runs the daemon as
+	// ladulasd's child (decision BO) reaches it this way.
+	Opened func(*Daemon)
 }
 
 // Daemon is an opened sync daemon, ready to serve.
@@ -243,10 +247,7 @@ func Open(ctx context.Context, opts Options) (_ *Daemon, outErr error) {
 
 	peerListener := opts.PeerListener
 	if peerListener == nil {
-		peerListener, err = listenUnix(ctx, cfg.PeerSocket)
-		if err != nil {
-			return nil, fmt.Errorf("peer socket: %w", err)
-		}
+		return nil, errors.New("open the daemon: no listener for peers' calls")
 	}
 
 	peerOpts := opts.Peering
