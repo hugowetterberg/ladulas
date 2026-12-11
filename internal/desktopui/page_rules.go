@@ -111,14 +111,17 @@ func (u *UI) rulesBody(in bridge.InstanceView, list frontend.ToolRules, err erro
 		})
 		remove.Importance = widget.DangerImportance
 
-		text := container.New(kit.HeadBody{}, kit.Bold(title), kit.Wrapped(detail))
+		name := kit.Bold(title)
+		name.Truncation = fyne.TextTruncateEllipsis
+
+		text := container.New(kit.HeadBody{}, name, kit.Wrapped(detail))
 
 		rows = append(rows, container.NewBorder(nil, nil, nil,
 			kit.InsetTrailing(container.NewHBox(edit, remove)), text))
 	}
 
 	if len(rows) == 0 {
-		rows = append(rows, kit.Muted("No rules yet. Write one from a tool request, "+
+		rows = append(rows, note("No rules yet. Write one from a tool request, "+
 			"or start one here."))
 	}
 
@@ -129,7 +132,8 @@ func (u *UI) rulesBody(in bridge.InstanceView, list frontend.ToolRules, err erro
 	return page(
 		kit.Heading(desktop.RulesTitle),
 		kit.Wrapped(desktop.RulesNote),
-		kit.Section("Who answers", presence, kit.InsetLeading(readOnly)),
+		kit.Section("Who answers", presence,
+			container.New(kit.HeadBody{}, kit.InsetLeading(readOnly), note(desktop.ReadOnlyNote))),
 		kit.Section(titled("Rules", len(list.Rules)), list.Path, rows...),
 		// On the page rather than on a card: lined up with the cards' edges.
 		container.NewHBox(add),

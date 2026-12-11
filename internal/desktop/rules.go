@@ -39,7 +39,8 @@ const (
 	RuleSheetTitle = "A rule for tool requests"
 	WriteRuleLabel = "Write a rule for requests like this…"
 	NewRuleLabel   = "New rule…"
-	ReadOnlyLabel  = "Approve requests a rule calls read-only without asking"
+	ReadOnlyLabel  = "Approve read-only requests without asking"
+	ReadOnlyNote   = "A rule is what calls a request read-only."
 
 	RulesNote = "These answer the tools and secrets agents ask for. " +
 		"Signing is decided by the policy file, which no screen edits: a rule " +

@@ -370,6 +370,5 @@ func titled(title string, n int) string {
 
 // page lays sections out as a scrolling page with the window's margins.
 func page(sections ...fyne.CanvasObject) fyne.CanvasObject {
-	return container.NewVScroll(kit.Pad(16, 24, kit.PageMargin, kit.PageMargin,
-		container.NewVBox(sections...)))
+	return kit.PageScroll(container.NewVBox(sections...))
 }

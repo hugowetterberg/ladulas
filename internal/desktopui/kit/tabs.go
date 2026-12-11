@@ -34,10 +34,39 @@ type Tabs struct {
 	obj      fyne.CanvasObject
 }
 
-// PageScroll is a tab's content that scrolls with the page: a scroll
-// from edge to edge, with the margins inside it.
+// PageScroll is a page, or a tab's content, that scrolls with the page: a
+// scroll from edge to edge, with the margins inside it.
+//
+// It asks for no width of its own. A page is laid out at the window's
+// width, and something on it that cannot wrap — a check's label, a line
+// with no spaces in it — is cut off at the edge rather than widening the
+// window: Fyne grows a window to the minimum width of what it holds, and a
+// window grown that way from inside was left redrawing the new strip
+// half-blank until it lost the focus.
 func PageScroll(content fyne.CanvasObject) fyne.CanvasObject {
-	return container.NewVScroll(Pad(16, 24, PageMargin, PageMargin, content))
+	return container.NewVScroll(container.New(widthFree{}, Pad(16, 24, PageMargin, PageMargin, content)))
+}
+
+// widthFree lays its objects out over the whole of its size and asks for
+// their height but none of their width.
+type widthFree struct{}
+
+// Layout implements fyne.Layout.
+func (widthFree) Layout(objs []fyne.CanvasObject, size fyne.Size) {
+	for _, o := range objs {
+		o.Move(fyne.NewPos(0, 0))
+		o.Resize(size)
+	}
+}
+
+// MinSize implements fyne.Layout.
+func (widthFree) MinSize(objs []fyne.CanvasObject) fyne.Size {
+	var h float32
+	for _, o := range objs {
+		h = max(h, o.MinSize().Height)
+	}
+
+	return fyne.NewSize(0, h)
 }
 
 // PageInset is a tab's content that scrolls by itself, such as a list:
