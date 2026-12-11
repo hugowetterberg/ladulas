@@ -78,15 +78,11 @@ func newCardView(u *UI, card desktop.Card, opts cardOptions) *cardView {
 	}
 
 	if len(card.Claims) > 0 {
-		parts = append(parts, kit.SectionLabel(card.ClaimsHeading), factGrid(card.Claims))
+		parts = append(parts, factGrid(card.Claims))
 	}
 
 	if card.Pairing != nil {
 		parts = append(parts, pairingParts(card.Pairing)...)
-	}
-
-	if card.Trust != nil {
-		parts = append(parts, trustParts(card.Trust)...)
 	}
 
 	if card.Diff != nil {
@@ -178,14 +174,16 @@ func verdictRow(verdict desktop.Verdict) fyne.CanvasObject {
 	lines := []fyne.CanvasObject{text}
 
 	if verdict.Detail != "" {
-		detail := kit.Wrapped(verdict.Detail)
-		detail.Importance = widget.LowImportance
-
-		lines = append(lines, detail)
+		lines = append(lines, note(verdict.Detail))
 	}
 
-	return container.NewBorder(nil, nil, container.NewVBox(widget.NewIcon(icon)), nil,
-		container.New(kit.TightVBox{}, lines...))
+	// The icon is level with the verdict's first line, however many lines
+	// it wraps to; a one-line bold label is that line's height.
+	size := theme.IconInlineSize()
+
+	return kit.Card(nil, container.NewBorder(nil, nil,
+		besideHeading(widget.NewIcon(icon), kit.Bold(verdict.Text), size), nil,
+		container.New(kit.HeadBody{}, lines...)))
 }
 
 // pairingParts are the two sides of a pairing. Both fingerprints are on the
@@ -223,33 +221,6 @@ func pairingParts(p *desktop.PairingFacts) []fyne.CanvasObject {
 
 	if len(p.FailedAttempts) > 0 {
 		parts = append(parts, factGrid(p.FailedAttempts))
-	}
-
-	return parts
-}
-
-// trustParts are decision X's note: what a timed promise would take on the
-// requester's word, the line saying so, and the fuller account behind a
-// fold. It is in the body, the last thing above the answer, because it is
-// to be read before a promise is made.
-func trustParts(trust *desktop.TrustNote) []fyne.CanvasObject {
-	parts := []fyne.CanvasObject{kit.SectionLabel("Approving for a while")}
-
-	if len(trust.Facts) > 0 {
-		parts = append(parts, factGrid(trust.Facts))
-	}
-
-	note := kit.Wrapped(trust.Note)
-	note.Importance = widget.WarningImportance
-
-	parts = append(parts, note)
-
-	if trust.Detail != "" {
-		detail := trust.Detail
-
-		parts = append(parts, newFold(trust.DetailTitle, nil, func() fyne.CanvasObject {
-			return kit.Wrapped(detail)
-		}).obj)
 	}
 
 	return parts

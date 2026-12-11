@@ -5325,11 +5325,14 @@ what an approver may see.** The whole diff is one click per file away and
 the fetch for a truncated one is unchanged (§5); what moved is only which
 of the two a card shows before being asked.
 
-The trust note a timed promise carries (decision X) stays in the body
-rather than riding along in the footer. It is prose to be read before
-making a promise, not a control, and a footer that grows a paragraph is a
-footer that eats the card it is pinned to — it is still the last thing
-above the choices, which is the order that decision asked for.
+The trust note a timed promise carries (decision X) is an amber triangle
+beside "Or approve for a while", saying the note when the pointer is over
+it. Until 2026-12-11 it was a section of the card body, "Approving for a
+while": the asserted facts again, the note, and a fold with the fuller
+account, last above the choices. That was three paragraphs between the
+card and its answer on every commit from another machine, repeating what
+the triangles beside each asserted value already say; the triangle keeps
+the note where decision X wants it, at the offer, without them.
 
 **One window means one of it, and one application.** Two things had to be
 said for that to hold, and both were bugs first, under Wails. A window may

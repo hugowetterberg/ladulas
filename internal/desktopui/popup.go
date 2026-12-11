@@ -327,9 +327,21 @@ func newAnswerView(u *UI, card desktop.Card, escape func(),
 
 	// On a grant-only request the reach buttons are the approval, so they
 	// sit where Approve would, beside Deny and coloured like an approval.
+	// Decision X's note rides on the offer as a triangle: what a timed
+	// promise takes on the requester's word, said where the promise is
+	// made, in a tip rather than a paragraph in the card.
+	var trustHint fyne.CanvasObject
+	if card.Trust != nil && card.Trust.Note != "" {
+		trustHint = container.NewCenter(kit.NewHint(card.Trust.Note))
+	}
+
 	if model.GrantOnly && v.grant != nil {
 		for _, b := range v.grant.reach {
 			actions = append(actions, b)
+		}
+
+		if trustHint != nil {
+			actions = append(actions, trustHint)
 		}
 	}
 
@@ -360,6 +372,10 @@ func newAnswerView(u *UI, card desktop.Card, escape func(),
 			reach := []fyne.CanvasObject{kit.Muted("Or approve for a while:")}
 			for _, b := range v.grant.reach {
 				reach = append(reach, b)
+			}
+
+			if trustHint != nil {
+				reach = append(reach, trustHint)
 			}
 
 			footer = append(footer, container.NewHBox(reach...))

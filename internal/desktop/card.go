@@ -68,10 +68,9 @@ type Card struct {
 	// namespace, the details of a kind with no card of its own.
 	Facts []Fact
 	// Claims are what the requesting machine says about the request — a
-	// commit's repository and branch — under ClaimsHeading. Every one is
+	// commit's repository and branch — after the facts. Every one is
 	// marked as a claim.
-	Claims        []Fact
-	ClaimsHeading string
+	Claims []Fact
 
 	// Pairing is the two sides of a trust change, for a pairing.
 	Pairing *PairingFacts
@@ -374,8 +373,6 @@ func gitCard(card *Card, view bridge.RequestView) {
 			OK: true,
 			Text: "The " + what + " was checked against the bytes being " +
 				"signed",
-			Detail: "Its message, author and dates are what the signature " +
-				"covers.",
 		})
 	} else {
 		card.Verdicts = append(card.Verdicts, Verdict{
@@ -400,13 +397,13 @@ func gitCard(card *Card, view bridge.RequestView) {
 		Fact{Label: "Tagger", Value: identity(git.Tagger), Claim: unchecked},
 		Fact{Label: "Tag", Value: git.Tag, Claim: unchecked})
 
-	// The requesting machine's word for it, under a heading of its own,
-	// because that is the distinction the whole prompt turns on (§5). The
-	// remote URL is not one of them: it says what the repository already
-	// said, and is behind the (i).
+	// The requesting machine's word for it, each value marked as such,
+	// because that is the distinction the whole prompt turns on (§5). It
+	// had a heading of its own as well, which said again what the marks
+	// say. The remote URL is not one of them: it says what the repository
+	// already said, and is behind the (i).
 	claimed := claimedBy(view)
 
-	card.ClaimsHeading = "The machine that asked says"
 	card.Claims = appendFact(card.Claims,
 		Fact{Label: "Repository", Value: git.Repository, Mono: true, Claim: claimed},
 		Fact{Label: "Project", Value: git.Project, Claim: claimed},

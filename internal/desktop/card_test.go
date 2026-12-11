@@ -357,8 +357,8 @@ func TestCardOfCarriesTheBodyNotTheMessage(t *testing.T) {
 func TestCardOfMarksTheRequestersClaims(t *testing.T) {
 	local := desktop.CardOf(gitRequest(true, localRequester()))
 
-	if local.ClaimsHeading == "" || len(local.Claims) != 2 {
-		t.Fatalf("the commit card's claims: %q %+v", local.ClaimsHeading, local.Claims)
+	if len(local.Claims) != 2 {
+		t.Fatalf("the commit card's claims: %+v", local.Claims)
 	}
 
 	for _, fact := range local.Claims {
