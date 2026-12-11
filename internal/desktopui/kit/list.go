@@ -85,6 +85,9 @@ func SectionLabel(text string) *widget.Label {
 // quiet note on the left, then quiet text on the right (a state or a
 // time); the first label on the left names the row and is cut short only
 // after that. Dots, icons and buttons stay.
+//
+// A row sits on a card, so whatever is drawn at either end — a dot, a pill,
+// a filled button — is inset by TextInset to line up with the card's text.
 func Row(left []fyne.CanvasObject, right ...fyne.CanvasObject) fyne.CanvasObject {
 	items := make([]FitItem, 0, len(left)+len(right))
 	named := false
@@ -116,7 +119,7 @@ func Row(left []fyne.CanvasObject, right ...fyne.CanvasObject) fyne.CanvasObject
 		items = append(items, RightItem(o))
 	}
 
-	return NewFitRow(items...)
+	return newFitRow(true, items...)
 }
 
 // RightItem is an item at the right of a row: text gives way, the rest
@@ -135,7 +138,8 @@ func RightItem(o fyne.CanvasObject) FitItem {
 }
 
 // Fill lays out a line whose main item, such as a path, takes the room
-// left by what is on the right, and is cut short if it must be.
+// left by what is on the right, and is cut short if it must be. Like Row,
+// it insets what is drawn at its ends.
 func Fill(main fyne.CanvasObject, right ...fyne.CanvasObject) fyne.CanvasObject {
 	if l, ok := main.(*widget.Label); ok {
 		l.Truncation = fyne.TextTruncateEllipsis
@@ -146,7 +150,7 @@ func Fill(main fyne.CanvasObject, right ...fyne.CanvasObject) fyne.CanvasObject 
 		items = append(items, RightItem(o))
 	}
 
-	return NewFitRow(items...)
+	return newFitRow(true, items...)
 }
 
 // Section is a titled panel of rows, as the design draws a card: the
@@ -262,6 +266,67 @@ func (TightVBox) MinSize(objs []fyne.CanvasObject) fyne.Size {
 // it; padding the graphic by TextInset on its outer side lines the two up.
 func TextInset() float32 {
 	return theme.InnerPadding()
+}
+
+// KeepsTextInset says whether an object keeps TextInset round what it draws
+// on its own, so that on a card's edge it lines up with the text without
+// help: a label of any kind, a hyperlink, and an unfilled button, whose icon
+// and text sit TextInset inside it.
+func KeepsTextInset(o fyne.CanvasObject) bool {
+	switch w := o.(type) {
+	case *widget.Label, *TapLabel, *GroupLabel, *widget.Hyperlink:
+		return true
+	case *widget.Button:
+		return w.Importance == widget.LowImportance
+	}
+
+	return false
+}
+
+// edgeInset is how far an object on a card's edge is padded on that side to
+// line up with the text: nothing for one that keeps the inset itself, a
+// little for a check, which draws its box half an inner padding and a
+// border in from its edge, and TextInset for anything else drawn.
+func edgeInset(o fyne.CanvasObject) float32 {
+	if KeepsTextInset(o) {
+		return 0
+	}
+
+	if _, ok := o.(*widget.Check); ok {
+		return TextInset() - theme.InnerPadding()/2 - theme.InputBorderSize()
+	}
+
+	return TextInset()
+}
+
+// InsetLeading pads an object on a card row's left edge so that what it
+// draws lines up with the text above and below it.
+func InsetLeading(o fyne.CanvasObject) fyne.CanvasObject {
+	if in := edgeInset(o); in > 0 {
+		return Pad(0, 0, in, 0, o)
+	}
+
+	return o
+}
+
+// InsetTrailing pads an object on a card row's right edge, as InsetLeading
+// does its left.
+func InsetTrailing(o fyne.CanvasObject) fyne.CanvasObject {
+	if in := edgeInset(o); in > 0 {
+		return Pad(0, 0, 0, in, o)
+	}
+
+	return o
+}
+
+// InsetSides pads an object that spans a card row, such as an entry or a
+// full-width button, on both edges.
+func InsetSides(o fyne.CanvasObject) fyne.CanvasObject {
+	if in := edgeInset(o); in > 0 {
+		return Pad(0, 0, in, in, o)
+	}
+
+	return o
 }
 
 // HeadBody stacks a heading over the text it heads, each at its own height

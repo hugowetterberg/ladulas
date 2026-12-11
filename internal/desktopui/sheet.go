@@ -183,9 +183,11 @@ func setSaid(l *widget.Label, text string) {
 
 // field is a labelled entry. The label is a real one rather than a
 // placeholder: a placeholder is gone the moment somebody types, which is the
-// moment they want to check what the box was for.
+// moment they want to check what the box was for. The box is inset by
+// kit.TextInset on both sides, so that its edge lines up with the text of
+// its label and of the card or sheet round it.
 func field(label string, entry fyne.CanvasObject) fyne.CanvasObject {
-	return container.New(kit.TightVBox{}, caption(label), entry)
+	return container.New(kit.TightVBox{}, caption(label), kit.InsetSides(entry))
 }
 
 // caption is a field's label.
@@ -205,9 +207,19 @@ func textField(label, placeholder, text string) (*widget.Entry, fyne.CanvasObjec
 	return entry, field(label, entry)
 }
 
-// buttons is a row of buttons at the foot of a card.
+// buttons is a row of buttons at the foot of a card or in a sheet, inset by
+// kit.TextInset to line up with the text above it — unless its first button
+// is an unfilled one, which keeps that inset inside itself. A row of buttons
+// directly on a page, beside the cards rather than in one, is a plain
+// container.NewHBox, lined up with the cards' edges.
 func buttons(objs ...fyne.CanvasObject) fyne.CanvasObject {
-	return container.NewHBox(objs...)
+	row := container.NewHBox(objs...)
+
+	if len(objs) == 0 || kit.KeepsTextInset(objs[0]) {
+		return row
+	}
+
+	return kit.Pad(0, 0, kit.TextInset(), 0, row)
 }
 
 // pills are a row's pills.
@@ -249,7 +261,8 @@ func (u *UI) copyable(text string) fyne.CanvasObject {
 			copyButton.SetText("Copied")
 		})
 
-	return container.NewBorder(nil, nil, nil, container.NewVBox(copyButton, layout.NewSpacer()),
+	return container.NewBorder(nil, nil, nil,
+		kit.InsetTrailing(container.NewVBox(copyButton, layout.NewSpacer())),
 		fingerprintLine(text))
 }
 

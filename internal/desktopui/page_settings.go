@@ -5,6 +5,7 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/hugowetterberg/ladulas/internal/desktop"
@@ -89,7 +90,10 @@ func childrenSection(children []bridge.ChildView) fyne.CanvasObject {
 		"do what it says, then `ladulas child start` it.", rows...)
 }
 
-// identityCard is the instance's face, name and state at the top.
+// identityCard is the instance's face, name and state at the top. The face
+// is inset by kit.TextInset on every side and the state on its outer side, as
+// on a machine's heading card, so both line up with the text of the cards
+// below.
 func identityCard(in bridge.InstanceView, lock bridge.LockView) fyne.CanvasObject {
 	face := newAvatar(48)
 	face.set(in.Fingerprint)
@@ -104,13 +108,15 @@ func identityCard(in bridge.InstanceView, lock bridge.LockView) fyne.CanvasObjec
 		state = "not attached"
 	}
 
-	lines := container.New(kit.TightVBox{},
+	lines := container.NewVBox(layout.NewSpacer(), container.New(kit.HeadBody{},
 		kit.Subheading(name),
-		kit.Muted("This is the machine you are looking at"))
+		kit.Muted("This is the machine you are looking at")), layout.NewSpacer())
+
+	inset := kit.TextInset()
 
 	return kit.Card(nil, container.NewBorder(nil, nil,
-		kit.Pad(0, 0, 0, 8, face.obj),
-		container.NewCenter(kit.NewPill(state)),
+		kit.Pad(inset, inset, inset, faceGap, face.obj),
+		kit.InsetTrailing(container.NewCenter(kit.NewPill(state))),
 		lines))
 }
 
@@ -152,7 +158,7 @@ func (u *UI) storeSection(lock bridge.LockView) fyne.CanvasObject {
 	}
 
 	if len(buttons.Objects) > 0 {
-		rows = append(rows, buttons)
+		rows = append(rows, kit.InsetLeading(buttons))
 	}
 
 	return kit.Section("The store", "Locking suspends approving here without "+
@@ -200,7 +206,7 @@ func (u *UI) daemonSection() fyne.CanvasObject {
 
 	return kit.Section("The daemon", "This window draws what the daemon says "+
 		"and answers for it; the keys, the agent socket and the approval "+
-		"engine are its.", container.NewHBox(reload))
+		"engine are its.", buttons(reload))
 }
 
 // reload asks the daemon to read the store and the policy again, and says
@@ -383,7 +389,7 @@ func (u *UI) openListenSheet(view bridge.ListenView) {
 			note(desktop.ListenSheetNote),
 			buttons(auto, off),
 			addressesField,
-			public,
+			kit.InsetLeading(public),
 			buttons(set),
 			heading(desktop.ListenStored),
 			note(desktop.ListenStoredNote(view)),

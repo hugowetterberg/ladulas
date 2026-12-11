@@ -91,12 +91,20 @@ type FitItem struct {
 type fitRow struct {
 	items []FitItem
 	gap   float32
+	// edges says the row is a card's, so the item shown at either end is
+	// inset to line up with the card's text unless it keeps that inset
+	// itself (KeepsTextInset).
+	edges bool
 }
 
 // NewFitRow lays items out in a row that keeps to its width by giving up
 // what matters least: an item's shorter form first, then the item.
 func NewFitRow(items ...FitItem) fyne.CanvasObject {
-	r := fitRow{items: items, gap: theme.Padding()}
+	return newFitRow(false, items...)
+}
+
+func newFitRow(edges bool, items ...FitItem) fyne.CanvasObject {
+	r := fitRow{items: items, gap: theme.Padding(), edges: edges}
 
 	objs := make([]fyne.CanvasObject, 0, 2*len(items))
 	for _, it := range items {
@@ -165,7 +173,9 @@ func (r *fitRow) Layout(_ []fyne.CanvasObject, size fyne.Size) {
 			}
 		}
 
-		return w + r.gap*float32(max(n-1, 0))
+		lead, trail := r.insets(form)
+
+		return w + r.gap*float32(max(n-1, 0)) + lead + trail
 	}
 
 	for total() > size.Width {
@@ -198,7 +208,8 @@ func (r *fitRow) Layout(_ []fyne.CanvasObject, size fyne.Size) {
 	// fit: the main item is then cut short by that much.
 	spare := size.Width - total()
 
-	x, right := float32(0), size.Width
+	lead, trail := r.insets(form)
+	x, right := lead, size.Width-trail
 
 	place := func(o fyne.CanvasObject, w float32, atRight bool) {
 		h := min(o.MinSize().Height, size.Height)
@@ -289,7 +300,44 @@ func (r *fitRow) MinSize([]fyne.CanvasObject) fyne.Size {
 		}
 	}
 
-	return fyne.NewSize(w+r.gap*float32(max(n-1, 0)), h)
+	// The ends of the row at its narrowest: what may go has gone.
+	form := make([]int, len(r.items))
+	for i, it := range r.items {
+		if !it.Main && it.Prio < PrioKeep {
+			form[i] = 2
+		}
+	}
+
+	lead, trail := r.insets(form)
+
+	return fyne.NewSize(w+r.gap*float32(max(n-1, 0))+lead+trail, h)
+}
+
+// insets is the room kept at the row's two ends for the items shown there
+// in the given forms: the first item shown on the left and the last shown
+// on the right, which is the one at the right end.
+func (r *fitRow) insets(form []int) (lead, trail float32) {
+	if !r.edges {
+		return 0, 0
+	}
+
+	leadDone := false
+
+	for i, it := range r.items {
+		if form[i] == 2 {
+			continue
+		}
+
+		o := r.shown(it, form[i])
+
+		if it.Right {
+			trail = edgeInset(o)
+		} else if !leadDone {
+			lead, leadDone = edgeInset(o), true
+		}
+	}
+
+	return lead, trail
 }
 
 // adaptive lays its objects out side by side while they fit, and stacks

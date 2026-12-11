@@ -8,6 +8,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/hugowetterberg/ladulas/internal/desktop"
+	"github.com/hugowetterberg/ladulas/internal/desktopui/kit"
 )
 
 // clockPicker lays out desktop.Clock: an hour and a minute field, each only
@@ -66,7 +67,7 @@ func newClockPicker(label string, clock *desktop.Clock, confirm func()) *clockPi
 
 	c.obj = container.NewVBox(
 		field(label, container.NewHBox(c.hours, c.minutes)),
-		container.NewGridWrap(fyne.NewSize(150, 36), chips...),
+		kit.InsetLeading(container.NewGridWrap(fyne.NewSize(150, 36), chips...)),
 	)
 
 	c.refresh()

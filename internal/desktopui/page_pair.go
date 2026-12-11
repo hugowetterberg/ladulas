@@ -253,13 +253,13 @@ func (p *pairPage) question() fyne.CanvasObject {
 		detail := kit.Wrapped(intent.Detail)
 		detail.Importance = widget.LowImportance
 
-		rows = append(rows, container.New(kit.TightVBox{}, b, detail))
+		rows = append(rows, container.New(kit.TightVBox{}, kit.InsetSides(b), detail))
 	}
 
 	note := kit.Wrapped(desktop.IntentNote)
 	note.Importance = widget.LowImportance
 
-	rows = append(rows, note, container.NewHBox(p.start))
+	rows = append(rows, note, buttons(p.start))
 
 	p.chooser = container.NewVBox(
 		kit.Section("What is this pairing for?", "", rows...),
@@ -335,8 +335,8 @@ func (p *pairPage) nearbySection() fyne.CanvasObject {
 	p.nearbySaid.Hide()
 
 	p.nearbyForm = container.NewVBox(
-		kit.NewGroupLabel("PIN"), p.nearbyPIN,
-		container.NewHBox(p.nearbyJoin), p.nearbySaid)
+		kit.NewGroupLabel("PIN"), kit.InsetSides(p.nearbyPIN),
+		buttons(p.nearbyJoin), p.nearbySaid)
 	p.nearbyForm.Hide()
 
 	p.nearbyCard = kit.Section("Nearby", desktop.NearbyNote, p.nearbyList, p.nearbyForm)
@@ -399,7 +399,7 @@ func (p *pairPage) drawNearby(view desktop.PairingView) {
 		}
 
 		p.nearbyRows[id] = b
-		rows = append(rows, container.New(kit.TightVBox{}, b, where))
+		rows = append(rows, container.New(kit.TightVBox{}, kit.InsetSides(b), where))
 	}
 
 	p.nearbyList.Objects = rows
@@ -459,10 +459,10 @@ func (p *pairPage) joinSection() fyne.CanvasObject {
 
 	return kit.Section("By PIN or full code", "",
 		container.NewVBox(
-			kit.NewGroupLabel("PIN"), p.joinCode,
-			kit.NewGroupLabel("Address"), p.joinAddress),
+			kit.NewGroupLabel("PIN"), kit.InsetSides(p.joinCode),
+			kit.NewGroupLabel("Address"), kit.InsetSides(p.joinAddress)),
 		note,
-		container.NewVBox(container.NewHBox(p.join), p.joinSaid))
+		container.NewVBox(buttons(p.join), p.joinSaid))
 }
 
 // joinTyped is Join under the boxes. The boxes are left as they were after a
@@ -500,9 +500,11 @@ func (p *pairPage) joinDone(b *widget.Button, said *widget.Label, joined bridge.
 
 // displayed is the PIN on screen, with the other ways to use it under it.
 func (p *pairPage) displayed(view bridge.InvitationView) fyne.CanvasObject {
+	// The PIN is canvas text, which keeps no inset of its own as a label
+	// does: it is given one to line up with the labels over and under it.
 	pinSide := container.NewVBox(
 		kit.NewGroupLabel("PIN"),
-		p.pinText(view),
+		kit.InsetLeading(p.pinText(view)),
 		kit.Muted(desktop.Expiry(view, time.Local)))
 
 	// The PIN and the QR side by side, because they are the two ways in
@@ -556,7 +558,8 @@ func (p *pairPage) displayed(view bridge.InvitationView) fyne.CanvasObject {
 	fullNote.Importance = widget.LowImportance
 
 	rows = append(rows, container.NewVBox(fullNote,
-		container.NewBorder(nil, nil, nil, container.NewVBox(p.copy), p.fullCode)))
+		container.NewBorder(nil, nil, nil,
+			kit.InsetTrailing(container.NewVBox(p.copy)), kit.InsetLeading(p.fullCode))))
 
 	// The ten characters, for one release, for the one kind of machine
 	// that still needs them (decision AV).
@@ -696,7 +699,7 @@ func (p *pairPage) ended(view bridge.InvitationView) fyne.CanvasObject {
 		})
 	})
 
-	rows = append(rows, container.NewHBox(p.again, p.stop))
+	rows = append(rows, buttons(p.again, p.stop))
 
 	return kit.Card(nil, rows...)
 }

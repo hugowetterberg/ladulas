@@ -230,7 +230,7 @@ func (c *peerKeysCard) draw(u *UI, peer bridge.PeerView, held []bridge.KeyView) 
 		check.SetChecked(tick.Ticked)
 
 		c.ticks[fingerprint] = check
-		c.list.Add(check)
+		c.list.Add(kit.InsetLeading(check))
 	}
 
 	if len(c.form.Ticks) == 0 {

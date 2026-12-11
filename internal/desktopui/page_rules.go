@@ -114,7 +114,7 @@ func (u *UI) rulesBody(in bridge.InstanceView, list frontend.ToolRules, err erro
 		text := container.New(kit.HeadBody{}, kit.Bold(title), kit.Wrapped(detail))
 
 		rows = append(rows, container.NewBorder(nil, nil, nil,
-			container.NewHBox(edit, remove), text))
+			kit.InsetTrailing(container.NewHBox(edit, remove)), text))
 	}
 
 	if len(rows) == 0 {
@@ -129,9 +129,10 @@ func (u *UI) rulesBody(in bridge.InstanceView, list frontend.ToolRules, err erro
 	return page(
 		kit.Heading(desktop.RulesTitle),
 		kit.Wrapped(desktop.RulesNote),
-		kit.Section("Who answers", presence, readOnly),
+		kit.Section("Who answers", presence, kit.InsetLeading(readOnly)),
 		kit.Section(titled("Rules", len(list.Rules)), list.Path, rows...),
-		buttons(add),
+		// On the page rather than on a card: lined up with the cards' edges.
+		container.NewHBox(add),
 		u.executionSection(),
 	)
 }
