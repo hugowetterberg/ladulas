@@ -412,7 +412,7 @@ func texts(o fyne.CanvasObject) string {
 	return strings.Join(out, "\n")
 }
 
-// TestSealedShowsTheGate: a sealed store puts the gate over the pane with
+// TestSealedShowsTheGate: a sealed store puts the gate over the window with
 // desktop.GateOf's words; a wrong passphrase says so and clears the field,
 // and the right one leaves the gate for the page somebody was on.
 func TestSealedShowsTheGate(t *testing.T) {
@@ -428,8 +428,10 @@ func TestSealedShowsTheGate(t *testing.T) {
 		t.Fatal("a sealed store did not show the gate")
 	}
 
-	if read(onUI, func() fyne.CanvasObject { return u.page }) != gate.obj {
-		t.Fatal("the gate is not what the pane shows")
+	if !read(onUI, func() bool {
+		return u.gateLayer.Visible() && len(u.gateLayer.Objects) == 1 && u.gateLayer.Objects[0] == gate.obj
+	}) {
+		t.Fatal("the gate is not what the window shows")
 	}
 
 	want := desktop.GateOf(bridge.LockView{State: bridge.StateSealed, Passphrase: true})

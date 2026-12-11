@@ -208,18 +208,19 @@ func (u *UI) paint(force bool) {
 		u.painted = desktop.Stamp{}
 
 		if u.gate != nil && u.gate.shows == gate && u.gate.soft == !desktop.Gated(lock) {
+			u.gate.identify(u.snap.Instance)
+
 			return
 		}
 
-		u.gate = newGatePage(u, gate, !desktop.Gated(lock))
-		u.setPane(u.gate.obj)
-		u.focus(u.gate.entry)
+		u.showGate(newGatePage(u, gate, !desktop.Gated(lock)))
 
 		return
 	}
 
 	if u.gate != nil {
-		u.gate = nil
+		u.hideGate()
+
 		force = true
 	}
 

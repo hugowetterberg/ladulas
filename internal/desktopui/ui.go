@@ -142,6 +142,11 @@ type UI struct {
 
 	gate *gatePage
 	page fyne.CanvasObject
+	// gateLayer is where the gate is drawn: over the whole window, sidebar
+	// included, and hidden while there is no gate. cover is what the window
+	// fades through when the gate comes or goes.
+	gateLayer *fyne.Container
+	cover     *fader
 
 	pane       *fyne.Container
 	message    *widget.Label
@@ -214,7 +219,11 @@ func New(ctx context.Context, a fyne.App, logger *slog.Logger) *UI {
 	body := container.NewBorder(u.messageBox, nil, nil, nil, u.pane)
 	u.split = kit.NewSideSplit(a, u.nav.obj, body)
 
-	u.Window.SetContent(u.split.Object())
+	u.gateLayer = container.NewStack()
+	u.gateLayer.Hide()
+	u.cover = newFader(u.Window)
+
+	u.Window.SetContent(container.NewStack(u.split.Object(), u.gateLayer, u.cover.rect))
 
 	u.route = desktop.Home
 	u.setPane(starting())
