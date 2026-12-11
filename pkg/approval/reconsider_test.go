@@ -252,8 +252,9 @@ func TestASavedAllowRuleSettlesAWaitingRequest(t *testing.T) {
 
 	here.waitUntilWithdrawn(t)
 
-	if _, notified := here.counts(); notified != 1 {
-		t.Errorf("the approval by rule was announced %d times, want once", notified)
+	// The card was on the person's screen, and the rule is theirs.
+	if _, notified := here.counts(); notified != 0 {
+		t.Errorf("the approval by a rule written over the card was announced %d times", notified)
 	}
 
 	if n := decisionsFor(t, f, msg.GetRequestId()); n != 1 {
@@ -361,8 +362,8 @@ func TestASavedRuleLeavesAPeersRequestAlone(t *testing.T) {
 
 // A person answering at the moment a rule is saved is two answers to one
 // question, and exactly one of them is the answer: the requester gets it, the
-// log holds it once, and an approval by rule is announced only when it was
-// the one that won.
+// log holds it once, and an approval by rule is not announced, whichever of
+// the two won.
 func TestARuleAndAPersonAnsweringAtOnceSettleOnce(t *testing.T) {
 	for range 50 {
 		f := newEngine(t, approval.DefaultPolicy())
@@ -401,7 +402,7 @@ func TestARuleAndAPersonAnsweringAtOnceSettleOnce(t *testing.T) {
 				t.Fatalf("an approval from %v, want the rule", resp.GetSource())
 			}
 
-			if notified != 1 {
+			if notified != 0 {
 				t.Fatalf("the rule won and was announced %d times", notified)
 			}
 		default:

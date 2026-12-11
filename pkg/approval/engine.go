@@ -912,11 +912,12 @@ func (e *Engine) prompt(
 		case resp := <-flight.ruled:
 			// The tool rules changed while this waited and now decide it
 			// (decision BC). It is taken exactly as an approver's answer is:
-			// the cancel withdraws every card, and the passive notification
-			// an approval by rule makes at submit is made here too.
+			// the cancel withdraws every card. It is not announced, as an
+			// approval by rule at submit is: the request was on a person's
+			// screen, and the rule that answered it is almost always the one
+			// they had just written there, so the notice told them what they
+			// had done a second before. The audit log has it either way.
 			cancel()
-
-			e.notify(req, resp)
 
 			return resp, nil
 		case <-flight.failures:

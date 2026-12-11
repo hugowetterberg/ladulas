@@ -117,8 +117,8 @@ func TestAToolRequestIsAnsweredAndThenARuleAnswersIt(t *testing.T) {
 // A rule saved while a request waits answers it (decision BC): the front end
 // answers nothing, a rule is written for the request on its card — with no
 // id, as the window sends one — and the request comes back approved by the
-// rule, with the card taken down and the approval announced, as an answer
-// from another approver would have closed it.
+// rule, with the card taken down as an answer from another approver would
+// have taken it, and not announced: the person wrote the rule over the card.
 func TestASavedRuleAnswersTheRequestWaitingOnIt(t *testing.T) {
 	box := startPeerInstance(t, "holder")
 	control := localapi.NewClient(box.control).Control()
@@ -195,12 +195,13 @@ func TestASavedRuleAnswersTheRequestWaitingOnIt(t *testing.T) {
 		return slices.Contains(host.gone(), requestID)
 	})
 
-	waitFor(t, "the approval by rule to be announced", func() bool {
-		host.mu.Lock()
-		defer host.mu.Unlock()
+	host.mu.Lock()
+	announced := len(host.announced)
+	host.mu.Unlock()
 
-		return len(host.announced) > 0
-	})
+	if announced != 0 {
+		t.Errorf("the approval by a rule written over the card was announced %d times", announced)
+	}
 }
 
 // A request a daemon has no front end for, and no phone, is denied as having

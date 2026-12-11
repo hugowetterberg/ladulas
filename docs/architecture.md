@@ -3412,9 +3412,13 @@ the person it was put in front of. The decision is not written anywhere
 on the side. It goes into the request's own loop in `prompt` as one more
 thing the loop selects on, so it is settled exactly as an approver's
 answer is — audited, logged, every card withdrawn by the cancel, the
-requester answered, an approval announced — and a person answering at
+requester answered — and a person answering at
 the same moment is the race between two approvers, settled by whichever
-the loop takes first; the other is dropped. A rule that decides nothing
+the loop takes first; the other is dropped. It is not announced, as an
+approval by rule at submit is (§9): the request was on a person's
+screen, and the rule that settles it is nearly always the one they wrote
+there a second before, so the notice only told them what they had done.
+For the first hours it was announced. A rule that decides nothing
 new changes nothing on the screen, and the warning on a card that says
 a rule was held back by away mode stays as it was written.
 
