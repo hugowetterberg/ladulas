@@ -5708,8 +5708,13 @@ decision it needs was moved into `internal/desktop` first.
 * **Always on top on Wayland.** A popup asks for it before it is shown,
   which is `_NET_WM_STATE_ABOVE` on X11. Wayland's xdg-shell has no such
   request, so there it is a compositor rule (README has Hyprland's), and
-  focus, a notification when the application is not in front, and Home's
-  waiting list carry the request instead. Not lost on X11.
+  focus and Home's waiting list carry the request instead. Not lost on
+  X11. Until 2026-12-11 a system notification announced each popup too,
+  whenever the application was not in front; with a popup up that is
+  nearly always, so every request arrived twice. The popup is the notice
+  now. Notifications stay for what has no window of its own: an
+  auto-approval said aloud (§9), a request answered elsewhere while the
+  main window is hidden, and a tray action's result.
 
 **What must not come back.**
 

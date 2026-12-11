@@ -123,14 +123,9 @@ func (u *UI) openPopup(id, title string) {
 	w.Show()
 	w.RequestFocus()
 
-	// GNOME on Wayland refuses a window the focus it asks for, and a
-	// window under others says nothing; a person who is somewhere else
-	// is told.
-	if !u.foreground.Load() {
-		u.Go(func() {
-			u.Notify("Ladulås — waiting for you", title)
-		})
-	}
+	// The popup is the notice. It used to be doubled by a system
+	// notification whenever the main window was not in front, which is
+	// nearly always while a popup is up, so every request arrived twice.
 
 	u.Go(p.load)
 }

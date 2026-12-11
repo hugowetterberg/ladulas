@@ -110,9 +110,6 @@ type UI struct {
 	// shown says the window is on screen, and is read off the UI
 	// goroutine to decide whether a result is worth a notification too.
 	shown atomic.Bool
-	// foreground says one of the application's windows has the focus,
-	// which decides whether a popup arriving is announced as well.
-	foreground atomic.Bool
 
 	// newWindow makes a popup's window: the app's NewWindow, unless a test
 	// hands in windows of its own.

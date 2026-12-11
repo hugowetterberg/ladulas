@@ -122,13 +122,7 @@ func Start(ctx context.Context, a fyne.App, opts Options) (*UI, error) {
 
 	// A left click on the tray shows the window without asking this
 	// package; the window coming to the front is how it finds out.
-	//
-	// It also says the application has the focus, which is what decides
-	// whether a popup arriving is announced with a notification too; any
-	// of its windows losing it says it has not.
 	a.Lifecycle().SetOnEnteredForeground(func() {
-		u.foreground.Store(true)
-
 		u.do(func() {
 			// A popup taking the focus says nothing about the main
 			// window, which the lifecycle cannot tell apart from it. So
@@ -141,10 +135,6 @@ func Start(ctx context.Context, a fyne.App, opts Options) (*UI, error) {
 
 			u.visible(true)
 		})
-	})
-
-	a.Lifecycle().SetOnExitedForeground(func() {
-		u.foreground.Store(false)
 	})
 
 	if desk, ok := a.(fynedesk.App); ok {
