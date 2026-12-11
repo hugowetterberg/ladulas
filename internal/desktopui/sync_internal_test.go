@@ -246,6 +246,23 @@ func TestSyncOnMachinePage(t *testing.T) {
 		t.Errorf("the Sync page reads %q", got)
 	}
 
+	// The route stays Sync's while the pages manage the peer, and a
+	// repaint of it — the gate passing, say — leaves them there.
+	if r := read(onUI, func() desktop.Route { return u.route }); r != (desktop.Route{Name: desktop.RouteSync}) {
+		t.Errorf("managing the peer, the route is %+v", r)
+	}
+
+	onUI(func() { u.paint(true) })
+	u.syncUI.Wait()
+
+	if u.syncUI.Target() != syncapp.Target(fingerprint) {
+		t.Errorf("a repaint left the pages on %q", u.syncUI.Target())
+	}
+
+	if !read(onUI, u.nav.sync.Selected) {
+		t.Error("managing the peer, the sidebar does not mark Sync")
+	}
+
 	// The sidebar's folders are this machine's: opening one leaves the
 	// peer's sync.
 	eventually(t, "the sidebar lists the folder", func() bool {

@@ -32,6 +32,20 @@ func (u *UI) syncPage(route desktop.Route) fyne.CanvasObject {
 		))
 	}
 
+	// A repaint of the route the pages are already on — the gate passing,
+	// the window drawn again — leaves them where they are, on whichever
+	// machine they manage; only a new route moves them. Opened afresh, a
+	// route with an ID would take them back to this machine from the
+	// machine they were managing.
+	if u.syncOpened != nil && *u.syncOpened == route {
+		s.Go(s.Refresh)
+
+		return s.Content()
+	}
+
+	opened := route
+	u.syncOpened = &opened
+
 	if route.ID != "" {
 		s.SetTargetLocal()
 	}
@@ -75,17 +89,25 @@ func (u *UI) refreshSync() {
 // syncPlaced is the sync pages moving to another place by a link of their
 // own: the route follows, so that the sidebar marks the folder a project
 // page is in, or Sync. Add a folder stays marked while Settings is on the
-// tab it opened. Call it on the UI goroutine.
+// tab it opened. While the pages manage another machine the route stays
+// Sync's: a route's ID is a place on this machine, and the other
+// machine's folders are not the ones in the sidebar, even where they share
+// an ID. Call it on the UI goroutine.
 func (u *UI) syncPlaced(place string) {
 	if u.route.Name != desktop.RouteSync {
 		return
 	}
 
-	if place == appui.PlaceSettings && u.route.ID == appui.PageFolders {
-		return
+	switch {
+	case place == appui.PlaceSettings && u.route.ID == appui.PageFolders:
+	case u.syncUI != nil && u.syncUI.Target().Remote():
+		u.route.ID = ""
+	default:
+		u.route.ID = place
 	}
 
-	u.route.ID = place
+	opened := u.route
+	u.syncOpened = &opened
 	u.nav.highlight(u.route)
 }
 

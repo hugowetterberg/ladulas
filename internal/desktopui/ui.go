@@ -163,6 +163,10 @@ type UI struct {
 	syncSocket string
 	syncUI     *appui.UI
 	drawnSync  drawnSync
+	// syncOpened is the route the sync pages were last opened at, or
+	// moved to by a link of their own; nil after a navigation to Sync,
+	// which opens them again whatever they show.
+	syncOpened *desktop.Route
 }
 
 var _ desktop.Screen = (*UI)(nil)

@@ -27,17 +27,15 @@ var (
 	colorIdle   = kit.ColorIdle
 )
 
-// The kit's colour names, under the names psync's pages use.
+// The kit's colour names, under the names the sync pages use.
 const (
-	colorNameBorder      = kit.ColorNameBorder
-	colorNameSidebar     = kit.ColorNameSidebar
-	colorNameNavSelected = kit.ColorNameNavSelected
-	colorNameNavRing     = kit.ColorNameNavRing
-	colorNameBadge       = kit.ColorNameBadge
-	colorNameBadgeText   = kit.ColorNameBadgeText
-	colorNameTint        = kit.ColorNameTint
-	colorNameToast       = kit.ColorNameToast
-	colorNameGoodTint    = kit.ColorNameGoodTint
+	colorNameBorder    = kit.ColorNameBorder
+	colorNameSidebar   = kit.ColorNameSidebar
+	colorNameBadge     = kit.ColorNameBadge
+	colorNameBadgeText = kit.ColorNameBadgeText
+	colorNameTint      = kit.ColorNameTint
+	colorNameToast     = kit.ColorNameToast
+	colorNameGoodTint  = kit.ColorNameGoodTint
 )
 
 // The status dots' size and the width of a project dot's ring.

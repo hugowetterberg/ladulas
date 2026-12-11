@@ -20,7 +20,7 @@ import (
 // the list of what was touched is what an approver reads first, and a card
 // whose length follows the shape of the change stops showing it. A file
 // opens on its hunks, drawn as a monospaced grid coloured per row the way
-// psync's conflicts view colours one, inside a horizontal scroll so that a
+// sync's conflicts view colours one, inside a horizontal scroll so that a
 // long line does not widen the card. What the caps cut short can be fetched
 // while the request is waiting.
 //
@@ -37,7 +37,7 @@ import (
 // a chunk at a time, with "Show more" under it.
 const diffChunk = 500
 
-// The rows' styles, after psync's conflicts view: a row's colour says what
+// The rows' styles, after sync's conflicts view: a row's colour says what
 // it is, and its gutter says it too, in words a copy keeps.
 var (
 	diffAddedStyle   = &widget.CustomTextGridStyle{FGColor: kit.ColorGood}

@@ -5052,7 +5052,17 @@ and Home's devices open those pages. **Managing another machine's sync**
 (remote administration, decision BF) is that card's "Manage its sync",
 where the tier allows it; the Sync page then says whose sync it shows,
 with a way back to this machine, and a folder in the sidebar, which is
-always this machine's, comes back to this machine too. The sidebar learns
+always this machine's, comes back to this machine too. A route's ID is a
+place on this machine, so while the pages manage another the route stays
+plain Sync and the sidebar marks Sync, never a folder of this machine's
+that happens to share an ID with the one on screen; and only a navigation
+opens the pages at a route, while a repaint of it — the gate passing —
+leaves them where they are. As first shipped, the pages' own links wrote
+the other machine's place into the route, and the next forced repaint
+reopened it as a place here, dropping the managed machine without a word
+from anyone. Home's machine names and its Review and Show buttons open a
+machine's page only on this machine's Home: another's peers are its
+own. The sidebar learns
 of the folders from the sync pages (`appui.UI.Folders`, `OnChange`),
 read again when the window is shown, when sync's tray state changes and
 whenever the pages load this machine.

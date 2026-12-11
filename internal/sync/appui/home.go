@@ -187,8 +187,8 @@ func (h *homePage) attentionRows(snap *snapshot) []fyne.CanvasObject {
 
 		rows = append(rows, row(
 			[]fyne.CanvasObject{dot(colorAccent), bold(nameOr(p.GetName(), shortID(p.GetId())))},
-			muted("asks to pair with this machine"),
-			secondary(widget.NewButton("Review", func() { h.u.openMachine(p.GetId()) }))))
+			append([]fyne.CanvasObject{muted("asks to pair with this machine")},
+				h.machineButton(snap, "Review", p.GetId())...)...))
 	}
 
 	for _, p := range snap.peers {
@@ -198,8 +198,8 @@ func (h *homePage) attentionRows(snap *snapshot) []fyne.CanvasObject {
 
 		rows = append(rows, row(
 			[]fyne.CanvasObject{dot(colorWarn), bold(nameOr(p.GetName(), shortID(p.GetId())))},
-			muted("needs an upgrade to sync with this machine"),
-			secondary(widget.NewButton("Show", func() { h.u.openMachine(p.GetId()) }))))
+			append([]fyne.CanvasObject{muted("needs an upgrade to sync with this machine")},
+				h.machineButton(snap, "Show", p.GetId())...)...))
 	}
 
 	for _, f := range snap.report.GetFolders() {
@@ -316,11 +316,14 @@ func (h *homePage) deviceRows(snap *snapshot) []fyne.CanvasObject {
 		}
 
 		id := p.GetId()
+		name := nameOr(p.GetName(), shortID(id))
 
-		rows = append(rows, row(
-			[]fyne.CanvasObject{dot(c), newTapLabel(nameOr(p.GetName(), shortID(id)),
-				fyne.TextStyle{Bold: true}, func() { h.u.openMachine(id) })},
-			muted(onlineState(snap, p))))
+		var label fyne.CanvasObject = bold(name)
+		if !snap.target.Remote() {
+			label = newTapLabel(name, fyne.TextStyle{Bold: true}, func() { h.u.openMachine(id) })
+		}
+
+		rows = append(rows, row([]fyne.CanvasObject{dot(c), label}, muted(onlineState(snap, p))))
 	}
 
 	if len(rows) == 0 {
@@ -328,6 +331,17 @@ func (h *homePage) deviceRows(snap *snapshot) []fyne.CanvasObject {
 	}
 
 	return rows
+}
+
+// machineButton is a button opening a peer's page in Ladulås's window, on
+// this machine's Home; none on another machine's, whose peers are its own
+// and, the one that is this machine aside, not necessarily this one's.
+func (h *homePage) machineButton(snap *snapshot, label, id string) []fyne.CanvasObject {
+	if snap.target.Remote() {
+		return nil
+	}
+
+	return []fyne.CanvasObject{secondary(widget.NewButton(label, func() { h.u.openMachine(id) }))}
 }
 
 func (h *homePage) startLive() {

@@ -162,6 +162,10 @@ func (u *UI) navigate(route desktop.Route) {
 	u.route = route
 	u.unlocking = false
 
+	if route.Name == desktop.RouteSync {
+		u.syncOpened = nil
+	}
+
 	u.nav.highlight(route)
 	u.paint(true)
 }
