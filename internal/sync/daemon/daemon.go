@@ -677,7 +677,8 @@ type MigrateResult struct {
 
 	Import *psyncimport.Result
 	// StateDirs is what was found of psync's per-folder directory, one
-	// entry for each parent folder that had it.
+	// entry for each parent folder that had it or had no state directory
+	// at all; a folder already on Ladulås's name is left out.
 	StateDirs []StateDirResult
 }
 
@@ -686,8 +687,8 @@ type MigrateResult struct {
 type StateDirResult struct {
 	Path string
 	Move scanner.StateDirMove
-	// Err is why the folder's directory could not be renamed. The folder
-	// keeps working from psync's name.
+	// Err is why the folder's directory could not be renamed or looked
+	// at. The folder keeps working from whichever name it has.
 	Err error
 }
 

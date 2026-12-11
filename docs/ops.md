@@ -1171,7 +1171,17 @@ the trash, the clock file — is `.ladulas-sync/` since decision BN, and
 per folder it renamed. Until then the folder works from `.psync/`, so a
 machine that was deployed without the migrate syncs as before; stop the
 unit, run `ladulas-sync migrate`, start it. A folder whose disk was not
-mounted at the time keeps `.psync/` until the next migrate.
+mounted at the time keeps `.psync/` until the next migrate, which says so:
+"has neither .ladulas-sync nor .psync; is its disk mounted?" is printed
+for every such folder on every migrate.
+
+Going back to a build from before decision BN on a migrated machine is
+safe as long as nobody adds a folder again there: the older build takes
+a folder without `.psync/` for an unmounted disk and leaves it alone.
+Removing the folder and adding it back under that build makes a fresh
+`.psync/` and turns `.ladulas-sync/` — trash and conflicts included — into
+a project it offers to its peers. Rename `.ladulas-sync/` back to
+`.psync/` by hand instead, with the unit stopped.
 
 A folder with **both** is left alone and works from `.ladulas-sync/`;
 migrate says so every time. `.psync/` then holds what an older build kept

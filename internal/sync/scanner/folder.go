@@ -65,7 +65,7 @@ type StateDirMove int
 
 const (
 	// StateDirCurrent: the folder has its state directory under
-	// pathsafe.StateDir and no other, or is not there at all.
+	// pathsafe.StateDir and no other.
 	StateDirCurrent StateDirMove = iota
 	// StateDirMoved: psync's directory was renamed to pathsafe.StateDir.
 	StateDirMoved
@@ -73,6 +73,10 @@ const (
 	// what is under psync's name — conflicts and trash an older build
 	// kept after the folder was migrated — is left for a person.
 	StateDirBoth
+	// StateDirAbsent: the folder has neither name, as when its disk is
+	// not mounted. Nothing is renamed; a .psync that comes back with the
+	// disk is used as it is until the next migrate.
+	StateDirAbsent
 )
 
 // MoveLegacyStateDir renames a parent folder's state directory from
@@ -106,6 +110,8 @@ func MoveLegacyStateDir(parent string) (StateDirMove, error) {
 	}
 
 	switch {
+	case !legacy && !current:
+		return StateDirAbsent, nil
 	case !legacy:
 		return StateDirCurrent, nil
 	case current:

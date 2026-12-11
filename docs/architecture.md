@@ -2585,9 +2585,14 @@ works in, so its name is seen.
   takes, rather than a side effect of a restart. The rename is within the
   folder, so every conflict and trash row still finds its file. It never
   merges: a folder with both names keeps both and uses the new one, and
-  migrate says so; a folder whose disk is not mounted, or where the rename
-  fails, goes on from `.psync` and migrate says that too. A deploy that
-  skips migrate loses nothing: every folder keeps working from `.psync`.
+  migrate says so; a folder with neither, as when its disk is not mounted,
+  or where the rename fails, goes on from whatever it has and migrate says
+  that too, every time (until 2026-12-11's review it said nothing of a
+  folder with neither, so an unmounted disk kept `.psync` silently). A
+  deploy that skips migrate loses nothing: every folder keeps working from
+  `.psync`. Rows store only names under the directory — a conflict's and
+  a trash item's ID, a transfer's `tmp_name` — never a path through it,
+  so nothing in the database names `.psync`.
 * **Both names are reserved project names, for good.** A folder that was
   never migrated has `.psync`, and a machine on an older build still uses
   it, so neither may ever be announced, received or scanned as a project.
@@ -2597,6 +2602,11 @@ works in, so its name is seen.
   build put back on a migrated machine finds no `.psync`, takes the folder
   for an unmounted disk and leaves it alone — it neither scans it into
   tombstones nor fills it from a peer — until the newer build is back.
+  Nothing an older build does on its own makes a `.psync` there: only
+  adding the folder does. So a folder must not be removed and added again
+  on an older build put back on a migrated machine: that build would make
+  `.psync`, and, not reserving `.ladulas-sync`, scan the trash and the
+  conflicts in it as a project and offer it to its peers.
 
 The rejected alternative was a fallback per item, new things written to
 `.ladulas-sync` and old ones looked up in `.psync`: it would have kept two

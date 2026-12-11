@@ -153,7 +153,8 @@ func (stillRoute) Transport(string) http.RoundTripper {
 
 // TestMigrateRenamesStateDir: migrate gives every parent folder's psync
 // directory Ladulås's name, and leaves a folder whose disk is not there,
-// and one already renamed, as they are (decision BN).
+// and one already renamed, as they are, saying so of the first
+// (decision BN).
 func TestMigrateRenamesStateDir(t *testing.T) {
 	cfg, err := daemontest.NewConfig(t).Resolve()
 	if err != nil {
@@ -196,9 +197,18 @@ func TestMigrateRenamesStateDir(t *testing.T) {
 	res, err := daemon.Migrate(t.Context(), opts)
 	must(err)
 
-	if len(res.StateDirs) != 1 || res.StateDirs[0].Path != old ||
-		res.StateDirs[0].Move != scanner.StateDirMoved || res.StateDirs[0].Err != nil {
+	// The renamed folder and the one whose disk is not there are
+	// reported; the one already renamed is not.
+	want := map[string]scanner.StateDirMove{old: scanner.StateDirMoved, missing: scanner.StateDirAbsent}
+
+	if len(res.StateDirs) != len(want) {
 		t.Errorf("state directories: %+v", res.StateDirs)
+	}
+
+	for _, d := range res.StateDirs {
+		if move, ok := want[d.Path]; !ok || d.Move != move || d.Err != nil {
+			t.Errorf("state directory of %s: %+v", d.Path, d)
+		}
 	}
 
 	_, err = os.Stat(filepath.Join(old, pathsafe.StateDir, "clock"))
@@ -209,7 +219,7 @@ func TestMigrateRenamesStateDir(t *testing.T) {
 	res, err = daemon.Migrate(t.Context(), opts)
 	must(err)
 
-	if len(res.StateDirs) != 0 {
+	if len(res.StateDirs) != 1 || res.StateDirs[0].Path != missing {
 		t.Errorf("second migrate: %+v", res.StateDirs)
 	}
 }

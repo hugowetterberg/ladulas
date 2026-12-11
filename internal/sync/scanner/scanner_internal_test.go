@@ -860,6 +860,29 @@ func TestLegacyStateDir(t *testing.T) {
 	if err != nil {
 		t.Errorf("psync's directory was touched: %v", err)
 	}
+
+	// A file under the new name is in the way: nothing is renamed, and
+	// psync's directory goes on being the one used.
+	if err := os.RemoveAll(e.path(pathsafe.StateDir)); err != nil {
+		t.Fatal(err)
+	}
+
+	e.write(pathsafe.StateDir, "not a directory")
+
+	moved, err = MoveLegacyStateDir(e.folder.Path)
+	if err == nil || moved != StateDirCurrent {
+		t.Errorf("move with a file in the way: %v, %v", moved, err)
+	}
+
+	if got := pathsafe.FolderStateDir(e.folder.Path); got != pathsafe.LegacyStateDir {
+		t.Errorf("state directory with a file in the way = %q", got)
+	}
+
+	// Neither name, as on an unmounted disk: nothing to do, and said.
+	moved, err = MoveLegacyStateDir(t.TempDir())
+	if err != nil || moved != StateDirAbsent {
+		t.Errorf("move with neither: %v, %v", moved, err)
+	}
 }
 
 func TestUnreadableDirectoryKeepsEntries(t *testing.T) {

@@ -320,6 +320,10 @@ func writeStateDirs(w io.Writer, dirs []daemon.StateDirResult) error {
 				d.Path, pathsafe.LegacyStateDir, d.Err)
 		case d.Move == scanner.StateDirMoved:
 			fmt.Fprintf(&b, "%s: renamed %s to %s.\n", d.Path, pathsafe.LegacyStateDir, pathsafe.StateDir)
+		case d.Move == scanner.StateDirAbsent:
+			fmt.Fprintf(&b, "%s: has neither %s nor %s; is its disk mounted? "+
+				"Run migrate again once it is.\n",
+				d.Path, pathsafe.StateDir, pathsafe.LegacyStateDir)
 		case d.Move == scanner.StateDirBoth:
 			fmt.Fprintf(&b, "%s: has both %s and %s; %s is used, and what is in %s "+
 				"is no longer managed.\n",
