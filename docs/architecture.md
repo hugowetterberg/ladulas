@@ -2554,16 +2554,33 @@ about psync: the importer (`internal/sync/psyncimport`), the lock that keeps
 a psync daemon from starting beside `ladulas-sync` (decision BI),
 `--psync-state-dir`, the `psync_import` record, the one-time import of
 psync's desktop preferences (`sync-psync-preferences-imported`), the
-`.psync` fallback below, and the hint that `claude mcp remove psync` drops
-psync's old MCP entry.
+`.psync` fallback below, the hint that `claude mcp remove psync` drops
+psync's old MCP entry, and `Psync-Remote` beside the remote-admin header
+while windows from before the change may still be running (below).
 
 **Nothing on the wire changed name with it.** The proto packages were
 `ladulas.sync.*` from the move, and the MCP server, the unit, the sockets,
 the state directory and the environment variables were Ladulås's. The
 remote-admin header goes only between `ladulas` and the sync process on
-one machine, which are installed together, and is dropped before a call
-is forwarded to a peer. So two machines on builds either side of this
-change sync with each other as before.
+one machine, and is dropped before a call is forwarded to a peer. So two
+machines on builds either side of this change sync with each other as
+before.
+
+**But one machine runs both names for a while, so the header is read and
+sent under both** (corrected 2026-12-11, in review). "Installed together"
+is not "running together": `ladulas gui` is a second process that a
+restart of the unit does not carry (decision Z), so a window started
+before the upgrade sends `Psync-Remote` to a new `ladulas-sync`, and one
+started after sends `Ladulas-Sync-Remote` to a daemon not yet restarted.
+As first shipped, the receiving side ignored the name it did not know and
+served the call **on this machine** — a rule deleted or a conflict
+resolved here while the window said "Managing X's sync". Now the
+forwarder takes either name (`remoteadmin.TargetOf`; two that disagree
+are refused), strips both before forwarding, the admin mount refuses a
+second hop under either, and `ladulas` sends both (`SetTarget`). A new
+client through an old daemon to a new peer is then refused as a second
+hop instead of served locally, which is the failure to want. The legacy
+name can go once no build before decision BN runs anywhere.
 
 **The per-folder directory is `.ladulas-sync`, and psync's `.psync` is
 read in its place until the folder is migrated.** Every parent folder
@@ -6556,7 +6573,7 @@ Added 2026-12-11:
 
 | # | Decision | Resolution |
 |---|----------|------------|
-| BN | What sync is called on disk and at runtime | **Ladulås's names; psync's only where psync's own state is read.** Journal identifier, reflog and keep messages, the remote-admin header and backups say `ladulas-sync`; nothing on the wire changed. The per-folder directory is `.ladulas-sync`, `.psync` used in its place until `ladulas-sync migrate` renames it, both names reserved for good. Rationale in §8 |
+| BN | What sync is called on disk and at runtime | **Ladulås's names; psync's only where psync's own state is read.** Journal identifier, reflog and keep messages, the remote-admin header (read and sent under psync's name too, for windows across an upgrade) and backups say `ladulas-sync`; nothing between machines changed. The per-folder directory is `.ladulas-sync`, `.psync` used in its place until `ladulas-sync migrate` renames it, both names reserved for good. Rationale in §8 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the

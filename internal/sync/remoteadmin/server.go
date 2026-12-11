@@ -63,7 +63,7 @@ func (s *Server) Handler(local http.Handler) (string, http.Handler) {
 	return PathPrefix + "/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Only calls that arrived on a local socket are forwarded; one
 		// that asks to go further has come from a peer.
-		if r.Header.Get(Header) != "" {
+		if r.Header.Get(Header) != "" || r.Header.Get(LegacyHeader) != "" {
 			_ = s.ew.Write(w, r, connect.NewError(connect.CodePermissionDenied, ErrSingleHop))
 
 			return

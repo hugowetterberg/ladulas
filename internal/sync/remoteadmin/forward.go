@@ -14,8 +14,8 @@ import (
 	"github.com/hugowetterberg/ladulas/internal/sync/peering"
 )
 
-// Forwarder sends local API calls that name a peer in the Header on to
-// that peer's admin mount.
+// Forwarder sends local API calls that name a peer in the Header, or the
+// LegacyHeader, on to that peer's admin mount.
 type Forwarder struct {
 	peers  *peering.Service
 	logger *slog.Logger
@@ -36,14 +36,20 @@ func NewForwarder(peers *peering.Service, logger *slog.Logger) *Forwarder {
 // forward, or forwarding would no longer be a single hop.
 func (f *Forwarder) Wrap(local http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		target := r.Header.Get(Header)
+		target, err := TargetOf(r.Header)
+		if err != nil {
+			_ = f.ew.Write(w, r, connect.NewError(connect.CodeInvalidArgument, err))
+
+			return
+		}
+
 		if target == "" {
 			local.ServeHTTP(w, r)
 
 			return
 		}
 
-		err := f.forward(w, r, target)
+		err = f.forward(w, r, target)
 		if err != nil {
 			_ = f.ew.Write(w, r, err)
 		}
@@ -53,7 +59,7 @@ func (f *Forwarder) Wrap(local http.Handler) http.Handler {
 // hopHeaders are not passed on, in either direction.
 var hopHeaders = []string{
 	"Connection", "Keep-Alive", "Proxy-Connection", "Te", "Trailer",
-	"Transfer-Encoding", "Upgrade", "Content-Length", "Host", Header,
+	"Transfer-Encoding", "Upgrade", "Content-Length", "Host", Header, LegacyHeader,
 }
 
 func copyHeaders(dst, src http.Header) {

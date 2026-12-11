@@ -70,7 +70,7 @@ type remoteTransport struct {
 
 func (t remoteTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	r = r.Clone(r.Context())
-	r.Header.Set(remoteadmin.Header, t.peer)
+	remoteadmin.SetTarget(r.Header, t.peer)
 
 	return t.next.RoundTrip(r) //nolint:wrapcheck // a transport passes errors on
 }

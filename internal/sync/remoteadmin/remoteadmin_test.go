@@ -323,6 +323,13 @@ func TestSingleHop(t *testing.T) {
 	_, err := direct.Daemon.GetInfo(t.Context(), &localv1.GetInfoRequest{})
 	wantCode(t, "a second hop", err, connect.CodePermissionDenied)
 
+	// Nor under psync's name for the header, which an older forwarder
+	// does not strip.
+	direct = directClients(ws, hl, http.Header{remoteadmin.LegacyHeader: {third.ID()}})
+
+	_, err = direct.Daemon.GetInfo(t.Context(), &localv1.GetInfoRequest{})
+	wantCode(t, "a second hop by the legacy header", err, connect.CodePermissionDenied)
+
 	if e := findAudit(auditLog(t, third), localv1connect.DaemonServiceGetInfoProcedure); e != nil {
 		t.Errorf("the call reached the third machine: %v", e)
 	}
@@ -413,4 +420,36 @@ func TestOldPeerNeedsUpgrade(t *testing.T) {
 	if !strings.Contains(err.Error(), "needs an upgrade") {
 		t.Errorf("error does not say the peer needs an upgrade: %v", err)
 	}
+}
+
+// socketClients talk to inst's own socket, adding header to every call, as
+// a `ladulas` or a window of another build would.
+func socketClients(inst *daemontest.Instance, header http.Header) localv1connect.DaemonServiceClient {
+	hc := localapi.HTTPClient(inst.Config.SocketPath)
+	hc.Transport = headerTransport{header: header, next: hc.Transport}
+
+	return localv1connect.NewDaemonServiceClient(hc, localapi.BaseURL)
+}
+
+// A window or a `ladulas` from before decision BN names the peer under
+// psync's header, and the call still goes to the peer rather than being
+// served here; a call naming two different machines goes nowhere.
+func TestLegacyHeaderIsForwarded(t *testing.T) {
+	ws, hl, _ := workstationAndHeadless(t)
+	third := start(t, "third")
+
+	daemontest.Pair(t, ws, third)
+	grant(t, hl, ws)
+
+	info, err := socketClients(ws, http.Header{remoteadmin.LegacyHeader: {hl.ID()}}).GetInfo(
+		t.Context(), &localv1.GetInfoRequest{})
+	if err != nil || info.GetId() != hl.ID() {
+		t.Fatalf("forwarded by the legacy header: %v, %v", info, err)
+	}
+
+	_, err = socketClients(ws, http.Header{
+		remoteadmin.Header:       {hl.ID()},
+		remoteadmin.LegacyHeader: {third.ID()},
+	}).GetInfo(t.Context(), &localv1.GetInfoRequest{})
+	wantCode(t, "two machines named", err, connect.CodeInvalidArgument)
 }
