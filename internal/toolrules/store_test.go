@@ -269,3 +269,60 @@ func TestSecretsAreNeverReadOnly(t *testing.T) {
 		t.Fatalf("secrets classed read-only: %+v, %v", v, err)
 	}
 }
+
+// Every change to the rules in force is announced, after the store's lock is
+// released, so that what is told can evaluate against the store (decision
+// BC: a saved rule settles the requests waiting on it).
+func TestStoreAnnouncesEveryChange(t *testing.T) {
+	store, err := Open(filepath.Join(t.TempDir(), FileName))
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+
+	var changes int
+
+	store.OnChange(func() {
+		// Evaluating here is what the engine does; a lock still held
+		// would deadlock it.
+		if _, err := store.Evaluate(ghRequest("pr", "view", "1"), time.Now()); err != nil {
+			t.Errorf("evaluate in the announcement: %v", err)
+		}
+
+		changes++
+	})
+
+	now := time.Now()
+
+	rule := Rule{
+		ID: "gh-pr-view", Effect: EffectAllow,
+		Match: Match{Command: "gh", Argv: []string{"pr", "view", "*"}},
+	}
+
+	if err := store.Save(rule, now); err != nil {
+		t.Fatalf("save: %v", err)
+	}
+
+	if err := store.SetReadOnlyAutoApprove(true); err != nil {
+		t.Fatalf("read-only: %v", err)
+	}
+
+	if err := store.Reload(); err != nil {
+		t.Fatalf("reload: %v", err)
+	}
+
+	if err := store.Delete("gh-pr-view", now); err != nil {
+		t.Fatalf("delete: %v", err)
+	}
+
+	if changes != 4 {
+		t.Errorf("%d changes announced, want 4", changes)
+	}
+
+	if err := store.Delete("gh-pr-view", now); err == nil {
+		t.Fatal("deleted a rule that is not there")
+	}
+
+	if changes != 4 {
+		t.Error("a delete that changed nothing was announced")
+	}
+}

@@ -909,6 +909,16 @@ func (e *Engine) prompt(
 			cancel()
 
 			return e.answerToResponse(req, r.handler, r.answer)
+		case resp := <-flight.ruled:
+			// The tool rules changed while this waited and now decide it
+			// (decision BC). It is taken exactly as an approver's answer is:
+			// the cancel withdraws every card, and the passive notification
+			// an approval by rule makes at submit is made here too.
+			cancel()
+
+			e.notify(req, resp)
+
+			return resp, nil
 		case <-flight.failures:
 			failed++
 

@@ -722,6 +722,9 @@ message ToolRulesResponse {
   string path = 7;
   // The request named in ToolRulesRequest, when one was.
   ToolRuleSubject subject = 8;
+  // The id a SaveToolRule call saved the rule under: the one it was sent
+  // with, or the one the daemon gave a rule sent without one.
+  string saved_id = 9;
 }
 
 message SaveToolRuleRequest {

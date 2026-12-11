@@ -77,11 +77,15 @@ func IsToolKind(kind ladulasv1.RequestKind) bool {
 
 // SetToolRules puts the tool rules in force. Nil means no rules, which is a
 // prompt for every tool request.
+//
+// Requests already waiting are looked at again under the new rules, as they
+// are whenever the rules change (ReconsiderToolRequests).
 func (e *Engine) SetToolRules(rules ToolRules) {
 	e.mu.Lock()
-	defer e.mu.Unlock()
-
 	e.toolRules = rules
+	e.mu.Unlock()
+
+	e.ReconsiderToolRequests()
 }
 
 func (e *Engine) currentToolRules() ToolRules {
@@ -137,55 +141,124 @@ func (e *Engine) decideTool(
 		return e.prompt(ctx, req, policy)
 	}
 
-	away := e.Away()
-
 	if rules := e.currentToolRules(); rules != nil {
-		verdict, err := rules.Evaluate(msg, e.now())
-		if err != nil {
-			return deny(ladulasv1.DecisionSource_DECISION_SOURCE_POLICY,
-				fmt.Sprintf("a tool rule is broken: %v", err)), nil
+		resp, warnings := toolRuleDecision(rules, msg, e.Away(), e.now())
+		if resp != nil {
+			e.notify(req, resp)
+
+			return resp, nil
 		}
 
-		switch verdict.Effect {
-		case ToolEffectDeny:
-			return deny(ladulasv1.DecisionSource_DECISION_SOURCE_POLICY,
-				ruleReason(verdict.Rule, verdict.Reason)), nil
-		case ToolEffectAllow:
-			if !away {
-				resp := approve(ladulasv1.DecisionSource_DECISION_SOURCE_POLICY,
-					verdict.Rule)
-				resp.NotifyOnly = true
-
-				e.notify(req, resp)
-
-				return resp, nil
-			}
-
-			req.Prompt.Warnings = append(req.Prompt.Warnings, fmt.Sprintf(
-				"rule %s would allow this, but nobody is at this machine", verdict.Rule))
-		}
-
-		if verdict.Effect == "" && verdict.ReadOnly && verdict.AutoApproveReadOnly {
-			if !away {
-				reason := "read-only, by rule " + verdict.ClassRule
-				if verdict.ClassRule == "" {
-					reason = "read-only, by the broker's word"
-				}
-
-				resp := approve(ladulasv1.DecisionSource_DECISION_SOURCE_POLICY, reason)
-				resp.NotifyOnly = true
-
-				e.notify(req, resp)
-
-				return resp, nil
-			}
-
-			req.Prompt.Warnings = append(req.Prompt.Warnings,
-				"this is read-only and would be approved, but nobody is at this machine")
-		}
+		req.Prompt.Warnings = append(req.Prompt.Warnings, warnings...)
 	}
 
 	return e.prompt(ctx, req, policy)
+}
+
+// toolRuleDecision is what the tool rules make of a local request: a deny
+// rule denies, and an allow rule or read-only auto-approval approves unless
+// nobody is here. A nil response leaves the request to a person, with the
+// warnings its card should carry about what the rules would have done.
+//
+// It is the one statement of these semantics, shared by a request being
+// decided at submit and by a waiting request being looked at again because
+// the rules changed under it (ReconsiderToolRequests), so that the two cannot
+// come to different answers about the same request and the same rules.
+func toolRuleDecision(
+	rules ToolRules, msg *ladulasv1.ApprovalRequest, away bool, now time.Time,
+) (*ladulasv1.ApprovalResponse, []string) {
+	verdict, err := rules.Evaluate(msg, now)
+	if err != nil {
+		return deny(ladulasv1.DecisionSource_DECISION_SOURCE_POLICY,
+			fmt.Sprintf("a tool rule is broken: %v", err)), nil
+	}
+
+	var warnings []string
+
+	switch verdict.Effect {
+	case ToolEffectDeny:
+		return deny(ladulasv1.DecisionSource_DECISION_SOURCE_POLICY,
+			ruleReason(verdict.Rule, verdict.Reason)), nil
+	case ToolEffectAllow:
+		if !away {
+			resp := approve(ladulasv1.DecisionSource_DECISION_SOURCE_POLICY,
+				verdict.Rule)
+			resp.NotifyOnly = true
+
+			return resp, nil
+		}
+
+		warnings = append(warnings, fmt.Sprintf(
+			"rule %s would allow this, but nobody is at this machine", verdict.Rule))
+	}
+
+	if verdict.Effect == "" && verdict.ReadOnly && verdict.AutoApproveReadOnly {
+		if !away {
+			reason := "read-only, by rule " + verdict.ClassRule
+			if verdict.ClassRule == "" {
+				reason = "read-only, by the broker's word"
+			}
+
+			resp := approve(ladulasv1.DecisionSource_DECISION_SOURCE_POLICY, reason)
+			resp.NotifyOnly = true
+
+			return resp, nil
+		}
+
+		warnings = append(warnings,
+			"this is read-only and would be approved, but nobody is at this machine")
+	}
+
+	return nil, warnings
+}
+
+// ReconsiderToolRequests puts every tool request that is waiting on a person
+// in front of the tool rules again, and settles the ones they now decide. It
+// is called whenever the rules change: a rule saved at a card is meant to
+// answer the request on that card too, and having to write the rule and then
+// approve the request it was written from was asking twice (decision BC).
+//
+// Only what the rules would have decided at submit is decided here, by the
+// same function: a local request, a deny rule always, an allow rule or
+// read-only auto-approval only while somebody is here. A request from a peer
+// is a person's and stays one.
+//
+// The answer goes into the request's own loop rather than being written
+// anywhere on the side, so it is settled the way an approver's answer is —
+// audited, logged, the other cards withdrawn, the requester answered — and a
+// person answering at the same moment is the same race as two approvers
+// answering at once: whichever the loop takes first is the answer, and the
+// other is dropped (inflight.rule).
+func (e *Engine) ReconsiderToolRequests() {
+	rules := e.currentToolRules()
+	if rules == nil {
+		return
+	}
+
+	away := e.Away()
+
+	for _, flight := range e.waiting() {
+		msg := flight.req.Msg
+
+		if !IsToolKind(msg.GetKind()) || flight.origin != OriginLocal {
+			continue
+		}
+
+		// The warnings are dropped: the card they would have gone on is
+		// already on a screen, and what it says about the rules is a
+		// sentence about them as they were.
+		resp, _ := toolRuleDecision(rules, msg, away, e.now())
+		if resp == nil {
+			continue
+		}
+
+		if flight.rule(resp) {
+			e.log.Debug("a changed tool rule answered a waiting request",
+				"request_id", msg.GetRequestId(),
+				"decision", resp.GetDecision().String(),
+				"reason", resp.GetReason())
+		}
+	}
 }
 
 func ruleReason(rule, reason string) string {

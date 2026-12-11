@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -177,6 +178,12 @@ func checkCandidate(
 		return false, err.Error()
 	}
 
+	// A rule being written has no id until it is saved (SaveToolRule), and
+	// its not having one yet is not a problem with it.
+	if strings.TrimSpace(rule.ID) == "" {
+		rule.ID = toolrules.MatchID(rule.Match)
+	}
+
 	if err := rule.Validate(); err != nil {
 		return false, err.Error()
 	}
@@ -194,6 +201,15 @@ func checkCandidate(
 }
 
 // SaveToolRule adds a tool rule or replaces the one with its id.
+//
+// A rule with no id is a new one, and is named here from what it matches
+// (decision BC): the window does not ask a person for a name, because what
+// the name would say is already in the match. The response's saved_id says
+// what it was called. A rule that comes with an id keeps it, which is what
+// editing one is.
+//
+// Saving it also settles the waiting requests it now decides: the store
+// tells the engine the rules changed (App.toolRulesChanged).
 func (s *controlService) SaveToolRule(
 	_ context.Context, req *connect.Request[ladulasv1.SaveToolRuleRequest],
 ) (*connect.Response[ladulasv1.ToolRulesResponse], error) {
@@ -202,13 +218,29 @@ func (s *controlService) SaveToolRule(
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 
+	rule.ID = assignRuleID(rule, s.app.Tools.Ruleset())
+
 	if err := s.app.Tools.Save(rule, time.Now()); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 
 	s.app.lifecycle(fmt.Sprintf("tool rule %s saved (%s)", rule.ID, ruleEffect(rule)))
 
-	return connect.NewResponse(s.toolRulesResponse()), nil
+	out := s.toolRulesResponse()
+	out.SavedId = rule.ID
+
+	return connect.NewResponse(out), nil
+}
+
+// assignRuleID is the id a rule is saved under: its own, or one derived from
+// its match and made unique among the rules in force, so that a new rule is
+// added rather than replacing one that happens to share its name.
+func assignRuleID(rule toolrules.Rule, set *toolrules.Ruleset) string {
+	if strings.TrimSpace(rule.ID) != "" {
+		return rule.ID
+	}
+
+	return set.UniqueID(toolrules.MatchID(rule.Match))
 }
 
 // DeleteToolRule removes a tool rule.

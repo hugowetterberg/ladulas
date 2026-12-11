@@ -3,6 +3,7 @@ package toolrules
 import (
 	"encoding/json"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -371,6 +372,92 @@ func proposeID(req Request, p proposal) string {
 	}
 
 	return strings.Join(slugs, "-")
+}
+
+// MatchID derives an id for a rule from what it matches, the way [ProposeID]
+// derives one from a request: the server and the tool, or the command and the
+// literal argument tokens before the first glob, with "secrets" in front of a
+// rule about env files. A match that names nothing usable gets "rule".
+//
+// It is what a rule saved with no id is called (decision BC): the name was
+// one more thing to ask of the person writing the rule, and what it said was
+// already in the match. Like ProposeID it is not guaranteed to be free; pass
+// it through [Ruleset.UniqueID].
+func MatchID(m Match) string {
+	var parts []string
+
+	secrets := m.Kind == KindSecrets || m.EnvFile != "" || len(m.Refs) > 0
+
+	switch {
+	case m.Server != "":
+		parts = append(parts, m.Server)
+
+		if m.Tool != "" {
+			parts = append(parts, m.Tool)
+		}
+
+		parts = append(parts, singleWhereValues(m.Where)...)
+	case m.Tool != "":
+		parts = append(parts, m.Tool)
+		parts = append(parts, singleWhereValues(m.Where)...)
+	case m.Command != "":
+		if secrets {
+			parts = append(parts, "secrets")
+		}
+
+		parts = append(parts, m.Command)
+
+		for _, tok := range m.Argv {
+			if strings.ContainsAny(tok, globMeta) {
+				break
+			}
+
+			parts = append(parts, tok)
+		}
+	case secrets:
+		parts = append(parts, "secrets")
+	}
+
+	slugs := make([]string, 0, len(parts))
+
+	for _, part := range parts {
+		if slug := slugify(part); slug != "" {
+			slugs = append(slugs, slug)
+		}
+	}
+
+	if len(slugs) == 0 {
+		return "rule"
+	}
+
+	return strings.Join(slugs, "-")
+}
+
+// globMeta is the characters that make an argv token a pattern rather than
+// the argument itself, an escape included.
+const globMeta = `*?[]{}\`
+
+// singleWhereValues is the where conditions that pin one value, in the order
+// of their paths: the operation a rule about a combined tool was written for,
+// which ProposeID names too.
+func singleWhereValues(where map[string]Values) []string {
+	paths := make([]string, 0, len(where))
+
+	for path, values := range where {
+		if len(values) == 1 {
+			paths = append(paths, path)
+		}
+	}
+
+	slices.Sort(paths)
+
+	out := make([]string, 0, len(paths))
+
+	for _, path := range paths {
+		out = append(out, where[path][0])
+	}
+
+	return out
 }
 
 // slugify renders a name as an id fragment: lowercase, letters, digits and

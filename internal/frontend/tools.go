@@ -51,6 +51,10 @@ type ToolRules struct {
 
 	// Subject is the named request, as rules see it, when one was named.
 	Subject *ToolRuleSubject
+
+	// SavedID is the id a SaveToolRule saved the rule under: its own, or
+	// the one the daemon derived for a rule sent without one.
+	SavedID string
 }
 
 // ToolRuleSubject is the request a rule is being written from: what an
@@ -156,6 +160,7 @@ func toolRulesOf(msg *ladulasv1.ToolRulesResponse) ToolRules {
 		Matched:             msg.GetMatched(),
 		CandidateMatches:    msg.GetCandidateMatches(),
 		CandidateProblem:    msg.GetCandidateProblem(),
+		SavedID:             msg.GetSavedId(),
 	}
 
 	for _, rule := range msg.GetRules() {

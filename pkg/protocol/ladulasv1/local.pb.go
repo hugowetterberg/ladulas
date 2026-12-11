@@ -2458,7 +2458,10 @@ type ToolRulesResponse struct {
 	// Where the rules live on disk.
 	Path string `protobuf:"bytes,7,opt,name=path,proto3" json:"path,omitempty"`
 	// The request named in ToolRulesRequest, when one was.
-	Subject       *ToolRuleSubject `protobuf:"bytes,8,opt,name=subject,proto3" json:"subject,omitempty"`
+	Subject *ToolRuleSubject `protobuf:"bytes,8,opt,name=subject,proto3" json:"subject,omitempty"`
+	// The id a SaveToolRule call saved the rule under: the one it was sent
+	// with, or the one the daemon gave a rule sent without one.
+	SavedId       string `protobuf:"bytes,9,opt,name=saved_id,json=savedId,proto3" json:"saved_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2547,6 +2550,13 @@ func (x *ToolRulesResponse) GetSubject() *ToolRuleSubject {
 		return x.Subject
 	}
 	return nil
+}
+
+func (x *ToolRulesResponse) GetSavedId() string {
+	if x != nil {
+		return x.SavedId
+	}
+	return ""
 }
 
 type SaveToolRuleRequest struct {
@@ -9574,7 +9584,7 @@ const file_ladulas_v1_local_proto_rawDesc = "" +
 	"\x04tool\x18\x05 \x01(\tR\x04tool\x12\x19\n" +
 	"\benv_file\x18\x06 \x01(\tR\aenvFile\x12\x12\n" +
 	"\x04refs\x18\a \x03(\tR\x04refs\x12!\n" +
-	"\fliteral_args\x18\b \x01(\x05R\vliteralArgs\"\xe5\x02\n" +
+	"\fliteral_args\x18\b \x01(\x05R\vliteralArgs\"\x80\x03\n" +
 	"\x11ToolRulesResponse\x12*\n" +
 	"\x05rules\x18\x01 \x03(\v2\x14.ladulas.v1.ToolRuleR\x05rules\x123\n" +
 	"\x16read_only_auto_approve\x18\x02 \x01(\bR\x13readOnlyAutoApprove\x12\x18\n" +
@@ -9583,7 +9593,8 @@ const file_ladulas_v1_local_proto_rawDesc = "" +
 	"\x11candidate_problem\x18\x05 \x01(\tR\x10candidateProblem\x120\n" +
 	"\bproposed\x18\x06 \x01(\v2\x14.ladulas.v1.ToolRuleR\bproposed\x12\x12\n" +
 	"\x04path\x18\a \x01(\tR\x04path\x125\n" +
-	"\asubject\x18\b \x01(\v2\x1b.ladulas.v1.ToolRuleSubjectR\asubject\"?\n" +
+	"\asubject\x18\b \x01(\v2\x1b.ladulas.v1.ToolRuleSubjectR\asubject\x12\x19\n" +
+	"\bsaved_id\x18\t \x01(\tR\asavedId\"?\n" +
 	"\x13SaveToolRuleRequest\x12(\n" +
 	"\x04rule\x18\x01 \x01(\v2\x14.ladulas.v1.ToolRuleR\x04rule\"'\n" +
 	"\x15DeleteToolRuleRequest\x12\x0e\n" +

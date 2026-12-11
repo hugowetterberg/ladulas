@@ -2,6 +2,7 @@ package integration_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -111,6 +112,95 @@ func TestAToolRequestIsAnsweredAndThenARuleAnswersIt(t *testing.T) {
 	if len(host.cards()) != 1 {
 		t.Error("a request a rule answered was put on the screen")
 	}
+}
+
+// A rule saved while a request waits answers it (decision BC): the front end
+// answers nothing, a rule is written for the request on its card — with no
+// id, as the window sends one — and the request comes back approved by the
+// rule, with the card taken down and the approval announced, as an answer
+// from another approver would have closed it.
+func TestASavedRuleAnswersTheRequestWaitingOnIt(t *testing.T) {
+	box := startPeerInstance(t, "holder")
+	control := localapi.NewClient(box.control).Control()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	host := newScreen(nil)
+
+	attach(t, box.control, host)
+
+	type result struct {
+		resp *ladulasv1.RequestDecisionResponse
+		err  error
+	}
+
+	decided := make(chan result, 1)
+
+	go func() {
+		resp, err := control.RequestDecision(ctx, connect.NewRequest(ghMerge()))
+		if err != nil {
+			decided <- result{err: err}
+
+			return
+		}
+
+		decided <- result{resp: resp.Msg}
+	}()
+
+	waitFor(t, "the card to reach the front end", func() bool {
+		return len(host.cards()) == 1
+	})
+
+	requestID := host.cards()[0].ID
+
+	rules, err := control.SaveToolRule(ctx, connect.NewRequest(&ladulasv1.SaveToolRuleRequest{
+		Rule: &ladulasv1.ToolRule{
+			Effect:    "allow",
+			MatchJson: `{"command": "gh", "argv": ["pr", "merge", "**"]}`,
+		},
+	}))
+	if err != nil {
+		t.Fatalf("save a rule: %v", err)
+	}
+
+	if got := rules.Msg.GetSavedId(); got != "gh-pr-merge" {
+		t.Errorf("the rule was saved as %q, want gh-pr-merge", got)
+	}
+
+	var got result
+
+	select {
+	case got = <-decided:
+	case <-ctx.Done():
+		t.Fatal("the waiting request was never answered")
+	}
+
+	if got.err != nil {
+		t.Fatalf("request a decision: %v", got.err)
+	}
+
+	if got.resp.GetDecision() != ladulasv1.Decision_DECISION_APPROVE ||
+		got.resp.GetSource() != ladulasv1.DecisionSource_DECISION_SOURCE_POLICY ||
+		got.resp.GetReason() != "gh-pr-merge" {
+		t.Fatalf("got %v from %v (%q), want the rule", got.resp.GetDecision(),
+			got.resp.GetSource(), got.resp.GetReason())
+	}
+
+	if got.resp.GetSigned() == nil {
+		t.Error("the answer carries no signed account")
+	}
+
+	waitFor(t, "the card to be taken down", func() bool {
+		return slices.Contains(host.gone(), requestID)
+	})
+
+	waitFor(t, "the approval by rule to be announced", func() bool {
+		host.mu.Lock()
+		defer host.mu.Unlock()
+
+		return len(host.announced) > 0
+	})
 }
 
 // A request a daemon has no front end for, and no phone, is denied as having

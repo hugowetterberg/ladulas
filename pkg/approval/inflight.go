@@ -3,6 +3,8 @@ package approval
 import (
 	"context"
 	"sync"
+
+	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 )
 
 // Requests that are out with approvers, and how somebody who arrives late joins
@@ -35,6 +37,10 @@ type inflight struct {
 	ctx      context.Context //nolint:containedctx // it is the request's own
 	results  chan promptResult
 	failures chan struct{}
+	// ruled is a decision the tool rules reached while the request waited
+	// (ReconsiderToolRequests). It holds one: the first such decision is the
+	// rules' answer, and the loop takes it or an approver's, never both.
+	ruled chan *ladulasv1.ApprovalResponse
 
 	mu sync.Mutex
 	// asked is by handler and not by ID, because two front ends attached at
@@ -64,6 +70,7 @@ func (e *Engine) takeoff(
 		// context rather than blocking forever — see send.
 		results:  make(chan promptResult, len(handlers)),
 		failures: make(chan struct{}, len(handlers)),
+		ruled:    make(chan *ladulasv1.ApprovalResponse, 1),
 		asked:    make(map[Handler]bool, len(handlers)),
 		count:    len(handlers),
 	}
@@ -170,6 +177,30 @@ func (e *Engine) join(flight *inflight, h Handler) {
 		"approver", h.ID(), "request_id", flight.req.Msg.GetRequestId())
 
 	go e.ask(flight, h)
+}
+
+// rule hands the loop a decision the tool rules reached while the request was
+// waiting, and reports whether it was handed over.
+//
+// It is refused, as a join is, for a request that is settled or whose context
+// has finished, and when a decision from the rules is already waiting to be
+// taken. Handing it over is not winning: the loop may take an approver's
+// answer first, and then this one is never read. That is the same race as two
+// approvers answering at once, settled in the same select.
+func (f *inflight) rule(resp *ladulasv1.ApprovalResponse) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if f.settled || f.ctx.Err() != nil {
+		return false
+	}
+
+	select {
+	case f.ruled <- resp:
+		return true
+	default:
+		return false
+	}
 }
 
 // ask is one approver's turn: it runs the handler and puts what came back where

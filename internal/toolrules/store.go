@@ -34,6 +34,28 @@ type Store struct {
 	mu       sync.Mutex
 	set      *Ruleset
 	readOnly bool
+	onChange func()
+}
+
+// OnChange sets what is called after the rules in force change: a save, a
+// delete, the read-only setting, or a reload. It is how the engine comes to
+// look at the requests already waiting again (decision BC). It is called
+// with no lock held, so it may evaluate against the store.
+func (s *Store) OnChange(fn func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.onChange = fn
+}
+
+func (s *Store) changed() {
+	s.mu.Lock()
+	fn := s.onChange
+	s.mu.Unlock()
+
+	if fn != nil {
+		fn()
+	}
 }
 
 // Open reads the rules at path. A file that does not exist is no rules and
@@ -64,10 +86,11 @@ func (s *Store) Reload() error {
 	}
 
 	s.mu.Lock()
-	defer s.mu.Unlock()
-
 	s.set = NewRuleset(doc.Rules...)
 	s.readOnly = doc.ReadOnlyAutoApprove
+	s.mu.Unlock()
+
+	s.changed()
 
 	return nil
 }
@@ -147,6 +170,16 @@ func (s *Store) Save(rule Rule, now time.Time) error {
 		return fmt.Errorf("rule %q has already expired", rule.ID)
 	}
 
+	if err := s.save(rule, now); err != nil {
+		return err
+	}
+
+	s.changed()
+
+	return nil
+}
+
+func (s *Store) save(rule Rule, now time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -171,6 +204,16 @@ func (s *Store) Save(rule Rule, now time.Time) error {
 
 // Delete removes the rule with the given id and writes the file.
 func (s *Store) Delete(id string, now time.Time) error {
+	if err := s.delete(id, now); err != nil {
+		return err
+	}
+
+	s.changed()
+
+	return nil
+}
+
+func (s *Store) delete(id string, now time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -214,6 +257,16 @@ func (s *Store) Delete(id string, now time.Time) error {
 // SetReadOnlyAutoApprove turns read-only auto-approval on or off and writes
 // the file.
 func (s *Store) SetReadOnlyAutoApprove(enabled bool) error {
+	if err := s.setReadOnlyAutoApprove(enabled); err != nil {
+		return err
+	}
+
+	s.changed()
+
+	return nil
+}
+
+func (s *Store) setReadOnlyAutoApprove(enabled bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 

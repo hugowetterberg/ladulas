@@ -493,3 +493,68 @@ func TestProposeArgvPrefixKubectlContext(t *testing.T) {
 		t.Errorf("the proposal does not match its own request: %v %v", matches, err)
 	}
 }
+
+func TestMatchID(t *testing.T) {
+	cases := []struct {
+		name  string
+		match Match
+		want  string
+	}{
+		{
+			name:  "the literal tokens before the first glob",
+			match: Match{Command: "gh", Argv: []string{"pr", "view", "*"}},
+			want:  "gh-pr-view",
+		},
+		{
+			name:  "a rest ends it too",
+			match: Match{Command: "kubectl", Argv: []string{"get", "pods", ArgvRest}},
+			want:  "kubectl-get-pods",
+		},
+		{
+			name:  "an escaped token is a pattern, and ends it",
+			match: Match{Command: "gh", Argv: []string{"api", `\*`, "repos"}},
+			want:  "gh-api",
+		},
+		{
+			name:  "a command alone",
+			match: Match{Command: "gh"},
+			want:  "gh",
+		},
+		{
+			name:  "a server and a tool",
+			match: Match{Server: "grafana", Tool: "search_dashboards"},
+			want:  "grafana-search_dashboards",
+		},
+		{
+			name: "a combined tool's operation",
+			match: Match{
+				Server: "grafana", Tool: "alerting_manage_rules",
+				Where: map[string]Values{"arguments.operation": {"list"}},
+			},
+			want: "grafana-alerting_manage_rules-list",
+		},
+		{
+			name:  "a secrets rule says so",
+			match: Match{Kind: KindSecrets, Command: "go", Argv: []string{"run", "**"}},
+			want:  "secrets-go-run",
+		},
+		{
+			name:  "an env file alone",
+			match: Match{EnvFile: "*/ttrun.env"},
+			want:  "secrets",
+		},
+		{
+			name:  "a command that is only a glob names nothing",
+			match: Match{Command: "*", Argv: []string{"*"}},
+			want:  "rule",
+		},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := MatchID(c.match); got != c.want {
+				t.Errorf("MatchID = %q, want %q", got, c.want)
+			}
+		})
+	}
+}
