@@ -35,6 +35,7 @@ message SyncMessage {
     GetRanges get_ranges = 7;
     Progress progress = 8;
     ReconcileReport reconcile_report = 9;
+    Keepalive keepalive = 10;
   }
 }
 
@@ -55,7 +56,20 @@ message SyncHello {
   // announces an index, and is sent only what its filter matches. A sender
   // that does not set it is an ordinary, two-way peer.
   Replica replica = 4;
+  // The sender sends something at least this often, in milliseconds, for
+  // as long as the stream is open — a Keepalive when it has nothing else
+  // to say — and asks the receiver to do the same. A receiver that hears
+  // nothing for several of these intervals takes the stream for dead and
+  // ends it, which is how a stream whose end was lost on the way (one side
+  // closed it, and the other never heard) is found. Zero, as from a sender
+  // that predates the field, promises nothing and asks for nothing.
+  uint32 keepalive_ms = 5;
 }
+
+// Keepalive says nothing but that the sender is still there. It is sent only
+// to a peer whose hello set keepalive_ms; a peer that does not know the
+// message ignores it.
+message Keepalive {}
 
 // Replica is what a read-only replica asks to be sent. The side serving it
 // announces only the entries that match and serves only their content, so

@@ -4,7 +4,9 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
+	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"sync"
@@ -14,6 +16,7 @@ import (
 	localv1 "github.com/hugowetterberg/ladulas/internal/sync/gen/local/v1"
 	"github.com/hugowetterberg/ladulas/internal/sync/peering"
 	"github.com/hugowetterberg/ladulas/pkg/peer"
+	"github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1/peerv1connect"
 )
 
 // The mesh stands in for ladulasd in tests (decision BI): it says whom each
@@ -39,6 +42,22 @@ type meshState struct {
 	addrs   map[string]string
 	links   map[string]map[string]link // owner -> peer -> link
 	changed chan struct{}
+	// streams are the open sync streams' answers, by the pair of
+	// machines, for Sever.
+	streams map[pairKey]map[*severableBody]bool
+}
+
+// pairKey names two machines in either order.
+type pairKey struct {
+	a, b string
+}
+
+func pairOf(x, y string) pairKey {
+	if y < x {
+		x, y = y, x
+	}
+
+	return pairKey{x, y}
 }
 
 func newMeshState() *meshState {
@@ -47,6 +66,7 @@ func newMeshState() *meshState {
 		addrs:   map[string]string{},
 		links:   map[string]map[string]link{},
 		changed: make(chan struct{}),
+		streams: map[pairKey]map[*severableBody]bool{},
 	}
 }
 
@@ -202,7 +222,115 @@ func (t meshTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		req.Header.Set(peer.SyncAdministersHeader, "1")
 	}
 
-	return t.next.RoundTrip(req) //nolint:wrapcheck // the transport's own
+	res, err := t.next.RoundTrip(req)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // the transport's own
+	}
+
+	if req.URL.Path == peerv1connect.SyncServiceSyncProcedure {
+		res.Body = mesh.track(pairOf(t.self, t.target), req.Context(), res.Body)
+	}
+
+	return res, nil
+}
+
+// Sever loses the far end of every sync stream open between a and b: the
+// side that dialed hears nothing more on it, not even that it ended, while
+// what it sends still arrives. It is a stream whose end was lost on one of
+// the hops between two machines, which the peer channel has done. Streams
+// opened afterwards are not touched.
+func Sever(a, b *Instance) int {
+	mesh.mu.Lock()
+	defer mesh.mu.Unlock()
+
+	bodies := mesh.streams[pairOf(a.ID(), b.ID())]
+
+	for body := range bodies {
+		body.sever()
+	}
+
+	return len(bodies)
+}
+
+func (m *meshState) track(key pairKey, ctx context.Context, rc io.ReadCloser) *severableBody {
+	b := &severableBody{
+		rc: rc, ctx: ctx,
+		severed: make(chan struct{}), closed: make(chan struct{}),
+	}
+
+	b.untrack = func() {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+
+		delete(m.streams[key], b)
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	if m.streams[key] == nil {
+		m.streams[key] = map[*severableBody]bool{}
+	}
+
+	m.streams[key][b] = true
+
+	return b
+}
+
+// severableBody is a sync stream's answer that Sever can make go quiet.
+type severableBody struct {
+	rc      io.ReadCloser
+	ctx     context.Context
+	untrack func()
+
+	severOnce sync.Once
+	severed   chan struct{}
+	closeOnce sync.Once
+	closed    chan struct{}
+}
+
+var errSevered = errors.New("mesh: the stream was severed and closed")
+
+func (b *severableBody) sever() {
+	b.severOnce.Do(func() {
+		close(b.severed)
+	})
+}
+
+func (b *severableBody) isSevered() bool {
+	select {
+	case <-b.severed:
+		return true
+	default:
+		return false
+	}
+}
+
+func (b *severableBody) Read(p []byte) (int, error) {
+	if !b.isSevered() {
+		n, err := b.rc.Read(p)
+		if !b.isSevered() {
+			return n, err //nolint:wrapcheck // the body's own
+		}
+	}
+
+	// Whatever arrives from here on, the end included, is lost; the
+	// reader waits until it gives up on the stream itself.
+	select {
+	case <-b.closed:
+	case <-b.ctx.Done():
+	}
+
+	return 0, errSevered
+}
+
+func (b *severableBody) Close() error {
+	b.closeOnce.Do(func() {
+		close(b.closed)
+		b.untrack()
+	})
+
+	return b.rc.Close() //nolint:wrapcheck // the body's own
 }
 
 // Pair pairs a and b as two trusted machines, the way Ladulås would, and

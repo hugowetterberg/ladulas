@@ -1104,6 +1104,20 @@ running `ladulas-sync` (a phone is expected to be one) or reachable only
 over a relayed tunnel, which sync does not use; the peer's `last_error`
 says which.
 
+### A peer is connected in `ladulas status` and not in `ladulas sync status`
+
+The two are different connections: `ladulas status` is the peer channel,
+and sync's column is whether a sync stream is open over it. A stream that
+one side ended and the other never heard of leaves the second side
+showing the peer connected while the first shows it not, and the first's
+dials refused with "a stream with this peer is already open". `ladulas
+--on <peer> sync status` shows the other side's view; the journal logs
+"peer refused the stream" on the side whose dials bounce. The keepalive
+(decision BI) ends such a stream within two minutes when both builds have
+it. Against an older build, pausing and resuming any project on the side
+that holds the dead stream (`ladulas --on <peer> sync project pause`,
+then `resume`) closes all its streams, and the next dial reconnects.
+
 ### A hook or git config change from an agent machine never arrives
 
 That is the hold (decision BJ): on a trusted machine, an agent machine's

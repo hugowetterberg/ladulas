@@ -44,7 +44,18 @@ const (
 	// DefaultFirstScanProgress is how often a running first scan logs
 	// its progress.
 	DefaultFirstScanProgress = 30 * time.Second
-	maintenanceInterval      = time.Hour
+	// DefaultKeepaliveInterval is how often a stream with nothing else to
+	// say sends a Keepalive.
+	DefaultKeepaliveInterval = 20 * time.Second
+	// keepaliveMisses is how many of a peer's keepalive intervals may
+	// pass without a message before its stream is taken for dead. Large
+	// enough that one message of the largest size the stream carries
+	// arrives inside it on a slow link.
+	keepaliveMisses = 6
+	// maxKeepalive caps the interval a peer's hello may ask for, so that
+	// a deadline derived from it stays meaningful.
+	maxKeepalive        = 10 * time.Minute
+	maintenanceInterval = time.Hour
 )
 
 // Options configures an Engine.
@@ -110,6 +121,10 @@ type Options struct {
 	// FirstScanProgress is how often a running first scan logs its
 	// progress.
 	FirstScanProgress time.Duration
+	// KeepaliveInterval is how often a stream sends a Keepalive when it
+	// has nothing else to send. A peer that announced keepalives and is
+	// silent for keepaliveMisses of its intervals has its stream ended.
+	KeepaliveInterval time.Duration
 }
 
 // Stats counts what the engine has transferred since it started.
@@ -200,6 +215,10 @@ func New(ctx context.Context, opts Options) (*Engine, error) {
 
 	if opts.FirstScanProgress <= 0 {
 		opts.FirstScanProgress = DefaultFirstScanProgress
+	}
+
+	if opts.KeepaliveInterval <= 0 {
+		opts.KeepaliveInterval = DefaultKeepaliveInterval
 	}
 
 	if opts.SmallFileLimit <= 0 {
@@ -638,8 +657,18 @@ func (e *Engine) dial(p peering.Peer) {
 			return
 		}
 
-		if errors.Is(err, errReplaced) || connect.CodeOf(err) == connect.CodeAborted {
-			// The peer has a stream with us already.
+		if errors.Is(err, errReplaced) {
+			return
+		}
+
+		if connect.CodeOf(err) == connect.CodeAborted {
+			// The peer has a stream with us already. That is a race
+			// with its own dial, settled once; refused again at every
+			// interval, it is a stream the peer still holds and this
+			// machine does not, which the peer's keepalive deadline
+			// ends. Logged so that the wait is visible.
+			e.log.Info("peer refused the stream", "peer", p.ID, "address", addr, "err", err)
+
 			return
 		}
 	}

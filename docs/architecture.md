@@ -2319,6 +2319,32 @@ unreachable for sync and reachable for approvals. Tailscale's public DERP
 fleet is a shared, rate-limited free service, and a first sync of a
 `node_modules` through it is bad citizenship.
 
+**A sync stream is kept alive, and one that goes quiet is ended.** Each
+side's `SyncHello` says how often it will send something
+(`keepalive_ms`, 20s by default), and it sends a `Keepalive` when it has
+nothing else to say; a side that hears nothing from a peer that promised
+for six of its intervals ends the stream, and the dial loop opens a new
+one. The deadline runs only while the reader waits in `Receive`, so a
+slow apply, which also holds the peer's sends back by flow control, never
+counts against the peer. A peer whose hello does not set the field — an
+older build, a phone's replica — is sent nothing and timed by nothing.
+Until 2026-12-11 there was no liveness at all, and the stream crosses
+five processes (two sync daemons, two `ladulasd`s and the peer channel),
+so its end could be lost on one hop: guppy closed its stream with lazlo to
+open it again with a folder whose first scan had finished, and lazlo never
+heard. The dial tie-break then made it permanent: when a stream with a
+peer is already registered, a dial from that peer is refused unless this
+side's own dialed stream loses to the smaller fingerprint, and lazlo's
+won, so guppy's redial every 15 seconds was refused as a duplicate — at
+debug level, so nothing showed — and the pair stayed apart until
+something closed lazlo's streams for another reason. The rejected fix:
+**letting an incoming dial replace an established stream** on the theory
+that a peer dials only when it holds none. After a mutual close both
+sides wake and dial at once, and a losing dial that lands just after the
+winner's stream is established would knock it over, which can repeat; the
+keepalive leaves the tie-break alone and finds a dead stream on either
+side, whether anyone redials or not. A refused dial is now logged at info.
+
 What is left of psync's peer layer is the peer row, a cache of what
 `ladulasd` lists plus what `Hello` learned — the protocol range, and
 whether the machine runs sync at all. A paired phone runs no sync

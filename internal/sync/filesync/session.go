@@ -113,6 +113,11 @@ type session struct {
 	// announced and served only what its filter matches, and may send no
 	// index update.
 	replica *peerv1.Replica
+	// keepalive is how often the peer's hello promised to send
+	// something, or zero for a peer that promised nothing. A peer that
+	// promised is sent keepalives too, and its stream is ended when it
+	// stays silent for keepaliveMisses of its intervals.
+	keepalive time.Duration
 
 	mu      sync.Mutex
 	closing bool
@@ -268,8 +273,41 @@ func (s *session) reader() {
 	s.spawn(s.announcer)
 	s.spawn(s.server)
 
+	// A stream can end on one side without the other hearing of it: the
+	// end is lost on one of the hops between the two sync processes, and
+	// the side that missed it waits on a stream nobody writes to. Where
+	// that side dialed, it also refuses the peer's dials as a duplicate,
+	// so nothing short of a restart recovered it until the keepalive.
+	// The deadline runs only while Receive waits, so that a slow
+	// dispatch, which also stops the peer's sends by flow control, does
+	// not count against the peer.
+	var (
+		deadline *time.Timer
+		limit    time.Duration
+	)
+
+	if s.keepalive > 0 {
+		s.spawn(s.keepaliver)
+
+		limit = keepaliveMisses * s.keepalive
+		deadline = time.AfterFunc(limit, func() {
+			s.fail(fmt.Errorf("nothing from the peer in %s; the stream is taken for dead", limit))
+		})
+
+		defer deadline.Stop()
+	}
+
 	for {
+		if deadline != nil {
+			deadline.Reset(limit)
+		}
+
 		m, err := s.stream.Receive()
+
+		if deadline != nil {
+			deadline.Stop()
+		}
+
 		if err != nil {
 			s.fail(s.cause(err))
 
@@ -293,6 +331,32 @@ func (s *session) cause(err error) error {
 	}
 
 	return err
+}
+
+// keepaliver sends a Keepalive every keepalive interval, so that a peer
+// that promised to time the stream out hears something even when this
+// machine has nothing to say. A full queue is skipped rather than waited
+// on: messages are already on their way, and any of them will do.
+func (s *session) keepaliver() {
+	ticker := time.NewTicker(s.e.opts.KeepaliveInterval)
+	defer ticker.Stop()
+
+	msg := &peerv1.SyncMessage{
+		Message: &peerv1.SyncMessage_Keepalive{Keepalive: &peerv1.Keepalive{}},
+	}
+
+	for {
+		select {
+		case <-ticker.C:
+		case <-s.ctx.Done():
+			return
+		}
+
+		select {
+		case s.out <- msg:
+		default:
+		}
+	}
 }
 
 func (s *session) writer() {
@@ -320,7 +384,10 @@ func (s *session) hello() (*peerv1.SyncHello, error) {
 		return nil, err //nolint:wrapcheck // already descriptive
 	}
 
-	hello := peerv1.SyncHello{IndexId: e.indexID}
+	hello := peerv1.SyncHello{
+		IndexId:     e.indexID,
+		KeepaliveMs: keepaliveMillis(e.opts.KeepaliveInterval),
+	}
 	listed := make(map[string]bool)
 
 	for _, f := range folders {
@@ -381,6 +448,12 @@ func (s *session) hello() (*peerv1.SyncHello, error) {
 	return &hello, nil
 }
 
+// keepaliveMillis is an interval as a hello carries it, at least a
+// millisecond so that a positive interval is never read as none.
+func keepaliveMillis(d time.Duration) uint32 {
+	return uint32(max(min(d, maxKeepalive).Milliseconds(), 1))
+}
+
 // replicaFilter is what a replica peer is sent of a project. Only meaningful
 // when the peer is a replica: an ordinary peer is sent everything, .git
 // included, which a replica's filter never matches.
@@ -407,6 +480,7 @@ func (s *session) onHello(h *peerv1.SyncHello) error {
 	s.remote = make(map[projectKey]*peerv1.ProjectState)
 	s.remoteFirstScan = make(map[string]bool)
 	s.replica = h.GetReplica()
+	s.keepalive = min(time.Duration(h.GetKeepaliveMs())*time.Millisecond, maxKeepalive)
 
 	if s.replica != nil {
 		s.e.log.Info("peer syncs as a read-only replica", "peer", s.peer)
@@ -877,6 +951,10 @@ func (s *session) dispatch(m *peerv1.SyncMessage) error {
 		return s.deliver(m.GetChunks().GetRequestId(), m)
 	case *peerv1.SyncMessage_ReconcileReport:
 		return s.onReconcileReport(msg.ReconcileReport)
+	case *peerv1.SyncMessage_Keepalive:
+		// Its arrival is the whole message: the reader's deadline
+		// has been put back already.
+		return nil
 	case *peerv1.SyncMessage_Hello:
 		return errors.New("second hello from peer")
 	default:
