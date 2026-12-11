@@ -1378,13 +1378,22 @@ now:
    ladulas-broker.service`, and remove the unit files: `rm
    ~/.config/systemd/user/ladulas-sync.service
    ~/.config/systemd/user/ladulas-broker.service` for hand-installed ones,
-   then `systemctl --user daemon-reload`. A unit that does not exist is
-   only a warning.
+   then `systemctl --user daemon-reload`. When one of the two never
+   existed systemctl passes over it in silence; when neither did it says
+   it failed to disable a unit that does not exist, which is the nothing
+   to do it looks like. **A drop-in directory beside either**
+   (`ladulas-sync.service.d/`, `ladulas-broker.service.d/`) goes too,
+   after moving what it set into a drop-in for `ladulas.service`: a child
+   has `ladulas.service`'s environment and nothing else, so a
+   `LADULAS_SYNC_LOG_LEVEL` or a `KUBECONFIG` left in the old unit's
+   drop-in is silently no longer set.
 2. Install, and remove the old binaries so nothing runs them by hand:
    `make install` (or `make install-headless`), `rm -f
    ~/go/bin/ladulas-sync ~/go/bin/ladulas-broker`.
 3. `systemctl --user restart ladulas.service`, then `ladulas unlock`: the
-   restart seals the store, as every restart does.
+   restart seals the store, as every restart does. A window that was open
+   is a process of its own (decision Z) and still the old build: `pkill -f
+   "ladulas gui"` and start it again, or it does not show the children.
 4. `ladulas child`. Both should be running; sync blocked on a migration
    wants `ladulasd sync migrate` and `ladulas child start sync`.
 
@@ -1393,7 +1402,8 @@ Skipping the first step is safe and loud: while an old unit is active
 `ladulas status`, `ladulas doctor`, the tray and the window say which unit
 and what to run. It looks again every ten seconds, so the child starts
 once the unit is gone, and `ladulas doctor` warns for as long as either
-unit file is still in `~/.config/systemd/user/`. An old `ladulas-sync`
+unit file, or a drop-in directory for either, is still in
+`~/.config/systemd/user/`. An old `ladulas-sync`
 left running has nothing to talk to anyway, since the sockets it used went with it; an old broker
 holds `broker.sock`, which is why it is refused rather than raced.
 

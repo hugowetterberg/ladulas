@@ -185,10 +185,17 @@ func checkOldUnits() *check {
 
 	var found []string
 
+	// A drop-in directory is looked for as well: what it set — a log
+	// level, a KUBECONFIG for the broker's commands — is not the children's
+	// any more, which nothing else says.
 	for _, unit := range oldUnits {
-		path := filepath.Join(dir, "systemd", "user", unit)
-		if _, err := os.Stat(path); err == nil {
-			found = append(found, path)
+		for _, path := range []string{
+			filepath.Join(dir, "systemd", "user", unit),
+			filepath.Join(dir, "systemd", "user", unit+".d"),
+		} {
+			if _, err := os.Stat(path); err == nil {
+				found = append(found, path)
+			}
 		}
 	}
 
@@ -203,6 +210,7 @@ func checkOldUnits() *check {
 		remedy: []string{
 			"`systemctl --user disable --now " + strings.Join(oldUnits, " ") + "`, remove the files,",
 			"and `systemctl --user daemon-reload` (docs/ops.md, \"Upgrading to one unit\").",
+			"Move what a drop-in set into one for ladulas.service first: the children have its environment.",
 		},
 	}
 }
