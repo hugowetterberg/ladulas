@@ -815,15 +815,16 @@ func FilePath(file bridge.DiffFileView) string {
 // toolCard is a tool-use or secret-resolution request (decision BC).
 //
 // Decision W's four facts, with the one difference these kinds make: the
-// program that asked is a relay on this machine, docat today, and who the
-// request is for is an agent on another machine that nothing has proved is
-// anybody. So "by which program on which machine" names the agent machine and
-// the relay together, marked as the relay's word, and the requester's own
+// program that asked is a relay on this machine, and who the request is
+// for is an agent on another machine. So "by which program on which
+// machine" names the agent machine and the session, and the requester's own
 // process goes behind the (i) with the rest of the origin. There is no key.
 //
-// The rows are the rendered details, every one a claim: nothing on such a
-// request can be checked against anything, which a card beside the signing
-// cards has to say on its face rather than borrow their credibility.
+// The agent machine is a fact when the peer channel proved it and the
+// relay's word otherwise; the session is always the agent machine's word.
+// The rows are the rendered details, marked as somebody's word where the
+// core says they are (architecture §9, "What the card says"): what this
+// machine runs, forwards or resolves is not.
 func toolCard(card *Card, view bridge.RequestView) {
 	agent := view.Agent
 	if agent == nil {
@@ -840,7 +841,16 @@ func toolCard(card *Card, view bridge.RequestView) {
 	if agent.Machine != "" {
 		card.Lead.Machine = agent.Machine
 		card.Lead.Program = "an agent"
-		card.Lead.ProgramClaim = marker
+
+		// A machine the peer channel proved is a fact; the session on
+		// it is still the agent machine's word.
+		switch {
+		case !agent.MachineProven:
+			card.Lead.ProgramClaim = marker
+		case agent.Session != "":
+			card.Lead.ProgramClaim = "The session's name is " + agent.Machine +
+				"'s word. Nothing here can check it."
+		}
 
 		if agent.Session != "" {
 			card.Lead.Program = "agent session " + agent.Session
@@ -857,8 +867,7 @@ func toolCard(card *Card, view bridge.RequestView) {
 	}
 
 	card.Notes = append(card.Notes,
-		"Everything below is "+relay+"'s account of what the agent asked for. "+
-			"Approving answers this request once; a standing answer is a rule, "+
+		"Approving answers this request once; a standing answer is a rule, "+
 			"written on this machine.")
 
 	for _, detail := range view.Details {

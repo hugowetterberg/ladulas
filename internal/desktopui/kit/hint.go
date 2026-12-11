@@ -1,6 +1,8 @@
 package kit
 
 import (
+	"sync"
+
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/driver/desktop"
@@ -10,24 +12,50 @@ import (
 
 // Hint is a small warning triangle that says its text when the pointer is
 // over it, or when it is tapped: a caveat about the value beside it, kept
-// out of the way until somebody wants it. Fyne has no tooltips, so this is
-// one: a pop-up under the triangle that goes when the pointer leaves, or at
-// the next tap anywhere.
+// out of the way until somebody wants it.
+//
+// Fyne has no tooltips, and its pop-up is no stand-in for one: a pop-up
+// covers the whole canvas to catch the tap that dismisses it, so the
+// pointer leaves the triangle the moment the pop-up appears, the triangle
+// hides it, the pointer is back over the triangle, and the tip flickers for
+// as long as the pointer moves. So the tip is drawn into the window's tip
+// layer (WithTips), which lies over everything else and catches nothing.
 //
 // The text is the whole of what the triangle means, so it is never only
-// colour: the pop-up says it in words. Use it on the UI goroutine.
+// colour. Use it on the UI goroutine.
 type Hint struct {
 	widget.BaseWidget
 
 	text string
-	pop  *widget.PopUp
+	tip  fyne.CanvasObject
+	// layer is the layer the tip is in while it is shown.
+	layer *fyne.Container
 }
 
 // hintSize is the triangle's size: a little under the text it sits by.
 const hintSize = 14
 
-// hintWidth is the widest the pop-up's text gets before it wraps.
+// hintWidth is the widest the tip's text gets before it wraps.
 const hintWidth = 300
+
+// tipLayers are the windows' tip layers, by canvas.
+var tipLayers sync.Map
+
+// WithTips lays a window's content out under a layer for hints to draw
+// their tips in, and registers that layer for the window's canvas. Use what
+// it returns as the window's content; DropTips forgets the layer when the
+// window goes.
+func WithTips(w fyne.Window, content fyne.CanvasObject) fyne.CanvasObject {
+	layer := container.NewWithoutLayout()
+	tipLayers.Store(w.Canvas(), layer)
+
+	return container.NewStack(content, layer)
+}
+
+// DropTips forgets a window's tip layer.
+func DropTips(w fyne.Window) {
+	tipLayers.Delete(w.Canvas())
+}
 
 // NewHint makes a warning triangle saying text.
 func NewHint(text string) *Hint {
@@ -63,9 +91,9 @@ func (h *Hint) MouseOut() {
 }
 
 // Tapped implements fyne.Tappable: the hint for a pointer that cannot
-// hover, and a way to keep it up.
+// hover.
 func (h *Hint) Tapped(*fyne.PointEvent) {
-	if h.pop != nil && h.pop.Visible() {
+	if h.layer != nil {
 		h.hide()
 
 		return
@@ -75,6 +103,10 @@ func (h *Hint) Tapped(*fyne.PointEvent) {
 }
 
 func (h *Hint) show() {
+	if h.layer != nil {
+		return
+	}
+
 	app := fyne.CurrentApp()
 	if app == nil {
 		return
@@ -85,6 +117,16 @@ func (h *Hint) show() {
 		return
 	}
 
+	found, ok := tipLayers.Load(c)
+	if !ok {
+		return
+	}
+
+	layer, ok := found.(*fyne.Container)
+	if !ok {
+		return
+	}
+
 	label := widget.NewLabel(h.text)
 	label.Wrapping = fyne.TextWrapWord
 
@@ -92,27 +134,31 @@ func (h *Hint) show() {
 		2*theme.InnerPadding()+2)
 	label.Resize(fyne.NewSize(width, label.MinSize().Height))
 
-	if h.pop != nil {
-		h.pop.Hide()
-	}
-
-	h.pop = widget.NewPopUp(label, c)
-
 	size := fyne.NewSize(width, label.MinSize().Height)
-	at := app.Driver().AbsolutePositionForObject(h).AddXY(0, h.Size().Height+4)
+	tip := container.NewStack(NewSurface(theme.ColorNameOverlayBackground, ColorNameBorder, 8), label)
 
-	// Kept on the canvas: a triangle at the right edge opens leftwards.
-	if over := at.X + size.Width + 2*theme.Padding() - c.Size().Width; over > 0 {
+	driver := app.Driver()
+	at := driver.AbsolutePositionForObject(h).
+		Subtract(driver.AbsolutePositionForObject(layer)).
+		AddXY(0, h.Size().Height+4)
+
+	// Kept inside the window: a triangle at the right edge opens leftwards.
+	if over := at.X + size.Width - layer.Size().Width; over > 0 {
 		at.X = max(at.X-over, 0)
 	}
 
-	h.pop.ShowAtPosition(at)
-	h.pop.Resize(size)
+	tip.Move(at)
+	tip.Resize(size)
+
+	layer.Add(tip)
+	h.tip, h.layer = tip, layer
 }
 
 func (h *Hint) hide() {
-	if h.pop != nil {
-		h.pop.Hide()
-		h.pop = nil
+	if h.layer == nil {
+		return
 	}
+
+	h.layer.Remove(h.tip)
+	h.tip, h.layer = nil, nil
 }

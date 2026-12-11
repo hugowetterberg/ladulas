@@ -198,7 +198,10 @@ func (a *App) brokerCallsHandler() http.Handler {
 		// would send it on as remote administration (decision BF).
 		r.Header.Del(localapi.PeerHeader)
 
-		control.ServeHTTP(w, r)
+		// What the broker relays from the peer channel keeps the
+		// channel's proof of the agent machine (viaBrokerChannel); the
+		// broker clears it on whatever reached it over its own socket.
+		control.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), brokerChannelKey{}, true)))
 	})
 }
 

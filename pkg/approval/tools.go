@@ -237,18 +237,22 @@ func renderToolUse(p *Prompt, req *ladulasv1.ApprovalRequest) {
 
 	renderAgent(p, tool.GetAgent())
 
+	// What runs is not anybody's word: the server, the tool and its
+	// arguments are what this machine forwards, and the command line and
+	// directory are what it runs, once approved. The read-only mark is the
+	// asking program's classification, and is.
 	if tool.GetServer() != "" {
-		p.Details = append(p.Details, Detail{Label: "Server", Value: tool.GetServer(), Asserted: true})
+		p.Details = append(p.Details, Detail{Label: "Server", Value: tool.GetServer()})
 
 		if tool.GetTool() != "" {
-			p.Details = append(p.Details, Detail{Label: "Tool", Value: tool.GetTool(), Asserted: true})
+			p.Details = append(p.Details, Detail{Label: "Tool", Value: tool.GetTool()})
 		} else if tool.GetMethod() != "" {
-			p.Details = append(p.Details, Detail{Label: "Method", Value: tool.GetMethod(), Asserted: true})
+			p.Details = append(p.Details, Detail{Label: "Method", Value: tool.GetMethod()})
 		}
 
 		if args := tool.GetArgumentsJson(); args != "" {
 			p.Details = append(p.Details, Detail{
-				Label: "Arguments", Value: clip(prettyJSON(args), toolArgumentsLimit), Asserted: true,
+				Label: "Arguments", Value: clip(prettyJSON(args), toolArgumentsLimit),
 			})
 		}
 	}
@@ -256,12 +260,11 @@ func renderToolUse(p *Prompt, req *ladulasv1.ApprovalRequest) {
 	if tool.GetCommand() != "" {
 		p.Details = append(p.Details, Detail{
 			Label: "Command", Value: QuoteArgv(append([]string{tool.GetCommand()}, tool.GetArgv()...)),
-			Asserted: true,
 		})
 	}
 
 	if tool.GetCwd() != "" {
-		p.Details = append(p.Details, Detail{Label: "Directory", Value: tool.GetCwd(), Asserted: true})
+		p.Details = append(p.Details, Detail{Label: "Directory", Value: tool.GetCwd()})
 	}
 
 	if tool.GetReadOnly() {
@@ -295,6 +298,9 @@ func renderSecretResolution(p *Prompt, req *ladulasv1.ApprovalRequest) {
 
 	renderAgent(p, res.GetAgent())
 
+	// The env file's path and the command and directory the values are for
+	// are the agent machine's account; the references are what this
+	// machine resolves and hands over, and are not.
 	p.Details = append(p.Details, Detail{Label: "Env file", Value: res.GetEnvFile(), Asserted: true})
 
 	for _, v := range res.GetVariables() {
@@ -303,12 +309,12 @@ func renderSecretResolution(p *Prompt, req *ladulasv1.ApprovalRequest) {
 			value = strings.Join(v.GetRefs(), ", ")
 		}
 
-		p.Details = append(p.Details, Detail{Label: v.GetName(), Value: value, Asserted: true})
+		p.Details = append(p.Details, Detail{Label: v.GetName(), Value: value})
 	}
 
 	if len(res.GetVariables()) == 0 && len(res.GetRefs()) > 0 {
 		p.Details = append(p.Details, Detail{
-			Label: "References", Value: strings.Join(res.GetRefs(), ", "), Asserted: true,
+			Label: "References", Value: strings.Join(res.GetRefs(), ", "),
 		})
 	}
 
@@ -331,7 +337,9 @@ func renderSecretResolution(p *Prompt, req *ladulasv1.ApprovalRequest) {
 
 func renderAgent(p *Prompt, agent *ladulasv1.AgentContext) {
 	if agent.GetMachine() != "" {
-		p.Details = append(p.Details, Detail{Label: "Agent machine", Value: agent.GetMachine(), Asserted: true})
+		p.Details = append(p.Details, Detail{
+			Label: "Agent machine", Value: agent.GetMachine(), Asserted: !agent.GetMachineProven(),
+		})
 	}
 
 	if agent.GetSession() != "" {

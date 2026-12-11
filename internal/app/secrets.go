@@ -66,6 +66,9 @@ func (s *controlService) ResolveEnv(
 		err error
 	)
 
+	// A program on this machine names an agent machine on its own word.
+	unprove(req.Msg.GetAgent())
+
 	if s.app.resolvesOnHolder() {
 		out, err = s.app.remoteResolve(ctx, req.Msg)
 	} else {

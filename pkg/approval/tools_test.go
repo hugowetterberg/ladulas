@@ -303,8 +303,10 @@ func TestSecretResolutionPrompt(t *testing.T) {
 	}
 
 	for _, d := range p.Details {
-		if d.Label == "CLIENT_SECRET" && !d.Asserted {
-			t.Error("a variable is not marked as the requester's word")
+		// A variable's references are what this machine resolves and
+		// hands over, so they are not marked as anybody's word.
+		if d.Label == "CLIENT_SECRET" && d.Asserted {
+			t.Error("a variable is marked as the requester's word")
 		}
 	}
 }

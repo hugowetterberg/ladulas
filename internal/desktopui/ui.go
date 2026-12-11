@@ -229,7 +229,7 @@ func New(ctx context.Context, a fyne.App, logger *slog.Logger) *UI {
 	u.gateLayer.Hide()
 	u.cover = newFader(u.Window)
 
-	u.Window.SetContent(container.NewStack(u.split.Object(), u.gateLayer, u.cover.rect))
+	u.Window.SetContent(kit.WithTips(u.Window, container.NewStack(u.split.Object(), u.gateLayer, u.cover.rect)))
 
 	u.route = desktop.Home
 	u.setPane(starting())

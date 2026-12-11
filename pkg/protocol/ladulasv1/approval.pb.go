@@ -2210,9 +2210,10 @@ func (x *PairingAttempt) GetOutcome() string {
 // agent machine and session it came from, and the program on this machine
 // that relayed it (decision BC).
 //
-// Every field is the relaying program's word, and most of it is the agent
-// machine's word relayed again — the machine the request exists to be
-// suspicious of. A card draws all of it as asserted.
+// The session and the client are the relaying program's word, and the
+// session is the agent machine's word relayed again — the machine the request
+// exists to be suspicious of. A card draws them as asserted. The machine is
+// the same, unless machine_proven says otherwise.
 type AgentContext struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The agent machine, by the name the relaying program knows it by.
@@ -2220,7 +2221,14 @@ type AgentContext struct {
 	// The agent's session on that machine: an MCP session, a run.
 	Session string `protobuf:"bytes,2,opt,name=session,proto3" json:"session,omitempty"`
 	// The program on this machine that asked, e.g. "docat".
-	Client        string `protobuf:"bytes,3,opt,name=client,proto3" json:"client,omitempty"`
+	Client string `protobuf:"bytes,3,opt,name=client,proto3" json:"client,omitempty"`
+	// machine_proven says machine is the paired agent machine the request
+	// came from over the peer channel, named by this machine from the
+	// channel's proof rather than by anybody's word. Only the trusted
+	// machine's own peer service sets it; every socket a local program can
+	// reach clears it on the way in, so a program on this machine cannot
+	// name a machine and have it drawn as proven.
+	MachineProven bool `protobuf:"varint,4,opt,name=machine_proven,json=machineProven,proto3" json:"machine_proven,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2274,6 +2282,13 @@ func (x *AgentContext) GetClient() string {
 		return x.Client
 	}
 	return ""
+}
+
+func (x *AgentContext) GetMachineProven() bool {
+	if x != nil {
+		return x.MachineProven
+	}
+	return false
 }
 
 // GitHoldRequest is an update from an agent machine to git's own
@@ -4957,11 +4972,12 @@ const file_ladulas_v1_approval_proto_rawDesc = "" +
 	"\x0ePairingAttempt\x12\x16\n" +
 	"\x06source\x18\x01 \x01(\tR\x06source\x12*\n" +
 	"\x02at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12\x18\n" +
-	"\aoutcome\x18\x03 \x01(\tR\aoutcome\"Z\n" +
+	"\aoutcome\x18\x03 \x01(\tR\aoutcome\"\x81\x01\n" +
 	"\fAgentContext\x12\x18\n" +
 	"\amachine\x18\x01 \x01(\tR\amachine\x12\x18\n" +
 	"\asession\x18\x02 \x01(\tR\asession\x12\x16\n" +
-	"\x06client\x18\x03 \x01(\tR\x06client\"\xd8\x02\n" +
+	"\x06client\x18\x03 \x01(\tR\x06client\x12%\n" +
+	"\x0emachine_proven\x18\x04 \x01(\bR\rmachineProven\"\xd8\x02\n" +
 	"\x0eGitHoldRequest\x12\x18\n" +
 	"\amachine\x18\x01 \x01(\tR\amachine\x12/\n" +
 	"\x13machine_fingerprint\x18\x02 \x01(\tR\x12machineFingerprint\x12\x18\n" +

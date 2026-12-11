@@ -3410,13 +3410,30 @@ being at the machine. `Status` reports it (`away`), and the tray says it
 as a menu line linking to the rules rather than as an icon of its own,
 since with the window attached it is only ever on behind a soft lock.
 
-**What the card says.** Every row but the relaying program's name is
-asserted, and a desktop card names the agent machine and session in
-decision W's "by which program on which machine", marked as the relay's
-word, with the relay's own process behind the (i). A secret resolution
-carries a warning that approving hands over the values themselves. The
-phones draw these kinds through their generic details arm, which is what
-it is for.
+**What the card says.** A row is marked as somebody's word only when it
+is: the session, the env file's path, the command a resolution's values
+are for and where that runs, and the read-only classification. What this
+machine acts on is not — the command line and directory it runs, the
+server, tool and arguments it forwards, and the references it resolves
+and hands over — because approving is approving exactly those. Until
+2026-12-11 every row was marked, and the caveat under each value of a
+card that is all such values buried the one that mattered.
+
+The agent machine is a fact when the peer channel proved it, and only
+then. `pkg/peer` names it from the channel's proof and sets
+`machine_proven` on the request's `AgentContext`; every socket a program
+on this machine can reach clears it on the way in — `broker.sock`'s
+`Exec` and `MCPSession` (`broker.Unproven`), and the control socket's
+`RequestDecision` and `ResolveEnv` — and only the broker's channel to
+`ladulasd` carries it through. A program on the trusted machine can still
+name any agent machine it likes, and that is drawn as its word. A desktop
+card names the agent machine and session in decision W's "by which
+program on which machine", with the relay's own process behind the (i),
+and a mark only for what is somebody's word. On the desktop a mark is an
+amber triangle beside the value, saying whose word it is on hover. A
+secret resolution carries a warning that approving hands over the values
+themselves. The phones draw these kinds through their generic details
+arm, which is what it is for.
 
 ### Env files resolved by the holder — **decision BD**
 

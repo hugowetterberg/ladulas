@@ -55,6 +55,8 @@ type popup struct {
 	// closed says the window is gone and the queue has been told, which
 	// happens once whatever closed it.
 	closed bool
+	// content is what the window shows, under its tip layer.
+	content *fyne.Container
 	// hideFirst says the window is a real one, on GLFW, and is hidden
 	// before it is destroyed (see closeWindow). The test driver's windows
 	// close at once.
@@ -113,7 +115,8 @@ func (u *UI) openPopup(id, title string) {
 
 	_, p.hideFirst = w.Canvas().(fynedesktop.Canvas)
 
-	w.SetContent(kit.Pad(24, 24, kit.PageMargin, kit.PageMargin, kit.Muted("Reading the request…")))
+	p.content = container.NewStack(kit.Pad(24, 24, kit.PageMargin, kit.PageMargin, kit.Muted("Reading the request…")))
+	w.SetContent(kit.WithTips(w, p.content))
 
 	u.popup = p
 
@@ -167,7 +170,7 @@ func (p *popup) draw(view bridge.RequestView, err error) {
 	case err != nil:
 		closeButton := widget.NewButton("Close", p.dismiss)
 
-		p.win.SetContent(kit.Pad(24, 24, kit.PageMargin, kit.PageMargin, container.NewVBox(
+		p.setContent(kit.Pad(24, 24, kit.PageMargin, kit.PageMargin, container.NewVBox(
 			kit.Wrapped(sentence("the request could not be read: "+err.Error())+
 				" Closing this window denies it."),
 			container.NewHBox(closeButton))))
@@ -178,7 +181,7 @@ func (p *popup) draw(view bridge.RequestView, err error) {
 	p.view = newAnswerView(p.u, desktop.CardOf(view), p.dismiss, p.answered)
 	p.view.canvas = p.win.Canvas()
 
-	p.win.SetContent(p.view.obj)
+	p.setContent(p.view.obj)
 	p.win.Canvas().Focus(p.view.focus)
 }
 
@@ -213,6 +216,7 @@ func (p *popup) dismiss() {
 	}
 
 	p.closed = true
+	kit.DropTips(p.win)
 	p.closeWindow()
 
 	if p.u.popup == p {
@@ -222,6 +226,12 @@ func (p *popup) dismiss() {
 	p.u.Go(func() {
 		p.u.host.Queue().Closed(p.id)
 	})
+}
+
+// setContent shows obj in the popup's window. Call it on the UI goroutine.
+func (p *popup) setContent(obj fyne.CanvasObject) {
+	p.content.Objects = []fyne.CanvasObject{obj}
+	p.content.Refresh()
 }
 
 // closeWindow takes the popup's window down: hidden now, destroyed a moment

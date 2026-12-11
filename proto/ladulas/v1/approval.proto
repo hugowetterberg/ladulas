@@ -446,9 +446,10 @@ message PairingAttempt {
 // agent machine and session it came from, and the program on this machine
 // that relayed it (decision BC).
 //
-// Every field is the relaying program's word, and most of it is the agent
-// machine's word relayed again — the machine the request exists to be
-// suspicious of. A card draws all of it as asserted.
+// The session and the client are the relaying program's word, and the
+// session is the agent machine's word relayed again — the machine the request
+// exists to be suspicious of. A card draws them as asserted. The machine is
+// the same, unless machine_proven says otherwise.
 message AgentContext {
   // The agent machine, by the name the relaying program knows it by.
   string machine = 1;
@@ -456,6 +457,13 @@ message AgentContext {
   string session = 2;
   // The program on this machine that asked, e.g. "docat".
   string client = 3;
+  // machine_proven says machine is the paired agent machine the request
+  // came from over the peer channel, named by this machine from the
+  // channel's proof rather than by anybody's word. Only the trusted
+  // machine's own peer service sets it; every socket a local program can
+  // reach clears it on the way in, so a program on this machine cannot
+  // name a machine and have it drawn as proven.
+  bool machine_proven = 4;
 }
 
 // GitHoldRequest is an update from an agent machine to git's own

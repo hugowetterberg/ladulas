@@ -60,9 +60,17 @@ func RunChild(ctx context.Context, link *child.Link, log *slog.Logger, opts Chil
 
 	service.Projects = syncapp.Locator{Backend: syncapp.NewBackend(syncSocket)}
 
+	// The channel and the socket serve the same service, but only the
+	// channel's callers are ladulasd relaying for a paired agent machine:
+	// on the socket, an agent machine named on a request is the caller's
+	// word, and its proof is cleared on the way in.
 	mux := http.NewServeMux()
 	mux.Handle(ladulasv1connect.NewBrokerServiceHandler(service,
 		connect.WithReadMaxBytes(2*MaxStdin)))
+
+	socketMux := http.NewServeMux()
+	socketMux.Handle(ladulasv1connect.NewBrokerServiceHandler(service,
+		connect.WithReadMaxBytes(2*MaxStdin), connect.WithInterceptors(Unproven{})))
 
 	socket := opts.Socket
 	if socket == "" {
@@ -76,7 +84,7 @@ func RunChild(ctx context.Context, link *child.Link, log *slog.Logger, opts Chil
 	}()
 
 	go func() {
-		err := localapi.ServeUnix(ctx, socket, mux, log)
+		err := localapi.ServeUnix(ctx, socket, socketMux, log)
 		if err != nil {
 			err = fmt.Errorf("serve the broker's socket: %w", err)
 		}

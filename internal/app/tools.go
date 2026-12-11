@@ -43,6 +43,14 @@ func (s *controlService) RequestDecision(
 		CreatedAt: timestamppb.Now(),
 	}
 
+	// Only the broker's channel carries a machine the peer channel proved;
+	// a program on the control socket may name any machine it likes, and
+	// it is drawn as that program's word.
+	if !viaBrokerChannel(ctx) {
+		unprove(req.Msg.GetToolUse().GetAgent())
+		unprove(req.Msg.GetSecretResolution().GetAgent())
+	}
+
 	switch op := req.Msg.GetOperation().(type) {
 	case *ladulasv1.RequestDecisionRequest_ToolUse:
 		msg.Kind = ladulasv1.RequestKind_REQUEST_KIND_TOOL_USE
@@ -304,4 +312,23 @@ func ruleFromWire(wire *ladulasv1.ToolRule) (toolrules.Rule, error) {
 	}
 
 	return rule, nil
+}
+
+// unprove takes the proof off an agent context that arrived where anybody
+// on this machine could have written it.
+func unprove(agent *ladulasv1.AgentContext) {
+	if agent != nil {
+		agent.MachineProven = false
+	}
+}
+
+// brokerChannelKey marks a call that came over the broker's channel.
+type brokerChannelKey struct{}
+
+// viaBrokerChannel says the call came from the broker ladulasd started,
+// over its channel, rather than from the control socket.
+func viaBrokerChannel(ctx context.Context) bool {
+	on, _ := ctx.Value(brokerChannelKey{}).(bool)
+
+	return on
 }

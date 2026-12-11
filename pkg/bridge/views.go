@@ -61,8 +61,11 @@ type RequestView struct {
 // is that program's word.
 type AgentView struct {
 	Machine string `json:"machine,omitempty"`
-	Session string `json:"session,omitempty"`
-	Client  string `json:"client,omitempty"`
+	// MachineProven says the trusted machine named Machine from the peer
+	// channel's proof, rather than on a local program's word.
+	MachineProven bool   `json:"machine_proven,omitempty"`
+	Session       string `json:"session,omitempty"`
+	Client        string `json:"client,omitempty"`
 	// Secrets says an approval hands over secret values rather than running
 	// something.
 	Secrets bool `json:"secrets,omitempty"`
@@ -1502,18 +1505,20 @@ func attachOperation(view *RequestView, msg *ladulasv1.ApprovalRequest) {
 		agent := msg.GetToolUse().GetAgent()
 
 		view.Agent = &AgentView{
-			Machine: agent.GetMachine(),
-			Session: agent.GetSession(),
-			Client:  agent.GetClient(),
+			Machine:       agent.GetMachine(),
+			MachineProven: agent.GetMachineProven(),
+			Session:       agent.GetSession(),
+			Client:        agent.GetClient(),
 		}
 	case msg.GetSecretResolution() != nil:
 		agent := msg.GetSecretResolution().GetAgent()
 
 		view.Agent = &AgentView{
-			Machine: agent.GetMachine(),
-			Session: agent.GetSession(),
-			Client:  agent.GetClient(),
-			Secrets: true,
+			Machine:       agent.GetMachine(),
+			MachineProven: agent.GetMachineProven(),
+			Session:       agent.GetSession(),
+			Client:        agent.GetClient(),
+			Secrets:       true,
 		}
 	case msg.GetSshAuth() != nil:
 		view.SSHAuth = sshAuthView(msg.GetSshAuth(), msg.GetGrantOnly())

@@ -40,9 +40,10 @@ type Credentials interface {
 
 // asked names the agent machine on a request from what the channel proved,
 // replacing whatever the request said: the machine asking does not get to
-// name itself on the card.
+// name itself on the card. It is marked proven, which a card draws as fact
+// rather than as somebody's word.
 func asked(from *storepb.TrustRecord, agent *ladulasv1.AgentContext) *ladulasv1.AgentContext {
-	out := &ladulasv1.AgentContext{Machine: from.GetName(), Client: "ladulas"}
+	out := &ladulasv1.AgentContext{Machine: from.GetName(), Client: "ladulas", MachineProven: true}
 
 	if agent != nil {
 		out.Session = agent.GetSession()

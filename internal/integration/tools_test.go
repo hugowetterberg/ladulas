@@ -190,3 +190,44 @@ func TestAToolRequestIsAnsweredOnAPairedMachine(t *testing.T) {
 		t.Errorf("answered by %v", resp.Msg.GetApprover())
 	}
 }
+
+// A program on the control socket names an agent machine and says it was
+// proven: the card gets the name as that program's word, since only the
+// peer channel can prove a machine.
+func TestTheControlSocketCannotProveAMachine(t *testing.T) {
+	box := startPeerInstance(t, "holder")
+	control := localapi.NewClient(box.control).Control()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	host := newScreen(&approval.Answer{
+		Decision: ladulasv1.Decision_DECISION_DENY,
+		Reason:   "denied at the desktop",
+	})
+
+	attach(t, box.control, host)
+
+	req := ghMerge()
+	req.GetToolUse().Agent.MachineProven = true
+
+	if _, err := control.RequestDecision(ctx, connect.NewRequest(req)); err != nil {
+		t.Fatalf("request a decision: %v", err)
+	}
+
+	cards := host.cards()
+	if len(cards) != 1 {
+		t.Fatalf("cards: %d", len(cards))
+	}
+
+	agent := cards[0].Request.Msg.GetToolUse().GetAgent()
+	if agent.GetMachine() != "guppy" || agent.GetMachineProven() {
+		t.Errorf("the card has %q, proven %v", agent.GetMachine(), agent.GetMachineProven())
+	}
+
+	for _, d := range cards[0].Request.Prompt.Details {
+		if d.Label == "Agent machine" && !d.Asserted {
+			t.Error("the agent machine is not marked as the caller's word")
+		}
+	}
+}
