@@ -5,12 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"path/filepath"
 	"slices"
 
 	"connectrpc.com/connect"
 
 	"github.com/hugowetterberg/ladulas/internal/child"
 	"github.com/hugowetterberg/ladulas/internal/localapi"
+	syncconfig "github.com/hugowetterberg/ladulas/internal/sync/config"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 	"github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1/ladulasv1connect"
 )
@@ -90,24 +92,80 @@ func (a *App) ChildSpecs() []child.Spec {
 		brokerEnv = append(brokerEnv, "LADULAS_BROKER_SOCK="+a.Config.BrokerSocket)
 	}
 
-	return []child.Spec{
-		{
-			Name:       child.Sync,
-			Identifier: "ladulas-sync",
-			Args:       []string{"child", child.Sync},
-			Env:        env,
-			Unit:       "ladulas-sync.service",
-			Handler:    a.syncRouteHandler(),
-		},
-		{
-			Name:       child.Broker,
-			Identifier: "ladulas-broker",
-			Args:       []string{"child", child.Broker},
-			Env:        brokerEnv,
-			Unit:       "ladulas-broker.service",
-			Handler:    a.brokerCallsHandler(),
-		},
+	specs := []child.Spec{{
+		Name:       child.Broker,
+		Identifier: "ladulas-broker",
+		Args:       []string{"child", child.Broker},
+		Env:        brokerEnv,
+		Unit:       "ladulas-broker.service",
+		Handler:    a.brokerCallsHandler(),
+	}}
+
+	syncDir, ok := a.syncStateDir()
+	if !ok {
+		a.log.Info("not starting the sync process: this instance's data directory is not the default one, "+
+			"and no sync state directory of its own was given ("+syncconfig.EnvStateDir+")",
+			"data_dir", a.Config.DataDir)
+
+		return specs
 	}
+
+	syncEnv := slices.Clone(env)
+	if syncDir != "" {
+		syncEnv = append(syncEnv, syncconfig.EnvStateDir+"="+syncDir)
+	}
+
+	// The sync process goes first, so that it is stopped last of the two.
+	return append([]child.Spec{{
+		Name:       child.Sync,
+		Identifier: "ladulas-sync",
+		Args:       []string{"child", child.Sync},
+		Env:        syncEnv,
+		Unit:       "ladulas-sync.service",
+		Handler:    a.syncRouteHandler(),
+	}}, specs...)
+}
+
+// syncStateDir is the state directory this instance's sync process is given,
+// empty for its default, and whether this instance starts one at all.
+//
+// The sync process's state lives under $XDG_STATE_HOME whatever ladulasd's
+// --data-dir says, so a second ladulasd — a scratch instance, a test, a
+// store being tried out — would otherwise start a sync process on the
+// user's real folders. Mostly it loses the database's lock and restarts
+// forever; while the real one is stopped, for a migration say, it would win
+// and sync the user's folders under the scratch instance's identity. So an
+// instance off the default data directory starts one only when it is given
+// a sync state directory of its own, and the default one does not count.
+func (a *App) syncStateDir() (string, bool) {
+	dir := a.Config.SyncStateDir
+
+	if samePath(a.Config.DataDir, DefaultDataDir()) {
+		return dir, true
+	}
+
+	if dir == "" {
+		return "", false
+	}
+
+	if def, err := syncconfig.DefaultStateDir(); err == nil && samePath(dir, def) {
+		return "", false
+	}
+
+	return dir, true
+}
+
+// samePath says whether a and b name the same directory, as far as cleaning
+// and making them absolute can tell.
+func samePath(a, b string) bool {
+	absA, errA := filepath.Abs(a)
+	absB, errB := filepath.Abs(b)
+
+	if errA != nil || errB != nil {
+		return filepath.Clean(a) == filepath.Clean(b)
+	}
+
+	return absA == absB
 }
 
 // brokerProcedures are the control calls the broker makes, and the only

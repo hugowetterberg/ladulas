@@ -1206,6 +1206,7 @@ APNS_KEY_FILE=AuthKey_XXXX.p8 APNS_KEY_ID=… APNS_TEAM_ID=… \
 | `--resolve-on` | `LADULAS_RESOLVE_ON` | `auto` | Where env files are resolved: `here`, `holder`, or `auto` — on a trusted machine when this one is an agent machine by its pairings and has no secrets or env-file configuration of its own (decisions BE, BF) |
 | `--on` | `LADULAS_ON` | none | Make the command's control calls on this paired trusted machine or agent machine, over the peer channel (decision BF). CLI only |
 | `--broker-socket` | `LADULAS_BROKER_SOCK` | `$XDG_RUNTIME_DIR/ladulas/broker.sock` | Where the broker `ladulasd` starts listens, for the CLI and the `ladulas mcp serve` shims. `ladulasd` hands it an agent machine's exec or MCP session over its channel instead (decision BO) |
+| none | `LADULAS_SYNC_STATE_DIR` | `$XDG_STATE_HOME/ladulas/sync` | The sync process's state directory. An instance off the default `--data-dir` starts no sync process unless this names a directory other than the default (decision BO) |
 | `--import` | `LADULAS_IMPORT` | `on` | `off` leaves ttrun's and docat's state alone at the first unlock (decision BD) |
 | `--log-level` | `LADULAS_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 

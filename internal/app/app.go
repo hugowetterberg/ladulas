@@ -31,6 +31,7 @@ import (
 	"github.com/hugowetterberg/ladulas/internal/discovery"
 	"github.com/hugowetterberg/ladulas/internal/localapi"
 	"github.com/hugowetterberg/ladulas/internal/resolve"
+	syncconfig "github.com/hugowetterberg/ladulas/internal/sync/config"
 	"github.com/hugowetterberg/ladulas/internal/toolrules"
 	"github.com/hugowetterberg/ladulas/pkg/agent"
 	"github.com/hugowetterberg/ladulas/pkg/approval"
@@ -91,6 +92,12 @@ type Config struct {
 	// BO); ladulasd itself reaches the broker over its channel. Empty is the
 	// default beside the control socket.
 	BrokerSocket string
+	// SyncStateDir is the sync process's state directory: its database, its
+	// lock and the machine's sync identity. Empty is its default,
+	// $XDG_STATE_HOME/ladulas/sync. An instance whose DataDir is not the
+	// default starts no sync process unless this names a directory of its
+	// own (see ChildSpecs).
+	SyncStateDir string
 	// ResolveOn says where an env file is resolved: "here", "holder" (a
 	// trusted machine, over the peer channel), or "auto" — here when this
 	// instance has secrets or env-file configuration of its own, a holder
@@ -112,6 +119,10 @@ func (c Config) WithDefaults() Config {
 
 	if c.ConfigDir == "" {
 		c.ConfigDir = DefaultConfigDir()
+	}
+
+	if c.SyncStateDir == "" {
+		c.SyncStateDir = os.Getenv(syncconfig.EnvStateDir)
 	}
 
 	if c.SocketPath == "" {

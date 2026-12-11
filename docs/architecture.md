@@ -402,6 +402,14 @@ a child over a socket.** The children are `ChildSpecs`' list:
   the peers' calls `ladulasd` has admitted the other. `sync-route.sock`
   and `sync-peer.sock` are gone; `sync.sock` and `sync-mcp.sock` stay,
   because the command line, the window and agents are their clients.
+  **An instance off the default data directory starts no sync process**
+  unless `LADULAS_SYNC_STATE_DIR` names a state directory of its own. The
+  sync state lives under `$XDG_STATE_HOME` whatever `--data-dir` says, so
+  a scratch `ladulasd` started one on the user's real folders: mostly it
+  lost the database's lock and restarted forever, and while the real one
+  was held stopped for a migration it would have won, syncing the user's
+  folders under the scratch instance's identity. Naming the default
+  directory does not count as one of its own.
 * **The broker** (`ladulasd child broker`, decision BD). Its channel
   carries `ladulasd`'s side of the control service that the broker calls —
   `RequestDecision`, `Status`, `RemoteExec`, `RemoteMCPSession`,

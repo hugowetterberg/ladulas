@@ -30,9 +30,11 @@ const activeUnitsEnv = "LADULAS_TEST_ACTIVE_UNITS"
 
 // isolateChildren keeps every ladulasd these tests start, and the children
 // it starts, away from the developer's own: the sync process's state and
-// configuration go under a scratch directory, and systemctl is a stand-in
-// that says no unit is active unless a test says otherwise — the machine
-// running the tests may well run the old ladulas-sync.service.
+// configuration go under a scratch directory, the state directory named
+// outright so that a daemon off the default data directory still starts a
+// sync process, and systemctl is a stand-in that says no unit is active
+// unless a test says otherwise — the machine running the tests may well run
+// the old ladulas-sync.service.
 func isolateChildren() (func(), error) {
 	dir, err := os.MkdirTemp("", "ladulas-children")
 	if err != nil {
@@ -60,7 +62,11 @@ exit 3
 	for name, value := range map[string]string{
 		"XDG_STATE_HOME":  filepath.Join(dir, "state"),
 		"XDG_CONFIG_HOME": filepath.Join(dir, "config"),
-		"PATH":            bin + string(os.PathListSeparator) + os.Getenv("PATH"),
+		// The test daemons' data directories are not the default, and such
+		// a ladulasd starts a sync process only when it is given a state
+		// directory of its own.
+		"LADULAS_SYNC_STATE_DIR": filepath.Join(dir, "sync-state"),
+		"PATH":                   bin + string(os.PathListSeparator) + os.Getenv("PATH"),
 	} {
 		if err := os.Setenv(name, value); err != nil {
 			return nil, fmt.Errorf("set %s: %w", name, err)
