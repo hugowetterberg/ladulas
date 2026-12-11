@@ -57,7 +57,7 @@ func lineIcon(name string, c color.Color, width float32) fyne.Resource {
 		`stroke-linejoin="round">%s</svg>`, hex, opacity, width, iconPaths[name])
 
 	// The name carries the colour, so Fyne's image cache tells them apart.
-	return fyne.NewStaticResource(fmt.Sprintf("psync-%s-%s-%.0f-%.1f.svg", name, hex[1:], opacity*100, width),
+	return fyne.NewStaticResource(fmt.Sprintf("ladulas-sync-%s-%s-%.0f-%.1f.svg", name, hex[1:], opacity*100, width),
 		[]byte(svg))
 }
 

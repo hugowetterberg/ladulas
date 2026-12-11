@@ -48,7 +48,7 @@ cmd/
   ladulasd/       the headless daemon
   ladulas-sign/   git's signing program: rich commit prompts
   ladulas-relay/  the optional wake-up relay (APNs)
-  ladulas-sync/   the sync process: psync's daemon, run under its own unit
+  ladulas-sync/   the sync process, run under its own unit
 pkg/              what a mobile core binds against, and so what is
                   public: an import path anybody can name, with no
                   compatibility promise attached to it (§18, §21)
@@ -90,7 +90,7 @@ internal/         the desktop's and the daemon's own halves, which no phone
   logind/         suspend and session-lock triggers over D-Bus
   observe/        metrics and pprof: the only package that links Prometheus
   signcli/        the ssh-keygen -Y CLI contract ladulas-sign implements
-  sync/           psync's daemon, moving in (decision BI): file, git and
+  sync/           the sync daemon (decision BI, from psync): file, git and
                   rule sync, its local API and its Fyne pages; it reaches
                   peers only through ladulasd and holds no key
   testutil/       instances a test can start
@@ -1322,14 +1322,15 @@ a phone keeps a read-only replica of each project filtered to `*.md`, or
 the whole project when asked (decision BL). The `ladulas projects` verbs are
 gone.
 
-**Sync is half moved in.** `ladulas-sync` runs psync's daemon behind
-`ladulasd` (decision BI), under `contrib/ladulas-sync.service`, with
-`ladulas-sync migrate` as its schema step, and `ladulas sync` drives it.
-The first `ladulas-sync migrate` imports psync's configuration
-([ops](docs/ops.md#moving-a-machine-from-psync-to-ladulas-sync)). psync's
-window is the **Sync** page of `ladulas gui`, and its preferences come across
-at the first start. psync itself keeps running until a machine migrates, and
-`ladulas-sync` refuses to start beside it.
+**Sync is half moved in.** `ladulas-sync` runs behind `ladulasd`
+(decision BI), under `contrib/ladulas-sync.service`, with `ladulas-sync
+migrate` as its schema step, and `ladulas sync` drives it. The first
+`ladulas-sync migrate` imports psync's configuration
+([ops](docs/ops.md#moving-a-machine-from-psync-to-ladulas-sync)), and
+every migrate renames a parent folder's `.psync/` to `.ladulas-sync/`
+(decision BN). psync's window is the **Sync** page of `ladulas gui`, and
+its preferences come across at the first start. psync itself keeps running
+until a machine migrates, and `ladulas-sync` refuses to start beside it.
 
 **Socket activation.** The unit starts the daemon directly, so the agent
 socket exists from start-up rather than on first connection.

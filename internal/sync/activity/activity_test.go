@@ -74,7 +74,7 @@ func newEnvWithFiles(
 
 	ctx := t.Context()
 
-	conn, _, err := db.Open(ctx, filepath.Join(t.TempDir(), "psync.db"), db.OpenOptions{})
+	conn, _, err := db.Open(ctx, filepath.Join(t.TempDir(), "sync.db"), db.OpenOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -895,7 +895,7 @@ func TestDemotedDirectoriesArePolled(t *testing.T) {
 	}
 }
 
-// writeAsSync writes a file the way psync applies one: to a temporary
+// writeAsSync writes a file the way ladulas-sync applies one: to a temporary
 // file in .ladulas-sync, renamed into place, with the write announced first.
 func (e *env) writeAsSync(dst, content string) {
 	e.t.Helper()
@@ -917,7 +917,7 @@ func (e *env) writeAsSync(dst, content string) {
 	done()
 }
 
-// psync's own writes cause no activity, in resting and active projects
+// ladulas-sync's own writes cause no activity, in resting and active projects
 // alike; a later edit of the same file does.
 func TestEchoSuppression(t *testing.T) {
 	e := newEnv(t, nil, "p", "q", "r")
@@ -941,15 +941,15 @@ func TestEchoSuppression(t *testing.T) {
 	time.Sleep(50 * time.Millisecond)
 
 	if got := e.status("p").State; got != activity.Inactive {
-		t.Errorf("psync's own write woke a resting project: %s", got)
+		t.Errorf("ladulas-sync's own write woke a resting project: %s", got)
 	}
 
 	if slices.Contains(e.scannedDirs("q"), "applied") {
-		t.Errorf("psync's own write was scanned in an active project")
+		t.Errorf("ladulas-sync's own write was scanned in an active project")
 	}
 
 	if e.indexed("q", "applied") {
-		t.Errorf("psync's own write was indexed by a scan")
+		t.Errorf("ladulas-sync's own write was indexed by a scan")
 	}
 
 	// An edit afterwards is the user's.

@@ -229,7 +229,7 @@ func (v *foldersView) lookUp() {
 	note := ""
 	if len(found) == 0 {
 		note = "No machine this one administers has a folder to join. " +
-			"Type the folder's ID; psync folder list shows it on a machine that has it."
+			"Type the folder's ID; ladulas sync folder list shows it on a machine that has it."
 	}
 
 	v.u.do(func() { v.setFound(t, found, note) })

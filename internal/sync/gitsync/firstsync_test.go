@@ -21,7 +21,7 @@ func TestFirstSyncOfAnExistingRepository(t *testing.T) {
 	a.run("branch", "topic")
 	a.commit("src/util.go", "package main\n", "third", 2)
 
-	// b's copy of the tree, made before psync ran: everything, the
+	// b's copy of the tree, made before ladulas-sync ran: everything, the
 	// index and reflogs included.
 	err := os.RemoveAll(b.path(""))
 	if err != nil {

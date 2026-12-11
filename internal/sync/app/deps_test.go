@@ -7,8 +7,8 @@ import (
 )
 
 // TestNoGUIInDaemon: the daemon and CLI stay pure Go. Neither they nor
-// the app's logic may depend on Fyne or GL; only internal/appui and
-// cmd/psync-app do.
+// the app's logic may depend on Fyne or GL; only internal/sync/appui and
+// the desktop application that mounts it do.
 func TestNoGUIInDaemon(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs go list")
@@ -36,7 +36,7 @@ func TestNoGUIInDaemon(t *testing.T) {
 			dep = strings.TrimSpace(dep)
 
 			if strings.HasPrefix(dep, "fyne.io/") || strings.HasPrefix(dep, "github.com/go-gl/") ||
-				strings.HasSuffix(dep, "/internal/appui") || strings.HasSuffix(dep, "/cmd/psync-app") {
+				strings.HasSuffix(dep, "/internal/sync/appui") || strings.HasSuffix(dep, "/internal/desktopui") {
 				t.Errorf("%s depends on %s", pkg, dep)
 			}
 		}

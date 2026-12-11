@@ -258,7 +258,7 @@ func (s *Session) OptInProject(ctx context.Context, folderID, project string) er
 	return nil
 }
 
-// Words psync status uses for project and peer states, named once because
+// Words ladulas sync status uses for project and peer states, named once because
 // more than one state shares them.
 const (
 	stateOptedOut = "opted out"
@@ -267,7 +267,7 @@ const (
 	stateSyncing  = "syncing"
 )
 
-// ProjectStateName names a project's activity state as psync status
+// ProjectStateName names a project's activity state as ladulas sync status
 // does.
 func ProjectStateName(s localv1.ProjectState) string {
 	switch s {
@@ -329,10 +329,10 @@ func (p Project) PeerStates() []string {
 	return out
 }
 
-// PeerSyncState is how far a peer is with a project, in the words psync
+// PeerSyncState is how far a peer is with a project, in the words `ladulas sync status`
 // status uses. It is the one place the app turns the daemon's per-peer
 // report into words. A daemon that predates ProjectPeer.state leaves it
-// unspecified, and the state is made out from the booleans, as psync
+// unspecified, and the state is made out from the booleans, as `ladulas sync status`
 // status does.
 func PeerSyncState(pp *localv1.ProjectPeer) string {
 	switch pp.GetState() {
@@ -363,7 +363,7 @@ func PeerSyncState(pp *localv1.ProjectPeer) string {
 	}
 }
 
-// Age renders a duration for people, to the largest unit, as psync
+// Age renders a duration for people, to the largest unit, as `ladulas sync status`
 // status does.
 func Age(d time.Duration) string {
 	d = d.Round(time.Second)

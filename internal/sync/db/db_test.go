@@ -39,7 +39,7 @@ func open(
 	t.Helper()
 
 	conn, res, err := db.Open(t.Context(),
-		filepath.Join(dir, "psync.db"),
+		filepath.Join(dir, "sync.db"),
 		db.OpenOptions{
 			Migrations: migFS(files),
 			MigrateOptions: db.MigrateOptions{
@@ -92,7 +92,7 @@ func hasTableB(t *testing.T, conn *sql.DB) bool {
 func TestEmbeddedMigrationsCreateDatabase(t *testing.T) {
 	dir := t.TempDir()
 
-	conn, res, err := db.Open(t.Context(), filepath.Join(dir, "psync.db"),
+	conn, res, err := db.Open(t.Context(), filepath.Join(dir, "sync.db"),
 		db.OpenOptions{MigrateOptions: db.MigrateOptions{
 			BackupDir: filepath.Join(dir, "backups"),
 		}})
@@ -208,7 +208,7 @@ func TestNewerSchemaRefused(t *testing.T) {
 
 	_ = conn.Close()
 
-	before, err := os.ReadFile(filepath.Join(dir, "psync.db"))
+	before, err := os.ReadFile(filepath.Join(dir, "sync.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,7 +222,7 @@ func TestNewerSchemaRefused(t *testing.T) {
 		t.Errorf("refusal should not back up, got %v", got)
 	}
 
-	after, err := os.ReadFile(filepath.Join(dir, "psync.db"))
+	after, err := os.ReadFile(filepath.Join(dir, "sync.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -330,7 +330,7 @@ func TestBackupsPruned(t *testing.T) {
 		files[name] = `SELECT 1;`
 
 		conn, _, err := db.Open(context.Background(),
-			filepath.Join(dir, "psync.db"),
+			filepath.Join(dir, "sync.db"),
 			db.OpenOptions{
 				Migrations: migFS(files),
 				MigrateOptions: db.MigrateOptions{

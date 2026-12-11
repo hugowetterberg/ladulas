@@ -109,7 +109,7 @@ func TestEnsurePrivateDir(t *testing.T) {
 }
 
 func TestCheckSocketPath(t *testing.T) {
-	if err := config.CheckSocketPath("/run/user/1000/psync/psync.sock"); err != nil {
+	if err := config.CheckSocketPath("/run/user/1000/ladulas/sync.sock"); err != nil {
 		t.Fatal(err)
 	}
 

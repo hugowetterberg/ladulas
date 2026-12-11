@@ -144,7 +144,7 @@ func (s *FolderService) register(ctx context.Context, id, dir string) (index.Fol
 
 // SyncthingMarker is the file or directory Syncthing keeps at the root of
 // every folder it syncs. Syncthing stops syncing a folder whose marker is
-// gone, so its absence is what shows that psync may take the tree over.
+// gone, so its absence is what shows that ladulas-sync may take the tree over.
 const SyncthingMarker = ".stfolder"
 
 // ErrSyncthingFolder is returned for a directory that Syncthing still

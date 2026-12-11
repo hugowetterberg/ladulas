@@ -15,7 +15,7 @@ import (
 func newIndex(t *testing.T) *index.Index {
 	t.Helper()
 
-	conn, _, err := db.Open(t.Context(), filepath.Join(t.TempDir(), "psync.db"),
+	conn, _, err := db.Open(t.Context(), filepath.Join(t.TempDir(), "sync.db"),
 		db.OpenOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -45,12 +45,12 @@ func TestFoldersAndProjects(t *testing.T) {
 		t.Error("a folder ID was registered at two paths")
 	}
 
-	p, err := ix.Project(ctx, f.ID, "psync")
+	p, err := ix.Project(ctx, f.ID, "ladulas-sync")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	p2, err := ix.Project(ctx, f.ID, "psync")
+	p2, err := ix.Project(ctx, f.ID, "ladulas-sync")
 	if err != nil || p2.ID != p.ID {
 		t.Fatalf("project not reused: %+v %v", p2, err)
 	}

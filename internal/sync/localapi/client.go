@@ -11,7 +11,7 @@ import (
 
 // BaseURL is the base URL clients use on the socket. The host is ignored,
 // since every request goes to the socket.
-const BaseURL = "http://psync.local"
+const BaseURL = "http://ladulas-sync.local"
 
 // MaxMessageBytes caps local API messages. Connect has no default limit.
 const MaxMessageBytes = 16 << 20

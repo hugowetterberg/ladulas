@@ -521,7 +521,7 @@ func (c *countingDurability) SyncFilesystem(dir *treefs.Dir) error {
 func filesFromEnv(def int) int {
 	var n int
 
-	_, err := fmt.Sscanf(os.Getenv("PSYNC_BENCH_FILES"), "%d", &n)
+	_, err := fmt.Sscanf(os.Getenv("LADULAS_SYNC_BENCH_FILES"), "%d", &n)
 	if err != nil || n <= 0 {
 		return def
 	}
@@ -531,7 +531,7 @@ func filesFromEnv(def int) int {
 
 // Many small files between two peers: they converge, the filesystem is
 // flushed once per batch rather than once per file, and the throughput is
-// reported. PSYNC_BENCH_FILES sets the number of files.
+// reported. LADULAS_SYNC_BENCH_FILES sets the number of files.
 func TestManySmallFilesThroughput(t *testing.T) {
 	const size = 2048
 

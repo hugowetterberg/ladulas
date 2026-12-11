@@ -1,4 +1,4 @@
-// Package version reports the version of the running psync binary.
+// Package version reports the version of the running ladulas-sync binary.
 package version
 
 import "runtime/debug"

@@ -97,7 +97,7 @@ func (r repo) readStash(refValue string) ([]stashEntry, error) {
 	if len(entries) == 0 {
 		entries = []stashEntry{{
 			oid:  refValue,
-			rest: "psync <psync@localhost> 0 +0000\tstash",
+			rest: "ladulas-sync <ladulas-sync@localhost> 0 +0000\tstash",
 		}}
 	}
 
@@ -272,7 +272,7 @@ func (r repo) writeStash(expected, entries []stashEntry) error {
 		return fmt.Errorf("create reflog directory: %w", err)
 	}
 
-	tmp := logPath + ".psync-" + strconv.FormatInt(time.Now().UnixNano(), 36)
+	tmp := logPath + ".ladulas-sync-" + strconv.FormatInt(time.Now().UnixNano(), 36)
 
 	//nolint:gosec // git writes its reflogs 0644 too; the file is left as git would leave it.
 	err = os.WriteFile(tmp, []byte(strings.Join(stashLines(entries), "\n")+"\n"), 0o644)

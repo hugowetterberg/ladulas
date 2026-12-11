@@ -20,7 +20,7 @@ import (
 )
 
 // Environment variables that override the defaults. The CLI binds each of
-// them to the flag of the same name (PSYNC_STATE_DIR is --state-dir).
+// them to the flag of the same name (LADULAS_SYNC_STATE_DIR is --state-dir).
 const (
 	EnvStateDir   = "LADULAS_SYNC_STATE_DIR"
 	EnvConfigDir  = "LADULAS_SYNC_CONFIG_DIR"
@@ -47,7 +47,7 @@ const (
 	PsyncLockName = "psync.lock"
 )
 
-// Config holds the resolved locations for one psync instance.
+// Config holds the resolved locations for one sync daemon.
 type Config struct {
 	// StateDir holds the database, its backups and the machine's private
 	// key. It is kept at mode 0700.

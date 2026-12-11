@@ -2538,6 +2538,33 @@ psync moved in under its own name in more places than its package
 paths, and every one of them is a thing a person meets on a machine that
 no longer runs psync.
 
+**Nothing that runs identifies itself as psync any more.** The journal
+showed `ladulas-sync`'s lines as `psync[pid]` because its journal handler
+wrote `SYSLOG_IDENTIFIER=psync` itself; it writes `ladulas-sync`. The
+reflog message of a ref sync moves and the `.keep` file of a pack it is
+installing say `ladulas-sync`, and a keep psync wrote is still removed as
+one of its own. The local API's header naming the machine a call is for
+is `Ladulas-Sync-Remote`, and its base URL's host `ladulas-sync.local`.
+Database backups start `sync-`, and psync's `psync-` ones are counted and
+pruned with them. The tray, the window, the CLI's errors and the test
+switches (`LADULAS_SYNC_TEST_*`) say Sync or `ladulas-sync`.
+
+What keeps psync's name is what reads psync's own state, because it is
+about psync: the importer (`internal/sync/psyncimport`), the lock that keeps
+a psync daemon from starting beside `ladulas-sync` (decision BI),
+`--psync-state-dir`, the `psync_import` record, the one-time import of
+psync's desktop preferences (`sync-psync-preferences-imported`), the
+`.psync` fallback below, and the hint that `claude mcp remove psync` drops
+psync's old MCP entry.
+
+**Nothing on the wire changed name with it.** The proto packages were
+`ladulas.sync.*` from the move, and the MCP server, the unit, the sockets,
+the state directory and the environment variables were Ladulås's. The
+remote-admin header goes only between `ladulas` and the sync process on
+one machine, which are installed together, and is dropped before a call
+is forwarded to a peer. So two machines on builds either side of this
+change sync with each other as before.
+
 **The per-folder directory is `.ladulas-sync`, and psync's `.psync` is
 read in its place until the folder is migrated.** Every parent folder
 has one: the temporary files of an apply, the conflict losers, the trash
@@ -6494,7 +6521,7 @@ Added 2026-12-11:
 
 | # | Decision | Resolution |
 |---|----------|------------|
-| BN | What sync is called on disk and at runtime | **Ladulås's names.** The per-folder directory is `.ladulas-sync`, `.psync` used in its place until `ladulas-sync migrate` renames it, both names reserved for good. Rationale in §8 |
+| BN | What sync is called on disk and at runtime | **Ladulås's names; psync's only where psync's own state is read.** Journal identifier, reflog and keep messages, the remote-admin header and backups say `ladulas-sync`; nothing on the wire changed. The per-folder directory is `.ladulas-sync`, `.psync` used in its place until `ladulas-sync migrate` renames it, both names reserved for good. Rationale in §8 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the

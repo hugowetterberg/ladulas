@@ -9,8 +9,8 @@ import (
 
 // The tray: what is always visible, and what it says first.
 //
-// The tray is built from parts. The approvals contribute one and, once psync
-// is hosted in the same window, sync contributes another; Combine decides
+// The tray is built from parts. The approvals contribute one and sync
+// contributes another; Combine decides
 // what the icon shows by precedence and lists every part's items. The window
 // draws the result, as icon variants by Rank, and decides nothing.
 

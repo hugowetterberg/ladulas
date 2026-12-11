@@ -18,7 +18,7 @@ import (
 )
 
 // ErrSchemaTooNew is returned when the database has migrations applied that
-// this binary does not know about: it was written by a newer psync. The
+// this binary does not know about: it was written by a newer ladulas-sync. The
 // daemon refuses to open it rather than risk misreading it.
 var ErrSchemaTooNew = errors.New("database schema is newer than this ladulas-sync knows")
 
@@ -327,7 +327,12 @@ func applyMigration(
 	return nil
 }
 
-const backupPrefix = "psync-"
+// backupPrefix starts a backup's name; legacyBackupPrefix is the one psync
+// gave its backups, which are counted and pruned alongside.
+const (
+	backupPrefix       = "sync-"
+	legacyBackupPrefix = "psync-"
+)
 
 func backup(
 	ctx context.Context, db *sql.DB, dir string, before string, now time.Time,
@@ -355,8 +360,8 @@ func backup(
 	return dst, nil
 }
 
-// pruneBackups keeps the newest keep backups. Backup names start with a
-// sortable timestamp, so name order is age order.
+// pruneBackups keeps the newest keep backups. A backup's name is a prefix
+// and a sortable timestamp, so timestamp order is age order.
 func pruneBackups(dir string, keep int) error {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -365,9 +370,20 @@ func pruneBackups(dir string, keep int) error {
 
 	var names []string
 
+	// What follows the prefix is the timestamp, so it is the sort key
+	// whichever prefix a backup has.
+	stamp := func(name string) string {
+		for _, prefix := range []string{backupPrefix, legacyBackupPrefix} {
+			if rest, ok := strings.CutPrefix(name, prefix); ok {
+				return rest
+			}
+		}
+
+		return ""
+	}
+
 	for _, e := range entries {
-		if !e.IsDir() && strings.HasPrefix(e.Name(), backupPrefix) &&
-			strings.HasSuffix(e.Name(), ".db") {
+		if !e.IsDir() && stamp(e.Name()) != "" && strings.HasSuffix(e.Name(), ".db") {
 			names = append(names, e.Name())
 		}
 	}
@@ -376,7 +392,9 @@ func pruneBackups(dir string, keep int) error {
 		return nil
 	}
 
-	slices.Sort(names)
+	slices.SortFunc(names, func(a, b string) int {
+		return strings.Compare(stamp(a), stamp(b))
+	})
 
 	var errs []error
 

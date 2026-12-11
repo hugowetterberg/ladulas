@@ -6,7 +6,7 @@ option go_package = "github.com/hugowetterberg/ladulas/internal/sync/gen/local/v
 
 import "google/protobuf/timestamp.proto";
 
-// TrashService lists and restores what psync moved to the trash: files a
+// TrashService lists and restores what sync moved to the trash: files a
 // peer deleted or overwrote, versions replaced when a conflict was
 // resolved, and opted-out projects. Items are kept for 30 days.
 service TrashService {

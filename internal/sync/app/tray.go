@@ -90,25 +90,25 @@ func (t Tray) Title() string {
 	switch t.State {
 	case TrayOffline:
 		if t.Err != nil && !DaemonDown(t.Err) {
-			return "psync: " + Describe(t.Err)
+			return "Sync: " + Describe(t.Err)
 		}
 
-		return "psync: daemon not running"
+		return "Sync: daemon not running"
 	case TrayConflicts:
-		return fmt.Sprintf("psync: %s", plural(int(t.Summary.GetConflicts()), "conflict", "conflicts"))
+		return fmt.Sprintf("Sync: %s", plural(int(t.Summary.GetConflicts()), "conflict", "conflicts"))
 	case TraySyncing:
 		if t.Summary.GetSyncingProjects() == 0 && t.Summary.GetFirstScanFolders() > 0 {
-			return "psync: first scan of " +
+			return "Sync: first scan of " +
 				plural(int(t.Summary.GetFirstScanFolders()), "parent folder", "parent folders")
 		}
 
-		return fmt.Sprintf("psync: syncing %s",
+		return fmt.Sprintf("Sync: syncing %s",
 			plural(int(t.Summary.GetSyncingProjects()), "project", "projects"))
 	case TraySynced:
-		return "psync: synced"
+		return "Sync: synced"
 	}
 
-	return "psync"
+	return "Sync"
 }
 
 // Lines lists what needs attention, one line each, for the tray menu.

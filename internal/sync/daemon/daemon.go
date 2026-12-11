@@ -1,4 +1,4 @@
-// Package daemon runs a psync daemon: it owns the state directory, the
+// Package daemon runs the sync daemon, ladulas-sync: it owns the state directory, the
 // database and the listeners.
 //
 // A daemon has no global state, so several can run in one process, each with
@@ -111,7 +111,7 @@ type Options struct {
 	Status status.Options
 }
 
-// Daemon is an opened psync daemon, ready to serve.
+// Daemon is an opened sync daemon, ready to serve.
 type Daemon struct {
 	cfg    config.Config
 	logger *slog.Logger
@@ -158,7 +158,7 @@ type Daemon struct {
 // When Open returns, the daemon is ready, and the caller may report
 // readiness to systemd.
 //
-// A database written by a newer psync fails with db.ErrSchemaTooNew.
+// A database written by a newer ladulas-sync fails with db.ErrSchemaTooNew.
 func Open(ctx context.Context, opts Options) (_ *Daemon, outErr error) {
 	cfg := opts.Config
 
@@ -269,7 +269,7 @@ func Open(ctx context.Context, opts Options) (_ *Daemon, outErr error) {
 	syncOpts.Scanner = d.scanner
 	syncOpts.Logger = logger
 
-	// What file sync writes into a tree is psync's own, not the user's:
+	// What file sync writes into a tree is the daemon's own, not the user's:
 	// the watcher drops its events. A project a peer changed is active,
 	// and that is also how a project directory created for a peer is
 	// registered, since its creation is an echo.

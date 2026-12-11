@@ -15,7 +15,7 @@ import (
 )
 
 // TestFirstSyncRealTree pairs two copies of a real parent folder, such as
-// ~/Projects, at the path in PSYNC_TEST_FIRST_SYNC_TREE, and checks that
+// ~/Projects, at the path in LADULAS_SYNC_TEST_FIRST_SYNC_TREE, and checks that
 // nothing is transferred but the files that differ. It is opt-in because
 // it copies the whole tree, twice, into the test's temporary directory;
 // set TMPDIR to somewhere with room. The tree itself is only read.
@@ -23,12 +23,12 @@ import (
 // The second copy is made from the first, so that both are identical even
 // if the original changes meanwhile, as Syncthing would have kept them.
 // Syncthing's .stfolder markers are removed from the copies, as they must
-// be before 'psync folder join' accepts a folder. Then each copy gets a
+// be before 'ladulas sync folder join' accepts a folder. Then each copy gets a
 // file of its own in the first project, and a file that differs.
 func TestFirstSyncRealTree(t *testing.T) {
-	src := os.Getenv("PSYNC_TEST_FIRST_SYNC_TREE")
+	src := os.Getenv("LADULAS_SYNC_TEST_FIRST_SYNC_TREE")
 	if src == "" {
-		t.Skip("set PSYNC_TEST_FIRST_SYNC_TREE to a parent folder to run")
+		t.Skip("set LADULAS_SYNC_TEST_FIRST_SYNC_TREE to a parent folder to run")
 	}
 
 	base := t.TempDir()
@@ -86,14 +86,14 @@ func TestFirstSyncRealTree(t *testing.T) {
 	at := time.Now().Add(-time.Hour)
 
 	buildTree(t, rootA, map[string]treeFile{
-		project + "/psync-first-sync-test-a.txt": {content: "only on a\n"},
-		project + "/psync-first-sync-test-differs.txt": {
+		project + "/ladulas-sync-first-sync-test-a.txt": {content: "only on a\n"},
+		project + "/ladulas-sync-first-sync-test-differs.txt": {
 			content: "a's version\n", mtime: at.Sub(firstSyncBase),
 		},
 	})
 	buildTree(t, rootB, map[string]treeFile{
-		project + "/psync-first-sync-test-b.txt": {content: "only on b\n"},
-		project + "/psync-first-sync-test-differs.txt": {
+		project + "/ladulas-sync-first-sync-test-b.txt": {content: "only on b\n"},
+		project + "/ladulas-sync-first-sync-test-differs.txt": {
 			content: "b's version, newer\n", mtime: at.Add(time.Minute).Sub(firstSyncBase),
 		},
 	})
@@ -122,8 +122,8 @@ func TestFirstSyncRealTree(t *testing.T) {
 			done = done && ready && p.connectedAndSettled(t)
 		}
 
-		if done && b.exists(project+"/psync-first-sync-test-a.txt") &&
-			a.exists(project+"/psync-first-sync-test-b.txt") {
+		if done && b.exists(project+"/ladulas-sync-first-sync-test-a.txt") &&
+			a.exists(project+"/ladulas-sync-first-sync-test-b.txt") {
 			break
 		}
 
@@ -178,7 +178,7 @@ func TestFirstSyncRealTree(t *testing.T) {
 
 	slices.Sort(paths)
 
-	if strings.Join(paths, ",") != project+"/psync-first-sync-test-differs.txt" {
+	if strings.Join(paths, ",") != project+"/ladulas-sync-first-sync-test-differs.txt" {
 		t.Errorf("a's conflicts: %v", paths)
 	}
 }

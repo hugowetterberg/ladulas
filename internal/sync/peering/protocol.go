@@ -17,7 +17,7 @@ import (
 //     config, hooks and info, and deletes projects as a whole.
 //   - 4: the forwarded admin service (internal/remoteadmin), which carries
 //     local API calls; within version 4 they change only additively, as
-//     the local API's psync.local.v1 does.
+//     the local API's ladulas.sync.local.v1 does.
 const (
 	ProtocolMin uint32 = 1
 	ProtocolMax uint32 = 4

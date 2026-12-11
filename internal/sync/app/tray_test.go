@@ -145,7 +145,7 @@ func TestTrayFollowsState(t *testing.T) {
 	makeConflict(t, w, h)
 
 	x = tr.await("the conflict", state(app.TrayConflicts))
-	if x.Title() != "psync: 1 conflict" {
+	if x.Title() != "Sync: 1 conflict" {
 		t.Errorf("title = %q", x.Title())
 	}
 
@@ -161,7 +161,7 @@ func TestTrayFollowsState(t *testing.T) {
 	w.stop()
 
 	x = tr.await("the daemon stopped", state(app.TrayOffline))
-	if x.Title() != "psync: daemon not running" {
+	if x.Title() != "Sync: daemon not running" {
 		t.Errorf("title = %q", x.Title())
 	}
 
@@ -175,22 +175,22 @@ func TestTrayOf(t *testing.T) {
 		state app.TrayState
 		title string
 	}{
-		{nil, app.TrayOffline, "psync: daemon not running"},
-		{&localv1.GetSyncSummaryResponse{State: localv1.SyncState_SYNC_STATE_SYNCED}, app.TraySynced, "psync: synced"},
+		{nil, app.TrayOffline, "Sync: daemon not running"},
+		{&localv1.GetSyncSummaryResponse{State: localv1.SyncState_SYNC_STATE_SYNCED}, app.TraySynced, "Sync: synced"},
 		{
 			&localv1.GetSyncSummaryResponse{State: localv1.SyncState_SYNC_STATE_SYNCING, SyncingProjects: 2},
-			app.TraySyncing, "psync: syncing 2 projects",
+			app.TraySyncing, "Sync: syncing 2 projects",
 		},
 		{
 			&localv1.GetSyncSummaryResponse{State: localv1.SyncState_SYNC_STATE_SYNCING, FirstScanFolders: 1},
-			app.TraySyncing, "psync: first scan of 1 parent folder",
+			app.TraySyncing, "Sync: first scan of 1 parent folder",
 		},
 		{&localv1.GetSyncSummaryResponse{
 			State: localv1.SyncState_SYNC_STATE_SYNCING, SyncingProjects: 1, FirstScanFolders: 2,
-		}, app.TraySyncing, "psync: syncing 1 project"},
+		}, app.TraySyncing, "Sync: syncing 1 project"},
 		{
 			&localv1.GetSyncSummaryResponse{State: localv1.SyncState_SYNC_STATE_CONFLICTS, Conflicts: 3},
-			app.TrayConflicts, "psync: 3 conflicts",
+			app.TrayConflicts, "Sync: 3 conflicts",
 		},
 	}
 

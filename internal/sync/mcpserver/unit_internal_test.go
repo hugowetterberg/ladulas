@@ -13,9 +13,9 @@ func TestLocate(t *testing.T) {
 	}
 
 	cases := map[string]string{
-		"/home/u/Projects/psync":               "projects psync ",
-		"/home/u/Projects/psync/":              "projects psync ",
-		"/home/u/Projects/psync/cmd/main.go":   "projects psync cmd/main.go",
+		"/home/u/Projects/ladulas":             "projects ladulas ",
+		"/home/u/Projects/ladulas/":            "projects ladulas ",
+		"/home/u/Projects/ladulas/cmd/main.go": "projects ladulas cmd/main.go",
 		"/home/u/Projects/big/sub/inner/x":     "nested inner x",
 		"/home/u/Projects":                     "error",
 		"/home/u/Projects/.ladulas-sync/trash": "error",

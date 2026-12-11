@@ -16,13 +16,13 @@ import (
 
 // statusBenchTree builds a parent folder shaped like a real ~/Projects:
 // many projects of skewed sizes, one of them large, adding up to some
-// 100k files. PSYNC_BENCH_FILES scales the total.
+// 100k files. LADULAS_SYNC_BENCH_FILES scales the total.
 func statusBenchTree(b *testing.B, root string) (projects, files int) {
 	b.Helper()
 
 	total := 100_000
 
-	if s := os.Getenv("PSYNC_BENCH_FILES"); s != "" {
+	if s := os.Getenv("LADULAS_SYNC_BENCH_FILES"); s != "" {
 		n, err := strconv.Atoi(s)
 		if err != nil {
 			b.Fatal(err)

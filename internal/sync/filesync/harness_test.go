@@ -457,9 +457,9 @@ func (p *peer) stateFiles(dir string) []string {
 // convergeTimeout bounds converge.
 const convergeTimeout = 20 * time.Second
 
-// logLevel is info, or debug with PSYNC_TEST_DEBUG set.
+// logLevel is info, or debug with LADULAS_SYNC_TEST_DEBUG set.
 func logLevel() slog.Level {
-	if os.Getenv("PSYNC_TEST_DEBUG") != "" {
+	if os.Getenv("LADULAS_SYNC_TEST_DEBUG") != "" {
 		return slog.LevelDebug
 	}
 

@@ -48,7 +48,7 @@ this, and `ladulas status` says so in one line.
 | `cmd/ladulas` | The management CLI, and — in a build with `-tags gui` — the desktop application, `ladulas gui`. Both are clients of a running daemon; neither opens the store (decision Z). |
 | `cmd/ladulas-sign` | The git signer, run by git as `gpg.ssh.program`. Not a service. |
 | `cmd/ladulas-broker` | Runs published commands (`gh`, `kubectl`) as the operator for `ladulas exec`, and published MCP servers for `ladulas mcp serve` (decision BG), after asking ladulasd about each run and each call. Under `ladulas-broker.service`; holds no key and no secret (decision BD). |
-| `cmd/ladulas-sync` | psync's daemon (decision BI): file, git and rule sync of the projects in parent folders. Under `ladulas-sync.service`; holds no key, and reaches peers only through ladulasd's sync sockets. `ladulas-sync migrate` is its schema step, never taken at start-up. |
+| `cmd/ladulas-sync` | The sync daemon (decision BI): file, git and rule sync of the projects in parent folders. Under `ladulas-sync.service`; holds no key, and reaches peers only through ladulasd's sync sockets. `ladulas-sync migrate` is its schema step, never taken at start-up. |
 | `cmd/ladulas-relay` | The wake-up relay. One instance, on guppy, on the tailnet. |
 | `pkg/` | The packages a mobile core builds against, which is why they are not `internal/` (§18, §21); `pkg/tunnel` is the tailcat engine, which a core links only by asking (decision BA). |
 
@@ -1094,6 +1094,10 @@ migrated the database; install that version again, or restore the backup
 in `~/.local/state/ladulas/sync/backups/`.
 
 ### `ladulas-sync` is running and nothing syncs
+
+Its journal lines are tagged `ladulas-sync` (`journalctl --user -t
+ladulas-sync`, or `-u ladulas-sync`); a build from before decision BN
+tagged them `psync`.
 
 `journalctl --user -u ladulas-sync` saying "waiting for ladulasd: sync
 starts once the store is unlocked" is the seal working: a sealed machine

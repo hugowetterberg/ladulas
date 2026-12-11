@@ -25,7 +25,7 @@ const DefaultJournalSocket = "/run/systemd/journal/socket"
 
 // JournalHandler is a slog.Handler that writes to journald over its native
 // protocol, so that every attribute becomes a structured journal field that
-// journalctl can filter on (journalctl PSYNC_MIGRATION=...).
+// journalctl can filter on (journalctl LADULAS_SYNC_MIGRATION=...).
 //
 // Attribute keys are upper-cased, characters outside [A-Z0-9_] become '_',
 // and groups are joined with '_'. Keys journald would reject (a leading
@@ -41,7 +41,7 @@ type JournalHandler struct {
 type JournalOptions struct {
 	// Socket is the journald socket. Defaults to DefaultJournalSocket.
 	Socket string
-	// Identifier is SYSLOG_IDENTIFIER. Defaults to "psync".
+	// Identifier is SYSLOG_IDENTIFIER. Defaults to "ladulas-sync".
 	Identifier string
 	// Level is the minimum level logged. Defaults to Info.
 	Level slog.Leveler
@@ -63,7 +63,7 @@ func NewJournalHandler(opts JournalOptions) (*JournalHandler, error) {
 	}
 
 	if opts.Identifier == "" {
-		opts.Identifier = "psync"
+		opts.Identifier = "ladulas-sync"
 	}
 
 	if opts.Level == nil {
@@ -173,12 +173,12 @@ func (c *journalConn) send(b []byte) error {
 
 	// Too large for a datagram: journald accepts the entry in a sealed
 	// memfd passed as the only content of the datagram.
-	fd, err := unix.MemfdCreate("psync-journal", unix.MFD_CLOEXEC|unix.MFD_ALLOW_SEALING)
+	fd, err := unix.MemfdCreate("ladulas-sync-journal", unix.MFD_CLOEXEC|unix.MFD_ALLOW_SEALING)
 	if err != nil {
 		return fmt.Errorf("create memfd for journald: %w", err)
 	}
 
-	f := os.NewFile(uintptr(fd), "psync-journal")
+	f := os.NewFile(uintptr(fd), "ladulas-sync-journal")
 	defer func() { _ = f.Close() }()
 
 	_, err = f.Write(b)

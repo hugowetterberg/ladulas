@@ -23,7 +23,7 @@ import (
 const (
 	// Header names the peer a local API call is for, by its ID. Without
 	// it, the call is for this machine.
-	Header = "Psync-Remote"
+	Header = "Ladulas-Sync-Remote"
 	// PathPrefix is where the admin mount sits on the peer listener; a
 	// local API procedure path follows it.
 	PathPrefix = "/ladulas.sync.admin"

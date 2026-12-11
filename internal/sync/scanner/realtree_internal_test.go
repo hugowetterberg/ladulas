@@ -15,24 +15,24 @@ import (
 )
 
 // TestRealTree scans a copy of a real parent folder, such as ~/Projects, at
-// the path in PSYNC_TEST_TREE. It is opt-in because it reads, and partly
+// the path in LADULAS_SYNC_TEST_TREE. It is opt-in because it reads, and partly
 // writes, a tree outside the test's temporary directories: always point it
 // at a copy. The test creates .ladulas-sync in it, and a file named
-// psync-realtree-test in the first project, which it removes afterwards.
+// ladulas-sync-realtree-test in the first project, which it removes afterwards.
 //
 // It checks that the index holds exactly what an independent walk of the
 // tree says it should, that a rescan of the unchanged tree hashes nothing,
 // and that edits, a same-size edit within a timestamp tick included, are
 // found.
 func TestRealTree(t *testing.T) {
-	tree := os.Getenv("PSYNC_TEST_TREE")
+	tree := os.Getenv("LADULAS_SYNC_TEST_TREE")
 	if tree == "" {
-		t.Skip("set PSYNC_TEST_TREE to a copy of a parent folder to run")
+		t.Skip("set LADULAS_SYNC_TEST_TREE to a copy of a parent folder to run")
 	}
 
 	ctx := t.Context()
 
-	conn, _, err := db.Open(ctx, filepath.Join(t.TempDir(), "psync.db"), db.OpenOptions{})
+	conn, _, err := db.Open(ctx, filepath.Join(t.TempDir(), "sync.db"), db.OpenOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +147,7 @@ func TestRealTree(t *testing.T) {
 
 	// Edits in the first project.
 	proj := res.Projects[0].Project
-	name := "psync-realtree-test"
+	name := "ladulas-sync-realtree-test"
 	full := filepath.Join(tree, proj, name)
 
 	t.Cleanup(func() { _ = os.Remove(full) })

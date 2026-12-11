@@ -1,4 +1,4 @@
-// Package db opens psync's SQLite state database and keeps its schema up to
+// Package db opens ladulas-sync's SQLite state database and keeps its schema up to
 // date.
 //
 // The driver is modernc.org/sqlite, which is pure Go, so the daemon builds

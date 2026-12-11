@@ -1,4 +1,4 @@
-// Package scanner is psync's cheap scan: a stat walk of a project that keeps
+// Package scanner is sync's cheap scan: a stat walk of a project that keeps
 // the local index up to date.
 //
 // A file is hashed with BLAKE3 only when its size, mtime, inode or ctime
@@ -243,7 +243,7 @@ type Result struct {
 	// were removed and the files left alone.
 	Untracked []string
 	// Rejected lists paths refused by pathsafe: unsafe names, and file
-	// types psync does not sync.
+	// types ladulas-sync does not sync.
 	Rejected []Problem
 	// Errors lists paths that could not be read. Their index entries,
 	// and those of everything under them, were left as they were.
@@ -699,7 +699,7 @@ func trustStat(e index.Entry, st fileStat) bool {
 		!isRacy(e)
 }
 
-// isExec reports the exec bit psync syncs: the owner's, as git tracks it.
+// isExec reports the exec bit ladulas-sync syncs: the owner's, as git tracks it.
 func isExec(mode fs.FileMode) bool {
 	return mode&0o100 != 0
 }

@@ -1,4 +1,4 @@
-// Command ladulas-sync is Ladulås's sync process: psync's daemon, keeping
+// Command ladulas-sync is Ladulås's sync process, keeping
 // the projects in parent folders in sync between paired machines (decision
 // BI).
 //

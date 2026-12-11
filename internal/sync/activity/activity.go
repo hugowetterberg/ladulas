@@ -35,7 +35,7 @@
 // rule, by directly holding more than the data-file threshold of JSON, XML,
 // YAML or CSV files, or by the watch limit.
 //
-// Echo suppression: psync's own writes into a tree fire events too. Whoever
+// Echo suppression: ladulas-sync's own writes into a tree fire events too. Whoever
 // writes calls ExpectWrite with the path before the write, and the function
 // it returns once the write is in place (or RecordWrite then, where the
 // event cannot race it). Events on that path are dropped while the write is
@@ -115,8 +115,8 @@ const (
 	DefaultSettle          = 250 * time.Millisecond
 	DefaultEchoTTL         = time.Minute
 	// DefaultWatchShare is the share of fs.inotify.max_user_watches
-	// psync allows itself when Options.MaxWatches is zero. The limit is
-	// per user and shared with every other program, so psync keeps the
+	// ladulas-sync allows itself when Options.MaxWatches is zero. The limit is
+	// per user and shared with every other program, so ladulas-sync keeps the
 	// rest as headroom.
 	DefaultWatchShare = 0.5
 	// FallbackMaxWatches is the budget when the system limit cannot be
@@ -326,7 +326,7 @@ func (p *project) abs(rel string) string {
 type echoRecord struct {
 	stat echoStat
 	// pending is a write that has not finished: every event on the
-	// path is psync's own until it has.
+	// path is ladulas-sync's own until it has.
 	pending bool
 	expires time.Time
 }
@@ -838,7 +838,7 @@ func (m *Manager) rest(ctx context.Context, p *project, state State) {
 	m.setSentinels(ctx, p)
 }
 
-// ExpectWrite marks the absolute path abs as about to be written by psync
+// ExpectWrite marks the absolute path abs as about to be written by ladulas-sync
 // itself, and returns the function to call once the write is in place
 // (after the rename), which records it as RecordWrite does. Events on abs
 // in between are dropped: without this, the watcher could see the rename
@@ -854,7 +854,7 @@ func (m *Manager) ExpectWrite(abs string) (done func()) {
 	return func() { m.RecordWrite(abs) }
 }
 
-// RecordWrite records that psync itself has just written, renamed into
+// RecordWrite records that ladulas-sync itself has just written, renamed into
 // place or removed the file or directory at the absolute path abs. Events
 // on it are dropped for as long as its stat still matches what it is now,
 // within EchoTTL.
@@ -868,7 +868,7 @@ func (m *Manager) RecordWrite(abs string) {
 	m.echo[abs] = echoRecord{stat: st, expires: m.opts.Now().Add(m.opts.EchoTTL)}
 }
 
-// isEcho reports whether an event on abs is psync's own write.
+// isEcho reports whether an event on abs is ladulas-sync's own write.
 func (m *Manager) isEcho(abs string) bool {
 	rec, ok := m.echo[abs]
 	if !ok {

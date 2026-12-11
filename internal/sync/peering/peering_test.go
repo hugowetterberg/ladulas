@@ -71,7 +71,9 @@ func TestPairedThroughTheRoute(t *testing.T) {
 	}
 }
 
-func TestPsyncPairingIsRefused(t *testing.T) {
+// TestPeersAreLadulas: sync keeps no peers of its own to forget; they are
+// ladulasd's paired machines (decision BI).
+func TestPeersAreLadulas(t *testing.T) {
 	a := daemontest.Start(t, "a")
 
 	_, err := a.Client.Peers.ForgetPeer(t.Context(), &localv1.ForgetPeerRequest{Id: "SHA256:x"})

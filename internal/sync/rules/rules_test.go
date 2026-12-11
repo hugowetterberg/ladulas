@@ -195,7 +195,7 @@ func TestDemoteDefaults(t *testing.T) {
 func openDB(t *testing.T) *sql.DB {
 	t.Helper()
 
-	conn, _, err := db.Open(t.Context(), filepath.Join(t.TempDir(), "psync.db"),
+	conn, _, err := db.Open(t.Context(), filepath.Join(t.TempDir(), "sync.db"),
 		db.OpenOptions{})
 	if err != nil {
 		t.Fatal(err)

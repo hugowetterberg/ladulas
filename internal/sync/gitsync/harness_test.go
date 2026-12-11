@@ -82,7 +82,7 @@ func (p *peer) start(cfg config.Config) {
 	p.t.Helper()
 
 	level := slog.LevelInfo
-	if os.Getenv("PSYNC_TEST_DEBUG") != "" {
+	if os.Getenv("LADULAS_SYNC_TEST_DEBUG") != "" {
 		level = slog.LevelDebug
 	}
 

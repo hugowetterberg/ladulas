@@ -1,4 +1,4 @@
-// Package daemontest runs psync daemons inside a test, each with its own
+// Package daemontest runs sync daemons inside a test, each with its own
 // temporary state directory, config directory and socket, so that tests can
 // put several peers on one machine.
 package daemontest
@@ -156,7 +156,7 @@ func NewConfig(tb testing.TB) config.Config {
 
 	base := tb.TempDir()
 
-	sockDir, err := os.MkdirTemp("", "psync-sock-") //nolint:usetesting // A unix socket path must fit in 107 bytes.
+	sockDir, err := os.MkdirTemp("", "sync-sock-") //nolint:usetesting // A unix socket path must fit in 107 bytes.
 	if err != nil {
 		tb.Fatalf("create socket directory: %v", err)
 	}

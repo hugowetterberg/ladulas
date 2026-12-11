@@ -1489,7 +1489,7 @@ func (ap *applier) unknownContent(dir *treefs.Dir, rel string, tracked map[strin
 
 // finish records that the action's path is in place, with the stat the
 // index row is committed with. The rename changed the ctime, so this is
-// also the stat a watcher has to expect from psync's own write.
+// also the stat a watcher has to expect from sync's own write.
 func (ap *applier) finish(a *action, parent *treefs.Dir, base string) error {
 	st, err := parent.Lstat(base)
 	if err != nil {

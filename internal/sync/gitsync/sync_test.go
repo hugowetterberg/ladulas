@@ -565,7 +565,7 @@ func TestStaleLockIsReportedNotRemoved(t *testing.T) {
 	}
 
 	if !b.exists(".git/refs/heads/main.lock") {
-		t.Fatal("psync removed a lock it does not own")
+		t.Fatal("ladulas-sync removed a lock it does not own")
 	}
 
 	stale, err = b.Daemon.Git().StaleLocks(t.Context())

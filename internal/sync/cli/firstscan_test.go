@@ -12,7 +12,7 @@ import (
 )
 
 // A folder joined on b while a has it: until b's first scan of it is done,
-// psync status shows b in its first scan rather than in sync, on a, and
+// ladulas sync status shows b in its first scan rather than in sync, on a, and
 // shows the scan running on b.
 func TestStatusShowsFirstScan(t *testing.T) {
 	release := make(chan struct{})

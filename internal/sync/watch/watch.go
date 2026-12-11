@@ -1,4 +1,4 @@
-// Package watch is psync's change notification, behind an interface so that
+// Package watch is sync's change notification, behind an interface so that
 // each platform can bring its own backend.
 //
 // On Linux the backend is inotify through fsnotify. Watches are per

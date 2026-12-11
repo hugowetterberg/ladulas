@@ -1,4 +1,4 @@
-// Package index is psync's local index of parent folders, projects and the
+// Package index is sync's local index of parent folders, projects and the
 // files, directories and symlinks in them, kept in the state database.
 //
 // The scanner (internal/scanner) keeps it up to date. Every entry records

@@ -1,4 +1,4 @@
-// Package status gathers what `psync status` reports: the peers, parent
+// Package status gathers what `ladulas sync status` reports: the peers, parent
 // folders and projects with their activity states, demoted directories,
 // unresolved conflicts and stale locks.
 package status

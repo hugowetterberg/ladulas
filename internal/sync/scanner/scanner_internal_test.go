@@ -33,7 +33,7 @@ type env struct {
 func newEnv(t *testing.T, opts ...Option) *env {
 	t.Helper()
 
-	conn, _, err := db.Open(t.Context(), filepath.Join(t.TempDir(), "psync.db"),
+	conn, _, err := db.Open(t.Context(), filepath.Join(t.TempDir(), "sync.db"),
 		db.OpenOptions{})
 	if err != nil {
 		t.Fatal(err)

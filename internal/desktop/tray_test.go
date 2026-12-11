@@ -37,7 +37,7 @@ func TestCombinePrecedence(t *testing.T) {
 func TestCombineListsEveryPartsItems(t *testing.T) {
 	sync := desktop.TrayPart{
 		Rank:  desktop.RankSyncConflict,
-		Title: "psync — a conflict",
+		Title: "Sync — a conflict",
 		Items: []desktop.TrayItem{{Label: "conflict", Route: desktop.Route{Name: "conflicts"}}},
 	}
 	core := desktop.TrayPart{

@@ -1,4 +1,4 @@
-// Package logging sets up psync's slog logger.
+// Package logging sets up ladulas-sync's slog logger.
 //
 // Under systemd the daemon logs to journald over the native protocol, with
 // attributes as structured fields. Elsewhere it logs text (or JSON) to

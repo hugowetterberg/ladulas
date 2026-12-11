@@ -88,7 +88,7 @@ func (p *settingsPage) load(ctx context.Context, s *app.Session, snap *snapshot)
 	return l.load(ctx, s, snap)
 }
 
-// diagnosticsView shows what is there for working out what psync is
+// diagnosticsView shows what is there for working out what ladulas-sync is
 // doing: the daemon, the directories it polls instead of watching, and
 // stale git locks.
 type diagnosticsView struct {
@@ -157,7 +157,7 @@ func (v *diagnosticsView) load(ctx context.Context, s *app.Session, snap *snapsh
 		}
 
 		v.locks.Objects = []fyne.CanvasObject{section("Stale git locks",
-			"psync never removes a lock; remove it once no git command runs.", rows...)}
+			"ladulas-sync never removes a lock; remove it once no git command runs.", rows...)}
 		v.locks.Refresh()
 	}, nil
 }

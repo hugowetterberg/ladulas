@@ -19,7 +19,7 @@ import (
 // yet, or not any more.
 var errNotRepo = errors.New("not a git repository")
 
-// errLocked is returned when git, or psync, could not take one of the
+// errLocked is returned when git, or ladulas-sync, could not take one of the
 // repository's locks because something else holds it.
 var errLocked = errors.New("repository is locked")
 
@@ -61,8 +61,8 @@ func gitEnv(r repo) []string {
 }
 
 // command builds a git command for the repository. Hooks are off: a ref
-// update psync makes is replication, not the user's own action, and a
-// reference-transaction hook must not run for it. Nothing psync runs
+// update ladulas-sync makes is replication, not the user's own action, and a
+// reference-transaction hook must not run for it. Nothing ladulas-sync runs
 // starts a gc either; each machine's own git does that.
 func (r repo) command(ctx context.Context, args ...string) *exec.Cmd {
 	full := append([]string{
@@ -72,7 +72,7 @@ func (r repo) command(ctx context.Context, args ...string) *exec.Cmd {
 		"-c", "maintenance.auto=false",
 	}, args...)
 
-	//nolint:gosec // r.git is the git binary psync looked up, and psync builds the arguments.
+	//nolint:gosec // r.git is the git binary ladulas-sync looked up, and ladulas-sync builds the arguments.
 	cmd := exec.CommandContext(ctx, r.git, full...)
 	cmd.Dir = r.workTree
 	cmd.Env = gitEnv(r)
@@ -516,11 +516,15 @@ func (r repo) indexPack(ctx context.Context, in io.Reader) (keep string, _ error
 	return "", nil
 }
 
-// keepMessage is what psync writes into the .keep file of a pack it is
-// installing.
-const keepMessage = "psync"
+// keepMessage is what ladulas-sync writes into the .keep file of a pack it is
+// installing. legacyKeepMessage is what psync wrote, and what a build from
+// before decision BN still writes; such a keep is removed as one of ours.
+const (
+	keepMessage       = "ladulas-sync"
+	legacyKeepMessage = "psync"
+)
 
-// removeStaleKeeps removes the .keep files psync left on packs: with one,
+// removeStaleKeeps removes the .keep files ladulas-sync left on packs: with one,
 // a pack is never repacked by gc.
 func (r repo) removeStaleKeeps() {
 	dir := filepath.Join(r.gitDir, objectsDir, "pack")
@@ -532,7 +536,11 @@ func (r repo) removeStaleKeeps() {
 
 	for _, name := range names {
 		data, err := os.ReadFile(name)
-		if err == nil && strings.TrimSpace(string(data)) == keepMessage {
+		if err != nil {
+			continue
+		}
+
+		if msg := strings.TrimSpace(string(data)); msg == keepMessage || msg == legacyKeepMessage {
 			_ = os.Remove(name)
 		}
 	}
@@ -617,7 +625,7 @@ func (r repo) updateRefs(ctx context.Context, format string, updates []refUpdate
 	in.WriteString("prepare\ncommit\n")
 
 	_, err := r.run(ctx, strings.NewReader(in.String()),
-		"update-ref", "-m", "psync: update from peer", "--stdin")
+		"update-ref", "-m", "ladulas-sync: update from peer", "--stdin")
 
 	return err
 }
@@ -630,7 +638,7 @@ func (r repo) setSymref(ctx context.Context, name, target string) error {
 	if target == "" {
 		_, err = r.run(ctx, nil, "symbolic-ref", "-d", name)
 	} else {
-		_, err = r.run(ctx, nil, "symbolic-ref", "-m", "psync: update from peer", name, target)
+		_, err = r.run(ctx, nil, "symbolic-ref", "-m", "ladulas-sync: update from peer", name, target)
 	}
 
 	return err

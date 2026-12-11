@@ -787,7 +787,7 @@ func TestTray(t *testing.T) {
 	sealed := desktop.CoreTray(true, bridge.LockView{State: bridge.StateSealed}, false, nil)
 	behind := desktop.TrayPart{
 		Rank:  desktop.RankPeerBehind,
-		Title: "psync — guppy is behind",
+		Title: "Sync — guppy is behind",
 		Items: []desktop.TrayItem{{Label: "guppy is behind", Route: desktop.Home}},
 	}
 

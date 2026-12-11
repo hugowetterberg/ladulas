@@ -1,4 +1,4 @@
-// Package rules is psync's rule engine: ignore and demotion rules in
+// Package rules is sync's rule engine: ignore and demotion rules in
 // gitignore syntax, layered as a built-in defaults layer below three
 // database tiers (global, per parent folder, per project).
 //
@@ -20,7 +20,7 @@ import (
 	"strings"
 )
 
-// ErrBadPattern is returned for a pattern psync cannot parse.
+// ErrBadPattern is returned for a pattern ladulas-sync cannot parse.
 var ErrBadPattern = errors.New("bad rule pattern")
 
 // Pattern is one parsed gitignore-syntax line.

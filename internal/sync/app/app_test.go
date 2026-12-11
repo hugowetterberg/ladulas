@@ -390,7 +390,7 @@ func TestNotAdmin(t *testing.T) {
 	daemontest.Administers(t, d.headless.Instance, d.workstation.Instance, false)
 
 	_, err = d.backend.Session(app.Target(d.headless.ID())).Info(t.Context())
-	if err == nil || app.DaemonDown(err) || !strings.Contains(app.Describe(err), "not granted") {
+	if err == nil || app.DaemonDown(err) || !strings.Contains(app.Describe(err), "does not let this machine administer") {
 		t.Errorf("revoked: %v (%s)", err, app.Describe(err))
 	}
 }

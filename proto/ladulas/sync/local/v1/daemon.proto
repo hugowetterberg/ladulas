@@ -18,7 +18,7 @@ service DaemonService {
 message GetInfoRequest {}
 
 message GetInfoResponse {
-  // Version of the psync binary.
+  // Version of the ladulas-sync binary.
   string version = 1;
   // Process ID of the daemon.
   int32 pid = 2;

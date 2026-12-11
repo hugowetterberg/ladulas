@@ -23,7 +23,7 @@ import (
 // symlink included.
 var ErrNotDir = errors.New("not a directory")
 
-// Stat is the part of a stat psync records.
+// Stat is the part of a stat ladulas-sync records.
 type Stat struct {
 	Mode    fs.FileMode
 	Size    int64

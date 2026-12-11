@@ -316,7 +316,7 @@ func (e *Engine) syncPeer(ctx context.Context, l *link) {
 	}
 }
 
-// validRefName reports whether a ref name from a peer is one psync
+// validRefName reports whether a ref name from a peer is one ladulas-sync
 // replicates and safe to hand to git: names go to git's standard input,
 // one command to a line.
 func validRefName(name string) bool {
@@ -916,7 +916,7 @@ func (r repo) updateSymbolic(ctx context.Context, format string, u refUpdate) er
 	if u.name == headRef {
 		// Detach: HEAD itself is written, not the branch it names.
 		_, err := r.run(ctx, nil, "update-ref", "--no-deref",
-			"-m", "psync: update from peer", headRef, u.new)
+			"-m", "ladulas-sync: update from peer", headRef, u.new)
 
 		return err
 	}

@@ -278,7 +278,7 @@ func TestStatusCoversEverything(t *testing.T) {
 		"ladulas", "sync", "--sync-socket", a.Config.SocketPath, "status",
 	}, &out, &out)
 	if code != 0 {
-		t.Fatalf("psync status exited %d: %s", code, out.String())
+		t.Fatalf("ladulas sync status exited %d: %s", code, out.String())
 	}
 
 	for _, want := range []string{
@@ -300,7 +300,7 @@ func TestStatusCoversEverything(t *testing.T) {
 		"ladulas", "sync", "--sync-socket", a.Config.SocketPath, "history", folderID, "proj", "f.txt",
 	}, &out, &out)
 	if code != 0 || !strings.Contains(out.String(), "f.txt") {
-		t.Errorf("psync history exited %d:\n%s", code, out.String())
+		t.Errorf("ladulas sync history exited %d:\n%s", code, out.String())
 	}
 
 	_ = filepath.Join

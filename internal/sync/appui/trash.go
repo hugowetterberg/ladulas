@@ -13,7 +13,7 @@ import (
 	localv1 "github.com/hugowetterberg/ladulas/internal/sync/gen/local/v1"
 )
 
-// trashView lists what psync moved to the trash, with Restore: all of
+// trashView lists what ladulas-sync moved to the trash, with Restore: all of
 // it in Settings, or one project's on the project's page.
 type trashView struct {
 	u       *UI

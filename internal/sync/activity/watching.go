@@ -448,7 +448,7 @@ func (m *Manager) treeEvent(ctx context.Context, ref *watchRef, name, abs string
 	m.enqueue(p, rel, m.opts.Settle)
 }
 
-// watchEchoDir watches a directory psync itself made in an active
+// watchEchoDir watches a directory ladulas-sync itself made in an active
 // project, such as one file sync created for a peer's files. Its creation
 // is neither activity nor a reason to scan, but what the user does in it
 // later has to be seen.

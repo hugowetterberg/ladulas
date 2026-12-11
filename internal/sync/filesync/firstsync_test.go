@@ -19,7 +19,7 @@ import (
 // with, as Syncthing would have left them: equal on both machines.
 var firstSyncBase = time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)
 
-// treeFile is a file of a tree built before psync ever ran on it.
+// treeFile is a file of a tree built before ladulas-sync ever ran on it.
 type treeFile struct {
 	content string
 	exec    bool
@@ -96,7 +96,7 @@ func commonTree(tb testing.TB, root string) {
 }
 
 // syncthingLeftover reports whether a path is something Syncthing left
-// behind, which psync neither syncs nor deletes.
+// behind, which ladulas-sync neither syncs nor deletes.
 func syncthingLeftover(rel string) bool {
 	for part := range strings.SplitSeq(rel, "/") {
 		switch {

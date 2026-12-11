@@ -22,7 +22,7 @@ import (
 // Sync over the peer channel (decision BI).
 //
 // The node terminates the peer TLS for sync as for everything else, and the
-// sync process — ladulas-sync, psync's daemon — never sees a key or makes a
+// sync process — ladulas-sync — never sees a key or makes a
 // handshake. Inbound, a sync procedure from a paired machine is authorized
 // here and handed to Options.Sync with the caller's identity in headers the
 // node writes; outbound, the embedder hands ForwardSync a request the sync

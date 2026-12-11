@@ -328,7 +328,7 @@ func (e *Engine) Run(ctx context.Context) error {
 		e.log.Warn("find git repositories", "err", err)
 	}
 
-	// Nothing is being fetched yet, so a .keep file of psync's is one a
+	// Nothing is being fetched yet, so a .keep file of ladulas-sync's is one a
 	// daemon that died left behind.
 	for _, rp := range e.Repos() {
 		r, _, err := e.resolve(e.ctx, rp.RepoKey)
@@ -817,7 +817,7 @@ func (e *Engine) Conflicts(ctx context.Context) ([]RefConflict, error) {
 }
 
 // StaleLock is a lock file in a repository that has been there longer
-// than a git command takes. psync reports it and never removes it.
+// than a git command takes. ladulas-sync reports it and never removes it.
 type StaleLock struct {
 	RepoKey
 
@@ -930,7 +930,7 @@ func (e *Engine) reportStale(k RepoKey, r repo) {
 
 	for _, l := range locks {
 		e.warnOnce("stale "+k.String()+" "+l.Path,
-			"stale lock in git repository; psync does not remove it",
+			"stale lock in git repository; ladulas-sync does not remove it",
 			"folder_id", k.FolderID, "project", k.Project, "git_dir", k.GitDir,
 			"lock", l.Path, "age", l.Age.Round(time.Second))
 	}

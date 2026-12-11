@@ -89,7 +89,7 @@ func newSidebar(u *UI) *sidebar {
 		}
 	}
 
-	title := widget.NewLabelWithStyle("psync", fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
+	title := widget.NewLabelWithStyle("Sync", fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
 	title.SizeName = theme.SizeNameSubHeadingText
 
 	addFolder := u.iconButton("plus", "", func() { u.Show(PageFolders) })

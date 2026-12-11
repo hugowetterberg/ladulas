@@ -204,7 +204,7 @@ func TestProjects(t *testing.T) {
 	})
 }
 
-// TestProjectFormatting: the columns read as psync status's do.
+// TestProjectFormatting: the columns read as ladulas sync status's do.
 func TestProjectFormatting(t *testing.T) {
 	cases := []struct {
 		pp   *localv1.ProjectPeer

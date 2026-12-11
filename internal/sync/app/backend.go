@@ -2,8 +2,8 @@
 // it builds without cgo and is tested without a display: talking to the
 // daemon on its socket, directly or forwarded to a headless peer, telling
 // a daemon that is not running from other failures, the tray state, and
-// every operation the app's views offer. cmd/psync-app puts a Fyne GUI on
-// top of it (internal/appui).
+// every operation the app's views offer. internal/sync/appui draws them in
+// Ladulås's window.
 //
 // Nothing here may be imported by the daemon or the CLI, and nothing here
 // may import Fyne.
@@ -76,7 +76,7 @@ func (b *Backend) Session(t Target) *Session {
 
 // ErrDaemonDown is what Describe reports, and errors.Is finds, when this
 // machine's daemon is not running.
-var ErrDaemonDown = errors.New("the psync daemon is not running")
+var ErrDaemonDown = errors.New("ladulas-sync is not running")
 
 // DaemonDown reports whether err means that nothing answers on the
 // daemon's socket: the socket file is missing, or nothing listens on it.
@@ -103,7 +103,7 @@ func Describe(err error) string {
 	}
 
 	if DaemonDown(err) {
-		return ErrDaemonDown.Error() + ": start it with systemctl --user start psync"
+		return ErrDaemonDown.Error() + ": start it with systemctl --user start ladulas-sync"
 	}
 
 	var ce *connect.Error
@@ -112,7 +112,7 @@ func Describe(err error) string {
 
 		switch {
 		case strings.Contains(msg, remoteadmin.ErrNotAdmin.Error()):
-			return "the peer has not granted this machine admin; run psync peer grant-admin on it"
+			return "the peer does not let this machine administer its sync: only a machine it paired as trusted may"
 		case ce.Code() == connect.CodeUnavailable:
 			return "unreachable: " + msg
 		}

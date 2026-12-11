@@ -64,7 +64,7 @@ func startPeerWith(t *testing.T, name string, noWait bool, opts ...daemontest.Op
 }
 
 func logLevel() slog.Level {
-	if os.Getenv("PSYNC_TEST_DEBUG") != "" {
+	if os.Getenv("LADULAS_SYNC_TEST_DEBUG") != "" {
 		return slog.LevelDebug
 	}
 

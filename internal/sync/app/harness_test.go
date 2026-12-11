@@ -58,7 +58,7 @@ func startPeerWith(t *testing.T, name string, sync filesync.Options) *peer {
 }
 
 func logLevel() slog.Level {
-	if os.Getenv("PSYNC_TEST_DEBUG") != "" {
+	if os.Getenv("LADULAS_SYNC_TEST_DEBUG") != "" {
 		return slog.LevelDebug
 	}
 

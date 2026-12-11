@@ -3,9 +3,8 @@
 // responsive layouts, navigation items and count pills, line icons, the
 // list and panel helpers, tabs and toasts.
 //
-// It was copied from psync's desktop app rather than imported, since
-// psync's packages are internal to it. It imports Fyne but never its GL
-// driver (fyne.io/fyne/v2/app), so it builds, lints and tests on Fyne's
+// It began as a copy of psync's desktop widgets. It imports Fyne but never
+// its GL driver (fyne.io/fyne/v2/app), so it builds, lints and tests on Fyne's
 // test driver without a display; only the tagged `ladulas gui` build
 // supplies a real app.
 //

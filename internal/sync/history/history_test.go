@@ -15,7 +15,7 @@ import (
 func setup(t *testing.T) (*sql.DB, *history.Store, int64) {
 	t.Helper()
 
-	conn, _, err := db.Open(t.Context(), t.TempDir()+"/psync.db", db.OpenOptions{})
+	conn, _, err := db.Open(t.Context(), t.TempDir()+"/sync.db", db.OpenOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,5 +1,6 @@
-# The sync protos (internal/sync, from psync) are generated with connect's
-# simple handlers, as psync wrote them, so they have a template of their own.
+# The sync protos (internal/sync) are generated with connect's simple
+# handlers, as they were written before they moved in, so they have a
+# template of their own.
 # buf.gen.yaml leaves them out; `make generate` runs both.
 version: v2
 plugins:

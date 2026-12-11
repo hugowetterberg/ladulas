@@ -28,7 +28,7 @@ type fakeJournal struct {
 func newFakeJournal(t *testing.T) *fakeJournal {
 	t.Helper()
 
-	dir, err := os.MkdirTemp("", "psync-journal") //nolint:usetesting // A unix socket path must fit in 107 bytes.
+	dir, err := os.MkdirTemp("", "ladulas-sync-journal") //nolint:usetesting // A unix socket path must fit in 107 bytes.
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +149,7 @@ func TestJournalHandlerFields(t *testing.T) {
 	want := map[string]string{
 		"MESSAGE":           "migrated",
 		"PRIORITY":          "4",
-		"SYSLOG_IDENTIFIER": "psync",
+		"SYSLOG_IDENTIFIER": "ladulas-sync",
 		"INSTANCE":          "a",
 		"DB_MIGRATION":      "20260101_x",
 		"DB_ERR":            "line one\nline two",
@@ -236,18 +236,18 @@ func formatStream(dev, ino uint64) string {
 // TestRealJournal writes to the machine's journald and reads the entry back
 // with journalctl. It is opt-in, since CI has no journal.
 func TestRealJournal(t *testing.T) {
-	if os.Getenv("PSYNC_TEST_JOURNAL") == "" {
-		t.Skip("set PSYNC_TEST_JOURNAL=1 to log to the real journald")
+	if os.Getenv("LADULAS_SYNC_TEST_JOURNAL") == "" {
+		t.Skip("set LADULAS_SYNC_TEST_JOURNAL=1 to log to the real journald")
 	}
 
-	h, err := NewJournalHandler(JournalOptions{Identifier: "psync-test"})
+	h, err := NewJournalHandler(JournalOptions{Identifier: "ladulas-sync-test"})
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	defer func() { _ = h.Close() }()
 
-	marker := "psync-journal-test-" + time.Now().Format("150405.000000000")
+	marker := "ladulas-sync-journal-test-" + time.Now().Format("150405.000000000")
 
 	slog.New(h).Info("journal test", "marker", marker)
 
