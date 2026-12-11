@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"sort"
 	"strings"
 	"sync"
@@ -287,6 +288,8 @@ const DefaultScryptWorkFactor = 19
 func writeWrappedDEK(
 	path string, dek *age.X25519Identity, passphrase []byte, workFactor int,
 ) error {
+	defer releaseScryptMemory()
+
 	recipient, err := age.NewScryptRecipient(string(passphrase))
 	if err != nil {
 		return fmt.Errorf("build passphrase recipient: %w", err)
@@ -322,8 +325,22 @@ func writeWrappedDEK(
 	})
 }
 
+// releaseScryptMemory hands the memory scrypt just used back to the
+// operating system. At DefaultScryptWorkFactor scrypt holds 128 × 8 × 2¹⁹
+// bytes, 512 MiB, for the length of one derivation, and Go's scavenger
+// returns freed memory gradually: after an unlock — a refused one too — the
+// daemon went on looking like a half-gigabyte process for minutes. Freeing it
+// at once also puts the pages that held scrypt's state, which was derived
+// from the passphrase, back with the kernel, which zeroes them before handing
+// them to anyone. It costs one forced collection per passphrase use.
+func releaseScryptMemory() {
+	debug.FreeOSMemory()
+}
+
 // readWrappedDEK unwraps the passphrase-protected data encryption key.
 func readWrappedDEK(path string, passphrase []byte) (*age.X25519Identity, error) {
+	defer releaseScryptMemory()
+
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("read wrapped key: %w", err)
