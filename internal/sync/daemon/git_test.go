@@ -12,7 +12,7 @@ import (
 // machine without it still runs, and syncs files.
 func TestDaemonRunsWithoutGit(t *testing.T) {
 	inst := daemontest.Start(t, "a", daemontest.WithGit(gitsync.Options{
-		Git: "/nonexistent/psync-test/git",
+		Git: "/nonexistent/sync-test/git",
 	}))
 
 	if inst.Daemon.Git() != nil {

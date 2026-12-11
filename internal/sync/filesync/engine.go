@@ -98,7 +98,7 @@ type Options struct {
 	// file or directory an apply is about to create, replace or move out
 	// of a tree, including the project directory and parent directories
 	// it may create. The returned function is called once the change is
-	// in place. This is how the watcher tells psync's own writes from the
+	// in place. This is how the watcher tells sync's own writes from the
 	// user's (see activity.Manager.ExpectWrite).
 	ExpectWrite func(abs string) (done func())
 	// OnHeld, if set, is called after an agent machine's update to git
@@ -830,10 +830,10 @@ func (e *Engine) forgetApplied(ref projectRef, acts []*action) {
 	e.mu.Unlock()
 }
 
-// RecentlyApplied returns the stat psync left a path with when it moved a
+// RecentlyApplied returns the stat sync left a path with when it moved a
 // peer's version into place, while the index row for it is not committed
 // yet. Afterwards the index row has the same stat. A watcher drops events
-// whose stat matches either: they are psync's own writes.
+// whose stat matches either: they are sync's own writes.
 func (e *Engine) RecentlyApplied(ctx context.Context, folderID, project, path string) (treefs.Stat, bool) {
 	ref, ok, err := e.lookup(ctx, folderID, project)
 	if err != nil || !ok {
