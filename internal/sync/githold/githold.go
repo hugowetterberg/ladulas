@@ -584,7 +584,13 @@ func (m *Manager) apply(h Hold) error {
 	// The temporary file goes in the parent folder's own directory, which
 	// the scanner does not index, so that a peer never sees it; beside the
 	// target when that cannot be had.
-	tmpDir, err := treefs.Open(filepath.Join(h.FolderPath, pathsafe.PsyncDir, "tmp"))
+	var tmpDir *treefs.Dir
+
+	err = errors.New("the parent folder has no state directory")
+	if state := pathsafe.FolderStateDir(h.FolderPath); state != "" {
+		tmpDir, err = treefs.Open(filepath.Join(h.FolderPath, state, "tmp"))
+	}
+
 	if err != nil {
 		tmpDir, err = dir.OpenDir("", false)
 	}

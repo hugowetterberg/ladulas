@@ -653,6 +653,15 @@ func Migrate(ctx context.Context, opts Options) (*MigrateResult, error) {
 		out.Import = &imp
 	}
 
+	// Under the same locks, so no daemon is writing into the folders:
+	// psync's per-folder directory takes Ladulås's name (decision BN).
+	out.StateDirs, err = moveStateDirs(ctx, conn)
+	if err != nil {
+		_ = conn.Close()
+
+		return nil, err
+	}
+
 	err = conn.Close()
 	if err != nil {
 		return nil, fmt.Errorf("close the sync database: %w", err)
@@ -667,6 +676,43 @@ type MigrateResult struct {
 	*db.MigrateResult
 
 	Import *psyncimport.Result
+	// StateDirs is what was found of psync's per-folder directory, one
+	// entry for each parent folder that had it.
+	StateDirs []StateDirResult
+}
+
+// StateDirResult is the rename of one parent folder's state directory
+// from psync's name to pathsafe.StateDir.
+type StateDirResult struct {
+	Path string
+	Move scanner.StateDirMove
+	// Err is why the folder's directory could not be renamed. The folder
+	// keeps working from psync's name.
+	Err error
+}
+
+// moveStateDirs renames psync's state directory in every parent folder
+// that has it. A folder that cannot be renamed — its disk is not mounted,
+// or the new name is in the way — goes on using the old name, so a failure
+// is reported rather than returned.
+func moveStateDirs(ctx context.Context, conn *sql.DB) ([]StateDirResult, error) {
+	folders, err := index.New(conn).Folders(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list parent folders: %w", err)
+	}
+
+	var out []StateDirResult
+
+	for _, f := range folders {
+		move, err := scanner.MoveLegacyStateDir(f.Path)
+		if err == nil && move == scanner.StateDirCurrent {
+			continue
+		}
+
+		out = append(out, StateDirResult{Path: f.Path, Move: move, Err: err})
+	}
+
+	return out, nil
 }
 
 func (d *Daemon) listen(ctx context.Context) error {

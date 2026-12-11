@@ -70,8 +70,9 @@ message FolderStatus {
   // The ID shared with peers, and the local path.
   string folder_id = 1;
   string path = 2;
-  // False when the folder has no .psync directory, as when its disk is not
-  // mounted. Nothing is scanned or synced then.
+  // False when the folder has no state directory (.ladulas-sync, or
+  // .psync until it is migrated), as when its disk is not mounted.
+  // Nothing is scanned or synced then.
   bool prepared = 3;
   repeated ProjectStatus projects = 4;
   // This machine's first scan of the folder is still running. Until it is
@@ -257,7 +258,7 @@ message GetSyncSummaryResponse {
   int32 connected_peers = 7;
   // Peers whose protocol range does not overlap this machine's.
   int32 peers_needing_upgrade = 8;
-  // Parent folders without their .psync directory, as when a disk is not
+  // Parent folders without their state directory, as when a disk is not
   // mounted.
   int32 unprepared_folders = 9;
   // Directories polled instead of watched, across every project.

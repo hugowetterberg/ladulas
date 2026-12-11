@@ -308,7 +308,7 @@ func TestLargeFileTransferResumes(t *testing.T) {
 
 	// What an interrupted transfer leaves: the first 60% of the file.
 	sum := blake3.Sum256(data)
-	partial := filepath.Join(b.root, ".psync", "tmp", "partial-"+hex.EncodeToString(sum[:]))
+	partial := filepath.Join(b.root, ".ladulas-sync", "tmp", "partial-"+hex.EncodeToString(sum[:]))
 
 	must(t, os.MkdirAll(filepath.Dir(partial), 0o700))
 	must(t, os.WriteFile(partial, data[:size*6/10], 0o644))
@@ -339,7 +339,7 @@ func TestLargeFileTransferResumes(t *testing.T) {
 		t.Errorf("transferred %d bytes of a file that was 60%% there", st.BytesReceived.Load())
 	}
 
-	if left := b.psyncFiles("tmp"); len(left) != 0 {
+	if left := b.stateFiles("tmp"); len(left) != 0 {
 		t.Errorf("temporary files left: %v", left)
 	}
 }
@@ -373,7 +373,7 @@ func TestOptOut(t *testing.T) {
 		t.Fatalf("trash on b = %+v, want the project as one item", items)
 	}
 
-	if _, err := os.Stat(b.path(".psync/trash/" + items[0].ID + "/sub/three.txt")); err != nil {
+	if _, err := os.Stat(b.path(".ladulas-sync/trash/" + items[0].ID + "/sub/three.txt")); err != nil {
 		t.Errorf("the project was not moved to the trash as a unit: %v", err)
 	}
 
@@ -486,7 +486,7 @@ func TestDirectoryDeleteTakesIgnoredContent(t *testing.T) {
 		t.Fatalf("trash item for the directory = %+v", unit)
 	}
 
-	kept := b.path(".psync/trash/" + unit.ID + "/node_modules/dep/index.js")
+	kept := b.path(".ladulas-sync/trash/" + unit.ID + "/node_modules/dep/index.js")
 
 	data, err := os.ReadFile(kept)
 	must(t, err)

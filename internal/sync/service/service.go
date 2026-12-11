@@ -25,8 +25,10 @@ import (
 	"github.com/hugowetterberg/ladulas/internal/sync/db"
 	"github.com/hugowetterberg/ladulas/internal/sync/gitsync"
 	"github.com/hugowetterberg/ladulas/internal/sync/logging"
+	"github.com/hugowetterberg/ladulas/internal/sync/pathsafe"
 	"github.com/hugowetterberg/ladulas/internal/sync/peering"
 	"github.com/hugowetterberg/ladulas/internal/sync/psyncimport"
+	"github.com/hugowetterberg/ladulas/internal/sync/scanner"
 	"github.com/hugowetterberg/ladulas/internal/sync/systemd"
 	"github.com/hugowetterberg/ladulas/internal/sync/version"
 )
@@ -248,7 +250,9 @@ func migrateCommand() *cli.Command {
 			"psync's state directory — parent folders, rules, opt-outs and pauses,\n" +
 			"not history — lists the machines psync was paired with so they can be\n" +
 			"re-paired, and stops and disables psync.service and docat.service.\n" +
-			"psync's own files are read and never changed.",
+			"psync's own files are read and never changed.\n\n" +
+			"Every time, it renames each parent folder's .psync directory to\n" +
+			".ladulas-sync, where that has not been done.",
 		Flags: []cli.Flag{
 			&cli.BoolFlag{
 				Name:  "no-import",
@@ -291,6 +295,10 @@ func migrateCommand() *cli.Command {
 				err = writeImport(w, res.Import)
 			}
 
+			if err == nil {
+				err = writeStateDirs(w, res.StateDirs)
+			}
+
 			if err != nil {
 				return fmt.Errorf("write output: %w", err)
 			}
@@ -298,6 +306,30 @@ func migrateCommand() *cli.Command {
 			return nil
 		},
 	}
+}
+
+// writeStateDirs says which parent folders' state directories took
+// Ladulås's name, and which could not.
+func writeStateDirs(w io.Writer, dirs []daemon.StateDirResult) error {
+	var b strings.Builder
+
+	for _, d := range dirs {
+		switch {
+		case d.Err != nil:
+			fmt.Fprintf(&b, "%s: %s was not renamed, and is used as it is: %v\n",
+				d.Path, pathsafe.LegacyStateDir, d.Err)
+		case d.Move == scanner.StateDirMoved:
+			fmt.Fprintf(&b, "%s: renamed %s to %s.\n", d.Path, pathsafe.LegacyStateDir, pathsafe.StateDir)
+		case d.Move == scanner.StateDirBoth:
+			fmt.Fprintf(&b, "%s: has both %s and %s; %s is used, and what is in %s "+
+				"is no longer managed.\n",
+				d.Path, pathsafe.StateDir, pathsafe.LegacyStateDir, pathsafe.StateDir, pathsafe.LegacyStateDir)
+		}
+	}
+
+	_, err := io.WriteString(w, b.String())
+
+	return err //nolint:wrapcheck // the caller says what it was writing
 }
 
 // writeImport says what the psync import did, and what is left to a person.

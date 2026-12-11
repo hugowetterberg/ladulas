@@ -52,7 +52,7 @@ func TestDeletedProjectGoesToTrashAsAUnit(t *testing.T) {
 		"readme":                    "readme",
 		"node_modules/dep/index.js": "a dependency",
 	} {
-		data, err := os.ReadFile(b.path(".psync/trash/" + items[0].ID + "/" + rel))
+		data, err := os.ReadFile(b.path(".ladulas-sync/trash/" + items[0].ID + "/" + rel))
 		if err != nil || string(data) != want {
 			t.Errorf("trashed %s: %q, %v", rel, data, err)
 		}

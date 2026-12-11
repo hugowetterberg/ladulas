@@ -198,7 +198,7 @@ func (p *peer) scan() {
 	p.Daemon.Sync().Notify()
 }
 
-// tree describes everything in the parent folder outside .psync: for
+// tree describes everything in the parent folder outside .ladulas-sync: for
 // every path its kind, and the digest of a file with its exec bit or the
 // target of a symlink.
 func (p *peer) tree() map[string]string {
@@ -229,7 +229,7 @@ func (p *peer) tree() map[string]string {
 			return nil
 		}
 
-		if rel == ".psync" {
+		if rel == ".ladulas-sync" {
 			return filepath.SkipDir
 		}
 
@@ -438,10 +438,10 @@ func diff(an string, a map[string]string, bn string, b map[string]string) string
 	return strings.Join(out, "; ")
 }
 
-// psyncFiles lists the names in a directory under the parent folder's
-// .psync.
-func (p *peer) psyncFiles(dir string) []string {
-	entries, err := os.ReadDir(filepath.Join(p.root, ".psync", dir))
+// stateFiles lists the names in a directory under the parent folder's
+// .ladulas-sync.
+func (p *peer) stateFiles(dir string) []string {
+	entries, err := os.ReadDir(filepath.Join(p.root, ".ladulas-sync", dir))
 	if err != nil {
 		return nil
 	}

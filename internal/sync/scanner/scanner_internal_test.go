@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -644,7 +645,7 @@ func TestScanRejectsUnsafePaths(t *testing.T) {
 	}
 
 	// Unsafe project names and directories are refused before any I/O.
-	for _, name := range []string{"..", ".psync", "a/b", "", ".GIT"} {
+	for _, name := range []string{"..", ".ladulas-sync", "a/b", "", ".GIT"} {
 		_, err := e.sc.ScanProject(t.Context(), e.folder, name)
 		if !errors.Is(err, pathsafe.ErrUnsafe) {
 			t.Errorf("ScanProject(%q) = %v, want ErrUnsafe", name, err)
@@ -727,10 +728,10 @@ func TestScanFolder(t *testing.T) {
 		t.Errorf("rejected = %+v", res.Rejected)
 	}
 
-	// .psync is created mode 0700 and the clock file lives in it.
-	info, err := os.Stat(e.path(pathsafe.PsyncDir))
+	// .ladulas-sync is created mode 0700 and the clock file lives in it.
+	info, err := os.Stat(e.path(pathsafe.StateDir))
 	if err != nil || info.Mode().Perm() != 0o700 {
-		t.Errorf(".psync: %v %v", info, err)
+		t.Errorf(".ladulas-sync: %v %v", info, err)
 	}
 
 	// A project that disappears is scanned once more, into tombstones.
@@ -750,9 +751,9 @@ func TestScanFolder(t *testing.T) {
 
 	wantChanges(t, res.Projects[1], map[string]Op{"b.txt": Deleted})
 
-	// A folder without .psync, an unmounted disk perhaps, is refused
+	// A folder without .ladulas-sync, an unmounted disk perhaps, is refused
 	// rather than turned into tombstones.
-	err = os.RemoveAll(e.path(pathsafe.PsyncDir))
+	err = os.RemoveAll(e.path(pathsafe.StateDir))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -771,7 +772,7 @@ func TestScanFolder(t *testing.T) {
 func TestPrepareFolderTightensMode(t *testing.T) {
 	parent := t.TempDir()
 
-	err := os.Mkdir(filepath.Join(parent, ".psync"), 0o755)
+	err := os.Mkdir(filepath.Join(parent, ".ladulas-sync"), 0o755)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -781,13 +782,83 @@ func TestPrepareFolderTightensMode(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	info, err := os.Stat(filepath.Join(parent, ".psync"))
+	info, err := os.Stat(filepath.Join(parent, ".ladulas-sync"))
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	if info.Mode().Perm() != 0o700 {
-		t.Errorf(".psync mode %v", info.Mode().Perm())
+		t.Errorf(".ladulas-sync mode %v", info.Mode().Perm())
+	}
+}
+
+// TestLegacyStateDir: a folder that still has psync's state directory is
+// scanned from it, and keeps it, until MoveLegacyStateDir renames it; the
+// rename never merges into a directory already there (decision BN).
+func TestLegacyStateDir(t *testing.T) {
+	e := newEnv(t)
+
+	e.write("alpha/a.txt", "a")
+
+	err := os.Rename(e.path(pathsafe.StateDir), e.path(pathsafe.LegacyStateDir))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := e.sc.ScanFolder(t.Context(), e.folder)
+	if err != nil {
+		t.Fatalf("scan from psync's directory: %v", err)
+	}
+
+	if len(res.Projects) != 1 || res.Projects[0].Project != "alpha" {
+		t.Errorf("projects = %+v", res.Projects)
+	}
+
+	_, err = os.Stat(e.path(pathsafe.LegacyStateDir + "/" + clockFile))
+	if err != nil {
+		t.Errorf("clock not in psync's directory: %v", err)
+	}
+
+	err = PrepareFolder(e.folder.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = os.Lstat(e.path(pathsafe.StateDir))
+	if !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("PrepareFolder made a second state directory: %v", err)
+	}
+
+	moved, err := MoveLegacyStateDir(e.folder.Path)
+	if err != nil || moved != StateDirMoved {
+		t.Fatalf("move: %v, %v", moved, err)
+	}
+
+	_, err = os.Stat(e.path(pathsafe.StateDir + "/" + clockFile))
+	if err != nil {
+		t.Errorf("clock did not move with the directory: %v", err)
+	}
+
+	moved, err = MoveLegacyStateDir(e.folder.Path)
+	if err != nil || moved != StateDirCurrent {
+		t.Errorf("second move: %v, %v", moved, err)
+	}
+
+	// Both there: nothing is changed, and the new name is used.
+	e.write(pathsafe.LegacyStateDir+"/trash/x", "kept")
+
+	moved, err = MoveLegacyStateDir(e.folder.Path)
+	if err != nil || moved != StateDirBoth {
+		t.Errorf("move with both: %v, %v", moved, err)
+	}
+
+	if got := pathsafe.FolderStateDir(e.folder.Path); got != pathsafe.StateDir {
+		t.Errorf("state directory with both = %q", got)
+	}
+
+	_, err = os.Stat(e.path(pathsafe.LegacyStateDir + "/trash/x"))
+	if err != nil {
+		t.Errorf("psync's directory was touched: %v", err)
 	}
 }
 

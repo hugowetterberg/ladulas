@@ -118,7 +118,7 @@ func (f *folderPage) show(snap *snapshot) {
 	f.projects.Objects = nil
 
 	if !folder.GetPrepared() {
-		f.projects.Add(banner(wrapped("The folder has no .psync directory, as when its disk is not " +
+		f.projects.Add(banner(wrapped("The folder has no .ladulas-sync directory, as when its disk is not " +
 			"mounted: nothing in it is scanned or synced.")))
 	}
 

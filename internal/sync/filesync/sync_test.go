@@ -95,7 +95,7 @@ func TestPeersConverge(t *testing.T) {
 		t.Errorf("conflicts on b: %+v", c)
 	}
 
-	if left := b.psyncFiles("tmp"); len(left) != 0 {
+	if left := b.stateFiles("tmp"); len(left) != 0 {
 		t.Errorf("temporary files left on b: %v", left)
 	}
 }
@@ -150,12 +150,12 @@ func TestTrash(t *testing.T) {
 		t.Errorf("an overwrite of a known version was recorded as a conflict: %+v", c)
 	}
 
-	// The trash is in .psync, mode 0700, and nothing of it is synced.
-	info, err := os.Stat(b.path(".psync"))
+	// The trash is in .ladulas-sync, mode 0700, and nothing of it is synced.
+	info, err := os.Stat(b.path(".ladulas-sync"))
 	must(t, err)
 
 	if info.Mode().Perm() != 0o700 {
-		t.Errorf(".psync mode = %v", info.Mode().Perm())
+		t.Errorf(".ladulas-sync mode = %v", info.Mode().Perm())
 	}
 
 	if items, _ := a.Daemon.Sync().Trash(t.Context()); len(items) != 0 {
@@ -178,7 +178,7 @@ func TestTrash(t *testing.T) {
 		t.Errorf("trash after purge: %+v", items)
 	}
 
-	if left := b.psyncFiles("trash"); len(left) != 0 {
+	if left := b.stateFiles("trash"); len(left) != 0 {
 		t.Errorf("trash files after purge: %v", left)
 	}
 }

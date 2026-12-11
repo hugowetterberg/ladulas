@@ -18,6 +18,7 @@ func TestLocate(t *testing.T) {
 		"/home/u/Projects/psync/cmd/main.go":   "projects psync cmd/main.go",
 		"/home/u/Projects/big/sub/inner/x":     "nested inner x",
 		"/home/u/Projects":                     "error",
+		"/home/u/Projects/.ladulas-sync/trash": "error",
 		"/home/u/Projects/.psync/trash":        "error",
 		"/home/u/Projectsx/a":                  "error",
 		"/home/u/Projects/p/.GIT/hooks/commit": "error",

@@ -55,7 +55,7 @@ func TestFoldersAndProjects(t *testing.T) {
 		t.Fatalf("project not reused: %+v %v", p2, err)
 	}
 
-	_, err = ix.Project(ctx, f.ID, ".psync")
+	_, err = ix.Project(ctx, f.ID, ".ladulas-sync")
 	if !errors.Is(err, pathsafe.ErrReserved) {
 		t.Errorf("reserved project name: %v", err)
 	}

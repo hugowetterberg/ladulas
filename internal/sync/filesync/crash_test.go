@@ -127,7 +127,7 @@ func checkAllVersion2(t *testing.T, peers ...*peer) {
 			t.Errorf("%s has %d intent rows left", p.Name, n)
 		}
 
-		if left := p.psyncFiles("tmp"); len(left) != 0 {
+		if left := p.stateFiles("tmp"); len(left) != 0 {
 			t.Errorf("%s has temporary files left: %v", p.Name, left)
 		}
 	}
@@ -161,7 +161,7 @@ func TestCrashBeforeRename(t *testing.T) {
 		t.Errorf("intent rows after recovery = %d", n)
 	}
 
-	if left := b.psyncFiles("tmp"); len(left) != 0 {
+	if left := b.stateFiles("tmp"); len(left) != 0 {
 		t.Errorf("temporary files after recovery: %v", left)
 	}
 
@@ -311,12 +311,12 @@ func TestTombstoneSurvivesPeerCrash(t *testing.T) {
 
 	b.crashAndRestart(func() {
 		// The rename into the trash was lost with the power.
-		names := b.psyncFiles("trash")
+		names := b.stateFiles("trash")
 		if len(names) != 1 {
 			t.Fatalf("trash at the crash = %v", names)
 		}
 
-		must(t, os.Rename(filepath.Join(b.root, ".psync", "trash", names[0]), b.path("proj/one.txt")))
+		must(t, os.Rename(filepath.Join(b.root, ".ladulas-sync", "trash", names[0]), b.path("proj/one.txt")))
 	})
 
 	if n := a.count(`SELECT count(*) FROM entry WHERE deleted = 1`); n != 1 {

@@ -9,7 +9,6 @@ import (
 	"io/fs"
 	"os"
 	"path"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -93,7 +92,8 @@ type PeerStatus struct {
 // FolderStatus is a parent folder.
 type FolderStatus struct {
 	index.Folder
-	// Prepared is false when the folder has no .psync directory.
+	// Prepared is false when the folder has no state directory
+	// (pathsafe.FolderPresent).
 	Prepared bool
 	// FirstScan: this machine's first scan of the folder is still
 	// running, so the folder takes no part in sync yet.
@@ -207,8 +207,7 @@ func (c *Collector) folder(
 ) (FolderStatus, []StaleLock, error) {
 	out := FolderStatus{Folder: f}
 
-	_, err := os.Lstat(filepath.Join(f.Path, pathsafe.PsyncDir))
-	out.Prepared = err == nil
+	out.Prepared = pathsafe.FolderPresent(f.Path)
 
 	projects, err := c.ix.Projects(ctx, f.ID)
 	if err != nil {

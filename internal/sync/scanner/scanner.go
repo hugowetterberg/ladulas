@@ -286,7 +286,7 @@ type FolderScan struct {
 }
 
 // ScanFolder scans every project of a parent folder: every immediate child
-// directory, except the reserved .psync, .stfolder and .stversions, and
+// directory, except the reserved ones (pathsafe.ReservedProjectNames), and
 // every indexed project that has since disappeared. Files lying directly in
 // the parent folder are not synced and are skipped.
 func (s *Scanner) ScanFolder(ctx context.Context, f index.Folder) (*FolderResult, error) {
@@ -302,7 +302,7 @@ func (s *Scanner) ScanFolderWith(ctx context.Context, f index.Folder, opts Folde
 
 	defer func() { _ = parent.Close() }()
 
-	err = checkPrepared(parent)
+	_, err = checkPrepared(parent)
 	if err != nil {
 		return nil, err
 	}
@@ -469,7 +469,7 @@ func (s *Scanner) scanOnce(
 
 	defer func() { _ = parent.Close() }()
 
-	err = checkPrepared(parent)
+	stateDir, err := checkPrepared(parent)
 	if err != nil {
 		return nil, false, err
 	}
@@ -521,7 +521,7 @@ func (s *Scanner) scanOnce(
 
 	// Taken before anything is stat'd: a file written after this moment
 	// has an mtime at or after it, however coarse the clock.
-	w.clock = fsClock(parent).UnixNano()
+	w.clock = fsClock(parent, stateDir).UnixNano()
 
 	err = s.onScanThread(w.walk(dir))
 	if err != nil {

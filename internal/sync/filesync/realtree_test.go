@@ -47,7 +47,7 @@ func TestFirstSyncRealTree(t *testing.T) {
 
 	copyTree(filepath.Clean(src)+"/.", rootA)
 
-	err := os.RemoveAll(filepath.Join(rootA, pathsafe.PsyncDir))
+	err := os.RemoveAll(filepath.Join(rootA, pathsafe.StateDir))
 	if err != nil {
 		t.Fatal(err)
 	}

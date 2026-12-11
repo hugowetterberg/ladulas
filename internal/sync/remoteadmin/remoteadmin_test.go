@@ -247,7 +247,7 @@ func makeConflict(t *testing.T, inst *daemontest.Instance) (string, string) {
 		t.Fatalf("add folder: %v", err)
 	}
 
-	dir := filepath.Join(root, ".psync", "conflicts")
+	dir := filepath.Join(root, ".ladulas-sync", "conflicts")
 
 	err = os.MkdirAll(dir, 0o700)
 	if err != nil {

@@ -3,6 +3,7 @@ package daemon_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -14,7 +15,10 @@ import (
 	"github.com/hugowetterberg/ladulas/internal/sync/daemon"
 	"github.com/hugowetterberg/ladulas/internal/sync/daemontest"
 	"github.com/hugowetterberg/ladulas/internal/sync/db"
+	"github.com/hugowetterberg/ladulas/internal/sync/index"
+	"github.com/hugowetterberg/ladulas/internal/sync/pathsafe"
 	"github.com/hugowetterberg/ladulas/internal/sync/peering"
+	"github.com/hugowetterberg/ladulas/internal/sync/scanner"
 )
 
 // TestNoMigrationAtStartUp: the daemon refuses a database that needs
@@ -145,4 +149,67 @@ func (stillRoute) Watch(ctx context.Context, _ func(peering.View)) error {
 
 func (stillRoute) Transport(string) http.RoundTripper {
 	return http.DefaultTransport
+}
+
+// TestMigrateRenamesStateDir: migrate gives every parent folder's psync
+// directory Ladulås's name, and leaves a folder whose disk is not there,
+// and one already renamed, as they are (decision BN).
+func TestMigrateRenamesStateDir(t *testing.T) {
+	cfg, err := daemontest.NewConfig(t).Resolve()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	opts := daemon.Options{Config: cfg}
+
+	_, err = daemon.Migrate(t.Context(), opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	old, current, missing := t.TempDir(), t.TempDir(), filepath.Join(t.TempDir(), "unmounted")
+
+	must := func(err error) {
+		t.Helper()
+
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	must(os.Mkdir(filepath.Join(old, pathsafe.LegacyStateDir), 0o700))
+	must(os.WriteFile(filepath.Join(old, pathsafe.LegacyStateDir, "clock"), nil, 0o600))
+	must(os.Mkdir(filepath.Join(current, pathsafe.StateDir), 0o700))
+
+	conn, _, err := db.Open(t.Context(), cfg.DatabasePath(), db.OpenOptions{})
+	must(err)
+
+	ix := index.New(conn)
+
+	for i, p := range []string{old, current, missing} {
+		_, err := ix.AddFolder(t.Context(), fmt.Sprintf("folder-%d", i), p)
+		must(err)
+	}
+
+	must(conn.Close())
+
+	res, err := daemon.Migrate(t.Context(), opts)
+	must(err)
+
+	if len(res.StateDirs) != 1 || res.StateDirs[0].Path != old ||
+		res.StateDirs[0].Move != scanner.StateDirMoved || res.StateDirs[0].Err != nil {
+		t.Errorf("state directories: %+v", res.StateDirs)
+	}
+
+	_, err = os.Stat(filepath.Join(old, pathsafe.StateDir, "clock"))
+	if err != nil {
+		t.Errorf("not renamed: %v", err)
+	}
+
+	res, err = daemon.Migrate(t.Context(), opts)
+	must(err)
+
+	if len(res.StateDirs) != 0 {
+		t.Errorf("second migrate: %+v", res.StateDirs)
+	}
 }

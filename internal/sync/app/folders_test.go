@@ -94,7 +94,7 @@ func TestFolders(t *testing.T) {
 			t.Errorf("joined %v", joined)
 		}
 
-		if _, err := os.Stat(filepath.Join(mine, ".psync")); err != nil {
+		if _, err := os.Stat(filepath.Join(mine, ".ladulas-sync")); err != nil {
 			t.Errorf("joined folder is not prepared: %v", err)
 		}
 

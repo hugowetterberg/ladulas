@@ -24,7 +24,7 @@ import (
 	"lukechampine.com/blake3"
 )
 
-// Directories inside a parent folder's .psync.
+// Directories inside a parent folder's state directory (pathsafe.StateDir).
 const (
 	tmpDirName       = "tmp"
 	trashDirName     = "trash"
@@ -169,18 +169,30 @@ func openFolderDirs(folder index.Folder) (*folderDirs, error) {
 
 	d := folderDirs{parent: parent}
 
-	// The .psync directory marks the folder as really being there: an
-	// unmounted disk must not be filled with a peer's files.
-	psync, err := parent.OpenDir(pathsafe.PsyncDir, false)
+	// The state directory marks the folder as really being there: an
+	// unmounted disk must not be filled with a peer's files. psync's name
+	// for it is used until the folder is migrated (decision BN).
+	stateName := pathsafe.ChooseStateDir(func(name string) bool {
+		st, err := parent.Lstat(name)
+
+		return err == nil && st.IsDir()
+	})
+	if stateName == "" {
+		d.Close()
+
+		return nil, fmt.Errorf("parent folder is not prepared: no %s directory", pathsafe.StateDir)
+	}
+
+	state, err := parent.OpenDir(stateName, false)
 	if err != nil {
 		d.Close()
 
 		return nil, fmt.Errorf("parent folder is not prepared: %w", err)
 	}
 
-	defer func() { _ = psync.Close() }()
+	defer func() { _ = state.Close() }()
 
-	st, err := psync.Lstat(".")
+	st, err := state.Lstat(".")
 	if err != nil {
 		d.Close()
 
@@ -192,14 +204,14 @@ func openFolderDirs(folder index.Folder) (*folderDirs, error) {
 	for name, target := range map[string]**treefs.Dir{
 		tmpDirName: &d.tmp, trashDirName: &d.trash, conflictsDirName: &d.conflicts,
 	} {
-		err := psync.Mkdir(name, 0o700)
+		err := state.Mkdir(name, 0o700)
 		if err != nil && !errors.Is(err, fs.ErrExist) {
 			d.Close()
 
 			return nil, err //nolint:wrapcheck // a path error already
 		}
 
-		*target, err = psync.OpenDir(name, false)
+		*target, err = state.OpenDir(name, false)
 		if err != nil {
 			d.Close()
 

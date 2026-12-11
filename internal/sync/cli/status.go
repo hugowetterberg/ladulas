@@ -182,7 +182,7 @@ func writeStatus(w io.Writer, res *localv1.GetStatusResponse, now time.Time) err
 		_, _ = fmt.Fprintf(tw, "\nFolder %s  %s\n", f.GetFolderId(), f.GetPath())
 
 		if !f.GetPrepared() {
-			_, _ = fmt.Fprintln(tw, "  not available: it has no .psync directory, so nothing is scanned or synced")
+			_, _ = fmt.Fprintln(tw, "  not available: it has no .ladulas-sync directory, so nothing is scanned or synced")
 		}
 
 		if f.GetFirstScan() {

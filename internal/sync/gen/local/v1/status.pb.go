@@ -573,8 +573,9 @@ type FolderStatus struct {
 	// The ID shared with peers, and the local path.
 	FolderId string `protobuf:"bytes,1,opt,name=folder_id,json=folderId,proto3" json:"folder_id,omitempty"`
 	Path     string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
-	// False when the folder has no .psync directory, as when its disk is not
-	// mounted. Nothing is scanned or synced then.
+	// False when the folder has no state directory (.ladulas-sync, or
+	// .psync until it is migrated), as when its disk is not mounted.
+	// Nothing is scanned or synced then.
 	Prepared bool             `protobuf:"varint,3,opt,name=prepared,proto3" json:"prepared,omitempty"`
 	Projects []*ProjectStatus `protobuf:"bytes,4,rep,name=projects,proto3" json:"projects,omitempty"`
 	// This machine's first scan of the folder is still running. Until it is
@@ -1443,7 +1444,7 @@ type GetSyncSummaryResponse struct {
 	ConnectedPeers int32 `protobuf:"varint,7,opt,name=connected_peers,json=connectedPeers,proto3" json:"connected_peers,omitempty"`
 	// Peers whose protocol range does not overlap this machine's.
 	PeersNeedingUpgrade int32 `protobuf:"varint,8,opt,name=peers_needing_upgrade,json=peersNeedingUpgrade,proto3" json:"peers_needing_upgrade,omitempty"`
-	// Parent folders without their .psync directory, as when a disk is not
+	// Parent folders without their state directory, as when a disk is not
 	// mounted.
 	UnpreparedFolders int32 `protobuf:"varint,9,opt,name=unprepared_folders,json=unpreparedFolders,proto3" json:"unprepared_folders,omitempty"`
 	// Directories polled instead of watched, across every project.

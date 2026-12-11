@@ -1,4 +1,4 @@
-// Package pathsafe validates the paths psync reads from a tree or receives
+// Package pathsafe validates the paths sync reads from a tree or receives
 // from a peer, before any of them reaches the filesystem.
 //
 // Paths are slash-separated and relative to a project root. A peer sends
@@ -10,7 +10,7 @@
 // than ".git" itself (".GIT/hooks", ".gi\u200ct"), which a case-insensitive
 // or normalising filesystem would resolve to the repository directory.
 // Project names are single components and may not be one of the names the
-// parent folder reserves (.psync, .stfolder, .stversions).
+// parent folder reserves (.ladulas-sync, .psync, .stfolder, .stversions).
 package pathsafe
 
 import (
@@ -42,24 +42,53 @@ var (
 	ErrTrailingSlash = errors.New("trailing slash")
 )
 
-// PsyncDir is the per-parent-folder directory psync keeps its temporary
-// files, conflict losers and trash in.
-const PsyncDir = ".psync"
+// StateDir is the per-parent-folder directory ladulas-sync keeps its
+// temporary files, conflict losers and trash in. Its presence is also the
+// marker that the folder is really there (FolderPresent).
+const StateDir = ".ladulas-sync"
+
+// LegacyStateDir is the same directory under the name psync gave it. A
+// folder keeps it until `ladulas-sync migrate` renames it to StateDir, and
+// until then it is used in StateDir's place (decision BN): a folder has
+// one state directory at a time, never a trash in each.
+const LegacyStateDir = ".psync"
+
+// ChooseStateDir names a parent folder's state directory, given a way to
+// ask whether one of its entries is a directory: StateDir when it is
+// there, LegacyStateDir when only that is, and "" when neither is.
+func ChooseStateDir(isDir func(name string) bool) string {
+	for _, name := range []string{StateDir, LegacyStateDir} {
+		if isDir(name) {
+			return name
+		}
+	}
+
+	return ""
+}
+
+// FolderStateDir is ChooseStateDir for the parent folder at parent.
+func FolderStateDir(parent string) string {
+	return ChooseStateDir(func(name string) bool {
+		info, err := os.Lstat(filepath.Join(parent, name))
+
+		return err == nil && info.IsDir()
+	})
+}
 
 // FolderPresent reports whether the parent folder at parent holds its
-// .psync directory, the marker that the folder is really there. An
+// state directory, the marker that the folder is really there. An
 // unmounted disk leaves an empty mount point, where every project looks
 // deleted; a path missing from a folder without the marker says nothing
 // about whether it was deleted.
 func FolderPresent(parent string) bool {
-	info, err := os.Lstat(filepath.Join(parent, PsyncDir))
-
-	return err == nil && info.IsDir()
+	return FolderStateDir(parent) != ""
 }
 
-// ReservedProjectNames cannot be project names: psync's own directory and
-// Syncthing's folder marker and versions directory.
-var ReservedProjectNames = []string{PsyncDir, ".stfolder", ".stversions"}
+// ReservedProjectNames cannot be project names: the state directory under
+// both its names, and Syncthing's folder marker and versions directory.
+// psync's name stays reserved after the rename: a folder that was never
+// migrated still has it, and a machine on an older build still uses it.
+var ReservedProjectNames = []string{StateDir, LegacyStateDir, ".stfolder", ".stversions"}
 
 type pathError struct {
 	path   string
@@ -150,7 +179,7 @@ func CheckProjectName(name string) error {
 
 	// The reserved names are refused in every case and normalisation
 	// variant too, so that a macOS peer cannot be handed a project that
-	// lands on its .psync directory.
+	// lands on its state directory.
 	key := FoldKey(name)
 	for _, r := range ReservedProjectNames {
 		if key == FoldKey(r) {
@@ -161,7 +190,7 @@ func CheckProjectName(name string) error {
 	return nil
 }
 
-// CheckMode accepts the file types psync syncs: regular files, directories
+// CheckMode accepts the file types that are synced: regular files, directories
 // and symlinks. Sockets, FIFOs and devices are refused.
 func CheckMode(p string, mode fs.FileMode) error {
 	t := mode.Type()

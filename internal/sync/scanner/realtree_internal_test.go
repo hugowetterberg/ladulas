@@ -17,7 +17,7 @@ import (
 // TestRealTree scans a copy of a real parent folder, such as ~/Projects, at
 // the path in PSYNC_TEST_TREE. It is opt-in because it reads, and partly
 // writes, a tree outside the test's temporary directories: always point it
-// at a copy. The test creates .psync in it, and a file named
+// at a copy. The test creates .ladulas-sync in it, and a file named
 // psync-realtree-test in the first project, which it removes afterwards.
 //
 // It checks that the index holds exactly what an independent walk of the

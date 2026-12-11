@@ -165,7 +165,7 @@ func (b *Backend) JoinableFolders(ctx context.Context, t Target) ([]SharedFolder
 type Project struct {
 	FolderID   string
 	FolderPath string
-	// Prepared is false when the folder has no .psync directory, as when
+	// Prepared is false when the folder has no state directory, as when
 	// its disk is not mounted.
 	Prepared bool
 	*localv1.ProjectStatus

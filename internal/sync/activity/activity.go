@@ -59,6 +59,7 @@ import (
 	"time"
 
 	"github.com/hugowetterberg/ladulas/internal/sync/index"
+	"github.com/hugowetterberg/ladulas/internal/sync/pathsafe"
 	"github.com/hugowetterberg/ladulas/internal/sync/rules"
 	"github.com/hugowetterberg/ladulas/internal/sync/scanner"
 	"github.com/hugowetterberg/ladulas/internal/sync/watch"
@@ -601,15 +602,14 @@ func (m *Manager) SyncFolders(ctx context.Context) error {
 // setupFolder watches a parent folder for projects coming and going, and
 // sets up each of its projects in its stored state.
 func (m *Manager) setupFolder(ctx context.Context, f index.Folder) error {
-	info, err := os.Lstat(filepath.Join(f.Path, ".psync"))
-	if err != nil || !info.IsDir() {
+	if !pathsafe.FolderPresent(f.Path) {
 		return scanner.ErrFolderNotPrepared
 	}
 
 	fo := &folder{f: f, byName: make(map[string]*project)}
 	m.folders[f.ID] = fo
 
-	err = m.addWatch(f.Path, &watchRef{kind: parentWatch, folder: fo})
+	err := m.addWatch(f.Path, &watchRef{kind: parentWatch, folder: fo})
 	if err != nil {
 		m.logger.WarnContext(ctx, "could not watch parent folder",
 			"folder_id", f.FolderID, "err", err)

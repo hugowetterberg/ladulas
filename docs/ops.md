@@ -229,6 +229,8 @@ rotation that works while the phone is in a drawer.
 | The tool rules | `~/.config/ladulas/tools.json` | Rules for tool-use and secret-resolution requests, and read-only auto-approval (decision BC). Written by the daemon for the desktop and the terminal; re-read on `Reload` |
 | Env-file configuration | `~/.config/ladulas/secrets/config.json`, `profiles.yaml` | ttrun's Vault address, cache setting, `api://` template and profiles, in ttrun's format (decision BD). Read per resolution |
 | Broker configuration | `~/.config/ladulas/broker/commands.json`, `mcp.json` | The published commands and MCP servers, in docat's format, brought in by the first-unlock import (decision BD) |
+| Sync's database | `~/.local/state/ladulas/sync/sync.db`, backups beside it in `backups/` | Parent folders, the index, rules and their history, peers' watermarks, conflicts and trash rows, chat. Migrated only by `ladulas-sync migrate` (decision BI) |
+| Sync's per-folder directory | `<parent folder>/.ladulas-sync/` (`.psync/` until migrated, decision BN) | Temporary files, conflict losers and the trash of one parent folder; its presence says the folder's disk is there |
 | Relay registrations | `%S/ladulas-relay/devices.json` | Device tokens by opaque instance id. The whole of the relay's state |
 
 A data directory from before 2026-12-07 may also hold `projects/` and
@@ -1131,8 +1133,9 @@ the machines psync was paired with, which have to be paired again with
 `ladulas pair` into their tiers; and it stops and disables `psync.service`
 and `docat.service`, saying so. The import records itself in the `meta`
 table (`psync_import`), so a second migrate imports nothing. History does
-not come across: the first scan rebuilds the index, and each folder's
-`.psync/` keeps psync's conflicts and trash on disk, unmanaged.
+not come across: the first scan rebuilds the index, and psync's conflicts
+and trash stay on disk, unmanaged, in each folder's state directory, which
+the same migrate renames from `.psync/` to `.ladulas-sync/` (decision BN).
 `--no-import` skips all of it. A database that already has parent folders
 is not imported into, and says so.
 
@@ -1141,6 +1144,24 @@ psync's desktop application is not needed afterwards: its pages are the
 its preferences from `~/.config/fyne/se.wetterberg.psync/preferences.json`,
 once (the `sync-psync-preferences-imported` preference records it). Remove
 psync's desktop entry and its autostart, if it had one.
+
+### A parent folder still has `.psync/`, or has both
+
+Each parent folder's state directory — temporary files, conflict losers,
+the trash, the clock file — is `.ladulas-sync/` since decision BN, and
+`ladulas-sync migrate` renames psync's `.psync/` to it, printing a line
+per folder it renamed. Until then the folder works from `.psync/`, so a
+machine that was deployed without the migrate syncs as before; stop the
+unit, run `ladulas-sync migrate`, start it. A folder whose disk was not
+mounted at the time keeps `.psync/` until the next migrate.
+
+A folder with **both** is left alone and works from `.ladulas-sync/`;
+migrate says so every time. `.psync/` then holds what an older build kept
+after the folder was migrated — that build took the folder without
+`.psync/` for an unmounted disk, so normally nothing. Look in its
+`conflicts/` and `trash/` for anything wanted, copy it out, and remove
+`.psync/`. Never merge the two by hand: the database knows each conflict
+and trash item by its ID under the directory in use.
 
 ### A chat message does not reach another machine
 

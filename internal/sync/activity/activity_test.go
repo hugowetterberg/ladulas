@@ -722,12 +722,12 @@ func TestProjectsComeAndGo(t *testing.T) {
 
 	e.waitGone("fresh", "f")
 
-	// .psync is not a project.
-	writeFile(t, e.path(".psync", "tmp"), "x")
+	// .ladulas-sync is not a project.
+	writeFile(t, e.path(".ladulas-sync", "tmp"), "x")
 	time.Sleep(50 * time.Millisecond)
 
-	if _, ok := e.m.Project(e.folder.ID, ".psync"); ok {
-		t.Error(".psync registered as a project")
+	if _, ok := e.m.Project(e.folder.ID, ".ladulas-sync"); ok {
+		t.Error(".ladulas-sync registered as a project")
 	}
 }
 
@@ -895,12 +895,12 @@ func TestDemotedDirectoriesArePolled(t *testing.T) {
 	}
 }
 
-// writeAsPsync writes a file the way psync applies one: to a temporary
-// file in .psync, renamed into place, with the write announced first.
-func (e *env) writeAsPsync(dst, content string) {
+// writeAsSync writes a file the way psync applies one: to a temporary
+// file in .ladulas-sync, renamed into place, with the write announced first.
+func (e *env) writeAsSync(dst, content string) {
 	e.t.Helper()
 
-	tmp := e.path(".psync", "apply.tmp")
+	tmp := e.path(".ladulas-sync", "apply.tmp")
 
 	err := os.WriteFile(tmp, []byte(content), 0o644)
 	if err != nil {
@@ -929,10 +929,10 @@ func TestEchoSuppression(t *testing.T) {
 	e.activate("q")
 
 	// Resting: a write at the root would fire the sentinel.
-	e.writeAsPsync(e.path("p", "applied"), "from a peer")
+	e.writeAsSync(e.path("p", "applied"), "from a peer")
 
 	// Active: a write would be scanned.
-	e.writeAsPsync(e.path("q", "applied"), "from a peer")
+	e.writeAsSync(e.path("q", "applied"), "from a peer")
 
 	// Events are handled in order, so once r has woken up, the echoes
 	// have been handled too.

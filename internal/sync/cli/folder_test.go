@@ -47,7 +47,7 @@ func TestFolderAddJoinAndOptOut(t *testing.T) {
 	_, hint, _ := strings.Cut(out, "ladulas sync folder join")
 	id := strings.Fields(hint)[0]
 
-	if _, err := os.Stat(filepath.Join(rootA, ".psync")); err != nil {
+	if _, err := os.Stat(filepath.Join(rootA, ".ladulas-sync")); err != nil {
 		t.Errorf("the folder was not prepared: %v", err)
 	}
 
@@ -66,7 +66,7 @@ func TestFolderAddJoinAndOptOut(t *testing.T) {
 		t.Fatalf("folder join exited %d: %s", code, out)
 	}
 
-	if _, err := os.Stat(filepath.Join(rootB, ".psync")); err != nil {
+	if _, err := os.Stat(filepath.Join(rootB, ".ladulas-sync")); err != nil {
 		t.Errorf("the joined folder was not prepared: %v", err)
 	}
 
@@ -134,7 +134,7 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 //
 // Each case has its own daemon, started after the case's directory so
 // that it is stopped before the directory is removed: the folder joined
-// at the end is scanned, and a daemon still running would write .psync
+// at the end is scanned, and a daemon still running would write .ladulas-sync
 // into it while the cleanup removes it.
 func TestFolderRefusedWhileSyncthingManagesIt(t *testing.T) {
 	for _, tc := range []struct {
@@ -170,7 +170,7 @@ func TestFolderRefusedWhileSyncthingManagesIt(t *testing.T) {
 				}
 			}
 
-			if _, err := os.Stat(filepath.Join(root, ".psync")); err == nil {
+			if _, err := os.Stat(filepath.Join(root, ".ladulas-sync")); err == nil {
 				t.Error("a refused folder was prepared")
 			}
 

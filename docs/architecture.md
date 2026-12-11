@@ -2506,6 +2506,50 @@ the store is sealed. `ladulas chat post`, `monitor`, `log` and `rooms`
 name the room by the working directory or `--project`; `docat chat` says
 where it went. No old room survives: nobody's rooms had to.
 
+### Sync answers to Ladulås's name — **Decision BN** (2026-12-11)
+
+psync moved in under its own name in more places than its package
+paths, and every one of them is a thing a person meets on a machine that
+no longer runs psync.
+
+**The per-folder directory is `.ladulas-sync`, and psync's `.psync` is
+read in its place until the folder is migrated.** Every parent folder
+has one: the temporary files of an apply, the conflict losers, the trash
+(deleted secrets included) and the clock file a scan stamps, in a
+directory mode 0700 whose presence is also the marker that the folder is
+really there and not an empty mount point. It sits in the folder a person
+works in, so its name is seen.
+
+* A folder has **one** state directory at a time, chosen by
+  `pathsafe.ChooseStateDir`: `.ladulas-sync` when it is there, `.psync`
+  when only that is. The fallback is to the whole directory, never to a
+  file in it, so there is no trash in each and no conflict found in one
+  and resolved into the other. `PrepareFolder` keeps the one a folder has
+  and makes `.ladulas-sync` only in a folder with neither.
+* `ladulas-sync migrate` renames `.psync` to `.ladulas-sync` in every
+  parent folder it knows (`scanner.MoveLegacyStateDir`), with the daemon
+  stopped and under its locks — the deliberate step a deploy already
+  takes, rather than a side effect of a restart. The rename is within the
+  folder, so every conflict and trash row still finds its file. It never
+  merges: a folder with both names keeps both and uses the new one, and
+  migrate says so; a folder whose disk is not mounted, or where the rename
+  fails, goes on from `.psync` and migrate says that too. A deploy that
+  skips migrate loses nothing: every folder keeps working from `.psync`.
+* **Both names are reserved project names, for good.** A folder that was
+  never migrated has `.psync`, and a machine on an older build still uses
+  it, so neither may ever be announced, received or scanned as a project.
+* The directory is never synced, so the rename is a local affair: two
+  machines on different builds during the rollout each use their own
+  folder's directory and send each other nothing that names it. An older
+  build put back on a migrated machine finds no `.psync`, takes the folder
+  for an unmounted disk and leaves it alone — it neither scans it into
+  tombstones nor fills it from a peer — until the newer build is back.
+
+The rejected alternative was a fallback per item, new things written to
+`.ladulas-sync` and old ones looked up in `.psync`: it would have kept two
+trashes and two conflict stores alive per folder indefinitely, for a
+rename that one `rename(2)` does atomically.
+
 ## 9. Approval engine and policies
 
 One engine serves both local prompts and remote requests; local GUI
@@ -6419,6 +6463,12 @@ Added 2026-12-10:
 | BK | What a project is, across the merged programs | **psync's project: a directory directly inside a parent folder, identified by the folder's shared ID and its name.** A git card names the synced project as the asker's claim, with the caution that the approver's copy came from the asker and is no second witness; `ladulas exec` sends its directory as (project, path) and the executing machine runs in its own copy; `cwd_allow` can name projects; a chat room is a project, its members the machines that sync it, with nothing to join. Rationale in §8 |
 | BL | How a phone syncs | **As a read-only replica over sync's own stream, filtered by the serving side.** `*.md` by default and a project in full on request; nothing under `.git/`; a replica that announces an index loses its stream; the phone dials through its node and never listens; a full stream takes no relayed tunnel and falls back to the patterns. The protocol and `pkg/replica` (filter, SQLite index, verified fetch) are portable; the two-way engine stays Linux-only. Rationale in §8 |
 | BM | Whether an agent may change sync's rules | **Yes, except a person's ignore rules.** Every rule has an owner, a person or an agent, replicated with it and believed as "person" only from a trusted machine; the app is a person, MCP the agent, the CLI a person on a trusted machine and the agent elsewhere, a machine's tier read from its own pairings and "not trusted" when they do not say; an agent cannot edit, move or delete a person's ignore rule, locally or on the replica path, and its negations do not re-include what one excludes; an agent machine's CLI protects a rule by asking a trusted machine, whose person answers a card of its own kind; rules at migration and psync's are a person's; demotions and approvals stay open. Rationale in §9 |
+
+Added 2026-12-11:
+
+| # | Decision | Resolution |
+|---|----------|------------|
+| BN | What sync is called on disk and at runtime | **Ladulås's names.** The per-folder directory is `.ladulas-sync`, `.psync` used in its place until `ladulas-sync migrate` renames it, both names reserved for good. Rationale in §8 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the

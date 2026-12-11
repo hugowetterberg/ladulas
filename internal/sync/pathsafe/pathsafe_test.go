@@ -70,15 +70,17 @@ func TestCheckPathAccepts(t *testing.T) {
 
 func TestCheckProjectName(t *testing.T) {
 	bad := map[string]error{
-		"":            pathsafe.ErrEmpty,
-		"a/b":         pathsafe.ErrSeparator,
-		"..":          pathsafe.ErrDotDot,
-		".psync":      pathsafe.ErrReserved,
-		".PSYNC":      pathsafe.ErrReserved,
-		".stfolder":   pathsafe.ErrReserved,
-		".stversions": pathsafe.ErrReserved,
-		"x\x00":       pathsafe.ErrNUL,
-		".GIT":        pathsafe.ErrGitVariant,
+		"":              pathsafe.ErrEmpty,
+		"a/b":           pathsafe.ErrSeparator,
+		"..":            pathsafe.ErrDotDot,
+		".ladulas-sync": pathsafe.ErrReserved,
+		".LADULAS-SYNC": pathsafe.ErrReserved,
+		".psync":        pathsafe.ErrReserved,
+		".PSYNC":        pathsafe.ErrReserved,
+		".stfolder":     pathsafe.ErrReserved,
+		".stversions":   pathsafe.ErrReserved,
+		"x\x00":         pathsafe.ErrNUL,
+		".GIT":          pathsafe.ErrGitVariant,
 	}
 
 	for name, reason := range bad {

@@ -693,7 +693,7 @@ func TestDeletedGitDirectoryGoesToTrashAsAUnit(t *testing.T) {
 		t.Fatalf("b's trash: %+v", items)
 	}
 
-	trashed := filepath.Join(b.root, ".psync", "trash", items[0].ID)
+	trashed := filepath.Join(b.root, ".ladulas-sync", "trash", items[0].ID)
 
 	for _, name := range []string{"HEAD", "objects", "refs", "config"} {
 		if _, err := os.Stat(filepath.Join(trashed, name)); err != nil {

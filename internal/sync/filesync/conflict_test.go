@@ -33,7 +33,7 @@ func workingTreeIsClean(tb testing.TB, tree map[string]string, want ...string) {
 }
 
 // Two machines edit the same file concurrently: the newer mtime stays in
-// place on both, and the loser is kept in .psync/conflicts on the machine
+// place on both, and the loser is kept in .ladulas-sync/conflicts on the machine
 // that had it, not next to the file.
 func TestConflictNewerMtimeWins(t *testing.T) {
 	a := startPeer(t, "a", filesync.Options{})
@@ -78,7 +78,7 @@ func TestConflictNewerMtimeWins(t *testing.T) {
 		t.Errorf("conflict on a = %+v", c)
 	}
 
-	if files := a.psyncFiles("conflicts"); len(files) != 1 || files[0] != c.ID {
+	if files := a.stateFiles("conflicts"); len(files) != 1 || files[0] != c.ID {
 		t.Errorf("conflicts directory on a = %v", files)
 	}
 
@@ -270,7 +270,7 @@ func TestConflictDirectoryBeatsFile(t *testing.T) {
 	_, err = b.Daemon.Sync().ResolveConflict(t.Context(), conflicts[0].ID, filesync.KeepCurrent)
 	must(t, err)
 
-	if files := b.psyncFiles("conflicts"); len(files) != 0 {
+	if files := b.stateFiles("conflicts"); len(files) != 0 {
 		t.Errorf("conflicts directory after resolving = %v", files)
 	}
 
@@ -315,7 +315,7 @@ func TestUnscannedLocalEditIsKept(t *testing.T) {
 		t.Fatalf("conflict on b = %+v", conflicts[0])
 	}
 
-	data, err := os.ReadFile(b.path(".psync/conflicts/" + conflicts[0].ID))
+	data, err := os.ReadFile(b.path(".ladulas-sync/conflicts/" + conflicts[0].ID))
 	must(t, err)
 
 	if string(data) != "edited on b, not scanned" {
