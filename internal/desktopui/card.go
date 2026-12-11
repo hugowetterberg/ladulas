@@ -289,20 +289,17 @@ func factGrid(facts []desktop.Fact) fyne.CanvasObject {
 	return grid
 }
 
-// withClaim puts the marker for what somebody else told us under a value.
-// The marker says whose word it is in words, so that nothing rests on a
-// colour.
+// withClaim marks a value somebody else told us with a warning triangle
+// beside it, whose hint says whose word it is. The words used to sit under
+// every such value, and on a card that is mostly such values they buried
+// what they were about.
 func withClaim(value fyne.CanvasObject, claim string) fyne.CanvasObject {
 	if claim == "" {
 		return value
 	}
 
-	marker := widget.NewLabelWithStyle(claim, fyne.TextAlignLeading, fyne.TextStyle{Italic: true})
-	marker.Importance = widget.WarningImportance
-	marker.SizeName = theme.SizeNameCaptionText
-	marker.Wrapping = fyne.TextWrapWord
-
-	return container.New(kit.TightVBox{}, value, marker)
+	return container.NewBorder(nil, nil, nil,
+		container.NewVBox(kit.Pad(kit.TextInset(), 0, 4, 0, kit.NewHint(claim)), layout.NewSpacer()), value)
 }
 
 // selectableText is a value somebody may want to paste somewhere: wrapped

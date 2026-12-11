@@ -40,8 +40,10 @@ type ruleSheet struct {
 	effect, expiry    *widget.Select
 	check             *widget.Label
 
-	// matchLine and matchConditions draw the match as it stands.
+	// matchLine and matchConditions draw the match as it stands, under
+	// matches, which is hidden while the selector shows the same thing.
 	matchLine, matchConditions *chipFlow
+	matches                    fyne.CanvasObject
 	// text is the match as text, hidden behind editAsText while the
 	// selector speaks for it.
 	text       *fyne.Container
@@ -197,6 +199,7 @@ func (r *ruleSheet) build(existing *frontend.ToolRule) []fyne.CanvasObject {
 	r.matchLine = newChipFlow()
 	r.matchConditions = newChipFlow()
 	r.matchConditions.Hide()
+	r.matches = field(desktop.RuleMatchesLabel, container.NewVBox(r.matchLine, r.matchConditions))
 
 	r.text = container.NewVBox(field("Match", r.match), note(desktop.MatchNote))
 	r.editAsText = kit.Hyperlink(desktop.EditAsTextLabel, func() {
@@ -267,7 +270,7 @@ func (r *ruleSheet) build(existing *frontend.ToolRule) []fyne.CanvasObject {
 		r.selector,
 		idField,
 		field("What it does", r.effect),
-		field(desktop.RuleMatchesLabel, container.NewVBox(r.matchLine, r.matchConditions)),
+		r.matches,
 		container.NewHBox(r.editAsText),
 		r.text,
 		r.check,
@@ -335,6 +338,7 @@ func (r *ruleSheet) start() {
 			r.pinned = desktop.ClampPinned(sub.LiteralArgs, sub.Argv)
 
 			r.selector.Show()
+			r.matches.Hide()
 			r.text.Hide()
 			r.editAsText.Show()
 			r.drawSelector()
