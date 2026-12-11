@@ -111,7 +111,7 @@ func (u *UI) rulesBody(in bridge.InstanceView, list frontend.ToolRules, err erro
 		})
 		remove.Importance = widget.DangerImportance
 
-		text := container.New(kit.TightVBox{}, kit.Bold(title), kit.Wrapped(detail))
+		text := container.New(kit.HeadBody{}, kit.Bold(title), kit.Wrapped(detail))
 
 		rows = append(rows, container.NewBorder(nil, nil, nil,
 			container.NewHBox(edit, remove), text))

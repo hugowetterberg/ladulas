@@ -168,8 +168,9 @@ func (u *UI) syncCard(fingerprint string) fyne.CanvasObject {
 	advanced.Selectable = true
 
 	rows := []fyne.CanvasObject{
-		container.NewBorder(nil, nil, kit.Pad(0, 0, 0, 8, icon), container.NewCenter(kit.NewPill(m.State)),
-			container.NewVBox(kit.Bold("Sync"), detail)),
+		container.NewBorder(nil, nil, kit.Pad(0, 0, kit.TextInset(), 0, icon),
+			kit.Pad(0, 0, 0, kit.TextInset(), container.NewCenter(kit.NewPill(m.State))),
+			container.New(kit.HeadBody{}, kit.Bold("Sync"), detail)),
 	}
 
 	if m.Manageable {
@@ -178,7 +179,7 @@ func (u *UI) syncCard(fingerprint string) fyne.CanvasObject {
 			u.navigate(desktop.Route{Name: desktop.RouteSync})
 		})
 
-		rows = append(rows, container.NewHBox(manage))
+		rows = append(rows, kit.Pad(0, 0, kit.TextInset(), 0, container.NewHBox(manage)))
 	}
 
 	rows = append(rows, widget.NewAccordion(widget.NewAccordionItem("Advanced", advanced)))

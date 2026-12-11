@@ -3,6 +3,7 @@ package desktopui
 import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
@@ -13,9 +14,9 @@ import (
 
 // peerPage is one paired machine: who it is and in what state, what "not
 // connected" means for a machine this one cannot dial, how sync stands with
-// it, and the keys it lends this instance. What the pairing is, what can be changed about it and the
-// one way to end it are behind the cog in its title bar (decision AF): read
-// once each, and once ever.
+// it, and the keys it lends this instance. What the pairing is, what can be
+// changed about it and the one way to end it are behind the cog in its
+// heading card (decision AF): read once each, and once ever.
 //
 // The poll never repaints it (desktop.Live); a sheet that changes the
 // pairing draws it again (UI.reread). It holds no text field either way.
@@ -28,10 +29,9 @@ func (u *UI) peerPage(in bridge.InstanceView, fingerprint string) fyne.CanvasObj
 	}
 
 	sections := []fyne.CanvasObject{
-		titleBar(peer.Name, iconButton(kit.IconSettings, func() {
+		peerCard(peer, iconButton(kit.IconSettings, func() {
 			u.openPairingSheet(peer)
 		})),
-		peerCard(peer),
 	}
 
 	if reach, ok := desktop.ReachOf(peer); ok {
@@ -55,19 +55,56 @@ func (u *UI) peerPage(in bridge.InstanceView, fingerprint string) fyne.CanvasObj
 	return page(sections...)
 }
 
-// peerCard is the machine's face: its picture, its name, which way the pairing
-// runs, and its state.
-func peerCard(peer bridge.PeerView) fyne.CanvasObject {
-	face := newAvatar(56)
+// peerCard is the page's heading: the machine's picture, as tall as the
+// card, its name at the size of a page title with its state after it, which
+// way the pairing runs, and the cog in the top right corner.
+func peerCard(peer bridge.PeerView, cog fyne.CanvasObject) fyne.CanvasObject {
+	face := newFillAvatar()
 	face.set(peer.Fingerprint)
+
+	name := widget.NewLabelWithStyle(peer.Name, fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
+	name.SizeName = theme.SizeNameHeadingText
+	name.Truncation = fyne.TextTruncateEllipsis
+
+	title := kit.NewFitRow(
+		kit.FitItem{Obj: name, Main: true},
+		kit.FitItem{Obj: container.NewCenter(kit.NewPill(peer.State)), Prio: kit.PrioKeep},
+	)
 
 	direction := kit.Muted(peer.Direction)
 	direction.Wrapping = fyne.TextWrapWord
 
-	return kit.Card(nil, container.NewBorder(nil, nil,
-		kit.Pad(0, 0, 0, 8, face.obj),
-		container.NewCenter(kit.NewPill(peer.State)),
-		container.New(kit.TightVBox{}, kit.Subheading(peer.Name), direction)))
+	text := container.New(kit.HeadBody{}, title, direction)
+
+	return kit.Card(nil, container.NewBorder(nil, nil, nil,
+		container.NewVBox(cog, layout.NewSpacer()),
+		kit.Pad(0, 0, kit.TextInset(), 0, container.New(&besideFace{face: face}, face.obj, text))))
+}
+
+// besideFace lays a picture out as a square as tall as the text beside it,
+// and the text in what is left of the width.
+type besideFace struct {
+	face *avatar
+}
+
+// faceGap is the room between the picture and the text.
+const faceGap = 12
+
+func (b *besideFace) Layout(objs []fyne.CanvasObject, size fyne.Size) {
+	side := size.Height
+
+	objs[0].Move(fyne.NewPos(0, 0))
+	objs[0].Resize(fyne.NewSize(side, side))
+	b.face.round(side)
+
+	objs[1].Move(fyne.NewPos(side+faceGap, 0))
+	objs[1].Resize(fyne.NewSize(max(size.Width-side-faceGap, 0), size.Height))
+}
+
+func (b *besideFace) MinSize(objs []fyne.CanvasObject) fyne.Size {
+	text := objs[1].MinSize()
+
+	return fyne.NewSize(text.Height+faceGap+text.Width, text.Height)
 }
 
 // reachCard says what not being connected means for a machine that dials in.
@@ -79,8 +116,8 @@ func reachCard(reach desktop.PeerReach) fyne.CanvasObject {
 
 	sub := note(reach.Sub)
 
-	return kit.Card(nil, container.NewBorder(nil, nil, kit.Pad(0, 0, 0, 8, icon), nil,
-		container.NewVBox(kit.Bold(reach.Title), sub)))
+	return kit.Card(nil, container.NewBorder(nil, nil, kit.Pad(0, 0, kit.TextInset(), 0, icon), nil,
+		container.New(kit.HeadBody{}, kit.Bold(reach.Title), sub)))
 }
 
 // openPairingSheet is the cog (decision AF): the facts, the name and the key

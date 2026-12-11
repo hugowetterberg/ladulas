@@ -161,7 +161,7 @@ func Section(title, note string, rows ...fyne.CanvasObject) fyne.CanvasObject {
 		head = append(head, n)
 	}
 
-	return Card(container.NewVBox(head...), rows...)
+	return Card(container.New(HeadBody{}, head...), rows...)
 }
 
 // Card is a panel with a header and rows below it, divided by
@@ -251,6 +251,67 @@ func (TightVBox) MinSize(objs []fyne.CanvasObject) fyne.Size {
 		m := o.MinSize()
 		out.Width = max(out.Width, m.Width)
 		out.Height += m.Height
+	}
+
+	return out
+}
+
+// TextInset is the room a label keeps round its own text: the theme's inner
+// padding. A card insets its rows by the same amount whatever they hold, so
+// text sits that much further in than an icon, a picture or a pill beside
+// it; padding the graphic by TextInset on its outer side lines the two up.
+func TextInset() float32 {
+	return theme.InnerPadding()
+}
+
+// HeadBody stacks a heading over the text it heads, each at its own height
+// and the full width, half as far apart as two labels would sit: each label
+// keeps TextInset above and below its text, and the two insets between a
+// heading and its body read as a gap that belongs to neither.
+type HeadBody struct{}
+
+// Layout implements fyne.Layout.
+func (HeadBody) Layout(objs []fyne.CanvasObject, size fyne.Size) {
+	y := float32(0)
+	first := true
+
+	for _, o := range objs {
+		if !o.Visible() {
+			continue
+		}
+
+		if !first {
+			y -= TextInset()
+		}
+
+		first = false
+
+		h := o.MinSize().Height
+		o.Move(fyne.NewPos(0, y))
+		o.Resize(fyne.NewSize(size.Width, h))
+		y += h
+	}
+}
+
+// MinSize implements fyne.Layout.
+func (HeadBody) MinSize(objs []fyne.CanvasObject) fyne.Size {
+	var out fyne.Size
+
+	n := 0
+
+	for _, o := range objs {
+		if !o.Visible() {
+			continue
+		}
+
+		m := o.MinSize()
+		out.Width = max(out.Width, m.Width)
+		out.Height += m.Height
+		n++
+	}
+
+	if n > 1 {
+		out.Height -= TextInset() * float32(n-1)
 	}
 
 	return out
