@@ -455,3 +455,41 @@ func TestProposeID(t *testing.T) {
 		})
 	}
 }
+
+// The window's argument selector walks the pinned count from LiteralArgs
+// up, and a kubectl call that opens with --context has none to start from:
+// four steps pin the context and the subcommands, and the proposal is the
+// rule written by hand for it, byte for byte.
+func TestProposeArgvPrefixKubectlContext(t *testing.T) {
+	req := Request{
+		Kind:    KindRun,
+		Command: "kubectl",
+		Argv:    []string{"--context", "gate.tt.se-stage-ele000-0", "get", "hr", "elephant-index"},
+	}
+
+	if n := LiteralArgs(req.Argv); n != 0 {
+		t.Fatalf("LiteralArgs = %d, want 0: a flag first pins nothing", n)
+	}
+
+	rule := ProposeAllow(req, WithArgvPrefix(4))
+
+	got, err := json.Marshal(rule.Match)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const want = `{"command":"kubectl","argv":["--context","gate.tt.se-stage-ele000-0","get","hr","**"]}`
+
+	if string(got) != want {
+		t.Errorf("match %s\nwant  %s", got, want)
+	}
+
+	if rule.ID != "kubectl-context-gate-tt-se-stage-ele000-0-get-hr" {
+		t.Errorf("id %q", rule.ID)
+	}
+
+	matches, err := rule.Match.Matches(req)
+	if err != nil || !matches {
+		t.Errorf("the proposal does not match its own request: %v %v", matches, err)
+	}
+}

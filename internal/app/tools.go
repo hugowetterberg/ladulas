@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"time"
 
 	"connectrpc.com/connect"
@@ -119,14 +120,41 @@ func (s *controlService) ToolRules(
 	}
 
 	out.Matched = class.Matched
+	out.Subject = subjectToWire(subject)
+
+	// The window's argument selector names how many arguments to pin, and
+	// the proposal, its id included, is made here rather than there, so
+	// that the window and the terminal propose the same rule.
+	var opts []toolrules.ProposeOption
+	if req.Msg.ArgvPrefix != nil {
+		opts = append(opts, toolrules.WithArgvPrefix(int(req.Msg.GetArgvPrefix())))
+	}
+
+	proposedID := s.app.Tools.Ruleset().UniqueID(toolrules.ProposeID(subject, opts...))
+
 	out.Proposed = ruleToWire(toolrules.ProposeAllow(subject,
-		toolrules.WithProposedID(s.app.Tools.Ruleset().UniqueID(toolrules.ProposeID(subject)))))
+		append(opts, toolrules.WithProposedID(proposedID))...))
 
 	if candidate := req.Msg.GetCandidate(); candidate != nil {
 		out.CandidateMatches, out.CandidateProblem = checkCandidate(candidate, subject)
 	}
 
 	return connect.NewResponse(out), nil
+}
+
+// subjectToWire is the request a rule is being written from, for the
+// editor to draw.
+func subjectToWire(req toolrules.Request) *ladulasv1.ToolRuleSubject {
+	return &ladulasv1.ToolRuleSubject{
+		Kind:        string(req.Kind),
+		Command:     req.Command,
+		Argv:        req.Argv,
+		Server:      req.Server,
+		Tool:        req.Tool,
+		EnvFile:     req.EnvFile,
+		Refs:        req.Refs,
+		LiteralArgs: int32(min(toolrules.LiteralArgs(req.Argv), math.MaxInt32)),
+	}
 }
 
 // checkCandidate says whether a rule somebody is writing matches the request

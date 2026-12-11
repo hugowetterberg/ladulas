@@ -683,6 +683,28 @@ message ToolRulesRequest {
   string request_id = 1;
   // A rule to check against that request without saving it.
   ToolRule candidate = 2;
+  // How many of the request's arguments the proposal pins verbatim before
+  // "**", which is the window's argument selector: each move asks again with
+  // one more or one fewer. Absent, the proposal generalises the arguments the
+  // way "always allow this" does.
+  optional int32 argv_prefix = 3;
+}
+
+// ToolRuleSubject is the request a rule is being written from, as rules see
+// it: enough for an editor to draw the command line and let somebody choose
+// how much of it to pin, without parsing a card's text.
+message ToolRuleSubject {
+  // "run", "mcp" or "secrets".
+  string kind = 1;
+  string command = 2;
+  repeated string argv = 3;
+  string server = 4;
+  string tool = 5;
+  string env_file = 6;
+  repeated string refs = 7;
+  // How many leading arguments are plain words before the first flag or
+  // identifier: where an argument selector starts.
+  int32 literal_args = 8;
 }
 
 message ToolRulesResponse {
@@ -698,6 +720,8 @@ message ToolRulesResponse {
   ToolRule proposed = 6;
   // Where the rules live on disk.
   string path = 7;
+  // The request named in ToolRulesRequest, when one was.
+  ToolRuleSubject subject = 8;
 }
 
 message SaveToolRuleRequest {

@@ -3,6 +3,7 @@ package frontend
 import (
 	"context"
 	"fmt"
+	"math"
 	"time"
 
 	"connectrpc.com/connect"
@@ -47,6 +48,24 @@ type ToolRules struct {
 	// CandidateProblem why it is not a usable rule, when it is not.
 	CandidateMatches bool
 	CandidateProblem string
+
+	// Subject is the named request, as rules see it, when one was named.
+	Subject *ToolRuleSubject
+}
+
+// ToolRuleSubject is the request a rule is being written from: what an
+// editor draws the command line from, and lets somebody pin part of.
+type ToolRuleSubject struct {
+	Kind    string
+	Command string
+	Argv    []string
+	Server  string
+	Tool    string
+	EnvFile string
+	Refs    []string
+	// LiteralArgs is how many leading arguments are plain words, which is
+	// where an argument selector starts.
+	LiteralArgs int
 }
 
 // ToolRules lists the rules. With a request id it also checks them against
@@ -64,6 +83,25 @@ func (f *Frontend) ToolRules(requestID string, candidate *ToolRule) (ToolRules, 
 	resp, err := f.client.ToolRules(ctx, connect.NewRequest(req))
 	if err != nil {
 		return ToolRules{}, fmt.Errorf("read the tool rules: %w", err)
+	}
+
+	return toolRulesOf(resp.Msg), nil
+}
+
+// ProposeToolRule proposes a rule from the waiting request with the given
+// id that pins its first argvPrefix arguments verbatim and lets "**" take
+// the rest: the window's argument selector, asked again on every move. The
+// daemon makes the proposal, id and all, so the window does not have to.
+func (f *Frontend) ProposeToolRule(requestID string, argvPrefix int) (ToolRules, error) {
+	ctx, cancel := call()
+	defer cancel()
+
+	n := int32(min(max(argvPrefix, 0), math.MaxInt32))
+
+	resp, err := f.client.ToolRules(ctx, connect.NewRequest(
+		&ladulasv1.ToolRulesRequest{RequestId: requestID, ArgvPrefix: &n}))
+	if err != nil {
+		return ToolRules{}, fmt.Errorf("propose a rule: %w", err)
 	}
 
 	return toolRulesOf(resp.Msg), nil
@@ -122,6 +160,19 @@ func toolRulesOf(msg *ladulasv1.ToolRulesResponse) ToolRules {
 
 	for _, rule := range msg.GetRules() {
 		out.Rules = append(out.Rules, toolRuleOf(rule))
+	}
+
+	if sub := msg.GetSubject(); sub != nil {
+		out.Subject = &ToolRuleSubject{
+			Kind:        sub.GetKind(),
+			Command:     sub.GetCommand(),
+			Argv:        sub.GetArgv(),
+			Server:      sub.GetServer(),
+			Tool:        sub.GetTool(),
+			EnvFile:     sub.GetEnvFile(),
+			Refs:        sub.GetRefs(),
+			LiteralArgs: int(sub.GetLiteralArgs()),
+		}
 	}
 
 	if proposed := msg.GetProposed(); proposed != nil {
