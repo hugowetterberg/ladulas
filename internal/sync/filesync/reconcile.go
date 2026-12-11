@@ -23,6 +23,14 @@ import (
 const (
 	reconcileWindow   = time.Hour
 	reconcileMaxRange = 2000
+	// reconcileMaxLatency bounds what is believed of a sample: a change
+	// is only timed when it was indexed within reconcileWindow of being
+	// sent, so anything much longer is a peer's arithmetic, not a wait.
+	// Builds before 2026-12-11 summed index times as nanoseconds since
+	// the epoch, which overflows at six changes and reported latencies
+	// of about 97 years; those are refused when they arrive and skipped
+	// where they were stored.
+	reconcileMaxLatency = 24 * time.Hour
 )
 
 type reconcileSample struct {
@@ -35,13 +43,19 @@ type reconcileSample struct {
 }
 
 // sentChanges is this machine's own changes in one IndexUpdate: how many,
-// and the sum of their index times. Only what was sent is counted, so
-// what the update's range covers without sending it, such as the inside
-// of a repository or a large file waiting for its approval, is not.
+// and their index times. Only what was sent is counted, so what the
+// update's range covers without sending it, such as the inside of a
+// repository or a large file waiting for its approval, is not.
 type sentChanges struct {
-	upTo       int64
-	changes    int64
-	indexedSum int64
+	upTo    int64
+	changes int64
+	// base is the earliest index time a counted change may have, and
+	// offsetSum the sum of each one's index time less base. Summing the
+	// index times themselves overflows int64 at six changes, since each
+	// is about 1.8e18 nanoseconds since the epoch; an offset is under
+	// reconcileWindow.
+	base      int64
+	offsetSum int64
 }
 
 // noteReconciled times this machine's changes in the IndexUpdates of a
@@ -53,12 +67,16 @@ func (s *session) noteReconciled(ref projectRef, applied int64) error {
 
 	s.mu.Lock()
 
-	var n, sum int64
+	now := time.Now()
+
+	// waited is the sum of the changes' latencies: per update, its
+	// changes times how long ago its base was, less their offsets.
+	var n, waited int64
 
 	timed := s.timed[ref.Project.ID]
 	for len(timed) > 0 && timed[0].upTo <= applied {
 		n += timed[0].changes
-		sum += timed[0].indexedSum
+		waited += timed[0].changes*(now.UnixNano()-timed[0].base) - timed[0].offsetSum
 		timed = timed[1:]
 	}
 
@@ -69,8 +87,10 @@ func (s *session) noteReconciled(ref projectRef, applied int64) error {
 		return nil
 	}
 
-	now := time.Now()
-	mean := time.Duration(now.UnixNano() - sum/n)
+	mean := time.Duration(waited / n)
+	if mean < 0 || mean > reconcileMaxLatency {
+		return nil
+	}
 
 	e.xfers.note(reconcileSample{
 		at: now, project: ref.Project.ID, peer: s.peer, changes: n, latency: mean,
@@ -95,7 +115,8 @@ func (s *session) noteReconciled(ref projectRef, applied int64) error {
 // took to reach this machine.
 func (s *session) onReconcileReport(r *peerv1.ReconcileReport) error {
 	ref, ok, err := s.e.lookup(s.ctx, r.GetFolderId(), r.GetProject())
-	if err != nil || !ok || r.GetChanges() <= 0 || r.GetMeanLatencyNs() < 0 {
+	if err != nil || !ok || r.GetChanges() <= 0 || r.GetMeanLatencyNs() < 0 ||
+		r.GetMeanLatencyNs() > reconcileMaxLatency.Nanoseconds() {
 		return err
 	}
 
@@ -154,10 +175,11 @@ SELECT (t.at_ns - ?) / ?, sum(t.latency_ns * t.changes), sum(t.changes), max(t.a
 FROM reconcile_sample t INDEXED BY reconcile_sample_at
 JOIN project p ON p.id = t.project
 JOIN parent_folder f ON f.id = p.folder
-WHERE `+where+`
+WHERE t.latency_ns BETWEEN 0 AND ? AND `+where+`
 GROUP BY 1`, append([]any{
 		q.From.UnixNano(), time.Minute.Nanoseconds(),
 		now.Add(-time.Minute).UnixNano(), now.Add(-time.Minute).UnixNano(),
+		reconcileMaxLatency.Nanoseconds(),
 	}, args...)...)
 	if err != nil {
 		return out, fmt.Errorf("sum reconcile samples: %w", err)

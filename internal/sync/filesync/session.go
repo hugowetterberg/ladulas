@@ -772,8 +772,8 @@ func (s *session) announceProject(f index.Folder, p index.Project, maxSeq int64)
 
 		// This machine's own recent changes among what is sent, timed
 		// until the peer acknowledges them.
-		own := sentChanges{upTo: upTo}
 		recent := time.Now().Add(-reconcileWindow).UnixNano()
+		own := sentChanges{upTo: upTo, base: recent}
 		filter := s.replicaFilter(f.FolderID, p.Name)
 
 		for _, en := range entries {
@@ -800,7 +800,7 @@ func (s *session) announceProject(f index.Folder, p index.Project, maxSeq int64)
 
 			if en.ModifiedBy == e.self && en.IndexedNS >= recent {
 				own.changes++
-				own.indexedSum += en.IndexedNS
+				own.offsetSum += en.IndexedNS - recent
 			}
 		}
 

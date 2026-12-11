@@ -1,6 +1,7 @@
 package filesync_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -228,5 +229,55 @@ func TestReconcileCountsOnlySentChanges(t *testing.T) {
 	if changes(a, "out") != out || changes(b, "in") != in {
 		t.Errorf("changes that were never sent were timed: a out %d -> %d, b in %d -> %d",
 			out, changes(a, "out"), in, changes(b, "in"))
+	}
+}
+
+// Many changes acknowledged at once are timed as they waited, not as the
+// sum of their index times overflowing: until 2026-12-11 the times were
+// summed as nanoseconds since the epoch, six of them overflowed int64,
+// and the mean came out at about 97 years. A peer that still says so,
+// and a row stored before the fix, must not break the activity query.
+func TestReconcileTimesManyChanges(t *testing.T) {
+	a := startPeer(t, "a", filesync.Options{})
+	b := startPeer(t, "b", filesync.Options{})
+
+	a.write("proj/readme", "readme")
+	pairAll(t, a, b)
+	converge(t, a, b)
+
+	for i := range 50 {
+		a.write(fmt.Sprintf("proj/file%02d", i), fmt.Sprintf("content %d", i))
+	}
+
+	a.scan()
+	converge(t, a, b)
+
+	timed := func(p *peer, dir string) int {
+		return p.count(`SELECT count(*) FROM reconcile_sample WHERE direction = '` + dir + `' AND changes > 5`)
+	}
+
+	eventually(t, "the changes are timed on both sides", func() bool {
+		return timed(a, "out") > 0 && timed(b, "in") > 0
+	})
+
+	for _, p := range []*peer{a, b} {
+		if n := p.count(`SELECT count(*) FROM reconcile_sample WHERE latency_ns < 0 OR latency_ns > 3600000000000`); n != 0 {
+			t.Errorf("%d samples were timed outside an hour", n)
+		}
+	}
+
+	// What an older peer stored: the query skips it rather than fail.
+	_, err := b.Daemon.DB().ExecContext(t.Context(), `
+INSERT INTO reconcile_sample(project, latency_ns, at_ns, direction, peer, changes)
+SELECT project, 3074458278031989430, at_ns, 'in', peer, 6 FROM reconcile_sample LIMIT 1`)
+	must(t, err)
+
+	res, err := b.Client.Status.GetSyncActivity(t.Context(), &localv1.GetSyncActivityRequest{})
+	if err != nil {
+		t.Fatalf("the activity query fails on a stored overflow: %v", err)
+	}
+
+	if ms := res.GetReconcile().GetCurrentMs(); ms > 3600*1000 {
+		t.Errorf("the overflowed sample counted: current %d ms", ms)
 	}
 }
