@@ -11,6 +11,7 @@ import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
 import "ladulas/v1/approval.proto";
 import "ladulas/v1/broker.proto";
+import "ladulas/v1/child.proto";
 import "ladulas/v1/service.proto";
 
 option go_package = "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1;ladulasv1";
@@ -483,6 +484,31 @@ service ControlService {
   // TakeExecution is this trusted machine claiming execution on every agent
   // machine that asks it, or with claim false handing it back.
   rpc TakeExecution(TakeExecutionRequest) returns (TakeExecutionResponse);
+  // ChildControl stops, starts or restarts one of the processes ladulasd
+  // starts (decision BO): the way back from a blocked child once a person
+  // has done what it asked, and the way to stop the sync process for a
+  // migration without stopping the daemon, which would seal the store.
+  rpc ChildControl(ChildControlRequest) returns (ChildControlResponse);
+}
+
+message ChildControlRequest {
+  // "sync" or "broker".
+  string name = 1;
+  ChildAction action = 2;
+}
+
+enum ChildAction {
+  CHILD_ACTION_UNSPECIFIED = 0;
+  // CHILD_ACTION_STOP stops the child and keeps it stopped until it is
+  // started again; restarting the daemon starts it.
+  CHILD_ACTION_STOP = 1;
+  // CHILD_ACTION_START starts a stopped or blocked child, and restarts a
+  // running one.
+  CHILD_ACTION_START = 2;
+}
+
+message ChildControlResponse {
+  ChildStatus child = 1;
 }
 
 message ExecutingHoldersRequest {}
@@ -860,6 +886,10 @@ message StatusResponse {
   // answering, and every tool-use and secret-resolution request goes to a
   // person, which in practice means a phone.
   bool away = 19;
+  // The processes ladulasd starts and supervises (decision BO): the sync
+  // process and the broker. Empty for an instance that starts none, such as
+  // `ladulas agent`.
+  repeated ChildStatus children = 20;
 }
 
 // InboundTunnel is one peer's tunnel client as this instance's server sees it.

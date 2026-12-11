@@ -62,10 +62,12 @@ type Desktop struct {
 	// away is the daemon's word that nobody is here, so its tool rules are
 	// not answering (decision BC).
 	away bool
-	// sync is ladulas-sync's part of the tray, from SetSync.
-	sync  TrayPart
-	tray  Tray
-	drawn bool
+	// sync is the sync process's part of the tray, from SetSync.
+	sync TrayPart
+	// children is the daemon's children's part, from ObserveChildren.
+	children TrayPart
+	tray     Tray
+	drawn    bool
 }
 
 // New builds a desktop. It makes no call: a desktop starts whether or not a
@@ -216,6 +218,16 @@ func (d *Desktop) Observe(lock bridge.LockView, away bool) {
 	d.refreshTray()
 }
 
+// ObserveChildren takes the daemon's children as the window read them, so
+// that the tray says when one is down (decision BO).
+func (d *Desktop) ObserveChildren(children []bridge.ChildView) {
+	d.mu.Lock()
+	d.children = ChildrenTray(children)
+	d.mu.Unlock()
+
+	d.refreshTray()
+}
+
 // setAttached is the front end saying the stream came up or went down.
 //
 // A sealed store opens the window at the gate the moment there is a daemon
@@ -247,7 +259,7 @@ func (d *Desktop) refreshTray() {
 
 	d.mu.Lock()
 
-	tray := Combine(CoreTray(d.attached, d.lock, d.away, waiting), d.sync)
+	tray := Combine(CoreTray(d.attached, d.lock, d.away, waiting), d.sync, d.children)
 	same := d.drawn && trayEqual(tray, d.tray)
 
 	d.tray = tray

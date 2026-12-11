@@ -8,6 +8,8 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/hugowetterberg/ladulas/internal/child"
+	"github.com/hugowetterberg/ladulas/pkg/bridge"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 )
 
@@ -174,6 +176,30 @@ func (f *Frontend) away() bool {
 	}
 
 	return status.GetAway()
+}
+
+// children is the daemon's children as the window and the tray draw them
+// (decision BO).
+func (f *Frontend) children() []bridge.ChildView {
+	status, err := f.status()
+	if err != nil {
+		return nil
+	}
+
+	var out []bridge.ChildView
+
+	for _, c := range status.GetChildren() {
+		out = append(out, bridge.ChildView{
+			Name:     c.GetName(),
+			State:    child.StateWord(c.GetState()),
+			Reason:   c.GetReason(),
+			Pid:      c.GetPid(),
+			Restarts: c.GetRestarts(),
+			LastExit: c.GetLastExit(),
+		})
+	}
+
+	return out
 }
 
 // TakeExecution tells the agent machines that may ask this one that this one

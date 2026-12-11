@@ -56,6 +56,9 @@ type Host interface {
 	// Observe takes a store state the window read, so that the tray says
 	// what the window says.
 	Observe(lock bridge.LockView, away bool)
+	// ObserveChildren takes the daemon's children the window read, so
+	// that the tray says when one is down (decision BO).
+	ObserveChildren(children []bridge.ChildView)
 	// Quit says the application is on its way out.
 	Quit()
 }

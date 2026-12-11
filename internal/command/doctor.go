@@ -97,6 +97,7 @@ func runDoctor(ctx context.Context, cmd *cli.Command) error {
 
 	if live != nil {
 		checks = append(checks, checkStore(live))
+		checks = append(checks, checkChildren(live)...)
 
 		if parked := checkParked(ctx, cmd, live); parked != nil {
 			checks = append(checks, *parked)

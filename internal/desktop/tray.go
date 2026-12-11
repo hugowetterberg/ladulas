@@ -30,6 +30,12 @@ const (
 	RankPeerBehind
 	// RankSyncConflict is a sync conflict waiting to be resolved.
 	RankSyncConflict
+	// RankChildDown is one of the daemon's children down (decision BO): the
+	// sync process or the broker blocked on something a person has to do,
+	// or restarting after it ended. It outranks sync's news, which a sync
+	// process that is down cannot give, and ranks below a sealed store,
+	// which stops everything.
+	RankChildDown
 	// RankSealed is a store with no key in it, no store, or no daemon to
 	// attach to: nothing here can sign.
 	RankSealed
@@ -47,6 +53,8 @@ func (r Rank) String() string {
 		return "peer behind"
 	case RankSyncConflict:
 		return "sync conflict"
+	case RankChildDown:
+		return "child down"
 	case RankSealed:
 		return "sealed"
 	case RankApproval:
@@ -168,5 +176,48 @@ func coreTray(attached bool, lock bridge.LockView, waiting []Waiting) TrayPart {
 		return TrayPart{Rank: RankSoftLocked, Title: "Ladulås — locked", Items: unlock}
 	default:
 		return TrayPart{Rank: RankAllWell, Title: TrayTitle}
+	}
+}
+
+// ChildrenTray is the daemon's children's part (decision BO): nothing while
+// they run, and the most urgent of them when one is blocked or restarting.
+// A child stopped by hand says nothing: somebody stopped it on purpose.
+func ChildrenTray(children []bridge.ChildView) TrayPart {
+	part := TrayPart{Rank: RankAllWell, Title: TrayTitle}
+
+	for _, c := range children {
+		var label string
+
+		switch c.State {
+		case bridge.ChildBlocked:
+			label = childLabel(c.Name) + " is blocked"
+		case bridge.ChildRestarting:
+			label = childLabel(c.Name) + " is restarting"
+		default:
+			continue
+		}
+
+		if part.Rank != RankChildDown || c.State == bridge.ChildBlocked {
+			part.Rank = RankChildDown
+			part.Title = "Ladulås — " + label
+		}
+
+		part.Items = append(part.Items, TrayItem{
+			Label: label,
+			Route: Route{Name: RouteSettings},
+		})
+	}
+
+	return part
+}
+
+func childLabel(name string) string {
+	switch name {
+	case "sync":
+		return "Sync"
+	case "broker":
+		return "The broker"
+	default:
+		return name
 	}
 }

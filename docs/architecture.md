@@ -294,6 +294,99 @@ The relay's process model is one sentence: an HTTP server, a debug server,
 and no background work at all. It holds its device registrations in memory
 behind a mutex and rewrites one file when they change.
 
+### ladulasd starts its own children — **Decision BO** (2026-12-11)
+
+**One unit, `ladulas.service`, and one binary.** `ladulasd` starts the
+processes it needs by running its own executable again in a hidden child
+mode (`ladulasd child <name>`), and talks to each over that child's
+standard input and output. It is meant to feel like one process while
+keeping what decision Z bought: separate address spaces, so that the
+process holding the store key shares memory with nothing that parses what
+peers send or runs what somebody else asked for.
+
+**The executable is `/proc/self/exe`**, not a path: a child is always the
+build its parent is, even after `make install` has replaced the file on
+disk, so a parent and a child cannot be different versions. The hello
+checks the version anyway, and a mismatch is a blocked child rather than a
+restart loop. Outside Linux it is `os.Executable()`.
+
+**The channel is a yamux session on the pipe pair, with HTTP/2 and
+Connect on top** (`internal/child`). Either side opens streams; the first
+byte of a stream names which of the other side's listeners it is for —
+`s` for supervision, which only the parent calls, and `c` for each side's
+services to the other. On each listener is an `http.Server` speaking
+HTTP/1.1 and HTTP/2 with prior knowledge, which is what the unix sockets
+it replaced spoke, so the Connect handlers and clients that served and
+called those sockets serve and call the streams unchanged, bidirectional
+streams included. Rejected:
+
+* **A framed protocol of our own** — length-prefixed protobuf with request
+  ids — is a second RPC layer beside Connect, and everything that crosses
+  the channel is already a Connect service with streams in it; it would
+  have meant rewriting those services' plumbing rather than moving it.
+* **One HTTP/2 connection on the pipe** carries calls one way only: the
+  parent calls the child's services and the child calls the parent's, and
+  HTTP/2 has no server-initiated requests. Two pipes would do it at the
+  cost of a fourth and fifth file descriptor for every child and a
+  convention about which is which.
+* **Connect over an in-process `net.Conn` per stream** is what yamux
+  gives, with flow control per stream, which is what keeps a bulk sync
+  transfer from starving a heartbeat on the same pipe. yamux is HashiCorp's,
+  under MPL 2.0, and the transport go-plugin runs gRPC over in the same
+  shape; its stream window is raised to 4 MiB because a pipe has no
+  latency to hide and sync moves whole trees.
+
+**Supervision is `ChildService`**, which every child serves: `Hello` (the
+version and which child), `WatchHealth` (a stream of the child's state,
+now and at every change), `Heartbeat` and `Shutdown`. A child reports
+`starting`, `waiting` (for something that will come, such as the unlock),
+`ready`, `degraded` or `blocked` — the states that were exit status 3 under
+the old units, where restarting cannot help and a person has to act: the
+reason says what to run. The supervisor adds `restarting` and `stopped`.
+It calls the heartbeat every five seconds and takes a child that has not
+answered for thirty for hung; a child that ends or hangs is started again
+after a backoff that starts at a second and doubles to a minute, and a
+child that ran for a minute starts the count again. **A blocked child is
+stopped and not started again** until somebody runs `ladulas child start`
+— which is how a migration or a disabled old unit is acknowledged without
+restarting `ladulasd`, which would seal the store. `ladulas child stop`
+holds one stopped. The parent never dies because a child did: a child's
+end is a state in `ladulas status`, `ladulas doctor`, the tray (its own
+rank, below a sealed store and above sync's news) and the window's
+settings page.
+
+**A child's standard error is its log**, JSON lines that the parent reads
+back into records: under systemd onto the journal's native protocol with
+the child's own `SYSLOG_IDENTIFIER` and pid, so `journalctl --user -t
+ladulas-sync` still finds sync and `journalctl --user -u ladulas` finds
+everything, structured fields intact; otherwise into `ladulasd`'s own log
+with the child's name on each line. A line that is not the logger's — a
+panic — is copied as a warning, and the last of them is what `status` says
+a child ended with.
+
+**What a child gets is its pipes and an environment.** Nothing else is
+open in it: Go opens every descriptor close-on-exec, and the child moves
+the channel off descriptors 0 and 1 at once, pointing them at `/dev/null`
+and standard error, so that a stray write or a program it runs cannot land
+in the middle of a frame. The environment is `ladulasd`'s, which under the
+unit is the operator's — the broker runs published commands with it, as
+it did under a unit of its own — less systemd's handles on the main
+process (`NOTIFY_SOCKET`, `LISTEN_*`, `WATCHDOG_*`, `JOURNAL_STREAM`), plus
+the control socket and configuration directory the instance actually uses,
+so a scratch instance's children never land in the user's runtime
+directory. No child is ever handed the store key or a private key: a child
+is a fresh exec, not a fork of an unlocked heap, and `PR_SET_DUMPABLE`
+stays on the parent, which also keeps a child — the same uid — from
+attaching to it. Children start before the unlock and wait for it where
+they need it. On Linux a child is sent `SIGTERM` if its parent dies
+without stopping it, and every child also stops when its channel closes.
+
+**A call from a child is named as that child's process.** The control
+socket names a caller from `SO_PEERCRED`; the channel has no socket, so
+the supervisor reads the child's pid's `/proc` entry once and puts it in
+every call's context, and a decision a child asks for says which process
+asked as it did before.
+
 ### Connectivity model
 
 Peers connect directly to each other, addressed as `host:port` (DNS names
@@ -6584,6 +6677,7 @@ Added 2026-12-11:
 | # | Decision | Resolution |
 |---|----------|------------|
 | BN | What sync is called on disk and at runtime | **Ladulås's names; psync's only where psync's own state is read.** Journal identifier, reflog and keep messages, the remote-admin header (read and sent under psync's name too, for windows across an upgrade) and backups say `ladulas-sync`; nothing between machines changed. The per-folder directory is `.ladulas-sync`, `.psync` used in its place until `ladulas-sync migrate` renames it, both names reserved for good. Rationale in §8 |
+| BO | How ladulasd runs what it does not hold | **As its own children, started from its own executable and supervised over their standard input and output.** One unit; a yamux session on the pipe with Connect on top; restarted with backoff, never on a state a person has to fix. Rationale in §3 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the

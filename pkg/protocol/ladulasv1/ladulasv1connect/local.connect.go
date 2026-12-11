@@ -224,6 +224,9 @@ const (
 	// ControlServiceTakeExecutionProcedure is the fully-qualified name of the ControlService's
 	// TakeExecution RPC.
 	ControlServiceTakeExecutionProcedure = "/ladulas.v1.ControlService/TakeExecution"
+	// ControlServiceChildControlProcedure is the fully-qualified name of the ControlService's
+	// ChildControl RPC.
+	ControlServiceChildControlProcedure = "/ladulas.v1.ControlService/ChildControl"
 )
 
 // SigningServiceClient is a client for the ladulas.v1.SigningService service.
@@ -658,6 +661,11 @@ type ControlServiceClient interface {
 	// TakeExecution is this trusted machine claiming execution on every agent
 	// machine that asks it, or with claim false handing it back.
 	TakeExecution(context.Context, *connect.Request[ladulasv1.TakeExecutionRequest]) (*connect.Response[ladulasv1.TakeExecutionResponse], error)
+	// ChildControl stops, starts or restarts one of the processes ladulasd
+	// starts (decision BO): the way back from a blocked child once a person
+	// has done what it asked, and the way to stop the sync process for a
+	// migration without stopping the daemon, which would seal the store.
+	ChildControl(context.Context, *connect.Request[ladulasv1.ChildControlRequest]) (*connect.Response[ladulasv1.ChildControlResponse], error)
 }
 
 // NewControlServiceClient constructs a client for the ladulas.v1.ControlService service. By
@@ -1049,6 +1057,12 @@ func NewControlServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(controlServiceMethods.ByName("TakeExecution")),
 			connect.WithClientOptions(opts...),
 		),
+		childControl: connect.NewClient[ladulasv1.ChildControlRequest, ladulasv1.ChildControlResponse](
+			httpClient,
+			baseURL+ControlServiceChildControlProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("ChildControl")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -1117,6 +1131,7 @@ type controlServiceClient struct {
 	executingHolders       *connect.Client[ladulasv1.ExecutingHoldersRequest, ladulasv1.ExecutingHoldersResponse]
 	pinExecutingHolder     *connect.Client[ladulasv1.PinExecutingHolderRequest, ladulasv1.ExecutingHoldersResponse]
 	takeExecution          *connect.Client[ladulasv1.TakeExecutionRequest, ladulasv1.TakeExecutionResponse]
+	childControl           *connect.Client[ladulasv1.ChildControlRequest, ladulasv1.ChildControlResponse]
 }
 
 // Status calls ladulas.v1.ControlService.Status.
@@ -1432,6 +1447,11 @@ func (c *controlServiceClient) PinExecutingHolder(ctx context.Context, req *conn
 // TakeExecution calls ladulas.v1.ControlService.TakeExecution.
 func (c *controlServiceClient) TakeExecution(ctx context.Context, req *connect.Request[ladulasv1.TakeExecutionRequest]) (*connect.Response[ladulasv1.TakeExecutionResponse], error) {
 	return c.takeExecution.CallUnary(ctx, req)
+}
+
+// ChildControl calls ladulas.v1.ControlService.ChildControl.
+func (c *controlServiceClient) ChildControl(ctx context.Context, req *connect.Request[ladulasv1.ChildControlRequest]) (*connect.Response[ladulasv1.ChildControlResponse], error) {
+	return c.childControl.CallUnary(ctx, req)
 }
 
 // ControlServiceHandler is an implementation of the ladulas.v1.ControlService service.
@@ -1780,6 +1800,11 @@ type ControlServiceHandler interface {
 	// TakeExecution is this trusted machine claiming execution on every agent
 	// machine that asks it, or with claim false handing it back.
 	TakeExecution(context.Context, *connect.Request[ladulasv1.TakeExecutionRequest]) (*connect.Response[ladulasv1.TakeExecutionResponse], error)
+	// ChildControl stops, starts or restarts one of the processes ladulasd
+	// starts (decision BO): the way back from a blocked child once a person
+	// has done what it asked, and the way to stop the sync process for a
+	// migration without stopping the daemon, which would seal the store.
+	ChildControl(context.Context, *connect.Request[ladulasv1.ChildControlRequest]) (*connect.Response[ladulasv1.ChildControlResponse], error)
 }
 
 // NewControlServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -2167,6 +2192,12 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 		connect.WithSchema(controlServiceMethods.ByName("TakeExecution")),
 		connect.WithHandlerOptions(opts...),
 	)
+	controlServiceChildControlHandler := connect.NewUnaryHandler(
+		ControlServiceChildControlProcedure,
+		svc.ChildControl,
+		connect.WithSchema(controlServiceMethods.ByName("ChildControl")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/ladulas.v1.ControlService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ControlServiceStatusProcedure:
@@ -2295,6 +2326,8 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 			controlServicePinExecutingHolderHandler.ServeHTTP(w, r)
 		case ControlServiceTakeExecutionProcedure:
 			controlServiceTakeExecutionHandler.ServeHTTP(w, r)
+		case ControlServiceChildControlProcedure:
+			controlServiceChildControlHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -2554,4 +2587,8 @@ func (UnimplementedControlServiceHandler) PinExecutingHolder(context.Context, *c
 
 func (UnimplementedControlServiceHandler) TakeExecution(context.Context, *connect.Request[ladulasv1.TakeExecutionRequest]) (*connect.Response[ladulasv1.TakeExecutionResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.TakeExecution is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) ChildControl(context.Context, *connect.Request[ladulasv1.ChildControlRequest]) (*connect.Response[ladulasv1.ChildControlResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.ChildControl is not implemented"))
 }

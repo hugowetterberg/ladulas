@@ -47,6 +47,9 @@ type JournalOptions struct {
 	Level slog.Leveler
 	// AddSource adds CODE_FILE, CODE_LINE and CODE_FUNC.
 	AddSource bool
+	// PID is SYSLOG_PID. Defaults to this process's: ladulasd sets it to a
+	// child's when it copies the child's log to the journal (decision BO).
+	PID int
 }
 
 type journalConn struct {
@@ -68,6 +71,10 @@ func NewJournalHandler(opts JournalOptions) (*JournalHandler, error) {
 
 	if opts.Level == nil {
 		opts.Level = slog.LevelInfo
+	}
+
+	if opts.PID == 0 {
+		opts.PID = os.Getpid()
 	}
 
 	_, err := os.Stat(opts.Socket)
@@ -136,7 +143,7 @@ func (h *JournalHandler) Handle(_ context.Context, r slog.Record) error {
 	b = appendField(b, "MESSAGE", r.Message)
 	b = appendField(b, "PRIORITY", strconv.Itoa(priority(r.Level)))
 	b = appendField(b, "SYSLOG_IDENTIFIER", h.opts.Identifier)
-	b = appendField(b, "SYSLOG_PID", strconv.Itoa(os.Getpid()))
+	b = appendField(b, "SYSLOG_PID", strconv.Itoa(h.opts.PID))
 
 	if h.opts.AddSource && r.PC != 0 {
 		frames := runtime.CallersFrames([]uintptr{r.PC})

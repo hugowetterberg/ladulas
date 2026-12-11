@@ -63,22 +63,39 @@ func Process(conn net.Conn) (*ladulasv1.ClientProcess, error) {
 		return nil, fmt.Errorf("read peer credentials: %w", credsErr)
 	}
 
-	proc := &ladulasv1.ClientProcess{
-		Pid: ucred.Pid,
-		Uid: ucred.Uid,
-		Gid: ucred.Gid,
+	return describe(ucred.Pid, ucred.Uid, ucred.Gid), nil
+}
+
+// ProcessOf fills in what /proc knows about a process this one started,
+// which needs no socket to say who it is: ladulasd names its own children
+// this way (decision BO), since the channel to each is a pipe.
+func ProcessOf(pid int32) (*ladulasv1.ClientProcess, error) {
+	var st unix.Stat_t
+
+	if err := unix.Stat(fmt.Sprintf("/proc/%d", pid), &st); err != nil {
+		return nil, fmt.Errorf("find process %d: %w", pid, err)
 	}
 
-	if u, err := user.LookupId(strconv.FormatUint(uint64(ucred.Uid), 10)); err == nil {
+	return describe(pid, st.Uid, st.Gid), nil
+}
+
+func describe(pid int32, uid, gid uint32) *ladulasv1.ClientProcess {
+	proc := &ladulasv1.ClientProcess{
+		Pid: pid,
+		Uid: uid,
+		Gid: gid,
+	}
+
+	if u, err := user.LookupId(strconv.FormatUint(uint64(uid), 10)); err == nil {
 		proc.UserName = u.Username
 	}
 
-	proc.Executable = processExecutable(ucred.Pid)
-	proc.CommandLine = processCommandLine(ucred.Pid)
+	proc.Executable = processExecutable(pid)
+	proc.CommandLine = processCommandLine(pid)
 
-	describeSession(proc, ucred.Pid)
+	describeSession(proc, pid)
 
-	return proc, nil
+	return proc
 }
 
 // maxAncestry bounds the walk up the process tree. Nothing legible is more than

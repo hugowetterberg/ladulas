@@ -30,6 +30,10 @@ func (u *UI) settingsPage(in bridge.InstanceView) fyne.CanvasObject {
 		u.storeSection(lock),
 	}
 
+	if len(in.Children) > 0 {
+		sections = append(sections, childrenSection(in.Children))
+	}
+
 	if in.UnlockAtLogin != nil {
 		sections = append(sections, u.unlockAtLoginCard(*in.UnlockAtLogin))
 	}
@@ -55,6 +59,34 @@ func (u *UI) settingsPage(in bridge.InstanceView) fyne.CanvasObject {
 	sections = append(sections, u.daemonSection())
 
 	return page(sections...)
+}
+
+// childrenSection is the processes the daemon starts (decision BO): one
+// row each, and under a row that is not running what it says, which for a
+// blocked one is what to run.
+func childrenSection(children []bridge.ChildView) fyne.CanvasObject {
+	rows := make([]fyne.CanvasObject, 0, len(children))
+
+	for _, c := range children {
+		line := fmt.Sprintf("%s — %s", c.Name, c.State)
+		if c.Restarts > 0 {
+			line += fmt.Sprintf(", started again %d times", c.Restarts)
+		}
+
+		rows = append(rows, kit.Bold(line))
+
+		if c.Reason != "" && c.State != "running" {
+			rows = append(rows, selectable(kit.Wrapped(c.Reason)))
+		}
+
+		if c.LastExit != "" && c.State != "running" {
+			rows = append(rows, kit.Muted("Last ended: "+c.LastExit))
+		}
+	}
+
+	return kit.Section("Sync and the broker", "ladulasd starts these itself and "+
+		"starts them again when they end. One that is blocked waits for a person: "+
+		"do what it says, then `ladulas child start` it.", rows...)
 }
 
 // identityCard is the instance's face, name and state at the top.

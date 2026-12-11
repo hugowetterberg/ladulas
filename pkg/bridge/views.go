@@ -784,8 +784,32 @@ type InstanceView struct {
 	UnlockAtLogin *UnlockAtLoginView `json:"unlockAtLogin,omitempty"`
 	// Tunnel is the tunnel upgrade, on a host that can say (decision AX).
 	Tunnel *TunnelView `json:"tunnel,omitempty"`
-	Error  string      `json:"error,omitempty"`
+	// Children are the processes the daemon starts — the sync process and
+	// the broker — on a host that has them (decision BO).
+	Children []ChildView `json:"children,omitempty"`
+	Error    string      `json:"error,omitempty"`
 }
+
+// ChildView is one of the processes the daemon starts (decision BO), as a
+// surface says it: which, how it is in the daemon's word for it, and what a
+// person has to do when one is blocked.
+type ChildView struct {
+	Name string `json:"name"`
+	// State is "starting", "waiting", "running", "degraded", "blocked",
+	// "restarting" or "stopped".
+	State    string `json:"state"`
+	Reason   string `json:"reason,omitempty"`
+	Pid      int32  `json:"pid,omitempty"`
+	Restarts int32  `json:"restarts,omitempty"`
+	LastExit string `json:"lastExit,omitempty"`
+}
+
+// The child states a surface ranks: one that is blocked waits for a person,
+// and one that is restarting is down until it is up again.
+const (
+	ChildBlocked    = "blocked"
+	ChildRestarting = "restarting"
+)
 
 // TunnelView is the tunnel upgrade as the switch draws it (decision AX):
 // whether the build has it, whether it is on and up, and the two sentences

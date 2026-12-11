@@ -15,3 +15,8 @@ import (
 func Process(net.Conn) (*ladulasv1.ClientProcess, error) {
 	return nil, errors.New("peer credentials are not implemented on this platform")
 }
+
+// ProcessOf has no implementation outside Linux yet, for Process's reason.
+func ProcessOf(int32) (*ladulasv1.ClientProcess, error) {
+	return nil, errors.New("process details are not implemented on this platform")
+}

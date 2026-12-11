@@ -477,6 +477,9 @@ type Options struct {
 	// allow are not answering (decision BC). Optional: a host that holds no
 	// tool rules, a phone, leaves it out and is never drawn as away.
 	Away func() bool
+	// Children are the processes the daemon starts (decision BO). Optional:
+	// a host that starts none, a phone, leaves it out.
+	Children func() []ChildView
 	// Lock is the store's lock state and the way to change it (§10). Optional:
 	// without one a front end shows no unlock panel.
 	Lock Lock
@@ -1224,6 +1227,10 @@ func (s *Session) handleInstance(w http.ResponseWriter, _ *http.Request) {
 
 	if s.opts.Away != nil {
 		view.Away = s.opts.Away()
+	}
+
+	if s.opts.Children != nil {
+		view.Children = s.opts.Children()
 	}
 
 	if s.opts.Settings != nil {

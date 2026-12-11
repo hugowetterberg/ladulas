@@ -16,6 +16,8 @@ import (
 	"google.golang.org/protobuf/types/known/durationpb"
 
 	"github.com/hugowetterberg/ladulas/internal/app"
+	"github.com/hugowetterberg/ladulas/internal/child"
+	"github.com/hugowetterberg/ladulas/internal/version"
 	"github.com/hugowetterberg/ladulas/pkg/approval"
 	"github.com/hugowetterberg/ladulas/pkg/keystore"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
@@ -71,7 +73,81 @@ func RunHeadless(ctx context.Context, cmd *cli.Command) error {
 	stopUnsealing := unsealWhenServing(ctx, cmd, instance)
 	defer stopUnsealing()
 
+	stopChildren, err := startChildren(ctx, instance)
+	if err != nil {
+		return err
+	}
+
+	defer stopChildren()
+
 	return RunAgent(ctx, instance)
+}
+
+// StartChildren says whether this binary starts the sync process and the
+// broker as its children (decision BO). ladulasd's main sets it, because
+// only ladulasd has them in it: `ladulas agent` is the same daemon without
+// them, and its status says so.
+var StartChildren bool
+
+// Child supervision can be tuned from the environment, for the tests that
+// start a real ladulasd and want a hung child noticed in seconds rather than
+// half a minute.
+const (
+	childHeartbeatEnv        = "LADULAS_CHILD_HEARTBEAT"
+	childHeartbeatTimeoutEnv = "LADULAS_CHILD_HEARTBEAT_TIMEOUT"
+	childBackoffEnv          = "LADULAS_CHILD_BACKOFF"
+)
+
+// startChildren starts the supervisor of this instance's children, and
+// returns what stops them and waits for them to end.
+func startChildren(ctx context.Context, instance *app.App) (func(), error) {
+	if !StartChildren {
+		return func() {}, nil
+	}
+
+	opts := child.Options{
+		Version: version.String(),
+		Logger:  instance.Config.Logger,
+	}
+
+	for env, field := range map[string]*time.Duration{
+		childHeartbeatEnv:        &opts.Heartbeat,
+		childHeartbeatTimeoutEnv: &opts.HeartbeatTimeout,
+		childBackoffEnv:          &opts.MinBackoff,
+	} {
+		value := os.Getenv(env)
+		if value == "" {
+			continue
+		}
+
+		d, err := time.ParseDuration(value)
+		if err != nil {
+			return nil, fmt.Errorf("parse %s: %w", env, err)
+		}
+
+		*field = d
+	}
+
+	sup, err := child.New(opts, instance.ChildSpecs()...)
+	if err != nil {
+		return nil, fmt.Errorf("prepare the children: %w", err)
+	}
+
+	instance.SetChildren(sup)
+
+	ctx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+
+	go func() {
+		defer close(done)
+
+		sup.Run(ctx)
+	}()
+
+	return func() {
+		cancel()
+		<-done
+	}, nil
 }
 
 // unsealWhenServing unseals the store once the instance is serving, and returns

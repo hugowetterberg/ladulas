@@ -263,6 +263,9 @@ type App struct {
 	prompt    string
 	core      *core
 	approvers []*approverSlot
+	// kids supervises the sync process and the broker (decision BO); nil
+	// for an instance that starts none.
+	kids Children
 	// announced is told how each pairing announcement went (decision AW),
 	// for the metrics port. Set once by internal/observe.
 	announced func(outcome string)

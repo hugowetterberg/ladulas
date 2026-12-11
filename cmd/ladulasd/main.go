@@ -24,6 +24,10 @@ func main() {
 	// gets nil, and offers no tunnel.
 	command.Tunnels = tunnel.Factory()
 
+	// The sync process and the broker are this binary's children (decision
+	// BO), so this binary is the one that starts them.
+	command.StartChildren = true
+
 	cmd := &cli.Command{
 		Name:    "ladulasd",
 		Usage:   "the Ladulås daemon: SSH agent, approval engine, audit log",

@@ -678,6 +678,18 @@ func peerFrom(ctx context.Context) *ladulasv1.ClientProcess {
 	return process
 }
 
+// WithPeerProcess is ctx carrying process as the caller, for a door that is
+// not a unix socket: ladulasd's channel to a child it started (decision BO)
+// names the child this way, so that a decision it asks for says which
+// process asked, as the socket's peer credentials did.
+func WithPeerProcess(ctx context.Context, process *ladulasv1.ClientProcess) context.Context {
+	if process == nil {
+		return ctx
+	}
+
+	return context.WithValue(ctx, peerContextKey{}, process)
+}
+
 // PeerFrom is peerFrom for the handlers that live in internal/app. It is the
 // same listener underneath — one socket, one guard, one set of credentials —
 // and the split is only where the handler was written.

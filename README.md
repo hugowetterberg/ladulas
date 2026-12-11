@@ -770,6 +770,20 @@ daemon is the `ladulas-sync` unit, whose commands are `run` and `migrate`
 and nothing else. `--sync-socket` (or `LADULAS_SYNC_SOCK`) points the
 commands at another instance. There is no `psync` alias.
 
+### ladulasd's children: `ladulas child`
+
+`ladulasd` starts the processes it does not want in its own address space
+by running itself again, and supervises them over their standard input and
+output (decision BO). `ladulas status` lists them at the bottom, `ladulas
+doctor` checks each, and `ladulas child` lists them with why each last
+ended. One that ends is started again after a backoff. One that is
+**blocked** — something only a person can fix — is stopped and stays
+stopped: do what its reason says, then `ladulas child start <name>`.
+`ladulas child stop <name>` holds one stopped without stopping `ladulasd`,
+which would seal the store. A child logs to the journal under its own
+identifier, so `journalctl --user -t ladulas-<name>` is its log and
+`journalctl --user -u ladulas` is everything.
+
 ### Resetting
 
 Everything an instance is lives in three places:
@@ -1199,6 +1213,17 @@ answer to `--unlock`.
 | `--unlock` | `LADULAS_UNLOCK` | `auto` | How the passphrase is asked for once the daemon is up: `auto` uses the terminal when there is one and `systemd-ask-password` otherwise, `terminal` and `ask-password` force one, `none` waits for `ladulas unlock`. The store is sealed and the daemon serving either way — the asking always comes after the listening |
 | `--console` | `LADULAS_CONSOLE` | `auto` | Whether to approve at the terminal. `auto` follows whether stdin is one; `off` leaves approvals to paired peers. Registering a terminal approver on a unit whose stdin is `/dev/null` would advertise a prompt that cannot be shown |
 | `--debug-listen` | `LADULAS_DEBUG_ADDR` | **off** | Address for Prometheus metrics and pprof. Off unless set, because this is one daemon per account — a default port is one two users fight over — and because a heap profile of an unlocked instance contains the store key |
+
+`ladulasd run` starts its children — see
+[`ladulas child`](#ladulasds-children-ladulas-child) — and their
+supervision can be tuned from the environment. Nothing needs to: the knobs
+exist for tests that want a hung child noticed in seconds.
+
+| Environment | Default | What it does |
+|---|---|---|
+| `LADULAS_CHILD_HEARTBEAT` | `5s` | How often each child is asked how it is |
+| `LADULAS_CHILD_HEARTBEAT_TIMEOUT` | `30s` | How long a child may go without answering before it is killed and started again |
+| `LADULAS_CHILD_BACKOFF` | `1s` | The first wait before a child that ended is started again; it doubles to a minute |
 
 ### Automatic locks
 

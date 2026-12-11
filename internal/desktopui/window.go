@@ -130,6 +130,10 @@ func (u *UI) deliver(snap desktop.Snapshot) {
 		u.host.Observe(*snap.Instance.Lock, snap.Instance.Away)
 	}
 
+	if snap.Err == nil && u.host != nil {
+		u.host.ObserveChildren(snap.Instance.Children)
+	}
+
 	u.do(func() {
 		u.apply(snap)
 	})

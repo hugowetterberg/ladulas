@@ -1,0 +1,116 @@
+syntax = "proto3";
+
+// The channel between ladulasd and the processes it starts (decision BO):
+// the sync process and the broker, each ladulasd's own binary run again in a
+// hidden child mode, with a stream multiplexer on its standard input and
+// output and Connect services on the streams. ChildService is the part every
+// child serves the parent, whatever the child is for; the child's own
+// services, and the parent's to it, ride the same channel beside it.
+package ladulas.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1;ladulasv1";
+
+// ChildService is what a child serves its parent: who it is, how it is, that
+// it is still answering, and a request to stop.
+service ChildService {
+  // Hello is the first call on a new channel. The parent refuses a child
+  // whose version is not its own, which a child started from the parent's
+  // own executable never is.
+  rpc Hello(HelloRequest) returns (HelloResponse);
+
+  // WatchHealth sends the child's health now, and again on every change,
+  // until the call ends.
+  rpc WatchHealth(WatchHealthRequest) returns (stream WatchHealthResponse);
+
+  // Heartbeat answers with the child's health. The parent calls it on an
+  // interval and treats a child that stops answering as hung.
+  rpc Heartbeat(HeartbeatRequest) returns (HeartbeatResponse);
+
+  // Shutdown asks the child to stop in order and exit. It answers at once;
+  // the parent then waits for the process.
+  rpc Shutdown(ShutdownRequest) returns (ShutdownResponse);
+}
+
+// ChildState is where a child is in its life, as the child reports it and
+// as the parent's supervisor adds to it.
+enum ChildState {
+  CHILD_STATE_UNSPECIFIED = 0;
+  // CHILD_STARTING: the process is starting and has not said how it is.
+  CHILD_STARTING = 1;
+  // CHILD_WAITING: up, and waiting for something outside it that will
+  // come — the sync process waits for the store to be unlocked.
+  CHILD_WAITING = 2;
+  // CHILD_READY: up and working.
+  CHILD_READY = 3;
+  // CHILD_DEGRADED: up, and something it does is not working; the reason
+  // says what.
+  CHILD_DEGRADED = 4;
+  // CHILD_BLOCKED: restarting cannot fix this, and a person has to act —
+  // a database that needs migrating or is newer than this binary, psync
+  // still running, an old unit still running beside ladulasd. The reason
+  // says what to run. The parent does not restart a blocked child until
+  // somebody asks it to.
+  CHILD_BLOCKED = 5;
+  // CHILD_RESTARTING: it exited, or stopped answering, and the parent will
+  // start it again after a backoff.
+  CHILD_RESTARTING = 6;
+  // CHILD_STOPPED: stopped by hand (`ladulas child stop`), or with the
+  // daemon.
+  CHILD_STOPPED = 7;
+}
+
+message HelloRequest {
+  // The parent's version.
+  string version = 1;
+}
+
+message HelloResponse {
+  // The child's version, and which child it is: "sync" or "broker".
+  string version = 1;
+  string name = 2;
+  int32 pid = 3;
+}
+
+message WatchHealthRequest {}
+
+message WatchHealthResponse {
+  ChildHealth health = 1;
+}
+
+message HeartbeatRequest {}
+
+message HeartbeatResponse {
+  ChildHealth health = 1;
+}
+
+message ShutdownRequest {}
+
+message ShutdownResponse {}
+
+// ChildHealth is how a child says it is.
+message ChildHealth {
+  ChildState state = 1;
+  // What it is waiting for, what is not working, or what a person has to
+  // run; empty when there is nothing to say.
+  string reason = 2;
+}
+
+// ChildStatus is one child as ladulasd's supervisor sees it, for `ladulas
+// status`, `ladulas doctor`, the tray and the window.
+message ChildStatus {
+  // "sync" or "broker".
+  string name = 1;
+  ChildState state = 2;
+  string reason = 3;
+  // The process, while there is one.
+  int32 pid = 4;
+  // When it entered this state.
+  google.protobuf.Timestamp since = 5;
+  // How many times it has been started again since the daemon started.
+  int32 restarts = 6;
+  // Why the last process ended, when one did: its exit, or the heartbeat it
+  // missed, and the last line it wrote.
+  string last_exit = 7;
+}

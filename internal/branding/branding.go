@@ -91,6 +91,8 @@ var TrayDot = map[desktop.Rank]color.NRGBA{
 	desktop.RankPeerBehind: {R: 0x2f, G: 0x6f, B: 0xd6, A: 0xff},
 	// Orange: something to resolve.
 	desktop.RankSyncConflict: {R: 0xe0, G: 0x6a, B: 0x10, A: 0xff},
+	// Magenta: a child of the daemon is down, sync or the broker.
+	desktop.RankChildDown: {R: 0xb0, G: 0x2a, B: 0x8a, A: 0xff},
 	// Slate: nothing here can sign — sealed, no store, or no daemon.
 	desktop.RankSealed: {R: 0x4b, G: 0x55, B: 0x63, A: 0xff},
 	// Red: somebody is waiting on an answer.

@@ -95,6 +95,10 @@ func (s *controlService) Status(
 	// zero because the seal dropped them (decision AU).
 	resp.LocalKeys = int32(len(s.app.Parked.List())) //nolint:gosec // capped at DefaultLocalKeyLimit
 
+	// The children are answerable sealed too: a sync process waiting for
+	// the unlock is exactly what a sealed box should say it has.
+	resp.Children = s.app.childStatus()
+
 	// Away while sealed too: nothing answers then, a person or a rule.
 	resp.Away = true
 	if engine := s.app.Engine(); engine != nil {

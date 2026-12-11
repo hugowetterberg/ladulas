@@ -329,8 +329,9 @@ func Commands() []*cli.Command {
 }
 
 // CredentialCommands are the verbs that came from ttrun and docat (decision
-// BD). They are the `ladulas` binary's and not `ladulasd`'s, whose `run` is the
-// daemon.
+// BD), and `child`, which manages ladulasd's children (decision BO). They are
+// the `ladulas` binary's and not `ladulasd`'s, whose `run` is the daemon and
+// whose `child` is the hidden mode its children run in.
 func CredentialCommands() []*cli.Command {
 	return []*cli.Command{
 		runCommand(),
@@ -340,6 +341,7 @@ func CredentialCommands() []*cli.Command {
 		rulesCommand(),
 		mcpCommand(),
 		holdersCommand(),
+		childCommand(),
 	}
 }
 
@@ -513,7 +515,9 @@ func printLiveStatus(
 	case ladulasv1.LockState_LOCK_STATE_SEALED:
 		fmt.Printf("Running       yes, sealed — %s\n", sealedHint(live))
 
-		return nil
+		// A sealed box's children are worth seeing: the sync process waits
+		// for the unlock, and a blocked one says what to run.
+		return printChildren(live.GetChildren(), false)
 	case ladulasv1.LockState_LOCK_STATE_LOCKED:
 		fmt.Printf("Keys          %d\n", live.GetKeys())
 		fmt.Printf("Live grants   %d\n", live.GetGrants())
@@ -526,7 +530,11 @@ func printLiveStatus(
 		fmt.Printf("Running       yes\n")
 	}
 
-	return printPeerStatus(ctx, cmd, live)
+	if err := printPeerStatus(ctx, cmd, live); err != nil {
+		return err
+	}
+
+	return printChildren(live.GetChildren(), false)
 }
 
 // sealedHint says how to get into a sealed instance, including the prompt it

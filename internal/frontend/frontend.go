@@ -167,6 +167,7 @@ func New(opts Options) (*Frontend, error) {
 		Lock:               &lockControl{front: front},
 		Settings:           front.settings,
 		Away:               front.away,
+		Children:           front.children,
 		SetSignTimeout:     front.setSignTimeout,
 		Listen:             front.listen,
 		SetListen:          front.setListen,
