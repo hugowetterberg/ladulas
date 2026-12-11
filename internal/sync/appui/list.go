@@ -474,33 +474,26 @@ func isGroupLabel(o fyne.CanvasObject) bool {
 	return ok
 }
 
-// leftColumn lays out two objects side by side: the first at a fixed
-// width, the second taking the rest after a gap.
-type leftColumn struct {
-	width, gap float32
+func showIf(o fyne.CanvasObject, on bool) {
+	if on {
+		o.Show()
+	} else {
+		o.Hide()
+	}
 }
 
-// Layout implements fyne.Layout.
-func (c *leftColumn) Layout(objs []fyne.CanvasObject, size fyne.Size) {
-	if len(objs) < 2 {
-		return
+func nameOr(name, fallback string) string {
+	if name == "" {
+		return fallback
 	}
 
-	w := min(c.width, size.Width/2)
-
-	objs[0].Move(fyne.NewPos(0, 0))
-	objs[0].Resize(fyne.NewSize(w, size.Height))
-	objs[1].Move(fyne.NewPos(w+c.gap, 0))
-	objs[1].Resize(fyne.NewSize(size.Width-w-c.gap, size.Height))
+	return name
 }
 
-// MinSize implements fyne.Layout.
-func (c *leftColumn) MinSize(objs []fyne.CanvasObject) fyne.Size {
-	if len(objs) < 2 {
-		return fyne.NewSize(0, 0)
+func enable(b *widget.Button, on bool) {
+	if on {
+		b.Enable()
+	} else {
+		b.Disable()
 	}
-
-	a, b := objs[0].MinSize(), objs[1].MinSize()
-
-	return fyne.NewSize(a.Width+c.gap+b.Width, max(a.Height, b.Height))
 }

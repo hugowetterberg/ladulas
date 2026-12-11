@@ -5006,6 +5006,30 @@ under a signature must not be rendered two ways (§5). Until then they were
 the viewer's `shell.js`, `screens.js` and `prompt.js`, deleted from the
 bundle once nothing loaded them (§12).
 
+**Sync's parent folders are in the sidebar, below the machines, and sync
+has no sidebar of its own** (2026-12-11, with decision BN). Step 4 had
+mounted psync's whole window as the Sync page, sidebar and all, so the
+pane held a second navigation column of Home, Conflicts, the folders with
+their projects, Settings and a machine picker. Now **Sync** is psync's
+Home and nothing else; each parent folder is a sidebar entry, after Add a
+machine, with a word on what needs doing (conflicts, missing, first scan,
+active), opening that folder's page, and Add a folder closes the section.
+The rest is reached from the pages: a project from its folder's page,
+which it links back to; Conflicts from Home's "needs your attention" and
+from the tray; the parent folders, global rules, trash, rule history and
+diagnostics as links on Home, each a tab of Sync settings, which leads
+back to Home. **Sync's list of devices is gone**: the machines are
+already in the sidebar, so a machine's page carries a Sync card — its
+state, what that means, the fingerprint and addresses under Advanced —
+and Home's devices open those pages. **Managing another machine's sync**
+(remote administration, decision BF) is that card's "Manage its sync",
+where the tier allows it; the Sync page then says whose sync it shows,
+with a way back to this machine, and a folder in the sidebar, which is
+always this machine's, comes back to this machine too. The sidebar learns
+of the folders from the sync pages (`appui.UI.Folders`, `OnChange`),
+read again when the window is shown, when sync's tray state changes and
+whenever the pages load this machine.
+
 **What it replaced, and why that had to go.** The desktop had three windows
 and no application. `Status and recent activity…` opened one long scrolling
 pane — identity, waiting requests, pairings, keys, borrowed keys, peers,
@@ -5390,17 +5414,18 @@ decision it needs was moved into `internal/desktop` first.
   approval waiting, then a sealed or unattached store, then a sync
   conflict, then a peer behind, then a soft lock, then all well. A sync
   process that is not running adds nothing: a machine without sync is not
-  a machine with a problem. The sync items open **Sync**, psync's window
-  mounted as a page of this one (`desktop.RouteSync`, `appui` drawn into
-  the pane): the conflicts line opens its conflicts page, which also lists
+  a machine with a problem. The sync items open **Sync**, sync's pages
+  mounted in this window (`desktop.RouteSync`, `appui` drawn into the
+  pane, laid out as decision AA's section says): the conflicts line opens
+  its conflicts page, which also lists
   the git holds waiting for approval (decision BJ). psync's window had its
   own theme, set on the whole app, and a tray of its own; mounted, it
   draws its colour names through `kit.Theme`, the same palette it was
   copied from, its appearance choice is Ladulås's, and psync's tray is
   gone. Its preferences (`se.wetterberg.psync`: the appearance, when
-  Ladulås has none, and the sync pages' sidebar width and activity
-  toggles, under `sync-` keys) are copied once into the app's at the first
-  start.
+  Ladulås has none, and the activity panel's toggles, under `sync-` keys)
+  are copied once into the app's at the first start; its sidebar width
+  went with its sidebar.
 * **Screen-reader access.** Fyne has no AT-SPI.
 * **Text selection in the diff.** `widget.TextGrid` cannot select; each
   file has a Copy button that copies all its rows as a unified diff.

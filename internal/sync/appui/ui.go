@@ -1,20 +1,22 @@
 // Package appui is sync's pages, drawn with Fyne and mounted in Ladulås's
-// window: a sidebar of Home and the parent folders and their projects, a page
-// for whatever is selected there, and Settings for what is rarely needed. The
-// logic lives in internal/sync/app; this package only lays it out. It imports
+// window: Home, a page per parent folder and per project, Conflicts, and
+// Settings for what is rarely needed. They have no navigation of their own:
+// Ladulås's sidebar lists Sync and the parent folders (Folders, OnChange),
+// and the pages link to the rest. The logic lives in internal/sync/app; this
+// package only lays it out. It imports
 // Fyne but not its GL driver (fyne.io/fyne/v2/app), so its tests run on
 // Fyne's test driver without a display.
 //
-// It was psync's whole desktop application. Inside Ladulås it owns no window,
-// no theme and no tray: the window is Ladulås's (Content is what goes in its
-// pane), the theme is kit's, and sync's state is on the one tray through
-// internal/desktop's SyncTray.
+// It was psync's whole desktop application, with a sidebar of its own.
+// Inside Ladulås it owns no window, no theme, no tray and no sidebar: the
+// window is Ladulås's (Content is what goes in its pane), the theme is kit's,
+// sync's state is on the one tray through internal/desktop's SyncTray, and
+// its peers are the machines in Ladulås's sidebar (Machine).
 package appui
 
 import (
 	"context"
 	"errors"
-	"fmt"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -41,7 +43,6 @@ const toastTimeout = 8 * time.Second
 const (
 	PageHome        = "Home"
 	PageConflicts   = "Conflicts"
-	PageDevices     = "Devices"
 	PageFolders     = "Folders"
 	PageGlobalRules = "Global rules"
 	PageTrash       = "Trash"
@@ -74,6 +75,15 @@ type UI struct {
 	// It shows a dialog unless a test replaces it.
 	Confirm app.Confirmer
 
+	// OnPlace, if set, is told the place on screen each time it changes,
+	// as Open takes it, so that the window around the pages can mark it.
+	// OnChange, if set, is told that Folders or Machine may say something
+	// new. OpenMachine, if set, opens a paired machine's page, by its
+	// fingerprint. All three are called on the UI goroutine.
+	OnPlace     func(place string)
+	OnChange    func()
+	OpenMachine func(id string)
+
 	ctx context.Context //nolint:containedctx // the window's lifetime
 
 	// do runs a function on the UI goroutine, and doWait waits for it
@@ -92,19 +102,28 @@ type UI struct {
 	target  app.Target
 	targets []app.TargetInfo
 
-	machine *machinePicker
+	// overview is this machine's folders, peers and the machines it may
+	// administer, as Folders and Machine report them; nil until loaded.
+	overview *overview
+
 	message *widget.Label
 	// messageBox holds message, hidden while it is empty.
 	messageBox fyne.CanvasObject
 	main       *fyne.Container
-	nav        *sidebar
-	split      *sideSplit
-	obj        fyne.CanvasObject
+	// remote is the line that says which machine's sync the pages
+	// manage, shown while that is not this one; crumb leads back to
+	// Home from the pages that are not in Ladulås's sidebar.
+	remote      *fyne.Container
+	remoteLabel *widget.Label
+	remoteBack  *widget.Button
+	crumb       *fyne.Container
+	obj         fyne.CanvasObject
 
-	// current is the page on screen and key its place in the sidebar;
-	// both are used on the UI goroutine.
+	// current is the page on screen and key its place; snap is the last
+	// snapshot loaded. All three are used on the UI goroutine.
 	current page
 	key     string
+	snap    *snapshot
 	// overlay is a dialog that reloads with the page, if one is open.
 	overlay loader
 
@@ -137,7 +156,7 @@ func New(ctx context.Context, a fyne.App, w fyne.Window, b *app.Backend) *UI {
 	relayout = u.relayout
 
 	u.icons = make(map[*widget.Button]iconSpec)
-	u.machine = newMachinePicker(&u, u.selectMachine)
+	u.snap = &snapshot{}
 
 	u.message = widget.NewLabel("")
 	u.message.Wrapping = fyne.TextWrapWord
@@ -148,21 +167,27 @@ func New(ctx context.Context, a fyne.App, w fyne.Window, b *app.Backend) *UI {
 	u.folder = newFolderPage(&u)
 	u.project = newProjectPage(&u)
 	u.settings = newSettingsPage(&u)
-	u.nav = newSidebar(&u)
 
 	u.main = container.NewStack()
 
-	// The page scrolls sideways when squeezed, rather than holding the
-	// sidebar's divider in place: some pages are wider than what is left
-	// of a window of an ordinary size.
 	// The error line takes room only while there is an error.
 	u.messageBox = pad(8, 8, pageMargin, pageMargin, u.message)
 	u.messageBox.Hide()
 
-	body := container.NewHScroll(container.NewBorder(nil, u.messageBox, nil, nil, u.main))
-	u.split = newSideSplit(a, u.nav.obj, body)
+	u.remoteLabel = bold("")
+	u.remoteBack = widget.NewButton("Back to this machine", func() { u.Go(func() { u.SetTarget(app.Local) }) })
+	u.remote = container.NewVBox(pad(12, 0, pageMargin, pageMargin, banner(
+		container.NewBorder(nil, nil, nil, secondary(u.remoteBack), u.remoteLabel))))
+	u.remote.Hide()
 
-	u.obj = u.split.obj
+	u.crumb = container.NewVBox(pad(16, 0, pageMargin, pageMargin,
+		container.NewHBox(hyperlink("‹ Sync", func() { u.Show(PageHome) }))))
+	u.crumb.Hide()
+
+	// The page scrolls sideways when squeezed: some pages are wider than
+	// what is left of a window of an ordinary size.
+	u.obj = container.NewHScroll(container.NewBorder(
+		container.NewVBox(u.remote, u.crumb), u.messageBox, nil, nil, u.main))
 
 	u.ready.Store(true)
 
@@ -211,7 +236,10 @@ func (u *UI) SetTarget(t app.Target) {
 	u.target = t
 	u.mu.Unlock()
 
-	u.doWait(func() { u.showPage(u.home, keyHome, false) })
+	u.doWait(func() {
+		u.showRemote()
+		u.showPage(u.home, keyHome, false)
+	})
 
 	u.Refresh()
 }
@@ -229,7 +257,7 @@ func (u *UI) Show(name string) {
 		u.showPage(u.home, keyHome, true)
 	case PageConflicts:
 		u.showPage(u.conflicts, keyConflicts, true)
-	case PageDevices, PageFolders, PageGlobalRules, PageTrash, PageHistory, PageDiagnostics:
+	case PageFolders, PageGlobalRules, PageTrash, PageHistory, PageDiagnostics:
 		u.settings.selectTab(name)
 		u.showPage(u.settings, keySettings, true)
 	}
@@ -263,7 +291,11 @@ func (u *UI) showPage(p page, key string, load bool) {
 	u.current, u.key = p, key
 	u.main.Objects = []fyne.CanvasObject{p.content()}
 	u.main.Refresh()
-	u.nav.highlight(key)
+	showIf(u.crumb, key == keyConflicts || key == keySettings)
+
+	if u.OnPlace != nil {
+		u.OnPlace(key)
+	}
 
 	if load {
 		u.Go(u.Refresh)
@@ -373,7 +405,7 @@ func (u *UI) Refresh() {
 		u.targets = targets
 		u.mu.Unlock()
 
-		u.do(u.updateMachines)
+		u.do(u.showRemote)
 	}
 
 	s := u.session()
@@ -390,8 +422,12 @@ func (u *UI) Refresh() {
 		overlay loader
 	)
 
+	if !snap.target.Remote() {
+		u.setOverview(newOverview(snap, targets))
+	}
+
 	u.doWait(func() {
-		u.nav.set(snap)
+		u.snap = snap
 		current, overlay = u.current, u.overlay
 	})
 
@@ -533,69 +569,29 @@ func (u *UI) hideToast() {
 	u.toastPop, u.toastUndo, u.toastTimer = nil, nil, nil
 }
 
-func (u *UI) updateMachines() {
+// showRemote says which machine's sync the pages manage, when it is not
+// this one. Call it on the UI goroutine.
+func (u *UI) showRemote() {
 	u.mu.Lock()
-	targets := u.targets
-	target := u.target
+	target, targets := u.target, u.targets
 	u.mu.Unlock()
 
-	options := make([]string, 0, len(targets))
-	selected := ""
+	if !target.Remote() {
+		u.remote.Hide()
+
+		return
+	}
+
+	name := shortID(string(target))
 
 	for _, t := range targets {
-		label := machineLabel(t)
-		options = append(options, label)
-
 		if t.Target == target {
-			selected = label
+			name = t.Name
 		}
 	}
 
-	u.machine.SetOptions(options)
-
-	// Set without the callback, which would reload.
-	u.machine.Selected = selected
-}
-
-func machineLabel(t app.TargetInfo) string {
-	if !t.Target.Remote() {
-		return t.Name
-	}
-
-	label := fmt.Sprintf("%s (%s)", t.Name, shortID(string(t.Target)))
-	if !t.Connected {
-		label += ", offline"
-	}
-
-	return label
-}
-
-func (u *UI) selectMachine(label string) {
-	u.mu.Lock()
-
-	var t app.Target
-
-	found := false
-
-	for _, ti := range u.targets {
-		if machineLabel(ti) == label {
-			t = ti.Target
-			found = true
-		}
-	}
-
-	changed := found && t != u.target
-	u.mu.Unlock()
-
-	if changed {
-		u.Go(func() { u.SetTarget(t) })
-	}
-}
-
-// manage switches the window to a peer by its ID. Call it on the UI
-// goroutine.
-func (u *UI) manage(id string) {
-	u.Go(func() { u.SetTarget(app.Target(id)) })
+	u.remoteLabel.SetText("Managing " + name + "'s sync, from this machine")
+	u.remote.Show()
 }
 
 // dialogConfirm asks with a dialog on the window. It is called off the UI

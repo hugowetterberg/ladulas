@@ -158,9 +158,11 @@ type UI struct {
 	sheet *sheet
 
 	// syncSocket is ladulas-sync's local API, empty when the window does
-	// not watch it; syncUI is sync's pages, once somebody has opened them.
+	// not watch it; syncUI is sync's pages, once anything needed them;
+	// drawnSync is the sync card the machine page on screen shows.
 	syncSocket string
 	syncUI     *appui.UI
+	drawnSync  drawnSync
 }
 
 var _ desktop.Screen = (*UI)(nil)

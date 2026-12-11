@@ -43,9 +43,9 @@ type psyncKey struct {
 
 // psyncKeys are the preferences brought across. The sync pages' own keys
 // gained a "sync-" prefix, since they now share the app's preferences with
-// Ladulås's screens: psync's sidebar width is not Ladulås's.
+// Ladulås's screens. psync's sidebar width is not brought across: the
+// pages have no sidebar of their own.
 var psyncKeys = []psyncKey{
-	{"sidebar-width", prefSidebarSize, "float"},
 	{"activity-files", prefActivityFiles, "bool"},
 	{"activity-day", prefActivityDay, "bool"},
 	{"activity-direction", prefActivityDirection, "int"},

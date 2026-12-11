@@ -169,8 +169,11 @@ func Start(ctx context.Context, a fyne.App, opts Options) (*UI, error) {
 
 		monitor := syncapp.NewMonitor(syncapp.NewBackend(socket), 0)
 
+		// A change of sync's state is also when its folders in the
+		// sidebar may read differently.
 		go monitor.Run(ctx, func(t syncapp.Tray) {
 			d.SetSync(desktop.SyncTray(t))
+			u.do(u.refreshSync)
 		})
 	}
 

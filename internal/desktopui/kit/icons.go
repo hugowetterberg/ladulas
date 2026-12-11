@@ -29,6 +29,7 @@ const (
 	IconSync         = "sync"
 	IconKey          = "key"
 	IconLock         = "lock"
+	IconFolder       = "folder"
 )
 
 // Line icons, drawn with a stroke as in the design rather than Fyne's
@@ -58,6 +59,7 @@ var iconPaths = map[string]string{
 	IconAlert:        `<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.01"/>`,
 	IconKey:          `<circle cx="8" cy="15" r="4"/><path d="M10.9 12.1L20 3M16.5 6.5l3 3M14 9l2.5 2.5"/>`,
 	IconLock:         `<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>`,
+	IconFolder:       `<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>`,
 	IconSync: `<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3v5h5"/>` +
 		`<path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 21v-5h-5"/>`,
 }

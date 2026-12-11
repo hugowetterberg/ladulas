@@ -155,7 +155,7 @@ func (f *folderPage) show(snap *snapshot) {
 			row([]fyne.CanvasObject{muted("Path")}, widget.NewLabel(folder.GetPath())),
 			row([]fyne.CanvasObject{muted("Folder ID")},
 				widget.NewLabelWithStyle(id, fyne.TextAlignLeading, fyne.TextStyle{Monospace: true}), secondary(copyID)),
-			wrapped("Other machines join this folder with its ID, in Settings › Folders or with "+
+			wrapped("Other machines join this folder with its ID, under Parent folders on Sync's Home, or with "+
 				"ladulas sync folder join."),
 		),
 	}

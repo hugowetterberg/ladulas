@@ -75,6 +75,7 @@ func (u *UI) showWindow() {
 	u.Window.Show()
 	u.Window.RequestFocus()
 	u.visible(true)
+	u.refreshSync()
 }
 
 // hideWindow is the window's close button. The window is hidden rather than

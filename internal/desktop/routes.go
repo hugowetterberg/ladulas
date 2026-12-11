@@ -26,9 +26,11 @@ const (
 	RoutePeer     = "peer"
 	RoutePair     = "pair"
 	RouteRequest  = "request"
-	// RouteSync is sync's pages (step 4 of one Ladulås), mounted from
-	// ladulas-sync's own window. Its ID, when set, is the sync page to
-	// open, by its name there: SyncConflicts, or empty for where it was.
+	// RouteSync is sync's pages (step 4 of one Ladulås, decision BN).
+	// Its ID, when set, is the place to open on this machine, as the sync
+	// pages name it: SyncConflicts, or a parent folder's page from the
+	// sidebar. Empty is Sync's Home, of whichever machine the pages
+	// manage.
 	RouteSync = "sync"
 )
 

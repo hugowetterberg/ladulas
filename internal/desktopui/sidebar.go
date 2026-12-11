@@ -15,12 +15,14 @@ import (
 
 	"github.com/hugowetterberg/ladulas/internal/desktop"
 	"github.com/hugowetterberg/ladulas/internal/desktopui/kit"
+	"github.com/hugowetterberg/ladulas/internal/sync/appui"
 	"github.com/hugowetterberg/ladulas/pkg/bridge"
 )
 
 // sidebar is the window's navigation, as the viewer's shell drew it: who
 // this is and what its store is doing, Home with what is waiting, Keys,
-// Activity, Rules and Sync, the paired machines and adding one, and Settings at the foot.
+// Activity, Rules and Sync, the paired machines and adding one, sync's parent
+// folders and adding one, and Settings at the foot.
 // It has no text field in it, so the poll may redraw it freely. It is used
 // on the UI goroutine.
 type sidebar struct {
@@ -31,7 +33,12 @@ type sidebar struct {
 	name   *kit.TapLabel
 	state  *widget.Label
 
-	home, keys, activity, rules, sync, add, settings *kit.NavItem
+	home, keys, activity, rules, sync, add, addFolder, settings *kit.NavItem
+
+	// top is the column the entries are in, laid out again when the
+	// machines or the folders change: a container refreshed on its own
+	// does not move what is below it.
+	top *fyne.Container
 
 	machinesLabel *widget.Label
 	machines      *fyne.Container
@@ -40,6 +47,13 @@ type sidebar struct {
 	// them.
 	peers map[string]*kit.NavItem
 	drawn []peerRow
+
+	// The parent folders, as sync last listed them (decision BN): the
+	// rows by folder ID, and what they were drawn from.
+	foldersLabel *widget.Label
+	folders      *fyne.Container
+	folderItems  map[string]*kit.NavItem
+	drawnFolders []appui.Folder
 }
 
 // peerRow is what one machine's row shows.
@@ -50,7 +64,7 @@ type peerRow struct {
 }
 
 func newSidebar(u *UI) *sidebar {
-	n := sidebar{u: u, peers: map[string]*kit.NavItem{}}
+	n := sidebar{u: u, peers: map[string]*kit.NavItem{}, folderItems: map[string]*kit.NavItem{}}
 
 	goTo := func(name string) func() {
 		return func() {
@@ -73,13 +87,21 @@ func newSidebar(u *UI) *sidebar {
 	n.rules = kit.NewNavItem(kit.IconCheck, desktop.RulesTitle, goTo(desktop.RouteRules))
 	n.sync = kit.NewNavItem(kit.IconSync, "Sync", goTo(desktop.RouteSync))
 	n.add = kit.NewNavItem(kit.IconPlus, "Add a machine", goTo(desktop.RoutePair))
+	n.addFolder = kit.NewNavItem(kit.IconPlus, "Add a folder", func() {
+		u.navigate(desktop.Route{Name: desktop.RouteSync, ID: appui.PageFolders})
+	})
+	n.addFolder.Hide()
 	n.settings = kit.NewNavItem(kit.IconSettings, "Settings", goTo(desktop.RouteSettings))
 
 	n.machinesLabel = kit.SectionLabel("Machines")
 	n.machinesLabel.Hide()
 	n.machines = container.NewVBox()
 
-	top := container.NewVBox(
+	n.foldersLabel = kit.SectionLabel("Folders")
+	n.foldersLabel.Hide()
+	n.folders = container.NewVBox()
+
+	n.top = container.NewVBox(
 		identity,
 		kit.Pad(8, 0, 0, 0, n.home),
 		n.keys,
@@ -89,13 +111,16 @@ func newSidebar(u *UI) *sidebar {
 		kit.Pad(12, 0, 0, 0, n.machinesLabel),
 		n.machines,
 		n.add,
+		kit.Pad(12, 0, 0, 0, n.foldersLabel),
+		n.folders,
+		n.addFolder,
 	)
 
 	line := kit.NewSurface(kit.ColorNameBorder, "", 0)
 	bottom := container.NewVBox(container.New(kit.Hairline{}, line), kit.Pad(6, 0, 0, 0, n.settings))
 
 	bg := kit.NewSurface(kit.ColorNameSidebar, "", 0)
-	body := container.NewBorder(nil, bottom, nil, nil, container.NewVScroll(top))
+	body := container.NewBorder(nil, bottom, nil, nil, container.NewVScroll(n.top))
 
 	n.obj = container.NewStack(bg, kit.Pad(10, 10, 8, 8, body))
 
@@ -157,24 +182,74 @@ func (n *sidebar) setPeers(peers []bridge.PeerView) {
 	}
 
 	n.machines.Objects = items
-	n.machines.Refresh()
 
 	n.machinesLabel.SetText("MACHINES · " + strconv.Itoa(len(rows)))
 	kit.ShowIf(n.machinesLabel, len(rows) > 0)
+	n.top.Refresh()
 }
 
-// highlight marks the place on screen.
+// setFolders draws sync's parent folders, each opening its folder's page.
+// The section is there only while the window watches ladulas-sync, and its
+// label only while there are folders.
+func (n *sidebar) setFolders(folders []appui.Folder) {
+	watched := n.u.syncSocket != ""
+	if watched != n.addFolder.Visible() {
+		kit.ShowIf(n.addFolder, watched)
+		n.top.Refresh()
+	}
+
+	if slices.Equal(folders, n.drawnFolders) && len(n.folders.Objects) == len(folders) {
+		return
+	}
+
+	n.drawnFolders = folders
+	n.folderItems = map[string]*kit.NavItem{}
+
+	items := make([]fyne.CanvasObject, 0, len(folders))
+
+	for _, f := range folders {
+		route := desktop.Route{Name: desktop.RouteSync, ID: appui.FolderPlace(f.ID)}
+
+		item := kit.NewNavItem(kit.IconFolder, f.Name, func() {
+			n.u.navigate(route)
+		})
+		item.SetBadge(f.Note)
+
+		n.folderItems[f.ID] = item
+		items = append(items, item)
+	}
+
+	n.folders.Objects = items
+
+	n.foldersLabel.SetText("FOLDERS · " + strconv.Itoa(len(folders)))
+	kit.ShowIf(n.foldersLabel, len(folders) > 0)
+	n.top.Refresh()
+	n.highlight(n.u.route)
+}
+
+// highlight marks the place on screen. Sync's pages mark Sync, but a
+// folder's page and its projects' mark the folder, and Settings opened on
+// its folders tab marks Add a folder.
 func (n *sidebar) highlight(route desktop.Route) {
+	onSync := route.Name == desktop.RouteSync
+	folderID, inFolder := appui.PlaceFolder(route.ID)
+	addingFolder := onSync && route.ID == appui.PageFolders
+
 	n.home.SetSelected(route.Name == desktop.RouteHome)
 	n.keys.SetSelected(route.Name == desktop.RouteKeys)
 	n.activity.SetSelected(route.Name == desktop.RouteActivity)
 	n.rules.SetSelected(route.Name == desktop.RouteRules)
-	n.sync.SetSelected(route.Name == desktop.RouteSync)
+	n.sync.SetSelected(onSync && !inFolder && !addingFolder)
 	n.add.SetSelected(route.Name == desktop.RoutePair)
+	n.addFolder.SetSelected(addingFolder)
 	n.settings.SetSelected(route.Name == desktop.RouteSettings)
 
 	for fingerprint, item := range n.peers {
 		item.SetSelected(route.Name == desktop.RoutePeer && route.ID == fingerprint)
+	}
+
+	for id, item := range n.folderItems {
+		item.SetSelected(onSync && inFolder && id == folderID)
 	}
 }
 

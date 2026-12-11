@@ -941,10 +941,14 @@ viewer.
 
 **One application window**, opened by clicking the tray icon or its `Open
 Ladulås` item, and reused: asking for it again brings back the one that is open.
-It is the phone's app in a window — a sidebar with Home, Keys and Activity,
-one entry per paired machine below them, and Settings at the bottom
-where the phone has "This phone". Home is what is waiting for an answer, the
-machines and the promises still running; Settings is this instance's own
+It is the phone's app in a window — a sidebar with Home, Keys, Activity,
+Rules and Sync, one entry per paired machine below them, one per sync parent
+folder below those, and Settings at the bottom where the phone has "This
+phone". Home is what is waiting for an answer, the machines and the promises
+still running; Sync is whether everything is in sync, with links to sync's
+rules, trash, history and diagnostics; a folder's entry opens its projects;
+a machine's page says how sync stands with it, and manages its sync where
+its tier allows; Settings is this instance's own
 fingerprint, where its files are, how long a signing request waits, and the
 lock, seal and reload verbs. A sealed store shows the passphrase panel in place
 of the screens, and the window opens itself once when it attaches to an

@@ -18,7 +18,8 @@ import (
 // homePage answers whether everything is in sync, and lists only what
 // needs a person: conflicts, pairing requests, large files waiting,
 // missing folders and peers that need an upgrade. It also shows the
-// active projects and the devices.
+// active projects and the devices, and links to what Settings holds. It is
+// the page Ladulås's sidebar calls Sync.
 type homePage struct {
 	u   *UI
 	obj fyne.CanvasObject
@@ -32,6 +33,16 @@ type homePage struct {
 	activity  *activityPanel
 	active    *fyne.Container
 	devices   *fyne.Container
+	links     *fyne.Container
+}
+
+// settingsLink is how Home names a tab of Settings.
+func settingsLink(page string) string {
+	if page == PageFolders {
+		return "Parent folders"
+	}
+
+	return page
 }
 
 func newHomePage(u *UI) *homePage {
@@ -52,8 +63,18 @@ func newHomePage(u *UI) *homePage {
 		container.NewVBox(spacer(), h.title, h.subtitle, spacer()))
 	header := newAdaptive(false, 16, 0, title, h.activity.tile)
 
+	// What Settings holds, each a tab of it: the pages have no sidebar of
+	// their own to list them in.
+	links := container.NewHBox()
+	for _, page := range []string{PageFolders, PageGlobalRules, PageTrash, PageHistory, PageDiagnostics} {
+		links.Add(hyperlink(settingsLink(page), func() { u.Show(page) }))
+	}
+
+	h.links = links
+
 	h.obj = container.NewVScroll(pad(28, 28, 36, 36, container.NewVBox(
 		header,
+		links,
 		gap(12),
 		h.attention,
 		h.activity.obj,
@@ -167,7 +188,7 @@ func (h *homePage) attentionRows(snap *snapshot) []fyne.CanvasObject {
 		rows = append(rows, row(
 			[]fyne.CanvasObject{dot(colorAccent), bold(nameOr(p.GetName(), shortID(p.GetId())))},
 			muted("asks to pair with this machine"),
-			secondary(widget.NewButton("Review", func() { h.u.Show(PageDevices) }))))
+			secondary(widget.NewButton("Review", func() { h.u.openMachine(p.GetId()) }))))
 	}
 
 	for _, p := range snap.peers {
@@ -178,7 +199,7 @@ func (h *homePage) attentionRows(snap *snapshot) []fyne.CanvasObject {
 		rows = append(rows, row(
 			[]fyne.CanvasObject{dot(colorWarn), bold(nameOr(p.GetName(), shortID(p.GetId())))},
 			muted("needs an upgrade to sync with this machine"),
-			secondary(widget.NewButton("Show", func() { h.u.Show(PageDevices) }))))
+			secondary(widget.NewButton("Show", func() { h.u.openMachine(p.GetId()) }))))
 	}
 
 	for _, f := range snap.report.GetFolders() {
@@ -294,16 +315,19 @@ func (h *homePage) deviceRows(snap *snapshot) []fyne.CanvasObject {
 			c = colorGood
 		}
 
+		id := p.GetId()
+
 		rows = append(rows, row(
-			[]fyne.CanvasObject{dot(c), bold(nameOr(p.GetName(), shortID(p.GetId())))},
+			[]fyne.CanvasObject{dot(c), newTapLabel(nameOr(p.GetName(), shortID(id)),
+				fyne.TextStyle{Bold: true}, func() { h.u.openMachine(id) })},
 			muted(onlineState(snap, p))))
 	}
 
 	if len(rows) == 0 {
-		rows = append(rows, muted("No devices paired yet."))
+		rows = append(rows, muted("No devices paired yet: pair one with Add a machine, in the sidebar."))
 	}
 
-	return append(rows, hyperlink("Manage devices", func() { h.u.Show(PageDevices) }))
+	return rows
 }
 
 func (h *homePage) startLive() {

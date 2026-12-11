@@ -11,9 +11,10 @@ import (
 	localv1 "github.com/hugowetterberg/ladulas/internal/sync/gen/local/v1"
 )
 
-// settingsPage holds what is rarely needed, a tab each: devices, parent
-// folders, global rules, the trash, the rule history and diagnostics. The
-// appearance is Ladulås's, chosen in its own Settings.
+// settingsPage holds what is rarely needed, a tab each: parent folders,
+// global rules, the trash, the rule history and diagnostics. Home links to
+// each tab. The machines are Ladulås's, each on its own page, and the
+// appearance is chosen in Ladulås's own Settings.
 type settingsPage struct {
 	u   *UI
 	obj fyne.CanvasObject
@@ -21,7 +22,6 @@ type settingsPage struct {
 	tabs    *tabs
 	loaders map[string]loader
 
-	peers   *peersView
 	folders *foldersView
 	rules   *rulesPanel
 	trash   *trashView
@@ -31,7 +31,7 @@ type settingsPage struct {
 
 func newSettingsPage(u *UI) *settingsPage {
 	p := settingsPage{
-		u: u, peers: newPeersView(u), folders: newFoldersView(u),
+		u: u, folders: newFoldersView(u),
 		rules: newRulesPanel(u, localv1.RuleTier_RULE_TIER_GLOBAL),
 		trash: newTrashView(u, "Files peers deleted or overwrote, versions a resolved conflict replaced, "+
 			"and opted-out projects, kept for 30 days. A restored file syncs to every peer."),
@@ -40,12 +40,11 @@ func newSettingsPage(u *UI) *settingsPage {
 	}
 
 	p.loaders = map[string]loader{
-		PageDevices: p.peers, PageFolders: p.folders, PageGlobalRules: p.rules,
+		PageFolders: p.folders, PageGlobalRules: p.rules,
 		PageTrash: p.trash, PageHistory: p.history, PageDiagnostics: p.diag,
 	}
 
 	p.tabs = newTabs(
-		&tabItem{PageDevices, pageInset(p.peers.content())},
 		&tabItem{PageFolders, pageScroll(p.folders.content())},
 		&tabItem{PageGlobalRules, pageScroll(p.rules.obj)},
 		&tabItem{PageTrash, pageInset(p.trash.content())},
@@ -54,7 +53,7 @@ func newSettingsPage(u *UI) *settingsPage {
 	)
 	p.tabs.OnSelected = func(*tabItem) { u.Go(u.Refresh) }
 
-	p.obj = container.NewBorder(pad(24, 12, pageMargin, pageMargin, heading("Settings")), nil, nil, nil, p.tabs.obj)
+	p.obj = container.NewBorder(pad(24, 12, pageMargin, pageMargin, heading("Sync settings")), nil, nil, nil, p.tabs.obj)
 
 	return &p
 }

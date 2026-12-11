@@ -36,10 +36,6 @@ func TestImportPsyncPreferences(t *testing.T) {
 		t.Errorf("appearance = %q", got)
 	}
 
-	if got := prefs.Float(prefSidebarSize); got != 312.5 {
-		t.Errorf("sidebar width = %v", got)
-	}
-
 	if !prefs.Bool(prefActivityFiles) || prefs.Bool(prefActivityDay) {
 		t.Error("activity toggles not copied")
 	}
@@ -48,17 +44,17 @@ func TestImportPsyncPreferences(t *testing.T) {
 		t.Errorf("activity direction = %d", got)
 	}
 
-	if prefs.Float("sidebar-width") != 0 {
-		t.Error("psync's unprefixed key was written")
+	if prefs.Float("sidebar-width") != 0 || prefs.Float("sync-sidebar-width") != 0 {
+		t.Error("psync's sidebar width was written")
 	}
 
 	// Once: a later change in psync's file is not brought across again.
-	must(t, os.WriteFile(path, []byte(`{"sidebar-width": 200}`), 0o600))
+	must(t, os.WriteFile(path, []byte(`{"activity-direction": 1}`), 0o600))
 
 	copied, err = ImportPsyncPreferences(path, prefs)
 	must(t, err)
 
-	if copied || prefs.Float(prefSidebarSize) != 312.5 {
+	if copied || prefs.Int(prefActivityDirection) != 2 {
 		t.Error("imported a second time")
 	}
 }

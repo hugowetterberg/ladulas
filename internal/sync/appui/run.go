@@ -3,11 +3,13 @@ package appui
 import "github.com/hugowetterberg/ladulas/internal/sync/app"
 
 // SetTargetLocal switches the pages to this machine without reloading.
+// Call it on the UI goroutine.
 func (u *UI) SetTargetLocal() {
 	u.mu.Lock()
-	defer u.mu.Unlock()
-
 	u.target = app.Local
+	u.mu.Unlock()
+
+	u.showRemote()
 }
 
 // UseDo replaces how the pages hand work to the UI goroutine: do runs a

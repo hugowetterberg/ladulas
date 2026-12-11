@@ -12,8 +12,8 @@ import (
 )
 
 // peerPage is one paired machine: who it is and in what state, what "not
-// connected" means for a machine this one cannot dial, and the keys it lends
-// this instance. What the pairing is, what can be changed about it and the
+// connected" means for a machine this one cannot dial, how sync stands with
+// it, and the keys it lends this instance. What the pairing is, what can be changed about it and the
 // one way to end it are behind the cog in its title bar (decision AF): read
 // once each, and once ever.
 //
@@ -36,6 +36,10 @@ func (u *UI) peerPage(in bridge.InstanceView, fingerprint string) fyne.CanvasObj
 
 	if reach, ok := desktop.ReachOf(peer); ok {
 		sections = append(sections, reachCard(reach))
+	}
+
+	if card := u.syncCard(peer.Fingerprint); card != nil {
+		sections = append(sections, card)
 	}
 
 	if lent := desktop.LentBy(in, peer); len(lent) > 0 {

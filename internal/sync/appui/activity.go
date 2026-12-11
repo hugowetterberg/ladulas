@@ -345,7 +345,7 @@ func (p *activityPanel) showTransfers(list *fyne.Container, transfers []*localv1
 	}
 
 	p.listed = transfers
-	names := p.u.nav.snap.names()
+	names := p.u.snap.names()
 	rows := make([]fyne.CanvasObject, 0, len(transfers))
 
 	for _, t := range transfers {

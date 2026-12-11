@@ -186,45 +186,17 @@ func TestWindow(t *testing.T) {
 		t.Errorf("home title = %q", s)
 	}
 
-	machines := read(onUI, func() []string { return u.machine.Options })
-	if len(machines) != 2 || !strings.HasPrefix(machines[1], "headless (") {
-		t.Fatalf("machines = %q", machines)
-	}
-
-	// Now the headless peer. Its label is read again rather than taken
-	// from machines: the label says ", offline" while the sync stream
-	// with the peer is down, so the one read earlier may no longer be
-	// offered. Wait until it shows as connected, then pick it.
-	headless := ""
-
-	for deadline := time.Now().Add(10 * time.Second); headless == ""; {
-		u.Refresh()
-
-		headless = read(onUI, func() string {
-			for _, o := range u.machine.Options {
-				if strings.HasPrefix(o, "headless (") && !strings.HasSuffix(o, ", offline") {
-					return o
-				}
-			}
-
-			return ""
-		})
-
-		if headless == "" {
-			if time.Now().After(deadline) {
-				t.Fatalf("headless never shows as connected: %q",
-					read(onUI, func() []string { return u.machine.Options }))
-			}
-
-			time.Sleep(50 * time.Millisecond)
-		}
-	}
-
-	onUI(func() { u.machine.SetSelected(headless) })
-	u.Wait()
+	// Now the headless peer, managed from its machine page once it is
+	// online and lets this machine administer it.
+	manage(t, u, onUI, h.ID())
 
 	if u.Target() != app.Target(h.ID()) {
 		t.Fatalf("target = %s", u.Target())
+	}
+
+	if s := read(onUI, func() string { return u.remoteLabel.Text }); !read(onUI, u.remote.Visible) ||
+		!strings.Contains(s, "headless") {
+		t.Errorf("the remote line reads %q", s)
 	}
 
 	// A global rule on the headless peer, undone from the toast.
@@ -293,6 +265,13 @@ func TestWindow(t *testing.T) {
 
 	if s := read(onUI, func() string { return u.home.subtitle.Text }); !strings.HasPrefix(s, "headless") {
 		t.Errorf("headless subtitle = %q", s)
+	}
+
+	// Back to this machine, from the remote line.
+	tap(t, u, onUI, u.remoteBack)
+
+	if u.Target() != app.Local || read(onUI, u.remote.Visible) {
+		t.Errorf("back on %q, remote line shown %v", u.Target(), read(onUI, u.remote.Visible))
 	}
 }
 
@@ -479,18 +458,14 @@ func TestFolderViews(t *testing.T) {
 		t.Errorf("%d folders listed", n)
 	}
 
-	// The sidebar lists the folder and its project.
-	if keys := read(onUI, func() []string { return u.nav.children(folderKey(id)) }); len(keys) != 1 ||
-		keys[0] != projectKey(id, "proj") {
-		t.Errorf("sidebar projects = %q", keys)
+	// Ladulås's sidebar is told of the folder.
+	if f := u.Folders(); len(f) != 1 || f[0].ID != id || f[0].Name != "work" {
+		t.Errorf("folders for the sidebar = %+v", f)
 	}
 
 	// On the headless peer, the workstation's folder is offered for
 	// joining, and the path is typed.
-	headless := selectable(t, u, onUI, "headless (")
-
-	onUI(func() { u.machine.SetSelected(headless) })
-	u.Wait()
+	manage(t, u, onUI, h.ID())
 
 	if u.Target() != app.Target(h.ID()) {
 		t.Fatalf("target = %s", u.Target())
@@ -620,35 +595,29 @@ func TestFolderViews(t *testing.T) {
 	}
 }
 
-// selectable waits until the machine selector offers a connected
-// machine whose label starts with prefix, and returns its label.
-func selectable(t *testing.T, u *UI, onUI func(func()), prefix string) string {
+// manage waits until the peer id is online and this machine may administer
+// it, as its machine page would offer, and switches the pages to it.
+func manage(t *testing.T, u *UI, onUI func(func()), id string) {
 	t.Helper()
 
-	label := ""
-
-	eventually(t, "the selector offers "+prefix, func() bool {
+	eventually(t, "the machine can be managed", func() bool {
 		u.Refresh()
 
-		label = read(onUI, func() string {
-			for _, o := range u.machine.Options {
-				if strings.HasPrefix(o, prefix) && !strings.HasSuffix(o, ", offline") {
-					return o
-				}
-			}
+		m, ok := u.Machine(id)
 
-			return ""
-		})
-
-		return label != ""
+		return ok && m.Manageable && m.Online
 	})
 
-	return label
+	onUI(func() {
+		u.Manage(id)
+		u.Open("")
+	})
+	u.Wait()
 }
 
-// TestSidebarResizes: no page is so wide that the sidebar's divider
-// cannot move in a window of an ordinary size.
-func TestSidebarResizes(t *testing.T) {
+// TestPagesFitBesideTheSidebar: no page is so wide that it does not fit in
+// a window of an ordinary size beside Ladulås's sidebar.
+func TestPagesFitBesideTheSidebar(t *testing.T) {
 	u, onUI := newUI(t, t.TempDir()+"/none.sock")
 
 	onUI(func() {
@@ -656,15 +625,13 @@ func TestSidebarResizes(t *testing.T) {
 		u.Window.Show()
 	})
 
-	for _, page := range []string{PageHome, PageDevices, PageFolders, PageHistory} {
+	for _, page := range []string{PageHome, PageConflicts, PageFolders, PageHistory} {
 		show(u, onUI, page)
 
-		room := read(onUI, func() float32 {
-			return 1000 - sidebarMin - u.split.trailing.MinSize().Width
-		})
+		width := read(onUI, func() float32 { return u.main.MinSize().Width })
 
-		if room < 400 {
-			t.Errorf("%s: the divider has %v to move in", page, room)
+		if width > 1000-300 {
+			t.Errorf("%s needs %v", page, width)
 		}
 	}
 }
@@ -829,7 +796,7 @@ func TestActivityPanel(t *testing.T) {
 	}
 
 	// Leaving Home stops following.
-	onUI(func() { u.Show(PageDevices) })
+	onUI(func() { u.Show(PageTrash) })
 	u.Wait()
 
 	if read(onUI, func() bool { return p.cancel != nil }) {
