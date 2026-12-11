@@ -365,7 +365,16 @@ ladulas-sync` still finds sync and `journalctl --user -u ladulas` finds
 everything, structured fields intact; otherwise into `ladulasd`'s own log
 with the child's name on each line. A line that is not the logger's — a
 panic — is copied as a warning, and the last of them is what `status` says
-a child ended with.
+a child ended with. **The parent never stops reading it.** A line over a
+megabyte is cut short and the rest of it read and dropped: the first
+version read it with a `bufio.Scanner`, which gives up at a line that
+long, and a child whose standard error nobody reads blocks on its next
+log line for good once the pipe fills — while its heartbeat, which logs
+nothing, goes on answering, so the supervisor never noticed. The line a
+status keeps is made valid UTF-8 and cut to a kilobyte, because the status
+is a protobuf message and one stray byte in a string field fails the whole
+of `ladulas status`. The read end is closed once the child has ended,
+whether or not a grandchild still holds the write end.
 
 **What a child gets is its pipes and an environment.** Nothing else is
 open in it: Go opens every descriptor close-on-exec, and the child moves

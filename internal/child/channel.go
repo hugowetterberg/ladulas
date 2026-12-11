@@ -15,6 +15,7 @@ package child
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -22,8 +23,10 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/hashicorp/yamux"
 )
@@ -343,6 +346,9 @@ func (channelAddr) String() string {
 	return "stdio"
 }
 
+// maxReasonLine is the most of a line the ring keeps.
+const maxReasonLine = 1024
+
 // lineRing keeps the last few lines a child wrote to standard error, which
 // is what says why it ended when it did not say so itself.
 type lineRing struct {
@@ -352,6 +358,20 @@ type lineRing struct {
 }
 
 func (r *lineRing) add(line string) {
+	// The last line ends up in `ladulas child` and the status, which want a
+	// reason, not a megabyte of one, and which are protobuf strings: a line
+	// that is not UTF-8 would make the whole status fail to marshal.
+	line = strings.ToValidUTF8(line, "\uFFFD")
+
+	if len(line) > maxReasonLine {
+		cut := maxReasonLine
+		for cut > 0 && !utf8.RuneStart(line[cut]) {
+			cut--
+		}
+
+		line = line[:cut] + "…"
+	}
+
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -372,11 +392,50 @@ func (r *lineRing) last() string {
 	return r.lines[len(r.lines)-1]
 }
 
-// scanLines is a scanner for a child's standard error that does not stop at
-// a long line.
-func scanLines(r io.Reader) *bufio.Scanner {
-	s := bufio.NewScanner(r)
-	s.Buffer(make([]byte, 64<<10), 1<<20)
+// maxLogLine is the most of one line of a child's standard error that is
+// kept. The rest of a longer line is read and dropped, never left in the
+// pipe: a copy that stopped at a long line, as a bufio.Scanner does, would
+// leave nobody reading, and the child's next log line would block it for
+// good once the pipe filled — while its heartbeat, which logs nothing, went
+// on answering.
+const maxLogLine = 1 << 20
 
-	return s
+// readLines calls fn with each line of r, without its newline and cut to
+// maxLogLine, until r ends.
+func readLines(r io.Reader, fn func(line string)) {
+	br := bufio.NewReaderSize(r, 64<<10)
+
+	var (
+		line []byte
+		seen int
+	)
+
+	for {
+		chunk, err := br.ReadSlice('\n')
+		chunk = bytes.TrimSuffix(chunk, []byte{'\n'})
+		seen += len(chunk)
+
+		if room := maxLogLine - len(line); room > 0 {
+			line = append(line, chunk[:min(len(chunk), room)]...)
+		}
+
+		if errors.Is(err, bufio.ErrBufferFull) {
+			continue
+		}
+
+		if seen > 0 {
+			text := string(line)
+			if seen > len(line) {
+				text += fmt.Sprintf(" [cut short: %d bytes]", seen)
+			}
+
+			fn(text)
+		}
+
+		line, seen = line[:0], 0
+
+		if err != nil {
+			return
+		}
+	}
 }

@@ -237,15 +237,22 @@ func (s *Supervisor) Control(name string, action ladulasv1.ChildAction) (*ladula
 	}
 
 	// The newest request wins: a stop and then a start before either was
-	// acted on is a start.
-	select {
-	case <-e.actions:
-	default:
+	// acted on is a start. Never a blocking send: two callers that both
+	// emptied the slot and then both filled it left the second waiting
+	// until the supervisor next looked, which it does not while it stops a
+	// child, nor at all once the daemon is stopping.
+	for {
+		select {
+		case e.actions <- action:
+			return e.snapshot(), nil
+		default:
+		}
+
+		select {
+		case <-e.actions:
+		default:
+		}
 	}
-
-	e.actions <- action
-
-	return e.snapshot(), nil
 }
 
 // Transport carries ladulasd's calls to the named child's own services,
@@ -543,11 +550,16 @@ func (s *Supervisor) runOnce(ctx context.Context, e *entry) ending {
 	}
 
 	// The log ends with the process; a grandchild holding standard error
-	// open is not waited for.
+	// open is not waited for. Either way the read end is closed here, which
+	// ends a copy that is still waiting: left open, every restart would
+	// keep a descriptor and a goroutine for as long as the grandchild
+	// lived, or until the collector got round to the descriptor.
 	select {
 	case <-logsDone:
 	case <-time.After(s.opts.StopTimeout):
 	}
+
+	_ = proc.Err.Close()
 
 	out := ending{why: end.why, blocked: end.blocked, action: end.action}
 

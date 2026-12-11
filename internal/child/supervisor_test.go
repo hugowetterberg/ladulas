@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/hugowetterberg/ladulas/internal/child"
 	"github.com/hugowetterberg/ladulas/internal/localapi"
@@ -520,5 +521,203 @@ func TestChildEnv(t *testing.T) {
 	want := []string{"HOME=/home/op", "LADULAS_SOCK=/new"}
 	if strings.Join(env, " ") != strings.Join(want, " ") {
 		t.Errorf("env %v, want %v", env, want)
+	}
+}
+
+// TestALongLogLineDoesNotStopTheLog: a line longer than the parent will
+// keep is cut short rather than ending the copy. A copy that ended would
+// leave nobody reading the child's standard error, and the child's next
+// log line would block it for good once the pipe filled, heartbeat and all
+// still answering.
+func TestALongLogLineDoesNotStopTheLog(t *testing.T) {
+	var (
+		mu  sync.Mutex
+		got []slog.Record
+	)
+
+	opts := fastOptions(child.InProcess(testVersion, func(child.Spec) child.RunFunc {
+		return func(ctx context.Context, link *child.Link, log *slog.Logger) error {
+			log.Warn("a long one", "blob", strings.Repeat("x", 3<<20))
+			log.Warn("after the long one")
+
+			return serveEcho(ctx, link, log)
+		}
+	}))
+	opts.Logs = func(child.Spec, int) (slog.Handler, func()) {
+		return recordHandler{fn: func(r slog.Record) {
+			mu.Lock()
+			got = append(got, r)
+			mu.Unlock()
+		}}, func() {}
+	}
+
+	sup := start(t, opts, spec())
+
+	waitState(t, sup, ladulasv1.ChildState_CHILD_READY)
+
+	mu.Lock()
+	defer mu.Unlock()
+
+	var long, after bool
+
+	for _, r := range got {
+		switch {
+		case r.Message == "after the long one":
+			after = true
+		case strings.Contains(r.Message, "a long one"):
+			long = true
+
+			if len(r.Message) > 2<<20 {
+				t.Errorf("the long line was kept whole, %d bytes", len(r.Message))
+			}
+		}
+	}
+
+	if !long || !after {
+		t.Errorf("long line seen %v, the line after it %v: %d records", long, after, len(got))
+	}
+}
+
+// TestALineThatIsNotUTF8StillLeavesAStatus: whatever a child last wrote to
+// standard error ends up in its status, which is a protobuf message, and a
+// string field that is not UTF-8 does not marshal: kept as it came, one
+// stray byte would take `ladulas status` down with it.
+func TestALineThatIsNotUTF8StillLeavesAStatus(t *testing.T) {
+	inner := child.InProcess(testVersion, func(child.Spec) child.RunFunc {
+		return func(context.Context, *child.Link, *slog.Logger) error {
+			return errors.New("boom")
+		}
+	})
+
+	launch := func(ctx context.Context, spec child.Spec, env []string) (*child.Process, error) {
+		proc, err := inner(ctx, spec, env)
+		if err != nil {
+			return nil, err
+		}
+
+		proc.Err = io.NopCloser(io.MultiReader(proc.Err, strings.NewReader("bad \xff\xfe byte\n")))
+
+		return proc, nil
+	}
+
+	sup := start(t, fastOptions(launch), spec())
+
+	deadline := time.Now().Add(10 * time.Second)
+
+	for {
+		st := sup.Status()[0]
+		if strings.Contains(st.GetLastExit(), "bad") {
+			if _, err := proto.Marshal(st); err != nil {
+				t.Fatalf("the status does not marshal: %v", err)
+			}
+
+			return
+		}
+
+		if time.Now().After(deadline) {
+			t.Fatalf("the line never reached the status: %q", st.GetLastExit())
+		}
+
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// closeRecorder is a child's standard error that says whether it was
+// closed.
+type closeRecorder struct {
+	io.ReadCloser
+
+	closed *atomic.Bool
+}
+
+func (c closeRecorder) Close() error {
+	c.closed.Store(true)
+
+	return c.ReadCloser.Close()
+}
+
+// TestAnEndedChildsLogIsClosed: the read end of a child's standard error
+// is closed when the child has ended, so that a child started again and
+// again does not leave a descriptor behind each time.
+func TestAnEndedChildsLogIsClosed(t *testing.T) {
+	var closed atomic.Bool
+
+	inner := child.InProcess(testVersion, func(child.Spec) child.RunFunc {
+		return func(context.Context, *child.Link, *slog.Logger) error {
+			return errors.New("boom")
+		}
+	})
+
+	var first atomic.Bool
+
+	launch := func(ctx context.Context, spec child.Spec, env []string) (*child.Process, error) {
+		proc, err := inner(ctx, spec, env)
+		if err != nil {
+			return nil, err
+		}
+
+		if first.CompareAndSwap(false, true) {
+			proc.Err = closeRecorder{ReadCloser: proc.Err, closed: &closed}
+		}
+
+		return proc, nil
+	}
+
+	sup := start(t, fastOptions(launch), spec())
+
+	deadline := time.Now().Add(10 * time.Second)
+
+	for sup.Status()[0].GetRestarts() < 1 {
+		if time.Now().After(deadline) {
+			t.Fatal("the child was never started again")
+		}
+
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	if !closed.Load() {
+		t.Error("the first child's standard error was left open")
+	}
+}
+
+// TestControlNeverWaits: asking a child to stop or start returns at once,
+// however many ask together, the newest request winning. Two that drained
+// the request slot together and both put theirs in it left the second
+// waiting until the supervisor next looked, which it does not do while it
+// stops a child, nor at all once the daemon is stopping.
+func TestControlNeverWaits(t *testing.T) {
+	sup, err := child.New(fastOptions(child.InProcess(testVersion, func(child.Spec) child.RunFunc {
+		return serveEcho
+	})), spec())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var wg sync.WaitGroup
+
+	for i := range 64 {
+		wg.Go(func() {
+			action := ladulasv1.ChildAction_CHILD_ACTION_STOP
+			if i%2 == 0 {
+				action = ladulasv1.ChildAction_CHILD_ACTION_START
+			}
+
+			if _, err := sup.Control(child.Broker, action); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+
+	done := make(chan struct{})
+
+	go func() {
+		wg.Wait()
+		close(done)
+	}()
+
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("a request to a child that nobody was reading is still waiting")
 	}
 }

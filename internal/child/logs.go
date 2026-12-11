@@ -62,12 +62,9 @@ func DefaultLogSink(log *slog.Logger) LogSink {
 
 // forward copies r's lines to h until r ends, keeping the last few in ring.
 func forward(r io.Reader, h slog.Handler, ring *lineRing) {
-	s := scanLines(r)
-
-	for s.Scan() {
-		line := s.Text()
+	readLines(r, func(line string) {
 		if strings.TrimSpace(line) == "" {
-			continue
+			return
 		}
 
 		rec := parseRecord(line)
@@ -81,7 +78,7 @@ func forward(r io.Reader, h slog.Handler, ring *lineRing) {
 		if h.Enabled(context.Background(), rec.Level) {
 			_ = h.Handle(context.Background(), rec)
 		}
-	}
+	})
 }
 
 // parseRecord reads one line of slog's JSON handler back into a record,
