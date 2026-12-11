@@ -170,8 +170,9 @@ func (s *controlService) ChildControl(
 	return connect.NewResponse(&ladulasv1.ChildControlResponse{Child: st}), nil
 }
 
-// childStatus is the children for Status.
-func (a *App) childStatus() []*ladulasv1.ChildStatus {
+// ChildStatus is the children as the supervisor sees them now, for Status
+// and the metrics port; none on an instance that starts none.
+func (a *App) ChildStatus() []*ladulasv1.ChildStatus {
 	kids := a.children()
 	if kids == nil {
 		return nil

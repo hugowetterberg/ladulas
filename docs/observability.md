@@ -271,6 +271,18 @@ touches no disk; they are as cheap as the scrape interval makes them.
   either peering switched off deliberately or a sealed store — the identity
   key that authenticates the channel lives inside the store, so a sealed
   instance cannot listen.
+* **`ladulas_child_state{child,state}`** — the processes `ladulasd` starts
+  (decision BO), `sync` and `broker`, 1 for the state each is in and 0 for
+  the rest. **`blocked` needs a person**: the child waits for somebody to do
+  what `ladulas child` says and run `ladulas child start`, and nothing
+  starts it again before that. `waiting` on `sync` is the store sealed.
+  Absent on an instance that starts no children (`ladulas agent`).
+* **`ladulas_child_restarts_total{child}`** — times each child was started
+  again since the daemon started, after it ended, missed its heartbeat or
+  was restarted by hand. A climb is a child that keeps crashing or hanging;
+  `ladulas child` says how the last one ended, and `journalctl --user -t
+  ladulas-<child>` has its log
+  ([architecture §3](architecture.md#3-system-overview)).
 
 **The store gauges are absent rather than zero while the store is sealed.**
 `keys`, `grants`, `key_offers`, and everything from the peer node, are only

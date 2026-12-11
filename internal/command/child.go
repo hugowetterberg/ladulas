@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -168,4 +169,40 @@ func checkChildren(live *ladulasv1.StatusResponse) []check {
 	}
 
 	return checks
+}
+
+// oldUnits are the units ladulasd's children ran as before decision BO.
+var oldUnits = []string{"ladulas-sync.service", "ladulas-broker.service"}
+
+// checkOldUnits is `ladulas doctor`'s finding for unit files the children
+// used to run as, left behind by an upgrade: harmless while disabled, and
+// the reason a child is refused while enabled.
+func checkOldUnits() *check {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return nil
+	}
+
+	var found []string
+
+	for _, unit := range oldUnits {
+		path := filepath.Join(dir, "systemd", "user", unit)
+		if _, err := os.Stat(path); err == nil {
+			found = append(found, path)
+		}
+	}
+
+	if len(found) == 0 {
+		return nil
+	}
+
+	return &check{
+		level: checkWarn,
+		name:  "Old units",
+		found: strings.Join(found, ", ") + " left from before ladulasd started its own children",
+		remedy: []string{
+			"`systemctl --user disable --now " + strings.Join(oldUnits, " ") + "`, remove the files,",
+			"and `systemctl --user daemon-reload` (docs/ops.md, \"Upgrading to one unit\").",
+		},
+	}
 }

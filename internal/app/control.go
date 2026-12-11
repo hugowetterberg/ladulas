@@ -97,7 +97,7 @@ func (s *controlService) Status(
 
 	// The children are answerable sealed too: a sync process waiting for
 	// the unlock is exactly what a sealed box should say it has.
-	resp.Children = s.app.childStatus()
+	resp.Children = s.app.ChildStatus()
 
 	// Away while sealed too: nothing answers then, a person or a rule.
 	resp.Away = true

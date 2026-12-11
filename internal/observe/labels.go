@@ -7,6 +7,7 @@ import "strings"
 // the compiler is the only thing that will ever notice.
 const (
 	labelState     = "state"
+	labelChild     = "child"
 	labelOrigin    = "origin"
 	labelKind      = "kind"
 	labelDecision  = "decision"

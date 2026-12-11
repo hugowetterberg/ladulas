@@ -162,6 +162,8 @@ systemctl --user enable --now ladulas.service
 
 ladulas status          # says uninitialised, and what to do about it
 ladulas init            # creates the store; asks for a passphrase twice
+ladulasd sync migrate   # the sync database, which nothing migrates at start-up
+ladulas child start sync
 ladulas keys generate work
 ladulas keys list
 ```
@@ -205,6 +207,14 @@ it anywhere. `make install` installs `ladulasd` and `ladulas-sign` before
 `ladulas`, so a machine missing the headers still gets the daemon and the
 signer. On a box with no display, use **`make install-headless`** instead:
 it installs the same three commands and only `ladulas gui` refuses to run.
+
+The one unit is the whole of it: `ladulasd` starts the sync process and
+the broker itself, as its children (decision BO), and `ladulas child`
+lists them. A machine that ran `ladulas-sync.service` or
+`ladulas-broker.service` before is upgraded once, by
+[ops.md's runbook](docs/ops.md#upgrading-to-one-unit); until it is,
+`ladulasd` refuses to start a child beside its old unit and says what to
+run.
 
 Without the unit, `ladulasd run` in a terminal does the same thing and
 approves at the terminal. With a piece missing: no `ladulas-sign` and git
@@ -896,7 +906,10 @@ before the first push.
 ### The units, and the desktop entry
 
 The packages install two user units to `/usr/lib/systemd/user/`, and one
-desktop entry.
+desktop entry. There is no unit for the sync process or the broker:
+`ladulasd` starts both (decision BO), so a package ships neither binary
+nor unit for them, and a package that did must drop them and their
+`systemctl --user preset` or enablement in the same release.
 
 ```
 systemctl --user enable --now ladulas          # the instance: agent and engine

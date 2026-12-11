@@ -133,7 +133,7 @@ calls a normal state.
 | Agent socket | `$XDG_RUNTIME_DIR/ladulas/agent.sock` | The SSH agent. `SSH_AUTH_SOCK` points here. 0600 in a 0700 directory, plus a peer-uid check |
 | Control socket | `$XDG_RUNTIME_DIR/ladulas/control.sock` | `SigningService` (`ladulas-sign`) and `ControlService` (the CLI). HTTP/1.1, and HTTP/2 with prior knowledge for the broker's `RemoteMCPSession` streams (decision BG). Same gate |
 | Broker socket | `$XDG_RUNTIME_DIR/ladulas/broker.sock` | `BrokerService`: `ladulas exec`, `ladulas commands list` and the `ladulas mcp serve` sessions. HTTP/1.1 and HTTP/2 with prior knowledge, as the control socket. Same gate as the control socket |
-| Sync sockets | `$XDG_RUNTIME_DIR/ladulas/sync.sock`, `sync-mcp.sock` | The sync process's local API (`ladulas sync`, the window) and its MCP tools (`ladulas sync mcp`). Same gate as the control socket. Between `ladulasd` and the sync process there is no socket: they talk over the child's standard input and output (decision BO), where `sync-route.sock` and `sync-peer.sock` used to be |
+| Sync sockets | `$XDG_RUNTIME_DIR/ladulas/sync.sock`, `sync-mcp.sock` | The sync process's local API (`ladulas sync`, the window) and its MCP tools (`ladulas sync mcp`). Same gate as the control socket. None between it and `ladulasd` (decision BO) |
 | Peer channel | TCP 7373, on the tailnet **and** the local network, whichever the machine has; loopback only when it has neither | Pinned-TLS connect RPCs from paired instances. `ladulas listen` says what was chosen and what was passed over; public binds need `--peer-listen-public` |
 | Pairing discovery | UDP 5353 multicast (mDNS), shared with Avahi | `_ladulas-pair._tcp`, announced only while a PIN is on screen and browsed only while a joining screen or `ladulas pair --join` is listing ([decision AW](architecture.md#7-identity-pairing-and-trust)). Nothing is sent or listened for at any other time; a firewall that drops it costs the list, never the pairing |
 | Tunnel (opt-in) | **off**; when on, a UDP socket on a random port, plus outbound HTTPS/WebSocket to the DERP region | The long-lived tailcat server ([decision AX](architecture.md#19-decisions-resolved-2026-08-08-extended-2026-08-09)). Nothing new listens on TCP: inside the tunnel the peer handler is served on 7373 behind its own gate, reachable from anywhere the DERP region is, for client keys paired machines offered. The first start ever also fetches `https://tailcat.dev/derpmap.json` (or the configured map) to pick the region; no later start does |
@@ -1309,6 +1309,12 @@ call. A token only exported in a shell profile is not seen.
    arriving with a client key it never offered. The second is either a
    peer whose offer has not reached this machine yet, or somebody holding
    a key they should not have.
+7. **`ladulas_child_state{state="blocked"}`** and a climbing
+   **`ladulas_child_restarts_total`**. A blocked sync process or broker
+   waits for a person and nothing starts it again; one that keeps
+   restarting is crashing or hanging. Either way sync stops, or `ladulas
+   exec` does, and `ladulas child` says why. The same states are in
+   `ladulas status`, `ladulas doctor`, the tray and the window.
 
 ## Common operations
 
@@ -1386,8 +1392,9 @@ Skipping the first step is safe and loud: while an old unit is active
 `ladulasd` refuses to start its child beside it, and `ladulas child`,
 `ladulas status`, `ladulas doctor`, the tray and the window say which unit
 and what to run. It looks again every ten seconds, so the child starts
-once the unit is gone. An old `ladulas-sync` left running has nothing to
-talk to anyway, since the sockets it used went with it; an old broker
+once the unit is gone, and `ladulas doctor` warns for as long as either
+unit file is still in `~/.config/systemd/user/`. An old `ladulas-sync`
+left running has nothing to talk to anyway, since the sockets it used went with it; an old broker
 holds `broker.sock`, which is why it is refused rather than raced.
 
 The broker's environment is `ladulas.service`'s now, which is what a

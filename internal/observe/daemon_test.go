@@ -1,6 +1,8 @@
 package observe_test
 
 import (
+	"errors"
+	"net/http"
 	"os"
 	"path/filepath"
 	"testing"
@@ -196,4 +198,53 @@ func instrumented(t *testing.T) (*app.App, *prometheus.Registry) {
 	}
 
 	return instance, reg
+}
+
+// The children's states come off the supervisor at scrape time, every state
+// for every child, so that a blocked sync process is a 1 somebody can
+// alert on (decision BO).
+func TestDaemonReportsItsChildren(t *testing.T) {
+	t.Parallel()
+
+	instance, reg := instrumented(t)
+
+	expect(t, reg, ``, "ladulas_child_state")
+
+	instance.SetChildren(fakeChildren{
+		{Name: "sync", State: ladulasv1.ChildState_CHILD_BLOCKED, Restarts: 2},
+	})
+
+	expect(t, reg, `
+# HELP ladulas_child_restarts_total Times a child was started again since the daemon started. A steady climb is a child that crashes or hangs; ladulas child says why it last ended.
+# TYPE ladulas_child_restarts_total counter
+ladulas_child_restarts_total{child="sync"} 2
+`, "ladulas_child_restarts_total")
+
+	expect(t, reg, `
+# HELP ladulas_child_state The processes ladulasd starts (decision BO), 1 for the state each is in. blocked is a child that waits for a person and is not started again until somebody does what it says; restarting for long is one that keeps ending.
+# TYPE ladulas_child_state gauge
+ladulas_child_state{child="sync",state="blocked"} 1
+ladulas_child_state{child="sync",state="degraded"} 0
+ladulas_child_state{child="sync",state="ready"} 0
+ladulas_child_state{child="sync",state="restarting"} 0
+ladulas_child_state{child="sync",state="starting"} 0
+ladulas_child_state{child="sync",state="stopped"} 0
+ladulas_child_state{child="sync",state="waiting"} 0
+`, "ladulas_child_state")
+
+	lint(t, reg)
+}
+
+type fakeChildren []*ladulasv1.ChildStatus
+
+func (f fakeChildren) Status() []*ladulasv1.ChildStatus {
+	return f
+}
+
+func (f fakeChildren) Control(string, ladulasv1.ChildAction) (*ladulasv1.ChildStatus, error) {
+	return nil, errors.New("not here")
+}
+
+func (f fakeChildren) Transport(string) http.RoundTripper {
+	return http.DefaultTransport
 }

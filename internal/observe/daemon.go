@@ -6,6 +6,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/hugowetterberg/ladulas/internal/app"
+	"github.com/hugowetterberg/ladulas/internal/child"
 	"github.com/hugowetterberg/ladulas/pkg/keystore"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 	"github.com/hugowetterberg/ladulas/pkg/trust"
@@ -230,6 +231,8 @@ type daemonState struct {
 	pairings     *prometheus.Desc
 	listeners    *prometheus.Desc
 	tunnel       *prometheus.Desc
+	childState   *prometheus.Desc
+	childRestart *prometheus.Desc
 }
 
 var _ prometheus.Collector = (*daemonState)(nil)
@@ -296,6 +299,17 @@ func newDaemonState(instance *app.App) *daemonState {
 				"for long is DERP being unreachable; up is offering its address "+
 				"to peers. Silent while sealed.",
 			[]string{labelState}, nil),
+		childState: prometheus.NewDesc(name("child_state"),
+			"The processes ladulasd starts (decision BO), 1 for the state "+
+				"each is in. blocked is a child that waits for a person and is "+
+				"not started again until somebody does what it says; "+
+				"restarting for long is one that keeps ending.",
+			[]string{labelChild, labelState}, nil),
+		childRestart: prometheus.NewDesc(name("child_restarts_total"),
+			"Times a child was started again since the daemon started. A "+
+				"steady climb is a child that crashes or hangs; ladulas child "+
+				"says why it last ended.",
+			[]string{labelChild}, nil),
 	}
 }
 
@@ -313,6 +327,8 @@ func (s *daemonState) Describe(ch chan<- *prometheus.Desc) {
 	ch <- s.pairings
 	ch <- s.listeners
 	ch <- s.tunnel
+	ch <- s.childState
+	ch <- s.childRestart
 }
 
 // Collect implements prometheus.Collector.
@@ -347,6 +363,32 @@ func (s *daemonState) Collect(ch chan<- prometheus.Metric) {
 
 	s.collectStore(ch)
 	s.collectPeers(ch)
+	s.collectChildren(ch)
+}
+
+// collectChildren is the children's states and restarts. Every state is
+// emitted for each child, for lock_state's reason.
+func (s *daemonState) collectChildren(ch chan<- prometheus.Metric) {
+	for _, c := range s.instance.ChildStatus() {
+		name := c.GetName()
+		if name != child.Sync && name != child.Broker {
+			name = other
+		}
+
+		for value := range ladulasv1.ChildState_name {
+			known := ladulasv1.ChildState(value)
+			if known == ladulasv1.ChildState_CHILD_STATE_UNSPECIFIED {
+				continue
+			}
+
+			ch <- prometheus.MustNewConstMetric(s.childState, prometheus.GaugeValue,
+				boolValue(known == c.GetState()), name,
+				enumLabel(known, ladulasv1.ChildState_name, "CHILD_"))
+		}
+
+		ch <- prometheus.MustNewConstMetric(s.childRestart, prometheus.CounterValue,
+			float64(c.GetRestarts()), name)
+	}
 }
 
 // collectStore is everything that needs the store open. A sealed instance

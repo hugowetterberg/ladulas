@@ -104,6 +104,10 @@ func runDoctor(ctx context.Context, cmd *cli.Command) error {
 		}
 	}
 
+	if old := checkOldUnits(); old != nil {
+		checks = append(checks, *old)
+	}
+
 	keys, agentCheck := checkAgentSocket(cfg)
 	checks = append(checks,
 		checkAuthSock(cfg),
