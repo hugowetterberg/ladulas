@@ -13,7 +13,6 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/hugowetterberg/ladulas/internal/broker"
-	"github.com/hugowetterberg/ladulas/internal/localapi"
 	"github.com/hugowetterberg/ladulas/pkg/peer"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 	"github.com/hugowetterberg/ladulas/pkg/storepb"
@@ -186,7 +185,7 @@ func (c credentialsHandler) MCPSession(
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
-	stream := localapi.NewStreamingBrokerClient(c.app.Config.BrokerSocket).MCPSession(ctx)
+	stream := c.app.brokerClient().MCPSession(ctx)
 
 	if err := stream.Send(open); err != nil && !errors.Is(err, io.EOF) {
 		return connect.NewError(connect.CodeUnavailable, fmt.Errorf("reach the broker: %w", err))

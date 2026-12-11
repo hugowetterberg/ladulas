@@ -1,7 +1,9 @@
 package integration_test
 
 import (
+	"context"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -11,6 +13,11 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/hugowetterberg/ladulas/internal/broker"
+	"github.com/hugowetterberg/ladulas/internal/child"
+	"github.com/hugowetterberg/ladulas/pkg/approval"
+	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 )
 
 // A real ladulasd starts its children (decision BO): the sync process, by
@@ -260,5 +267,103 @@ func (b *daemonBox) waitForNewChild(t *testing.T, cli, name string, old int) str
 		}
 
 		time.Sleep(100 * time.Millisecond)
+	}
+}
+
+// startBrokerChild runs inst's broker as its child, in this process, and
+// returns the socket it serves its clients on.
+func startBrokerChild(t *testing.T, inst *peerInstance) string {
+	t.Helper()
+
+	socket := filepath.Join(shortDir(t), "broker.sock")
+	inst.app.Config.BrokerSocket = socket
+
+	attachChildren(t, inst, map[string]child.RunFunc{
+		child.Broker: func(ctx context.Context, link *child.Link, log *slog.Logger) error {
+			return broker.RunChild(ctx, link, log, broker.ChildOptions{
+				ConfigDir:  inst.app.Config.ConfigDir,
+				Socket:     socket,
+				SyncSocket: filepath.Join(filepath.Dir(inst.control), "sync.sock"),
+				Name:       inst.name,
+			})
+		},
+	})
+
+	waitForSocket(t, socket)
+
+	return socket
+}
+
+// TestADaemonRunsItsBrokerChild: the broker is a child of a real ladulasd,
+// on every machine, and `ladulas exec` reaches it on its socket; the run is
+// decided by ladulasd, which the broker asks over its channel, and a card
+// on a front end answers it. Killed, the broker comes back and runs the
+// next one; while its old unit is active, it is refused.
+func TestADaemonRunsItsBrokerChild(t *testing.T) {
+	cli := buildCLI(t)
+
+	units := filepath.Join(t.TempDir(), "active-units")
+	if err := os.WriteFile(units, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	box := startDaemonBoxWith(t, "none",
+		activeUnitsEnv+"="+units,
+		"LADULAS_CHILD_BACKOFF=100ms")
+
+	waitForSocket(t, box.control)
+	box.mustCLI(t, cli, testPassphrase+"\n", "unlock", "--stdin")
+
+	if err := broker.WriteCommandFile(
+		filepath.Join(box.configDir, "broker", broker.CommandsFile),
+		broker.CommandFile{Commands: map[string]broker.Command{"echo": {CwdDefault: "/"}}},
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	host := newScreen(&approval.Answer{Decision: ladulasv1.Decision_DECISION_APPROVE})
+	attach(t, box.control, host)
+
+	out := box.waitForChild(t, cli, "broker", "running")
+	first := childPID(t, out, "broker")
+
+	if got := box.mustCLI(t, cli, "", "exec", "echo", "hello"); !strings.Contains(got, "hello") {
+		t.Fatalf("exec through the broker said:\n%s", got)
+	}
+
+	cards := host.cards()
+	if len(cards) != 1 || cards[0].Request.Msg.GetToolUse().GetCommand() != "echo" {
+		t.Fatalf("the run was decided by %d cards", len(cards))
+	}
+
+	// The card names the broker as the process that asked: the channel
+	// carries the child's identity the way the socket's credentials did.
+	if pid := cards[0].Request.Msg.GetRequester().GetProcess().GetPid(); int(pid) != first {
+		t.Errorf("the card names process %d, want the broker's %d", pid, first)
+	}
+
+	if err := syscall.Kill(first, syscall.SIGKILL); err != nil {
+		t.Fatal(err)
+	}
+
+	box.waitForNewChild(t, cli, "broker", first)
+
+	if got := box.mustCLI(t, cli, "", "exec", "echo", "again"); !strings.Contains(got, "again") {
+		t.Fatalf("exec through the restarted broker said:\n%s", got)
+	}
+
+	if err := os.WriteFile(units, []byte("ladulas-broker.service\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	box.mustCLI(t, cli, "", "child", "restart", "broker")
+
+	out = box.waitForChild(t, cli, "broker", "blocked")
+	if !strings.Contains(out, "systemctl --user disable --now ladulas-broker.service") {
+		t.Errorf("the refusal does not say what to run:\n%s", out)
+	}
+
+	if got, err := box.cli(t, cli, "", "exec", "echo", "refused"); err == nil {
+		t.Errorf("exec with the broker blocked succeeded:\n%s", got)
 	}
 }

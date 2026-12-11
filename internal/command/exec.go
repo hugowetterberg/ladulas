@@ -22,7 +22,7 @@ import (
 )
 
 // `ladulas exec` and `ladulas commands` (decision BD): docat's exec and its
-// published commands, run by ladulas-broker.
+// published commands, run by the broker ladulasd starts (decision BO).
 
 func execCommand() *cli.Command {
 	first := 1

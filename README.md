@@ -616,10 +616,12 @@ in Ladulås. `--import off` (`LADULAS_IMPORT=off`) turns it off.
 
 ### Published commands: `ladulas exec` and `ladulas commands`
 
-`ladulas-broker` (`contrib/ladulas-broker.service`) runs the commands this
+The broker runs the commands this
 machine publishes — docat's `commands.json`, now
 `~/.config/ladulas/broker/commands.json` — as you, after asking the daemon
-about each run:
+about each run. It is `ladulasd`'s child (decision BO), on every machine:
+on an agent machine it is what `ladulas exec` reaches first, and it sends a
+command this machine does not publish on to a trusted machine.
 
 ```
 ladulas commands publish gh --description "GitHub CLI" --cwd-allow ~/Projects --cwd-default ~
@@ -637,8 +639,8 @@ project and the path in it, and the executing machine runs in its own copy of
 that project, wherever it keeps it (decision BK). A `cwd_allow` entry can name
 a project instead of a directory: `--cwd-allow project:ladulas` allows the
 project called ladulas in any parent folder this machine syncs.
-`ladulas-broker` finds the sync process at `--sync-socket`, by default
-`sync.sock` beside the control socket.
+The broker finds the sync process on `sync.sock` beside the control
+socket.
 
 ### Project chat: `ladulas chat`
 
@@ -1190,7 +1192,7 @@ APNS_KEY_FILE=AuthKey_XXXX.p8 APNS_KEY_ID=… APNS_TEAM_ID=… \
 | `--peer-no-tailnet-names` | `LADULAS_PEER_NO_TAILNET_NAMES` | off | Advertise tailnet addresses to peers as numbers only, without the node name in front. A diagnostic: a peer then never asks a resolver for this machine (§8) |
 | `--resolve-on` | `LADULAS_RESOLVE_ON` | `auto` | Where env files are resolved: `here`, `holder`, or `auto` — on a trusted machine when this one is an agent machine by its pairings and has no secrets or env-file configuration of its own (decisions BE, BF) |
 | `--on` | `LADULAS_ON` | none | Make the command's control calls on this paired trusted machine or agent machine, over the peer channel (decision BF). CLI only |
-| `--broker-socket` | `LADULAS_BROKER_SOCK` | `$XDG_RUNTIME_DIR/ladulas/broker.sock` | Where `ladulas-broker` listens, for the CLI, the `ladulas mcp serve` shims and `ladulasd` handing it an agent machine's exec or MCP session |
+| `--broker-socket` | `LADULAS_BROKER_SOCK` | `$XDG_RUNTIME_DIR/ladulas/broker.sock` | Where the broker `ladulasd` starts listens, for the CLI and the `ladulas mcp serve` shims. `ladulasd` hands it an agent machine's exec or MCP session over its channel instead (decision BO) |
 | `--import` | `LADULAS_IMPORT` | `on` | `off` leaves ttrun's and docat's state alone at the first unlock (decision BD) |
 | `--log-level` | `LADULAS_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 

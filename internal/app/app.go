@@ -86,9 +86,10 @@ type Config struct {
 	// (decision AX). The daemon binaries set it from internal/tunnel; nil is a
 	// build without tailcat, which offers no tunnel and says so to its peers.
 	Tunnels TunnelFactory
-	// BrokerSocket is where ladulas-broker listens, for an agent machine's
-	// exec arriving over the peer channel (decision BE). Empty is the default
-	// beside the control socket.
+	// BrokerSocket is where the broker listens for `ladulas exec` and the
+	// MCP shims, handed to the broker when this instance starts it (decision
+	// BO); ladulasd itself reaches the broker over its channel. Empty is the
+	// default beside the control socket.
 	BrokerSocket string
 	// ResolveOn says where an env file is resolved: "here", "holder" (a
 	// trusted machine, over the peer channel), or "auto" — here when this

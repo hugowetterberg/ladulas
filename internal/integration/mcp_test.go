@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -24,7 +23,6 @@ import (
 	"github.com/hugowetterberg/ladulas/internal/mcpproxy"
 	"github.com/hugowetterberg/ladulas/pkg/approval"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
-	"github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1/ladulasv1connect"
 	"github.com/hugowetterberg/ladulas/pkg/trust"
 )
 
@@ -118,40 +116,13 @@ func publishFakeMCP(t *testing.T, dir, name string) {
 	}
 }
 
-// serveMCPBroker runs an instance's broker on a socket of its own, with
-// sessions for servers it does not publish carried through its ladulasd.
+// serveMCPBroker runs an instance's broker as its child (decision BO), with
+// sessions for servers it does not publish carried through its ladulasd, and
+// returns the socket the broker serves its clients on.
 func serveMCPBroker(t *testing.T, box *peerInstance) string {
 	t.Helper()
 
-	socket := filepath.Join(shortDir(t), "broker.sock")
-	box.app.Config.BrokerSocket = socket
-
-	service := broker.NewService(box.app.Config.BrokerConfigDir(),
-		localapi.NewClient(box.control).Control(), box.name)
-	service.RemoteMCP = localapi.NewStreamingControlClient(box.control).RemoteMCPSession
-
-	mux := http.NewServeMux()
-	mux.Handle(ladulasv1connect.NewBrokerServiceHandler(service))
-
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan struct{})
-
-	go func() {
-		defer close(done)
-
-		if err := localapi.ServeUnix(ctx, socket, mux, slog.Default()); err != nil {
-			t.Errorf("serve the broker: %v", err)
-		}
-	}()
-
-	t.Cleanup(func() {
-		cancel()
-		<-done
-	})
-
-	waitForSocket(t, socket)
-
-	return socket
+	return startBrokerChild(t, box)
 }
 
 // agentSession is a shim as an agent's MCP client sees it: JSON-RPC in and

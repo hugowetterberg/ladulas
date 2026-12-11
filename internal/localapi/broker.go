@@ -21,7 +21,7 @@ import (
 // BrokerSocketEnv overrides where the broker listens.
 const BrokerSocketEnv = "LADULAS_BROKER_SOCK"
 
-// DefaultBrokerSocketPath is where ladulas-broker listens: beside the control
+// DefaultBrokerSocketPath is where the broker listens: beside the control
 // socket.
 func DefaultBrokerSocketPath() string {
 	if path := os.Getenv(BrokerSocketEnv); path != "" {
@@ -81,7 +81,7 @@ func NewBrokerClient(path string) ladulasv1connect.BrokerServiceClient {
 
 				conn, err := dialer.DialContext(ctx, "unix", path)
 				if err != nil {
-					return nil, fmt.Errorf("no ladulas-broker is listening: %w", err)
+					return nil, fmt.Errorf("no broker is listening (ladulasd starts it; `ladulas child` says how it is): %w", err)
 				}
 
 				return conn, nil

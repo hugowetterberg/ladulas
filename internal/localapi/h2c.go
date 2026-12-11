@@ -61,7 +61,7 @@ func NewSocketTransport(path string, missing error) *http.Transport {
 }
 
 // ErrNoBroker is a broker socket nobody is listening on.
-var ErrNoBroker = errors.New("localapi: no ladulas-broker is listening")
+var ErrNoBroker = errors.New("localapi: no broker is listening (ladulasd starts it; `ladulas child` says how it is)")
 
 // NewStreamingBrokerClient is a client of the broker at path, empty for the
 // default, for its bidirectional streams: MCPSession.

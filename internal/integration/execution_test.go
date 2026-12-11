@@ -2,8 +2,6 @@ package integration_test
 
 import (
 	"context"
-	"log/slog"
-	"net/http"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -53,8 +51,9 @@ func trustEachOther(t *testing.T, holder, agent *peerInstance) {
 	holder.app.Peer().Reconcile()
 }
 
-// serveBroker runs a broker for a holder, publishing echo, on a socket the
-// holder's daemon hands an agent machine's exec to.
+// serveBroker runs a broker for a holder, publishing echo, as the holder's
+// child (decision BO): its daemon hands an agent machine's exec to it over
+// the channel.
 func serveBroker(t *testing.T, holder *peerInstance) {
 	t.Helper()
 
@@ -66,30 +65,7 @@ func serveBroker(t *testing.T, holder *peerInstance) {
 		t.Fatal(err)
 	}
 
-	socket := filepath.Join(shortDir(t), "broker.sock")
-	holder.app.Config.BrokerSocket = socket
-
-	service := broker.NewService(dir, localapi.NewClient(holder.control).Control(), holder.name)
-	mux := http.NewServeMux()
-	mux.Handle(ladulasv1connect.NewBrokerServiceHandler(service))
-
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan struct{})
-
-	go func() {
-		defer close(done)
-
-		if err := localapi.ServeUnix(ctx, socket, mux, slog.Default()); err != nil {
-			t.Errorf("serve the broker: %v", err)
-		}
-	}()
-
-	t.Cleanup(func() {
-		cancel()
-		<-done
-	})
-
-	waitForSocket(t, socket)
+	startBrokerChild(t, holder)
 }
 
 type remoteRun struct {

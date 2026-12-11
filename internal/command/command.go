@@ -143,7 +143,7 @@ func GlobalFlags() []cli.Flag {
 		},
 		&cli.StringFlag{
 			Name:    "broker-socket",
-			Usage:   "where ladulas-broker listens",
+			Usage:   "where the broker ladulasd starts listens",
 			Sources: cli.EnvVars("LADULAS_BROKER_SOCK"),
 		},
 		&cli.StringFlag{

@@ -44,10 +44,9 @@ this, and `ladulas status` says so in one line.
 
 | Repository path | What it is to us |
 |---|---|
-| `cmd/ladulasd` | The daemon. What runs under `ladulas.service`, and what it starts beside itself (decision BO): the sync process as `ladulasd child sync`. `ladulasd sync migrate` is sync's schema step, never taken at start-up. |
+| `cmd/ladulasd` | The daemon. What runs under `ladulas.service`, and what it starts beside itself (decision BO): the sync process as `ladulasd child sync` and the broker as `ladulasd child broker`, on every machine. `ladulasd sync migrate` is sync's schema step, never taken at start-up. |
 | `cmd/ladulas` | The management CLI, and — in a build with `-tags gui` — the desktop application, `ladulas gui`. Both are clients of a running daemon; neither opens the store (decision Z). |
 | `cmd/ladulas-sign` | The git signer, run by git as `gpg.ssh.program`. Not a service. |
-| `cmd/ladulas-broker` | Runs published commands (`gh`, `kubectl`) as the operator for `ladulas exec`, and published MCP servers for `ladulas mcp serve` (decision BG), after asking ladulasd about each run and each call. Under `ladulas-broker.service`; holds no key and no secret (decision BD). |
 | `cmd/ladulas-relay` | The wake-up relay. One instance, on guppy, on the tailnet. |
 | `pkg/` | The packages a mobile core builds against, which is why they are not `internal/` (§18, §21); `pkg/tunnel` is the tailcat engine, which a core links only by asking (decision BA). |
 
@@ -58,7 +57,7 @@ this, and `ladulas status` says so in one line.
 | Desktop instance | `contrib/ladulas.service`. `LADULAS_UNLOCK=ask-password`, suspend and session-lock triggers on | One per logged-in account, `~/go/bin/ladulasd` |
 | Desktop application | `contrib/nu.wetterberg.ladulas.desktop`, started at login by the session's autostart and attached to the daemon over the control socket. Not a unit | Zero or one per session, `~/go/bin/ladulas gui` |
 | Headless instance | `contrib/ladulas.service` with `LADULAS_CONSOLE=off`; approvals come from a paired peer | One per account on the box |
-| Broker | `contrib/ladulas-broker.service`, beside `ladulas.service` on a machine that publishes commands | One per account, `~/go/bin/ladulas-broker` |
+| Broker | Not a unit: `ladulasd` starts it as its child on every machine, trusted or agent (decision BO). On an agent machine it is where `ladulas exec` and `ladulas mcp serve` arrive before going to a trusted machine | One per instance, `ladulasd child broker` |
 | Sync | Not a unit: `ladulasd` starts it as its child (decision BO). `ladulasd sync migrate` when `ladulas child` says it is blocked on a migration, then `ladulas child start sync` | One per instance, `ladulasd child sync` |
 | Relay | `~/.local/bin/ladulas-relay` under a user unit bound to guppy's tailnet address, APNs key through systemd `LoadCredential=` | Exactly one |
 
@@ -1077,13 +1076,17 @@ says which. Away is the usual one on a box nobody is sitting at: the
 allow rule that would have answered is suspended while no front end is
 attached (decision BC), so attach `ladulas tui` or answer on the phone.
 
-### `ladulas exec` says "no ladulas-broker is listening"
+### `ladulas exec` says "no broker is listening"
 
-The broker is its own unit: `systemctl --user status ladulas-broker`. It
-is installed by `make install` and enabled by hand
-(`contrib/ladulas-broker.service`). A broker that is up but whose
-ladulasd is sealed or not running refuses every run with an error from
-the control socket, which is the seal working.
+The broker is `ladulasd`'s child (decision BO): `ladulas child` says how
+it is and why it last ended, and `journalctl --user -t ladulas-broker`
+has its log. A broker that is blocked says what to run — the usual one is
+the old `ladulas-broker.service` still active, see
+[upgrading to one unit](#upgrading-to-one-unit). Before decision BO the
+broker was a unit of its own, enabled by hand, and a machine where nobody
+enabled it had no `ladulas exec` at all. A broker that is up but whose
+ladulasd is sealed refuses every run with an error from ladulasd, which
+is the seal working.
 
 ### `ladulas child` says sync is blocked
 
@@ -1230,8 +1233,8 @@ standard error. `ladulas commands list` shows what is published.
 approve for it and whether each is up. None listed is a pairing that was
 never made in that direction; listed and down is the peer channel
 (earlier in this document). A trusted machine that is up and refuses
-with "reach the broker" has no `ladulas-broker` running, and the request
-moves to the next one.
+with "reach the broker" has its broker down — `ladulas --on <machine>
+child` says why — and the request moves to the next one.
 
 ### An MCP server's tools never appear, or every call fails
 
@@ -1346,7 +1349,7 @@ call. A token only exported in a shell profile is not seen.
   keeps one in the store
   ([decision AU](architecture.md#10-keys-and-key-storage)).
 * **See, stop and start what ladulasd starts.** `ladulas child` lists the
-  sync process with its state, pid, restarts and why it last ended;
+  sync process and the broker with each one's state, pid, restarts and why it last ended;
   `ladulas child stop sync` holds it stopped without stopping `ladulasd`
   (which would seal the store), and `ladulas child start sync` starts it,
   including after it was blocked
@@ -1359,27 +1362,41 @@ call. A token only exported in a shell profile is not seen.
 
 ## Upgrading to one unit
 
-Since decision BO `ladulasd` starts the sync process itself, and the
-`ladulas-sync` binary and `ladulas-sync.service` are gone. A machine that
-ran the old unit is upgraded once, in this order:
+Since decision BO `ladulasd` starts the sync process and the broker
+itself, and the `ladulas-sync` and `ladulas-broker` binaries and their
+units are gone. Every machine is upgraded once, in this order, whether or
+not it ran either unit — a machine that never enabled the broker gets one
+now:
 
-1. `systemctl --user disable --now ladulas-sync.service`, and remove its
-   unit file: `rm ~/.config/systemd/user/ladulas-sync.service` for a
-   hand-installed one, then `systemctl --user daemon-reload`.
-2. Install, and remove the old binary so nothing runs it by hand:
-   `make install` (or `make install-headless`), `rm
-   ~/go/bin/ladulas-sync`.
+1. `systemctl --user disable --now ladulas-sync.service
+   ladulas-broker.service`, and remove the unit files: `rm
+   ~/.config/systemd/user/ladulas-sync.service
+   ~/.config/systemd/user/ladulas-broker.service` for hand-installed ones,
+   then `systemctl --user daemon-reload`. A unit that does not exist is
+   only a warning.
+2. Install, and remove the old binaries so nothing runs them by hand:
+   `make install` (or `make install-headless`), `rm -f
+   ~/go/bin/ladulas-sync ~/go/bin/ladulas-broker`.
 3. `systemctl --user restart ladulas.service`, then `ladulas unlock`: the
    restart seals the store, as every restart does.
-4. `ladulas child`. Sync should be running; if it is blocked on a
-   migration, `ladulasd sync migrate` and `ladulas child start sync`.
+4. `ladulas child`. Both should be running; sync blocked on a migration
+   wants `ladulasd sync migrate` and `ladulas child start sync`.
 
-Skipping the first step is safe and loud: while `ladulas-sync.service` is
-active `ladulasd` refuses to start the sync process beside it, and `ladulas
-child`, `ladulas status`, `ladulas doctor`, the tray and the window say
-which unit and what to run. It looks again every ten seconds, so the child
-starts once the unit is gone. An old `ladulas-sync` left running has
-nothing to talk to anyway: the sockets it used went with it.
+Skipping the first step is safe and loud: while an old unit is active
+`ladulasd` refuses to start its child beside it, and `ladulas child`,
+`ladulas status`, `ladulas doctor`, the tray and the window say which unit
+and what to run. It looks again every ten seconds, so the child starts
+once the unit is gone. An old `ladulas-sync` left running has nothing to
+talk to anyway, since the sockets it used went with it; an old broker
+holds `broker.sock`, which is why it is refused rather than raced.
+
+The broker's environment is `ladulas.service`'s now, which is what a
+published command runs with. The broker's unit set nothing of its own but
+the two socket paths, so a command sees what it saw, plus the daemon
+unit's own `LADULAS_*` settings; anything a command needs — `KUBECONFIG`,
+a `PATH` entry — goes where it went before, into the user manager's
+environment (`~/.config/environment.d/`), or into a drop-in for
+`ladulas.service`.
 
 ## Security
 

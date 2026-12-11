@@ -23,10 +23,13 @@ Type=simple
 # `ladulas init`, and picks the store up without a restart when one is made
 # (§10, §14). Nothing but this process ever writes the store.
 ExecStart=%h/go/bin/ladulasd run
-# ladulasd starts the sync process itself, by running itself again as its
-# child, and keeps it running (decision BO); there is no unit of sync's own,
-# and the child inherits this unit's environment. `ladulas child` shows it,
-# and `journalctl --user -u ladulas` has its log among the daemon's.
+# ladulasd starts the sync process and the broker itself, on every machine,
+# by running itself again as its children, and keeps them running (decision
+# BO); neither has a unit of its own any more. They inherit this unit's
+# environment, so it is also what the broker runs published commands with:
+# put what such a command needs — KUBECONFIG, a PATH entry — in the user
+# manager's environment or a drop-in here. `ladulas child` shows them, and
+# `journalctl --user -u ladulas` has their logs among the daemon's.
 ExecReload=/bin/kill -HUP $MAINPID
 Restart=on-failure
 RestartSec=2

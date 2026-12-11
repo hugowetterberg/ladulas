@@ -3,12 +3,16 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
+	"slices"
 
 	"connectrpc.com/connect"
 
 	"github.com/hugowetterberg/ladulas/internal/child"
+	"github.com/hugowetterberg/ladulas/internal/localapi"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
+	"github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1/ladulasv1connect"
 )
 
 // ladulasd's children (decision BO): the sync process and the broker, each
@@ -63,8 +67,15 @@ func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
 	return f(req)
 }
 
+// brokerClient is the broker's BrokerService, over its channel.
+func (a *App) brokerClient() ladulasv1connect.BrokerServiceClient {
+	return ladulasv1connect.NewBrokerServiceClient(
+		&http.Client{Transport: a.childTransport(child.Broker)}, "http://broker.ladulas.local")
+}
+
 // ChildSpecs are the children this instance starts: the sync process, with
-// the sync route its calls are served with.
+// the sync route its calls are served with, and the broker, with the part of
+// the control service it calls.
 func (a *App) ChildSpecs() []child.Spec {
 	// Where the children find their files and sockets is this instance's,
 	// whatever flags it was started with, so that a scratch instance's
@@ -72,6 +83,11 @@ func (a *App) ChildSpecs() []child.Spec {
 	env := []string{
 		"LADULAS_SOCK=" + a.Config.ControlSocket,
 		"LADULAS_CONFIG_DIR=" + a.Config.ConfigDir,
+	}
+
+	brokerEnv := slices.Clone(env)
+	if a.Config.BrokerSocket != "" {
+		brokerEnv = append(brokerEnv, "LADULAS_BROKER_SOCK="+a.Config.BrokerSocket)
 	}
 
 	return []child.Spec{
@@ -83,7 +99,49 @@ func (a *App) ChildSpecs() []child.Spec {
 			Unit:       "ladulas-sync.service",
 			Handler:    a.syncRouteHandler(),
 		},
+		{
+			Name:       child.Broker,
+			Identifier: "ladulas-broker",
+			Args:       []string{"child", child.Broker},
+			Env:        brokerEnv,
+			Unit:       "ladulas-broker.service",
+			Handler:    a.brokerCallsHandler(),
+		},
 	}
+}
+
+// brokerProcedures are the control calls the broker makes, and the only
+// ones its channel answers. Over the control socket it could make any call
+// a process of this user can; the channel is narrower than the socket it
+// replaced, because it can be.
+var brokerProcedures = []string{
+	ladulasv1connect.ControlServiceStatusProcedure,
+	ladulasv1connect.ControlServiceRequestDecisionProcedure,
+	ladulasv1connect.ControlServiceRemoteExecProcedure,
+	ladulasv1connect.ControlServiceRemoteMCPSessionProcedure,
+	ladulasv1connect.ControlServiceMCPTokenProcedure,
+	ladulasv1connect.ControlServiceSaveMCPTokenProcedure,
+}
+
+// brokerCallsHandler is what the broker's channel serves: the control
+// service, for the calls in brokerProcedures.
+func (a *App) brokerCallsHandler() http.Handler {
+	control := a.Local.Handler()
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !slices.Contains(brokerProcedures, r.URL.Path) {
+			a.writeConnect(w, r, connect.NewError(connect.CodePermissionDenied,
+				fmt.Errorf("the broker's channel does not carry %s", r.URL.Path)))
+
+			return
+		}
+
+		// A call over the channel is this machine's own; naming a peer
+		// would send it on as remote administration (decision BF).
+		r.Header.Del(localapi.PeerHeader)
+
+		control.ServeHTTP(w, r)
+	})
 }
 
 // ChildControl stops, starts or restarts a child.

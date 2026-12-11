@@ -183,7 +183,9 @@ live on its paired key holders and forwards sign requests to them.
   control socket, the approval engine, the peer channel and the store key.
   What runs under a systemd user unit on a desktop as well as on a
   headless box, since decision Z made the desktop a client of it rather
-  than a second one.
+  than a second one. It starts the sync process and the broker as its own
+  children, from its own executable (decision BO, below), so the one unit
+  is the whole of it.
 * **`ladulas`** — the desktop application *and* the management CLI in one
   binary, a client of a running instance either way (decision Z).
   `ladulas gui` is the desktop application — the tray icon, the queued
@@ -391,6 +393,19 @@ a child over a socket.** The children are `ChildSpecs`' list:
   the peers' calls `ladulasd` has admitted the other. `sync-route.sock`
   and `sync-peer.sock` are gone; `sync.sock` and `sync-mcp.sock` stay,
   because the command line, the window and agents are their clients.
+* **The broker** (`ladulasd child broker`, decision BD). Its channel
+  carries `ladulasd`'s side of the control service that the broker calls —
+  `RequestDecision`, `Status`, `RemoteExec`, `RemoteMCPSession`,
+  `MCPToken` and `SaveMCPToken`, and nothing else: the channel answers only
+  those, and drops a `Ladulas-Peer` header, where the control socket it
+  used before answered anything a process of this user may ask, remote
+  administration included — one way, and an agent machine's `Exec` and
+  `MCPSession` that `ladulasd` hands it (decision BE) the other, which
+  went to `broker.sock` before. `broker.sock` stays for its clients:
+  `ladulas exec`, `ladulas commands list` and the `ladulas mcp serve`
+  shims. It finds the sync process on `sync.sock`, as `ladulas exec`
+  does: that socket is a client's door, and the broker is one of its
+  clients.
 
 Client-facing sockets stay sockets; only the doors between `ladulasd` and
 its own children moved, which is what takes away a socket any process of
@@ -3280,7 +3295,7 @@ that asked runs the tool, or resolves the secrets, or does not.
 **How a request comes in.** `ControlService.RequestDecision`, on the
 uid-checked control socket: `SignPayload` with the key, the payload and
 the signature taken out. The caller is a program on this machine —
-docat's holder today, `ladulas-broker` once credentials move in — and
+docat's holder then, the broker now, over its channel (decision BO) — and
 needs no credential beyond reaching the socket, which is the uid check
 every call there rests on (§14). The requester is this machine and the
 process at the socket; the agent machine the request is about is a field
@@ -3438,15 +3453,22 @@ The importer does not disable `docat.service`: docat keeps working
 beside Ladulås until the broker does what it does, and switching the
 fleet is a step of its own.
 
-**The broker runs what is asked of this machine.** `ladulas-broker` is a
-process and a user unit of its own, for decision Z's reason one
-capability further: a published command — `gh`, `kubectl` — runs with
+**The broker runs what is asked of this machine.** The broker is a
+process of its own, `ladulasd`'s child (`ladulasd child broker`, decision
+BO; until then `ladulas-broker`, a user unit of its own), for decision Z's
+reason one capability further: a published command — `gh`, `kubectl` — runs with
 the operator's credentials on somebody else's say-so, and nothing about
 that belongs in the address space that holds the store's key. It holds
 no key and no secret, serves `BrokerService` on its own socket beside the
-control socket, and asks `ladulasd` (`RequestDecision`, a tool-use
-request) before every run, so a sealed or absent `ladulasd` means nothing
-runs. The published commands are docat's `commands.json` in
+control socket for its clients and on its channel for `ladulasd`, and
+asks `ladulasd` (`RequestDecision`, a tool-use request) over the channel
+before every run, so a sealed `ladulasd` means nothing runs. **It runs on
+every machine**, trusted and agent alike: on an agent machine it is where
+`ladulas exec` and `ladulas mcp serve` arrive first, and it sends what it
+does not publish on to a trusted machine through `ladulasd` (decision BE).
+Until decision BO its unit's comment and the merge plan placed it on
+holders only, and a machine upgraded on that reading had no broker and no
+`ladulas exec`; a child of every `ladulasd` cannot be left out. The published commands are docat's `commands.json` in
 `<config-dir>/broker/`, with docat's semantics: refused without asking
 anybody when the command is not published, standard input is over 1 MiB
 or a demanded directory is outside `cwd_allow`; an inherited directory
@@ -3566,7 +3588,8 @@ back and forth between two trusted machines for one agent machine.
 unary or server-streaming Connect, which HTTP/1.1 carries; a session is a
 bidirectional stream, which it cannot. The control and broker sockets now
 accept HTTP/2 with prior knowledge beside HTTP/1.1, and only the clients
-that open a session use it. The uid check is per connection either way.
+that open a session use it; between `ladulasd` and the broker the session
+rides the broker's channel, which is HTTP/2 throughout (decision BO). The uid check is per connection either way.
 docat's alternative — the socket handed over as a raw pipe after a
 handshake — was rejected because it would have been a second protocol on
 the socket, and an upgrade hijack is not something Connect's handlers
@@ -3576,7 +3599,7 @@ compose with.
 endpoint the broker is the client of, piping raw JSON-RPC through the
 SDK's transport (docat's HTTP executor). Its OAuth token is in the store
 — decision BD's import brought docat's `tokens/<server>.json` in as they
-were — and the broker reads it with the control socket's `MCPToken` and
+were — and the broker reads it with the control service's `MCPToken` and
 writes a refreshed one back with `SaveMCPToken`, holding it in memory
 only while a session uses it. ladulasd hands a token out only for a
 server its own broker's `mcp.json` publishes as remote HTTP, and neither

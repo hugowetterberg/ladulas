@@ -1,7 +1,8 @@
 // Package broker is ladulas-broker (decision BD): it runs what a requester
 // asks a trusted machine to run — a published command today — as the
 // operator, after asking ladulasd. It holds no key and no secret, and it is a
-// process of its own because what it runs is chosen by somebody else: a
+// process of its own — ladulasd's child, `ladulasd child broker` (decision
+// BO) — because what it runs is chosen by somebody else: a
 // published command executed with the operator's credentials on an agent's
 // say-so has no business in the address space that holds the store's key
 // (decision Z's argument, one capability further).

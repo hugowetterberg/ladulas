@@ -9,10 +9,12 @@ package main
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"os"
 
 	"github.com/urfave/cli/v3"
 
+	"github.com/hugowetterberg/ladulas/internal/broker"
 	"github.com/hugowetterberg/ladulas/internal/child"
 	"github.com/hugowetterberg/ladulas/internal/command"
 	"github.com/hugowetterberg/ladulas/internal/sync/service"
@@ -55,7 +57,7 @@ func main() {
 }
 
 // childCommand is the hidden mode ladulasd's children run in (decision BO):
-// `ladulasd child sync`, started by ladulasd with the channel to it on its
+// `ladulasd child sync` and `ladulasd child broker`, started by ladulasd with the channel to it on its
 // standard input and output. It is not for running by hand; with nothing on
 // the other end of the pipe the child waits for a hello that never comes.
 func childCommand() *cli.Command {
@@ -63,6 +65,42 @@ func childCommand() *cli.Command {
 		Name:     "child",
 		Usage:    "run as one of ladulasd's children; ladulasd starts these",
 		Hidden:   true,
-		Commands: []*cli.Command{service.ChildCommand()},
+		Commands: []*cli.Command{service.ChildCommand(), brokerChildCommand()},
+	}
+}
+
+// brokerChildCommand is `ladulasd child broker`: the broker, on the channel
+// to the ladulasd that started it, and on its own socket for its clients.
+func brokerChildCommand() *cli.Command {
+	return &cli.Command{
+		Name:  child.Broker,
+		Usage: "the broker, as ladulasd's child",
+		Action: func(ctx context.Context, cmd *cli.Command) error {
+			ctx, stop := child.SignalContext(ctx)
+			defer stop()
+
+			logger := child.NewChildLogger(os.Stderr, slog.LevelInfo)
+			cfg := command.ConfigFromFlags(cmd)
+
+			name, err := os.Hostname()
+			if err != nil {
+				name = "this machine"
+			}
+
+			link, err := child.AttachStdio(child.LinkOptions{
+				Name: child.Broker, Version: version.String(), Logger: logger,
+			})
+			if err != nil {
+				return err //nolint:wrapcheck // says what it was doing
+			}
+
+			defer func() { _ = link.Close() }()
+
+			return broker.RunChild(ctx, link, logger, broker.ChildOptions{
+				ConfigDir: cfg.ConfigDir,
+				Socket:    cfg.BrokerSocket,
+				Name:      name,
+			})
+		},
 	}
 }

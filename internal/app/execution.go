@@ -14,7 +14,6 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/durationpb"
 
-	"github.com/hugowetterberg/ladulas/internal/localapi"
 	"github.com/hugowetterberg/ladulas/pkg/keystore"
 	"github.com/hugowetterberg/ladulas/pkg/peer"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
@@ -477,14 +476,14 @@ var _ peer.Credentials = credentialsHandler{}
 // Exec hands an agent machine's exec to the broker, which asks this
 // instance's engine before it runs anything.
 //
-// The broker is reached as a client of its socket: a broker that is not
-// running is an exec that cannot be served here, said to the agent machine
+// The broker is reached over its channel (decision BO): a broker that is
+// not running is an exec that cannot be served here, said to the agent machine
 // as such, and it moves on to the next trusted machine.
 func (c credentialsHandler) Exec(
 	ctx context.Context, _ *storepb.TrustRecord, req *ladulasv1.ExecRequest,
 	send func(*ladulasv1.ExecResponse) error,
 ) error {
-	stream, err := localapi.NewBrokerClient(c.app.Config.BrokerSocket).Exec(ctx, connect.NewRequest(req))
+	stream, err := c.app.brokerClient().Exec(ctx, connect.NewRequest(req))
 	if err != nil {
 		return connect.NewError(connect.CodeUnavailable, fmt.Errorf("reach the broker: %w", err))
 	}
