@@ -5074,7 +5074,15 @@ CLI. The Secrets page has a Vault view beside the local secrets: the
 addresses, then each address's mounts and folders one at a time, with the
 Strict check on every row and the marks that name paths nobody has read
 listed beside the seen ones, since a mark that cannot be found cannot be
-lifted.
+lifted. And a desktop card for one of this instance's own resolutions,
+runs or session openings has a *Make strict…* link beside its references
+that offers each secret or Vault path it hands over that is not strict yet,
+and the folder it is in; one tap marks, at the reference's address. It sits
+apart from the decision buttons because it decides nothing: marking needs
+nobody, and the request on the card goes on waiting, now for a person
+whatever a rule says. A peer's request is offered nothing, since its
+references are resolved, and so marked, on the peer. The bridge's
+`AgentView` carries `refs`, `strict_refs` and `vault_addr` for it.
 
 ## 11. Wake-ups and push (all optional)
 

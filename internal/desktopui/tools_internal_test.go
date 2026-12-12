@@ -658,3 +658,42 @@ func TestVaultPathsBrowseAndMark(t *testing.T) {
 		Name: desktop.RouteVault, ID: desktop.VaultRouteID("https://vault.example", "secret/prod"),
 	}, "Strict (secret/prod/)")
 }
+
+// A card offers to mark what it hands over strict, beside its references,
+// and marking happens at once at the reference's Vault address.
+func TestCardMakesAPathStrict(t *testing.T) {
+	u, h, onUI := newUI(t, bridge.Options{})
+
+	tools := sampleTools()
+	h.tools = tools
+
+	card := desktop.Card{ID: "r1", Kind: "secret-resolution", StrictOffers: desktop.StrictOffersFor(
+		[]string{"vault://secret/prod/db.password"}, nil, "https://vault.example")}
+
+	var obj fyne.CanvasObject
+
+	onUI(func() { obj = newCardView(u, card, cardOptions{}).obj })
+
+	var link *widget.Hyperlink
+
+	walk(obj, func(o fyne.CanvasObject) {
+		if l, ok := o.(*widget.Hyperlink); ok && l.Text == desktop.MakeStrictLabel {
+			link = l
+		}
+	})
+
+	if link == nil {
+		t.Fatal("the card offers no mark")
+	}
+
+	onUI(func() { test.Tap(link) })
+
+	tap(t, u, onUI, read(onUI, func() *widget.Button {
+		return button(obj, "vault://secret/prod/ and everything in it")
+	}))
+
+	if m, _ := tools.StrictMarks(); !slices.Contains(m.Vault,
+		keystore.VaultMark{Addr: "https://vault.example", Path: "secret/prod/"}) {
+		t.Errorf("the folder was not marked: %+v", m.Vault)
+	}
+}

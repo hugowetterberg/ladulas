@@ -6,6 +6,7 @@ import (
 
 	"github.com/hugowetterberg/ladulas/internal/desktop"
 	"github.com/hugowetterberg/ladulas/internal/frontend"
+	"github.com/hugowetterberg/ladulas/pkg/bridge"
 	"github.com/hugowetterberg/ladulas/pkg/keystore"
 )
 
@@ -124,4 +125,49 @@ func folderNames(folders []desktop.SecretFolder) []string {
 	}
 
 	return out
+}
+
+func TestStrictOffers(t *testing.T) {
+	got := desktop.StrictOffersFor(
+		[]string{"vault://secret/prod/db.password", "local://prod/eu/key", "local://top", "vault://secret/prod/db.user", "local://strict/x"},
+		[]string{"local://strict/x"}, vaultA)
+
+	want := []desktop.StrictOffer{
+		{Label: "vault://secret/prod/db", Addr: vaultA, Target: "secret/prod/db"},
+		{Label: "vault://secret/prod/", Addr: vaultA, Target: "secret/prod/", Folder: true},
+		{Label: "local://prod/eu/key", Target: "prod/eu/key"},
+		{Label: "local://prod/eu/", Target: "prod/eu/", Folder: true},
+		{Label: "local://top", Target: "top"},
+	}
+
+	if !slices.Equal(got, want) {
+		t.Errorf("offers\n%+v\nwant\n%+v", got, want)
+	}
+
+	// Without the address a Vault path cannot be marked.
+	if got := desktop.StrictOffersFor([]string{"vault://secret/prod/db.password"}, nil, ""); len(got) != 0 {
+		t.Errorf("offered %+v without an address", got)
+	}
+}
+
+// Only a request of this instance's own is offered marks: a peer's
+// references are resolved, and marked, on the peer.
+func TestCardOffersMarksForItsOwnRequestsOnly(t *testing.T) {
+	view := bridge.RequestView{
+		Kind: "secret-resolution",
+		Agent: &bridge.AgentView{
+			Secrets: true, Refs: []string{"local://prod/db"},
+		},
+		Requester: &bridge.RequesterView{Local: true},
+	}
+
+	if got := desktop.CardOf(view).StrictOffers; len(got) != 2 {
+		t.Errorf("a local request offers %+v", got)
+	}
+
+	view.Requester.Local = false
+
+	if got := desktop.CardOf(view).StrictOffers; len(got) != 0 {
+		t.Errorf("a peer's request offers %+v", got)
+	}
 }

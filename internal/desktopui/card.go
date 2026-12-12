@@ -108,6 +108,10 @@ func newCardView(u *UI, card desktop.Card, opts cardOptions) *cardView {
 		})))
 	}
 
+	if offers := u.strictOffers(card.StrictOffers); offers != nil {
+		parts = append(parts, offers)
+	}
+
 	if len(card.Info) > 0 {
 		sections := card.Info
 
@@ -286,4 +290,62 @@ func selectableText(text string, mono bool) *widget.Label {
 	}
 
 	return l
+}
+
+// strictOffers is the card's "Make strict…" link (decision BP, step 5): it
+// opens, in place, one button per mark the card offers, and each marks at
+// once. Marking needs nobody and answers nothing, so it sits beside the
+// card's references and never among the decision buttons. Nil when there is
+// nothing to offer or no daemon to tell.
+func (u *UI) strictOffers(offers []desktop.StrictOffer) fyne.CanvasObject {
+	if len(offers) == 0 || u == nil || u.host == nil {
+		return nil
+	}
+
+	tools := u.host.Tools()
+	if tools == nil {
+		return nil
+	}
+
+	choices := container.NewVBox()
+	choices.Hide()
+
+	for _, o := range offers {
+		label := o.Label
+		if o.Folder {
+			label += " and everything in it"
+		}
+
+		var b *widget.Button
+
+		b = widget.NewButton(label, func() {
+			b.Disable()
+
+			u.act("Marked "+o.Label+" strict.", func() error {
+				var err error
+
+				if o.Addr != "" {
+					_, _, err = tools.SetVaultStrict(o.Addr, o.Target, true)
+				} else {
+					_, _, err = tools.SetStrict(o.Target, true)
+				}
+
+				return err
+			})
+		})
+		b.Importance = widget.LowImportance
+		b.Alignment = widget.ButtonAlignLeading
+
+		choices.Add(b)
+	}
+
+	link := kit.Hyperlink(desktop.MakeStrictLabel, func() {
+		if choices.Visible() {
+			choices.Hide()
+		} else {
+			choices.Show()
+		}
+	})
+
+	return container.NewVBox(container.NewHBox(link), choices)
 }

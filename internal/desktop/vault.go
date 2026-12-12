@@ -221,3 +221,66 @@ func VaultSummary(seen []frontend.SeenVaultPath, marks frontend.StrictMarks) str
 
 	return strings.Join(parts, ", ")
 }
+
+// StrictOffer is one mark a card offers to set: a local secret or folder of
+// them, or a Vault path or folder at Addr.
+type StrictOffer struct {
+	// Label is the mark as a person reads it: "vault://secret/prod/db",
+	// "local://prod/" and "everything in it".
+	Label string
+	// Addr is the Vault address for a Vault mark, empty for a local one.
+	Addr string
+	// Target is what SetStrict or SetVaultStrict takes: a secret's name or a
+	// Vault path, a folder ending in "/".
+	Target string
+	Folder bool
+}
+
+// MakeStrictLabel is the link on a card that offers its marks.
+const MakeStrictLabel = "Make strict…"
+
+// StrictOffersFor is what a card offers to mark from the references a request
+// hands over: each one not strict already, and the folder it is in. Only the
+// instance that resolves the references keeps their marks, so a card offers
+// these only for its own instance's requests; a Vault reference is offered
+// only with the address it resolves against, since a mark is scoped to one.
+func StrictOffersFor(refs, strict []string, vaultAddr string) []StrictOffer {
+	var out []StrictOffer
+
+	add := func(o StrictOffer) {
+		if !slices.Contains(out, o) {
+			out = append(out, o)
+		}
+	}
+
+	for _, ref := range refs {
+		if slices.Contains(strict, ref) {
+			continue
+		}
+
+		if name, ok := strings.CutPrefix(ref, keystore.LocalScheme); ok {
+			add(StrictOffer{Label: ref, Target: name})
+
+			if i := strings.LastIndex(name, "/"); i > 0 {
+				folder := name[:i+1]
+				add(StrictOffer{Label: keystore.LocalScheme + folder, Target: folder, Folder: true})
+			}
+
+			continue
+		}
+
+		path, ok := keystore.VaultRefPath(ref)
+		if !ok || vaultAddr == "" {
+			continue
+		}
+
+		add(StrictOffer{Label: keystore.VaultScheme + path, Addr: vaultAddr, Target: path})
+
+		if i := strings.LastIndex(path, "/"); i > 0 {
+			folder := path[:i+1]
+			add(StrictOffer{Label: keystore.VaultScheme + folder, Addr: vaultAddr, Target: folder, Folder: true})
+		}
+	}
+
+	return out
+}

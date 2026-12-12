@@ -1141,7 +1141,10 @@ it asks a person. Below the secrets, *Vault paths* leads to the Vault paths
 resolutions here have read, by address and then folder by folder from the
 mount down, with the same check on every folder and path; a mark is at the
 row's address, and a marked path or folder nobody has read yet is listed
-too, so that it can be lifted.
+too, so that it can be lifted. A card for a secret resolution, a run or a
+session opening of this machine's has *Make strict…* beside the references,
+offering each secret or Vault path that is not strict yet and its folder;
+marking from there is immediate and leaves the request waiting.
 
 **Every form is in a sheet** over the window rather than on a page, so the
 four-second poll never empties a field — except the Tools pages' editors,

@@ -87,6 +87,12 @@ type Card struct {
 	// Info is what W puts behind the (i).
 	Info []InfoSection
 
+	// StrictOffers are the marks a person may set from the card (decision
+	// BP, step 5): each secret or Vault path the request hands over that is
+	// not strict yet, and the folder it is in. Marking needs nobody, so
+	// these are links beside the card, not answers to it.
+	StrictOffers []StrictOffer
+
 	Answer AnswerModel
 }
 
@@ -852,6 +858,10 @@ func toolCard(card *Card, view bridge.RequestView) {
 		if agent.Session != "" {
 			card.Lead.Program = "agent session " + agent.Session
 		}
+	}
+
+	if view.Requester != nil && view.Requester.Local {
+		card.StrictOffers = StrictOffersFor(agent.Refs, agent.StrictRefs, agent.VaultAddr)
 	}
 
 	if agent.Secrets {

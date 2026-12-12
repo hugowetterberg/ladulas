@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -69,6 +70,14 @@ type AgentView struct {
 	// Secrets says an approval hands over secret values rather than running
 	// something.
 	Secrets bool `json:"secrets,omitempty"`
+	// Refs are the secret references an approval hands over: a
+	// resolution's, or a run's or a session opening's configured ones.
+	// StrictRefs are those the daemon says are strict, and VaultAddr the
+	// Vault address the vault:// ones resolve against (decision BP). A
+	// surface offers to mark the rest strict from them.
+	Refs       []string `json:"refs,omitempty"`
+	StrictRefs []string `json:"strict_refs,omitempty"`
+	VaultAddr  string   `json:"vault_addr,omitempty"`
 }
 
 // DetailView is a labelled line for the kinds that have no card of their own.
@@ -1504,16 +1513,28 @@ func programName(process *ladulasv1.ClientProcess) string {
 func attachOperation(view *RequestView, msg *ladulasv1.ApprovalRequest) {
 	switch {
 	case msg.GetToolUse() != nil:
-		agent := msg.GetToolUse().GetAgent()
+		tool := msg.GetToolUse()
+		agent := tool.GetAgent()
 
 		view.Agent = &AgentView{
 			Machine:       agent.GetMachine(),
 			MachineProven: agent.GetMachineProven(),
 			Session:       agent.GetSession(),
 			Client:        agent.GetClient(),
+			StrictRefs:    tool.GetStrictRefs(),
+			VaultAddr:     tool.GetVaultAddr(),
+		}
+
+		for _, v := range append(slices.Clone(tool.GetSecrets()), tool.GetSecretHeaders()...) {
+			for _, ref := range v.GetRefs() {
+				if !slices.Contains(view.Agent.Refs, ref) {
+					view.Agent.Refs = append(view.Agent.Refs, ref)
+				}
+			}
 		}
 	case msg.GetSecretResolution() != nil:
-		agent := msg.GetSecretResolution().GetAgent()
+		res := msg.GetSecretResolution()
+		agent := res.GetAgent()
 
 		view.Agent = &AgentView{
 			Machine:       agent.GetMachine(),
@@ -1521,6 +1542,9 @@ func attachOperation(view *RequestView, msg *ladulasv1.ApprovalRequest) {
 			Session:       agent.GetSession(),
 			Client:        agent.GetClient(),
 			Secrets:       true,
+			Refs:          res.GetRefs(),
+			StrictRefs:    res.GetStrictRefs(),
+			VaultAddr:     res.GetVaultAddr(),
 		}
 	case msg.GetSshAuth() != nil:
 		view.SSHAuth = sshAuthView(msg.GetSshAuth(), msg.GetGrantOnly())
