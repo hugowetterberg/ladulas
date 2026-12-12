@@ -18,9 +18,9 @@ import (
 
 // vaultLink is the row on the Secrets page that leads to the Vault view.
 func (u *UI) vaultLink(d toolsData) fyne.CanvasObject {
-	summary := desktop.VaultSummary(d.seen, d.strict)
-	if d.seenErr != nil {
-		summary = sentence(d.seenErr.Error())
+	summary := desktop.VaultSummary(d.Seen, d.Strict)
+	if d.SeenErr != nil {
+		summary = sentence(d.SeenErr.Error())
 	}
 
 	row := container.NewBorder(nil, nil,
@@ -38,8 +38,8 @@ func (u *UI) vaultLink(d toolsData) fyne.CanvasObject {
 func (u *UI) vaultBody(d toolsData, id string) fyne.CanvasObject {
 	title := kit.Heading(desktop.VaultTitle)
 
-	if d.seenErr != nil {
-		return page(title, kit.Wrapped(sentence(d.seenErr.Error())))
+	if d.SeenErr != nil {
+		return page(title, kit.Wrapped(sentence(d.SeenErr.Error())))
 	}
 
 	addr, folder := desktop.ParseVaultRouteID(id)
@@ -66,7 +66,7 @@ func (u *UI) vaultBody(d toolsData, id string) fyne.CanvasObject {
 	var rows []fyne.CanvasObject
 
 	if addr == "" {
-		for _, a := range desktop.VaultAddresses(d.seen, d.strict) {
+		for _, a := range desktop.VaultAddresses(d.Seen, d.Strict) {
 			route := desktop.Route{Name: desktop.RouteVault, ID: desktop.VaultRouteID(a.Addr, "")}
 
 			row := container.NewBorder(nil, nil,
@@ -86,7 +86,7 @@ func (u *UI) vaultBody(d toolsData, id string) fyne.CanvasObject {
 		return page(title, container.NewVBox(container.NewHBox(crumbs...), kit.Card(nil, rows...)))
 	}
 
-	folders, paths := desktop.VaultIn(d.seen, d.strict, addr, folder)
+	folders, paths := desktop.VaultIn(d.Seen, d.Strict, addr, folder)
 
 	for _, f := range folders {
 		route := desktop.Route{Name: desktop.RouteVault, ID: desktop.VaultRouteID(addr, f.Path)}
@@ -97,7 +97,7 @@ func (u *UI) vaultBody(d toolsData, id string) fyne.CanvasObject {
 		}
 
 		trailing = append(trailing,
-			container.NewCenter(u.strictToggle(desktop.VaultFolderStrict(d.strict, addr, f.Path))),
+			container.NewCenter(u.strictToggle(desktop.VaultFolderStrict(d.Strict, addr, f.Path))),
 			container.NewCenter(widget.NewIcon(theme.NavigateNextIcon())))
 
 		row := container.NewBorder(nil, nil,
@@ -109,7 +109,7 @@ func (u *UI) vaultBody(d toolsData, id string) fyne.CanvasObject {
 	}
 
 	for _, p := range paths {
-		strict := desktop.VaultPathStrict(d.strict, addr, p.Name)
+		strict := desktop.VaultPathStrict(d.Strict, addr, p.Name)
 
 		lock := theme.ColorNamePlaceHolder
 		if strict.Strict() {

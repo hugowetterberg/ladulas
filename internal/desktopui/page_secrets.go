@@ -44,23 +44,23 @@ func (u *UI) secretsBody(d toolsData, folder string) fyne.CanvasObject {
 
 	title := titleBar(desktop.SecretsTitle, add)
 
-	if d.nameErr != nil {
-		return page(title, kit.Wrapped(sentence(d.nameErr.Error())))
+	if d.NamesErr != nil {
+		return page(title, kit.Wrapped(sentence(d.NamesErr.Error())))
 	}
 
-	used := desktop.UsedBy(d.cfg)
+	used := desktop.UsedBy(d.Config)
 
 	u.handedOut = nil
-	if d.handedOutKnown() {
+	if d.HandedOutKnown() {
 		u.handedOut = map[string]time.Time{}
-		maps.Copy(u.handedOut, d.status.HandedOut)
+		maps.Copy(u.handedOut, d.Status.HandedOut)
 	}
 
 	search := widget.NewEntry()
 	search.SetPlaceHolder(searchLabel)
 	search.ActionItem = widget.NewIcon(kit.ThemedIcon(kit.IconSearch, theme.ColorNamePlaceHolder))
 
-	browse := u.secretsFolder(d.names, folder, used, d.strict)
+	browse := u.secretsFolder(d.Names, folder, used, d.Strict)
 	found := container.NewVBox()
 	found.Hide()
 
@@ -73,8 +73,8 @@ func (u *UI) secretsBody(d toolsData, folder string) fyne.CanvasObject {
 		}
 
 		rows := []fyne.CanvasObject{}
-		for _, row := range desktop.SearchSecrets(d.names, q) {
-			rows = append(rows, u.secretRow(row, used, d.strict))
+		for _, row := range desktop.SearchSecrets(d.Names, q) {
+			rows = append(rows, u.secretRow(row, used, d.Strict))
 		}
 
 		if len(rows) == 0 {

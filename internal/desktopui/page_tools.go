@@ -23,35 +23,9 @@ import (
 // a field never reaches these pages. A secret's value is the exception, and
 // is typed in a sheet of its own, never drawn on a page.
 
-// toolsData is what a Tools page reads before it is drawn.
-type toolsData struct {
-	cfg     frontend.ToolsConfig
-	cfgErr  error
-	rules   frontend.ToolRules
-	names   []string
-	nameErr error
-	strict  frontend.StrictMarks
-	// seen are the Vault paths resolutions have read (decision BP, step
-	// 5); seenErr says why they could not be read.
-	seen    []frontend.SeenVaultPath
-	seenErr error
-	// rulesRead says rules is a reading, rather than none for want of one.
-	rulesRead bool
-	// status is what is running and what was last handed out; statusErr
-	// says the daemon could not be asked.
-	status    frontend.ToolsStatus
-	statusErr error
-}
-
-// sessionsKnown says the broker said which sessions run.
-func (d toolsData) sessionsKnown() bool {
-	return d.statusErr == nil && d.status.SessionsError == ""
-}
-
-// handedOutKnown says the audit log said what was handed out.
-func (d toolsData) handedOutKnown() bool {
-	return d.statusErr == nil && d.status.HandedOutError == ""
-}
+// toolsData is what a Tools page reads before it is drawn: the reading
+// both shells take (desktop.ReadTools).
+type toolsData = desktop.ToolsReading
 
 // loadTools reads the published configuration, the rules and the secrets'
 // names off the UI goroutine, puts the page draw makes from them into
@@ -62,27 +36,7 @@ func (u *UI) loadTools(holder *fyne.Container, draw func(toolsData) fyne.CanvasO
 	rules := u.host.Rules()
 
 	u.Go(func() {
-		var d toolsData
-
-		d.cfg, d.cfgErr = tools.ToolsConfig()
-		d.names, d.nameErr = tools.SecretNames()
-
-		// Marks that cannot be read are drawn as none; a toggle then
-		// marks, which is the safe direction.
-		d.strict, _ = tools.StrictMarks()
-		d.seen, d.seenErr = tools.SeenVaultPaths()
-
-		d.status, d.statusErr = tools.ToolsStatus()
-
-		if rules != nil {
-			// A rule count that cannot be read is drawn as none: the
-			// page is about the configuration, and the Rules page says
-			// what is wrong with the rules.
-			var err error
-
-			d.rules, err = rules.ToolRules("", nil)
-			d.rulesRead = err == nil
-		}
+		d := desktop.ReadTools(tools, rules)
 
 		u.do(func() {
 			u.drawToolCounts(d)
@@ -101,18 +55,18 @@ func (u *UI) loadTools(holder *fyne.Container, draw func(toolsData) fyne.CanvasO
 func (u *UI) drawToolCounts(d toolsData) {
 	servers, commands, secrets := -1, -1, -1
 
-	if d.cfgErr == nil {
-		servers, commands = len(d.cfg.Servers), len(d.cfg.Commands)
+	if d.ConfigErr == nil {
+		servers, commands = len(d.Config.Servers), len(d.Config.Commands)
 	}
 
-	if d.nameErr == nil {
-		secrets = len(d.names)
+	if d.NamesErr == nil {
+		secrets = len(d.Names)
 	}
 
 	u.nav.setTools(servers, commands, secrets)
 
-	if d.rulesRead {
-		u.nav.setRuleProblems(len(d.rules.Problems))
+	if d.RulesRead {
+		u.nav.setRuleProblems(len(d.Rules.Problems))
 	}
 }
 
@@ -127,14 +81,14 @@ func (u *UI) refreshToolCounts() {
 
 	var d toolsData
 
-	d.cfg, d.cfgErr = tools.ToolsConfig()
-	d.names, d.nameErr = tools.SecretNames()
+	d.Config, d.ConfigErr = tools.ToolsConfig()
+	d.Names, d.NamesErr = tools.SecretNames()
 
 	if rules := u.host.Rules(); rules != nil {
 		var err error
 
-		d.rules, err = rules.ToolRules("", nil)
-		d.rulesRead = err == nil
+		d.Rules, err = rules.ToolRules("", nil)
+		d.RulesRead = err == nil
 	}
 
 	u.do(func() {

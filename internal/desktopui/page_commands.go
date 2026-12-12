@@ -46,19 +46,19 @@ func (u *UI) commandsListBody(d toolsData) fyne.CanvasObject {
 
 	parts := []fyne.CanvasObject{titleBar(desktop.CommandsTitle, add)}
 
-	if d.cfgErr != nil {
-		return page(append(parts, kit.Wrapped(sentence(d.cfgErr.Error())))...)
+	if d.ConfigErr != nil {
+		return page(append(parts, kit.Wrapped(sentence(d.ConfigErr.Error())))...)
 	}
 
-	if d.cfg.CommandsError != "" {
-		parts = append(parts, warningLabel(sentence(d.cfg.CommandsError), true))
+	if d.Config.CommandsError != "" {
+		parts = append(parts, warningLabel(sentence(d.Config.CommandsError), true))
 	}
 
-	rows := make([]fyne.CanvasObject, 0, len(d.cfg.Commands))
+	rows := make([]fyne.CanvasObject, 0, len(d.Config.Commands))
 
-	for _, c := range d.cfg.Commands {
+	for _, c := range d.Config.Commands {
 		route := desktop.Route{Name: desktop.RouteCommands, ID: c.Name}
-		n := len(desktop.RulesFor(desktop.CommandRuleKey(c.Name), d.rules.Rules))
+		n := len(desktop.RulesFor(desktop.CommandRuleKey(c.Name), d.Rules.Rules))
 
 		rows = append(rows, newTapRow(commandRow(c, n), func() {
 			u.navigate(route)
@@ -136,7 +136,7 @@ func (u *UI) commandEditor(d toolsData, id string) *commandEditor {
 		found bool
 	)
 
-	for _, c := range d.cfg.Commands {
+	for _, c := range d.Config.Commands {
 		if c.Name == id {
 			cmd, found = c, true
 		}
@@ -236,7 +236,7 @@ func (u *UI) commandEditor(d toolsData, id string) *commandEditor {
 
 	if found {
 		sections = append(sections, u.rulesCard(desktop.CommandRuleKey(cmd.Name),
-			desktop.RulesFor(desktop.CommandRuleKey(cmd.Name), d.rules.Rules)))
+			desktop.RulesFor(desktop.CommandRuleKey(cmd.Name), d.Rules.Rules)))
 	}
 
 	sections = append(sections, e.said)

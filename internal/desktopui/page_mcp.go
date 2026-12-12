@@ -34,27 +34,27 @@ func (u *UI) mcpListBody(d toolsData) fyne.CanvasObject {
 
 	parts := []fyne.CanvasObject{titleBar(desktop.MCPTitle, add)}
 
-	if d.cfgErr != nil {
-		return page(append(parts, kit.Wrapped(sentence(d.cfgErr.Error())))...)
+	if d.ConfigErr != nil {
+		return page(append(parts, kit.Wrapped(sentence(d.ConfigErr.Error())))...)
 	}
 
-	if d.cfg.ServersError != "" {
-		parts = append(parts, warningLabel(sentence(d.cfg.ServersError), true))
+	if d.Config.ServersError != "" {
+		parts = append(parts, warningLabel(sentence(d.Config.ServersError), true))
 	}
 
-	for _, s := range d.cfg.Servers {
+	for _, s := range d.Config.Servers {
 		if s.PlainAuthorization {
 			parts = append(parts, u.plainHeaderBanner(s))
 		}
 	}
 
-	rows := make([]fyne.CanvasObject, 0, len(d.cfg.Servers))
+	rows := make([]fyne.CanvasObject, 0, len(d.Config.Servers))
 
-	for _, s := range d.cfg.Servers {
+	for _, s := range d.Config.Servers {
 		route := desktop.Route{Name: desktop.RouteMCP, ID: s.Name}
-		n := len(desktop.RulesFor(desktop.ServerRuleKey(s.Name), d.rules.Rules))
+		n := len(desktop.RulesFor(desktop.ServerRuleKey(s.Name), d.Rules.Rules))
 
-		status, tone := desktop.ServerStatus(s, d.status.Sessions[s.Name], d.sessionsKnown())
+		status, tone := desktop.ServerStatus(s, d.Status.Sessions[s.Name], d.SessionsKnown())
 
 		rows = append(rows, newTapRow(serverRow(s, n, status, tone), func() {
 			u.navigate(route)
@@ -179,7 +179,7 @@ func (u *UI) mcpEditor(d toolsData, id string) *serverEditor {
 		found  bool
 	)
 
-	for _, s := range d.cfg.Servers {
+	for _, s := range d.Config.Servers {
 		if s.Name == id {
 			server, found = s, true
 		}
@@ -256,7 +256,7 @@ func (u *UI) mcpEditor(d toolsData, id string) *serverEditor {
 	heading := fyne.CanvasObject(kit.Heading(title))
 
 	if found {
-		if status, tone := desktop.ServerStatus(server, d.status.Sessions[server.Name], d.sessionsKnown()); status != "" {
+		if status, tone := desktop.ServerStatus(server, d.Status.Sessions[server.Name], d.SessionsKnown()); status != "" {
 			state := kit.NewPill(status)
 			state.SetTone(pillTone(tone))
 			heading = titleBar(title, state)
@@ -273,7 +273,7 @@ func (u *UI) mcpEditor(d toolsData, id string) *serverEditor {
 
 	if found {
 		sections = append(sections, u.rulesCard(desktop.ServerRuleKey(server.Name),
-			desktop.RulesFor(desktop.ServerRuleKey(server.Name), d.rules.Rules)))
+			desktop.RulesFor(desktop.ServerRuleKey(server.Name), d.Rules.Rules)))
 	}
 
 	sections = append(sections, e.said)

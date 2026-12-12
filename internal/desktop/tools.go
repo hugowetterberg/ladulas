@@ -68,6 +68,74 @@ type Tools interface {
 
 var _ Tools = (*frontend.Frontend)(nil)
 
+// ToolsReading is what a Tools page reads before it is drawn, in the
+// window and in the terminal alike: the published configuration, the
+// rules, the secrets' names and marks, the Vault paths read, and what runs
+// and was handed out. Each part that could not be read says why beside it,
+// so that one failure does not blank the pages that did not need it.
+type ToolsReading struct {
+	Config    frontend.ToolsConfig
+	ConfigErr error
+	Rules     frontend.ToolRules
+	// RulesRead says Rules is a reading, rather than none for want of one.
+	RulesRead bool
+	Names     []string
+	NamesErr  error
+	Strict    frontend.StrictMarks
+	// Seen are the Vault paths resolutions have read (decision BP, step
+	// 5); SeenErr says why they could not be read.
+	Seen    []frontend.SeenVaultPath
+	SeenErr error
+	// Status is what is running and what was last handed out; StatusErr
+	// says the daemon could not be asked.
+	Status    frontend.ToolsStatus
+	StatusErr error
+}
+
+// SessionsKnown says the broker said which sessions run.
+func (d ToolsReading) SessionsKnown() bool {
+	return d.StatusErr == nil && d.Status.SessionsError == ""
+}
+
+// HandedOutKnown says the audit log said what was handed out.
+func (d ToolsReading) HandedOutKnown() bool {
+	return d.StatusErr == nil && d.Status.HandedOutError == ""
+}
+
+// RuleLister is the part of the rules a Tools page reads: how many there
+// are about each server and command.
+type RuleLister interface {
+	ToolRules(requestID string, candidate *frontend.ToolRule) (frontend.ToolRules, error)
+}
+
+// ReadTools takes a reading for the Tools pages. It makes several calls to
+// the daemon, so a shell calls it off whatever draws. rules may be nil.
+func ReadTools(tools Tools, rules RuleLister) ToolsReading {
+	var d ToolsReading
+
+	d.Config, d.ConfigErr = tools.ToolsConfig()
+	d.Names, d.NamesErr = tools.SecretNames()
+
+	// Marks that cannot be read are drawn as none; a toggle then marks,
+	// which is the safe direction.
+	d.Strict, _ = tools.StrictMarks()
+	d.Seen, d.SeenErr = tools.SeenVaultPaths()
+
+	d.Status, d.StatusErr = tools.ToolsStatus()
+
+	if rules != nil {
+		// A rule count that cannot be read is drawn as none: the page is
+		// about the configuration, and the rules' own page says what is
+		// wrong with them.
+		var err error
+
+		d.Rules, err = rules.ToolRules("", nil)
+		d.RulesRead = err == nil
+	}
+
+	return d
+}
+
 // IsToolsRoute says the route is one of the Tools pages.
 func IsToolsRoute(name string) bool {
 	return name == RouteMCP || name == RouteCommands || name == RouteSecrets || name == RouteVault || name == RouteProfile
