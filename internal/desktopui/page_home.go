@@ -309,7 +309,9 @@ func (u *UI) openExtendSheet(grant bridge.GrantSummaryView) {
 			parts = append(parts, note(delegated))
 		}
 
-		return append(parts, buttons(picker.confirm), said)
+		s.actions(said, kit.PrimaryAction(picker.confirm, ""))
+
+		return parts
 	})
 }
 

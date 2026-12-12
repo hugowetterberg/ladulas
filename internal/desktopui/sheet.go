@@ -20,7 +20,9 @@ import (
 // draws changes, and a text field drawn into the page would be emptied under
 // somebody halfway through typing into it. A sheet holds its own fields,
 // nothing the poll does reaches it, and it is thrown away when it closes —
-// which is also what disarms a press-twice button on it.
+// which is also what disarms a press-twice button on it. What it does as a
+// whole is in its footer (kit.Footer), as on every page that has one
+// (docs/architecture.md §12, "Where a page keeps its buttons").
 
 // The size a sheet asks for. A dialog sizes itself to its content's minimum,
 // which for a scrolling sheet is nothing; this is the viewer's sheet, a
@@ -36,16 +38,23 @@ type sheet struct {
 	title string
 	dlg   *dialog.CustomDialog
 
-	// body is what is in it, for the tests to look through.
+	// body is what scrolls, for the tests to look through.
 	body *fyne.Container
+	// foot holds the footer pinned under body (kit.Footer), and footer is
+	// the one it holds: Close until the sheet sets its own.
+	foot    *fyne.Container
+	footer  *kit.Footer
+	content *fyne.Container
+	// picker is a sheet that is answered by choosing a row: its way out
+	// is Cancel, as it is beside a primary, since leaving chooses nothing.
+	picker bool
 	// send is a key sheet's hand-over card, for the same reason.
 	send *sendKeyCard
-	// rule is a rule sheet's writer, whose Save is in the dialog's own
-	// button row rather than in body.
+	// rule is a rule sheet's writer, whose Save is in the footer rather
+	// than in body.
 	rule *ruleSheet
-	// primary is the footer's primary button on a sheet that sets its own
-	// footer, such as a new secret's Save: in the dialog's button row
-	// rather than in body.
+	// primary is the footer's primary button on a sheet that has one, such
+	// as a new secret's Save.
 	primary *widget.Button
 
 	closed  bool
@@ -60,13 +69,21 @@ func (u *UI) openSheet(title string, build func(s *sheet) []fyne.CanvasObject) *
 		u.sheet.close()
 	}
 
-	s := &sheet{u: u, title: title}
+	s := &sheet{u: u, title: title, foot: container.NewStack()}
 
 	s.body = container.NewVBox(build(s)...)
 
-	content := container.NewVScroll(kit.Pad(4, 8, 4, 12, s.body))
+	if s.footer == nil {
+		s.setFooter()
+	}
 
-	s.dlg = dialog.NewCustom(title, "Close", content, u.Window)
+	s.content = container.NewBorder(nil, s.foot, nil, nil,
+		container.NewVScroll(kit.Pad(4, 8, sheetSide, sheetSide+sheetScrollbar, s.body)))
+
+	// Without the dialog's own buttons, which it centres under the
+	// content: the sheet's are in its footer, where every page keeps
+	// them.
+	s.dlg = dialog.NewCustomWithoutButtons(title, s.content, u.Window)
 	s.dlg.SetOnClosed(s.closing)
 	s.dlg.Resize(fyne.NewSize(sheetWidth, sheetHeight))
 
@@ -84,6 +101,66 @@ func (u *UI) openSheet(title string, build func(s *sheet) []fyne.CanvasObject) *
 	s.dlg.Show()
 
 	return s
+}
+
+// The room at a sheet's sides: its body is inset this far, with room for
+// the scroll bar on the right, and its footer's buttons line up with it.
+const (
+	sheetSide      = 4
+	sheetScrollbar = 8
+)
+
+// setFooter pins the sheet's actions under its body (kit.Footer). The way
+// out is always there: Close, or Cancel when the sheet has a primary action
+// for it to be the alternative to, with Escape on it either way, since
+// Escape is what closes a sheet. It can be called while the sheet is built
+// or after it is up, and returns the footer, whose status line is where the
+// sheet says how its last press went.
+func (s *sheet) setFooter(items ...kit.FooterItem) *kit.Footer {
+	leave := "Close"
+	if s.picker {
+		leave = "Cancel"
+	}
+
+	for _, it := range items {
+		if it.IsPrimary() {
+			leave = "Cancel"
+		}
+	}
+
+	// TODO(delight): the pressable button, once the kit has one.
+	out := widget.NewButton(leave, s.close)
+
+	all := append([]kit.FooterItem{kit.SecondaryAction(out, "Esc")}, items...)
+
+	s.footer = kit.NewFooter(all...)
+	s.footer.SetSides(sheetSide, sheetSide+sheetScrollbar)
+
+	s.foot.Objects = []fyne.CanvasObject{s.footer.Object()}
+
+	// Once the sheet is up, what holds the footer lays out again for it.
+	if s.content != nil {
+		s.content.Refresh()
+	}
+
+	return s.footer
+}
+
+// actions is setFooter with said, a label the sheet made before its footer,
+// as the footer's status line. said may be nil.
+func (s *sheet) actions(said *widget.Label, items ...kit.FooterItem) *kit.Footer {
+	f := s.setFooter(items...)
+
+	if said != nil {
+		f.UseStatus(said)
+	}
+
+	return f
+}
+
+// all is the sheet's body and its footer, for the tests to look through.
+func (s *sheet) all() fyne.CanvasObject {
+	return container.NewVBox(s.body, s.foot)
 }
 
 // close takes the sheet down. Closing twice is closing once.
@@ -173,8 +250,9 @@ func note(text string) *widget.Label {
 	return l
 }
 
-// newSaid is the line under a sheet's buttons that says how the last press
-// went. It starts hidden.
+// newSaid is the line that says how the last press went: under a card's
+// buttons, or as a footer's status line (kit.Footer.UseStatus). It starts
+// hidden.
 func newSaid() *widget.Label {
 	l := kit.Wrapped("")
 	l.Hide()
@@ -214,7 +292,7 @@ func textField(label, placeholder, text string) (*widget.Entry, fyne.CanvasObjec
 	return entry, field(label, entry)
 }
 
-// buttons is a row of buttons at the foot of a card or in a sheet, inset by
+// buttons is a row of buttons at the foot of a card, inset by
 // kit.TextInset to line up with the text above it — unless its first button
 // is an unfilled one, which keeps that inset inside itself. A row of buttons
 // directly on a page, beside the cards rather than in one, is a plain

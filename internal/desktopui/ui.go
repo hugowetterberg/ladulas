@@ -336,16 +336,45 @@ func (u *UI) say(text string) {
 	kit.ShowIf(u.messageBox, text != "")
 }
 
-// dialogConfirm asks with a dialog on the window.
-func (u *UI) dialogConfirm(title, message, action string, yes func()) {
-	d := dialog.NewConfirm(title, message, func(ok bool) {
-		if ok {
-			yes()
-		}
-	}, u.Window)
+// confirmWidth is the width a question asks for: enough for its sentence
+// to wrap into a short paragraph.
+const confirmWidth = 460
 
-	d.SetConfirmText(action)
-	d.SetDismissText("Cancel")
+// dialogConfirm asks with a dialog on the window, laid out as a sheet is:
+// the sentence, and a footer with Cancel, which Escape also presses, and
+// the action named for what it does (docs/architecture.md §12, "Where a page
+// keeps its buttons"). Fyne's own confirmation centres its buttons and puts
+// an icon on each, which no other dialog in the window does.
+func (u *UI) dialogConfirm(title, message, action string, yes func()) {
+	var d *dialog.CustomDialog
+
+	canvas := u.Window.Canvas()
+	prev := canvas.OnTypedKey()
+
+	// TODO(delight): the pressable button, once the kit has one.
+	cancel := widget.NewButton("Cancel", func() { d.Hide() })
+	act := widget.NewButton(action, func() {
+		d.Hide()
+		yes()
+	})
+
+	foot := kit.NewFooter(kit.SecondaryAction(cancel, "Esc"), kit.PrimaryAction(act, ""))
+	foot.SetSides(0, 0)
+
+	text := kit.Wrapped(message)
+
+	d = dialog.NewCustomWithoutButtons(title, container.NewBorder(nil, foot.Object(), nil, nil, text), u.Window)
+	d.SetOnClosed(func() {
+		canvas.SetOnTypedKey(prev)
+	})
+
+	canvas.SetOnTypedKey(func(ev *fyne.KeyEvent) {
+		if ev.Name == fyne.KeyEscape {
+			d.Hide()
+		}
+	})
+
+	d.Resize(fyne.NewSize(confirmWidth, text.MinSize().Height+foot.Object().MinSize().Height))
 	d.Show()
 }
 

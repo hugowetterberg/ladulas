@@ -380,6 +380,8 @@ func walk(o fyne.CanvasObject, visit func(fyne.CanvasObject)) {
 		walk(c.content, visit)
 	case *clip:
 		walk(c.content, visit)
+	case *container.ThemeOverride:
+		walk(c.Content, visit)
 	}
 }
 

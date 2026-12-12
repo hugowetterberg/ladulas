@@ -496,7 +496,7 @@ func TestNewKeySheetSurvivesThePoll(t *testing.T) {
 		t.Fatalf("the fields hold %q after the poll", got)
 	}
 
-	tap(t, u, onUI, button(s.body, desktop.NewKeyButton))
+	tap(t, u, onUI, button(s.all(), desktop.NewKeyButton))
 
 	r.wasCalled(t, "generate lapt hugo@lap")
 
@@ -517,24 +517,24 @@ func TestKeySheetSwitches(t *testing.T) {
 
 	s := currentSheet(onUI)(u)
 
-	mustSay(t, "the key sheet", read(onUI, func() string { return words(s.body) }),
+	mustSay(t, "the key sheet", read(onUI, func() string { return words(s.all()) }),
 		desktop.PublicKeyHeading, "ssh-ed25519 ", "hugo@guppy", "Offered to the agent", "On")
 
-	tap(t, u, onUI, button(s.body, "Copy"))
+	tap(t, u, onUI, button(s.all(), "Copy"))
 
 	if got := u.App.Clipboard().Content(); !strings.HasPrefix(got, "ssh-ed25519 ") {
 		t.Errorf("Copy put %q on the clipboard", got)
 	}
 
-	tap(t, u, onUI, button(s.body, "Stop offering it"))
+	tap(t, u, onUI, button(s.all(), "Stop offering it"))
 
-	if button(s.body, "Offer it to the agent") == nil {
+	if button(s.all(), "Offer it to the agent") == nil {
 		t.Error("the agent switch did not redraw from the answer")
 	}
 
-	tap(t, u, onUI, button(s.body, "Turn it off"))
+	tap(t, u, onUI, button(s.all(), "Turn it off"))
 
-	if button(s.body, "Turn it back on") == nil {
+	if button(s.all(), "Turn it back on") == nil {
 		t.Error("the on/off switch did not redraw from the answer")
 	}
 
@@ -557,7 +557,7 @@ func TestRemoveKeyAsksTwice(t *testing.T) {
 	}
 
 	s := open()
-	remove := button(s.body, "Remove this key")
+	remove := button(s.all(), "Remove this key")
 
 	tap(t, u, onUI, remove)
 
@@ -572,7 +572,7 @@ func TestRemoveKeyAsksTwice(t *testing.T) {
 	onUI(s.close)
 
 	s = open()
-	remove = button(s.body, "Remove this key")
+	remove = button(s.all(), "Remove this key")
 
 	if remove == nil {
 		t.Fatal("the sheet opened again armed")
@@ -707,7 +707,7 @@ func TestOfferSheetRoundTrip(t *testing.T) {
 		name.SetText("github-phone")
 	})
 
-	tap(t, u, onUI, button(s.body, desktop.OfferAccept))
+	tap(t, u, onUI, button(s.all(), desktop.OfferAccept))
 	r.wasCalled(t, "offer "+offerID+" true github-phone")
 }
 
@@ -760,7 +760,7 @@ func TestRetractAsksTwiceAndSaysWhoWasNotTold(t *testing.T) {
 		t.Fatal("no result sheet")
 	}
 
-	mustSay(t, "the result", read(onUI, func() string { return words(s.body) }),
+	mustSay(t, "the result", read(onUI, func() string { return words(s.all()) }),
 		"Told · 1", "SHA256:told", "Could not be reached · 1", "SHA256:away", "still honouring it")
 }
 
@@ -791,7 +791,7 @@ func TestPeerPageAndItsSheet(t *testing.T) {
 
 	s := sheetOf(u)
 
-	mustSay(t, "the pairing sheet", read(onUI, func() string { return words(s.body) }),
+	mustSay(t, "the pairing sheet", read(onUI, func() string { return words(s.all()) }),
 		"Fingerprint", guppyFP, "Addresses", "100.64.0.2:7373", "Path", "direct",
 		"May use none of this machine's keys")
 
@@ -801,7 +801,7 @@ func TestPeerPageAndItsSheet(t *testing.T) {
 		name.SetText("laptop")
 	})
 
-	tap(t, u, onUI, button(s.body, desktop.RenameButton))
+	tap(t, u, onUI, button(s.all(), desktop.RenameButton))
 
 	// The page behind the sheet, which the poll never repaints, is drawn
 	// again with the new name.
@@ -821,13 +821,13 @@ func TestPeerPageAndItsSheet(t *testing.T) {
 		checks[1].SetChecked(true)
 	})
 
-	tap(t, u, onUI, button(s.body, desktop.AccessApply))
+	tap(t, u, onUI, button(s.all(), desktop.AccessApply))
 
-	if !strings.Contains(read(onUI, func() string { return words(s.body) }), "May use 1 of this machine's keys") {
+	if !strings.Contains(read(onUI, func() string { return words(s.all()) }), "May use 1 of this machine's keys") {
 		t.Error("the key access did not redraw from the answer")
 	}
 
-	end := button(s.body, "Revoke this pairing")
+	end := button(s.all(), "Revoke this pairing")
 
 	tap(t, u, onUI, end)
 
@@ -868,8 +868,8 @@ func TestHomeExtendsAndCallsOff(t *testing.T) {
 		t.Errorf("the hour field offers %d hours", n)
 	}
 
-	tap(t, u, onUI, button(s.body, "15 minutes"))
-	tap(t, u, onUI, button(s.body, "Run for 15 minutes from now"))
+	tap(t, u, onUI, button(s.all(), "15 minutes"))
+	tap(t, u, onUI, button(s.all(), "Run for 15 minutes from now"))
 
 	r.wasCalled(t, "withdraw "+pairSess, "extend "+grantID+" 15m0s")
 
@@ -911,9 +911,9 @@ func TestSettingsSheets(t *testing.T) {
 
 	s := currentSheet(onUI)(u)
 
-	tap(t, u, onUI, button(s.body, desktop.ListenSet))
+	tap(t, u, onUI, button(s.all(), desktop.ListenSet))
 
-	if got := read(onUI, func() string { return words(s.body) }); !strings.Contains(got, desktop.ListenNeedsSpec) {
+	if got := read(onUI, func() string { return words(s.all()) }); !strings.Contains(got, desktop.ListenNeedsSpec) {
 		t.Error("an empty address field was not refused")
 	}
 
@@ -925,13 +925,13 @@ func TestSettingsSheets(t *testing.T) {
 		public.SetChecked(true)
 	})
 
-	tap(t, u, onUI, button(s.body, desktop.ListenSet))
+	tap(t, u, onUI, button(s.all(), desktop.ListenSet))
 
-	mustSay(t, "the listen sheet", read(onUI, func() string { return words(s.body) }),
+	mustSay(t, "the listen sheet", read(onUI, func() string { return words(s.all()) }),
 		"The previous addresses are back.")
 
-	tap(t, u, onUI, button(s.body, desktop.ListenAuto))
-	tap(t, u, onUI, button(s.body, desktop.ListenClear))
+	tap(t, u, onUI, button(s.all(), desktop.ListenAuto))
+	tap(t, u, onUI, button(s.all(), desktop.ListenClear))
 
 	onUI(s.close)
 
@@ -957,11 +957,11 @@ func TestSettingsSheets(t *testing.T) {
 
 	s = currentSheet(onUI)(u)
 
-	mustSay(t, "the timeout sheet", read(onUI, func() string { return words(s.body) }),
+	mustSay(t, "the timeout sheet", read(onUI, func() string { return words(s.all()) }),
 		"1 hour (the default)", "Wait up to 1 hour")
 
-	tap(t, u, onUI, button(s.body, "15 minutes"))
-	tap(t, u, onUI, button(s.body, "Wait up to 15 minutes"))
+	tap(t, u, onUI, button(s.all(), "15 minutes"))
+	tap(t, u, onUI, button(s.all(), "Wait up to 15 minutes"))
 
 	r.wasCalled(t,
 		"unlock at login true",

@@ -5,7 +5,6 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
@@ -69,14 +68,6 @@ type ruleSheet struct {
 	said *widget.Label
 }
 
-// footer is the rule writer's two buttons, Save as the primary action at
-// the right with Cancel beside it.
-func (r *ruleSheet) footer(cancel func()) []fyne.CanvasObject {
-	c := widget.NewButton("Cancel", cancel)
-
-	return []fyne.CanvasObject{c, r.save}
-}
-
 // openRuleSheet writes a rule: from the request with the given id, starting
 // from the rule proposed for it and checked against it as it is changed, or
 // from an existing rule, or from nothing. Call it on the UI goroutine.
@@ -95,7 +86,7 @@ func (u *UI) openRuleSheet(requestID string, existing *frontend.ToolRule) {
 	})
 
 	s.rule = r
-	s.dlg.SetButtons(r.footer(s.close))
+	s.setFooter(kit.PrimaryAction(r.save, ""))
 
 	if requestID == "" {
 		return
@@ -175,13 +166,14 @@ func (u *UI) newInlineRule(requestID string, leave func()) (fyne.CanvasObject, f
 
 	body := container.NewVScroll(kit.Pad(16, 16, kit.PageMargin, kit.PageMargin, container.NewVBox(parts...)))
 
-	// Cancel goes back to the request, still waiting; Save is the primary
-	// action, at the right, as it is on the card's own footer.
-	buttons := append([]fyne.CanvasObject{layout.NewSpacer()}, r.footer(leave)...)
-	foot := container.NewVBox(widget.NewSeparator(),
-		kit.Pad(8, 12, kit.PageMargin, kit.PageMargin, container.NewHBox(buttons...)))
+	// Cancel goes back to the request, still waiting, and Escape does the
+	// same (keys); Save is the primary action, at the right, as it is on
+	// the card's own footer.
+	// TODO(delight): the pressable button, once the kit has one.
+	foot := kit.NewFooter(kit.SecondaryAction(widget.NewButton("Cancel", leave), "Esc"),
+		kit.PrimaryAction(r.save, ""))
 
-	obj := container.NewBorder(nil, foot, nil, nil, body)
+	obj := kit.WithFooter(body, foot)
 
 	return obj, r.keys(leave), host
 }

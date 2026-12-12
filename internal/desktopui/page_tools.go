@@ -371,6 +371,8 @@ func (u *UI) openSecretPicker(owner, what, variable string, choose func(string))
 	var names []string
 
 	s := u.openSheet("Pick a secret", func(s *sheet) []fyne.CanvasObject {
+		s.picker = true
+
 		vault := newTapRow(container.NewBorder(nil, nil, nil, kit.Muted("vault://mount/path.field"),
 			kit.Bold("From Vault…")), func() {
 			s.close()
@@ -484,8 +486,6 @@ func (u *UI) openSecretSheet(f secretSheetFor) {
 		ref.SetText(desktop.Ref(text))
 	}
 
-	said := newSaid()
-
 	s := u.openSheet(title, func(s *sheet) []fyne.CanvasObject {
 		s.whenClosed(func() {
 			value.SetText("")
@@ -501,12 +501,11 @@ func (u *UI) openSecretSheet(f secretSheetFor) {
 			nameField,
 			field("Value", value),
 			container.NewBorder(nil, nil, nil, copyRef, ref),
-			said,
 		)
 	})
 
 	save := widget.NewButton("Save", nil)
-	save.Importance = widget.HighImportance
+	said := s.setFooter(kit.PrimaryAction(save, "")).Status()
 	save.OnTapped = func() {
 		n, v := name.Text, value.Text
 
@@ -549,5 +548,4 @@ func (u *UI) openSecretSheet(f secretSheetFor) {
 	}
 
 	s.primary = save
-	s.dlg.SetButtons([]fyne.CanvasObject{widget.NewButton("Cancel", s.close), save})
 }

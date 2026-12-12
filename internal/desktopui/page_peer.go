@@ -118,6 +118,9 @@ func (u *UI) openPairingSheet(peer bridge.PeerView) {
 	held := u.snap.Instance.Keys
 
 	u.openSheet(desktop.PairingSheetTitle(peer), func(s *sheet) []fyne.CanvasObject {
+		end := u.endPairingPress(s, peer)
+		s.actions(end.said, kit.DangerAction(end.button))
+
 		return []fyne.CanvasObject{
 			panel(factGrid(desktop.PeerFacts(peer)), note(desktop.PeerFactsNote)),
 			heading(desktop.NameHeading),
@@ -125,7 +128,7 @@ func (u *UI) openPairingSheet(peer bridge.PeerView) {
 			heading(desktop.AccessHeading),
 			u.newPeerKeysCard(peer, held).obj,
 			heading(desktop.EndHeading),
-			u.endPairingCard(s, peer),
+			panel(note(desktop.EndNote)),
 		}
 	})
 }
@@ -287,10 +290,11 @@ func (c *peerKeysCard) draw(u *UI, peer bridge.PeerView, held []bridge.KeyView) 
 	c.obj.Refresh()
 }
 
-// endPairingCard forgets the machine, asked twice: it drops the direction,
+// endPairingPress forgets the machine, asked twice: it drops the direction,
 // the borrowed keys, the promises made under the pairing and the connection
-// it is holding, and getting any of it back means pairing again.
-func (u *UI) endPairingCard(s *sheet, peer bridge.PeerView) fyne.CanvasObject {
+// it is holding, and getting any of it back means pairing again. It is the
+// pairing sheet's destructive action, in its footer.
+func (u *UI) endPairingPress(s *sheet, peer bridge.PeerView) *pressButton {
 	var end *pressButton
 
 	end = newPressButton(desktop.EndPairingPress(peer.Name), func() {
@@ -312,7 +316,7 @@ func (u *UI) endPairingCard(s *sheet, peer bridge.PeerView) fyne.CanvasObject {
 		})
 	})
 
-	return panel(container.NewVBox(note(desktop.EndNote), buttons(end.button), end.said))
+	return end
 }
 
 // besideHeading is an icon of a size on a card's left edge, level with the

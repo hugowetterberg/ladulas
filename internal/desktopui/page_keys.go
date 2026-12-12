@@ -384,13 +384,11 @@ func (u *UI) openNewKeySheet() {
 				}
 			})
 		})
-		generate.Importance = widget.HighImportance
+		s.actions(said, kit.PrimaryAction(generate, ""))
 
 		u.focusLater(label)
 
-		return []fyne.CanvasObject{
-			labelField, commentField, note(desktop.NewKeyNote), buttons(generate), said,
-		}
+		return []fyne.CanvasObject{labelField, commentField, note(desktop.NewKeyNote)}
 	})
 }
 
@@ -414,10 +412,7 @@ func (u *UI) openOfferSheet(offer bridge.KeyOfferView) {
 		said := newSaid()
 
 		accept := widget.NewButton(desktop.OfferAccept, nil)
-		accept.Importance = widget.HighImportance
-
 		refuse := widget.NewButton(desktop.OfferRefuse, nil)
-		refuse.Importance = widget.DangerImportance
 
 		answer := func(yes bool) {
 			accept.Disable()
@@ -466,6 +461,10 @@ func (u *UI) openOfferSheet(offer bridge.KeyOfferView) {
 
 		u.focusLater(name)
 
+		// Refusing forgets the key, which is the destructive answer;
+		// Cancel leaves the offer waiting.
+		s.actions(said, kit.DangerAction(refuse), kit.PrimaryAction(accept, ""))
+
 		return []fyne.CanvasObject{
 			panel(kit.Row(head, algorithm...), fingerprintLine(offer.Fingerprint)),
 			note(desktop.OfferCompareNote),
@@ -473,8 +472,6 @@ func (u *UI) openOfferSheet(offer bridge.KeyOfferView) {
 			heading(desktop.OfferAccepting),
 			nameField,
 			note(desktop.OfferAcceptNote(offer)),
-			buttons(accept, refuse),
-			said,
 		}
 	})
 }
@@ -515,7 +512,10 @@ func (u *UI) openKeySheet(key bridge.KeyView) {
 			parts = append(parts, panel(note(desktop.SendNoPeers)))
 		}
 
-		return append(parts, heading(desktop.RemoveHeading), u.removeKeyCard(s, key))
+		remove := u.removeKeyPress(s, key)
+		s.actions(remove.said, kit.DangerAction(remove.button))
+
+		return append(parts, heading(desktop.RemoveHeading), panel(note(desktop.RemoveNote)))
 	})
 }
 
@@ -690,8 +690,9 @@ func (u *UI) newSendKeyCard(s *sheet, key bridge.KeyView, peers []bridge.PeerVie
 	return &c
 }
 
-// removeKeyCard forgets a key, asked twice (§12).
-func (u *UI) removeKeyCard(s *sheet, key bridge.KeyView) fyne.CanvasObject {
+// removeKeyPress forgets a key, asked twice (§12). It is the key sheet's
+// destructive action, in its footer.
+func (u *UI) removeKeyPress(s *sheet, key bridge.KeyView) *pressButton {
 	var remove *pressButton
 
 	remove = newPressButton(desktop.RemoveKeyPress(key.Label), func() {
@@ -713,5 +714,5 @@ func (u *UI) removeKeyCard(s *sheet, key bridge.KeyView) fyne.CanvasObject {
 		})
 	})
 
-	return panel(container.NewVBox(note(desktop.RemoveNote), buttons(remove.button), remove.said))
+	return remove
 }

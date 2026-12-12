@@ -318,7 +318,7 @@ func (u *UI) listenCard(view bridge.ListenView) fyne.CanvasObject {
 // that fell back to the previous addresses is a success as far as the state
 // can tell.
 func (u *UI) openListenSheet(view bridge.ListenView) {
-	u.openSheet(desktop.ListenSheetTitle, func(*sheet) []fyne.CanvasObject {
+	u.openSheet(desktop.ListenSheetTitle, func(s *sheet) []fyne.CanvasObject {
 		addresses, addressesField := textField(desktop.ListenAddresses,
 			desktop.ListenPlaceholder, desktop.ListenTyped(view))
 		public := widget.NewCheck(desktop.ListenPublic, nil)
@@ -329,7 +329,6 @@ func (u *UI) openListenSheet(view bridge.ListenView) {
 		auto := widget.NewButton(desktop.ListenAuto, nil)
 		off := widget.NewButton(desktop.ListenOff, nil)
 		set := widget.NewButton(desktop.ListenSet, nil)
-		set.Importance = widget.HighImportance
 		clear := widget.NewButton(desktop.ListenClear, nil)
 
 		all := []*widget.Button{auto, off, set, clear}
@@ -385,16 +384,19 @@ func (u *UI) openListenSheet(view bridge.ListenView) {
 
 		u.focusLater(addresses)
 
+		// Listening on what is typed is what the sheet is mostly for, and
+		// its primary; the policy, off and forgetting are the other
+		// answers, each beside what it means.
+		s.actions(said, kit.PrimaryAction(set, ""))
+
 		return []fyne.CanvasObject{
 			note(desktop.ListenSheetNote),
 			buttons(auto, off),
 			addressesField,
 			kit.InsetLeading(public),
-			buttons(set),
 			heading(desktop.ListenStored),
 			note(desktop.ListenStoredNote(view)),
 			buttons(clear),
-			said,
 		}
 	})
 }
@@ -452,8 +454,8 @@ func (u *UI) openSignTimeoutSheet(settings bridge.SettingsView) {
 			})
 		})
 
-		return []fyne.CanvasObject{
-			picker.obj, note(desktop.SignTimeoutSheetNote), buttons(picker.confirm), said,
-		}
+		s.actions(said, kit.PrimaryAction(picker.confirm, ""))
+
+		return []fyne.CanvasObject{picker.obj, note(desktop.SignTimeoutSheetNote)}
 	})
 }

@@ -320,6 +320,8 @@ func (u *UI) openProjectPicker(have []string, add func(string)) {
 	list := container.NewVBox(kit.Muted("Reading…"))
 
 	s := u.openSheet("Add a project", func(s *sheet) []fyne.CanvasObject {
+		s.picker = true
+
 		other := newTapRow(kit.Bold(otherProjectLabel), func() {
 			s.close()
 			add("project:")
