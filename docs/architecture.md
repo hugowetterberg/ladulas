@@ -5884,8 +5884,15 @@ and put it where only the refusal has to be — and a promise is the answer
 that most wants the card read first. On a grant-only request (decision AO)
 the reach buttons are drawn as the approval; Deny stays a refusal, outlined
 in red, which it was not before: Fyne blends a focused button with the
-theme's focus colour, the kit's focus colour is the opaque accent, and the
-focused Deny of a grant-only request was drawn solid blue. And every file in a diff
+theme's focus colour, the kit's focus colour was the opaque accent, and the
+focused Deny of a grant-only request was drawn solid blue. Deny became a
+kit button, and every other button followed it (§12, "Where a page keeps
+its buttons"); the focus colour itself is now the accent as a wash
+(`kit.ColorFocus`), since the stock widgets that remain — the hour and
+minute selects, a radio's circle, a select's menu — fill with it too, and
+a focused select was a slab of blue under a dark number. The kit's
+controls ring their focus in the accent, and an entry's focused border is
+the accent, so neither moved. And every file in a diff
 is collapsed, without exception. A file under forty lines used to open
 itself on the reasoning that folding a three-line change helps nobody, and
 the cost of that was a card whose length depended on the shape of the

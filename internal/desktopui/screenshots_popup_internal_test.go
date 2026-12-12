@@ -11,6 +11,7 @@ import (
 	"fyne.io/fyne/v2/container"
 	fynedesktop "fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/test"
+	"fyne.io/fyne/v2/widget"
 
 	"github.com/hugowetterberg/ladulas/internal/desktop"
 	"github.com/hugowetterberg/ladulas/internal/desktopui/kit"
@@ -187,6 +188,11 @@ func TestKitScreenshots(t *testing.T) {
 		copied := kit.NewCopyButton("", func() {})
 		test.Tap(copied)
 
+		// A stock select with the focus, which Fyne fills with the
+		// theme's focus colour: a wash of the accent, never the accent.
+		focused := widget.NewSelect([]string{"0 h", "1 h", "2 h"}, nil)
+		focused.SetSelected("1 h")
+
 		row := kit.NewNavRow(container.NewHBox(kit.Dot(kit.ColorGood), kit.Bold("grafana"),
 			kit.Muted("Running for 2 h")), nil)
 		row.MouseIn(&fynedesktop.MouseEvent{})
@@ -199,7 +205,7 @@ func TestKitScreenshots(t *testing.T) {
 			container.NewHBox(on, kit.NewCheck("Ask before every run", nil)),
 			container.NewHBox(kit.NewToggle([]string{"15 min", "1 hour", "Other…"}, nil)),
 			container.NewHBox(kit.NewStrictLock(kit.LockStrict, nil), kit.NewStrictLock(kit.LockOpen, nil), lifting),
-			container.NewHBox(kit.NewCopyButton("", func() {}), copied),
+			container.NewHBox(kit.NewCopyButton("", func() {}), copied, focused),
 			row,
 			kit.NewNavRow(container.NewHBox(kit.Dot(kit.ColorIdle), kit.Bold("sentry"),
 				kit.Muted("Not running")), nil),
@@ -208,6 +214,7 @@ func TestKitScreenshots(t *testing.T) {
 		w := a.NewWindow("kit")
 		w.SetContent(kit.Pad(24, 24, 24, 24, content))
 		w.Resize(fyne.NewSize(640, 480))
+		w.Canvas().Focus(focused)
 
 		f, err := os.Create(filepath.Join(dir, "kit-"+string(appearance)+".png"))
 		if err != nil {

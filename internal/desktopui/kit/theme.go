@@ -72,6 +72,16 @@ var (
 	ColorWarn   = color.NRGBA{R: 0xc2, G: 0x6a, B: 0x0a, A: 0xff}
 	ColorBad    = color.NRGBA{R: 0xd0, G: 0x30, B: 0x30, A: 0xff}
 	ColorIdle   = color.NRGBA{R: 0x9a, G: 0xa1, B: 0xab, A: 0xff}
+
+	// ColorFocus is the theme's focus colour: the accent as a wash, not
+	// the accent. Fyne fills with it rather than outlining — a focused
+	// stock button, a select, a radio's circle, a menu's item — so the
+	// solid accent this once was turned a focused Deny blue under its
+	// red label and a focused hour picker blue under its dark number.
+	// The kit's own controls draw focus as a ring in the accent
+	// (ColorNamePrimary), and an entry's focused border is the accent
+	// too, so neither is changed by it.
+	ColorFocus = color.NRGBA{R: 0x24, G: 0x57, B: 0xd6, A: 0x40}
 )
 
 // The kit's own colour names, beside Fyne's.
@@ -184,8 +194,11 @@ var darkColors = map[fyne.ThemeColorName]color.Color{
 func (t Theme) Color(n fyne.ThemeColorName, v fyne.ThemeVariant) color.Color {
 	v = t.variant(v)
 
-	if n == theme.ColorNamePrimary || n == theme.ColorNameFocus || n == theme.ColorNameHyperlink {
+	switch n {
+	case theme.ColorNamePrimary, theme.ColorNameHyperlink:
 		return ColorAccent
+	case theme.ColorNameFocus:
+		return ColorFocus
 	}
 
 	colors := lightColors

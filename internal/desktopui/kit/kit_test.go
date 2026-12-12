@@ -293,6 +293,15 @@ func TestAppearance(t *testing.T) {
 		t.Error("the primary colour is not the accent")
 	}
 
+	// Fyne fills with the focus colour, so it is a wash: solid, it turned
+	// a focused stock button or select into a primary one.
+	for _, v := range []fyne.ThemeVariant{theme.VariantLight, theme.VariantDark} {
+		_, _, _, a := auto.Color(theme.ColorNameFocus, v).RGBA()
+		if a >= 0x8000 {
+			t.Errorf("the focus colour is %v, a fill as heavy as the accent", auto.Color(theme.ColorNameFocus, v))
+		}
+	}
+
 	a.Preferences().SetString(kit.PrefAppearance, "sepia")
 
 	if ap := kit.SavedAppearance(a); ap != kit.AppearanceAuto {
