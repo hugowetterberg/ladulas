@@ -6393,6 +6393,16 @@ two thirds of it blank. Rejected: sizing once, when the card is drawn,
 which leaves a fold that opens with nowhere to go but a scroll in a window
 that has room to grow.
 
+A popup's window is also watched as it is laid out. The height is asked
+for in Fyne units, which the driver turns into pixels at the scale it knows
+at the time, and on a desktop the popups came up sized for one scale and
+were then drawn at another (2026-12-12): small at first, then too short for
+their card once the scale settled, with nothing about the card changed for
+the body's watch to see. So a popup laid out shorter than it asked for, or
+at a scale other than the one it asked at, asks again, at most three times
+per height and scale: a window manager that will not give the height, or a
+person who dragged the window shorter, wins after that.
+
 ### The terminal is a third shell — **decision AK**
 
 `ladulas tui` is the desktop window's job done in a terminal: it attaches to

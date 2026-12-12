@@ -1141,3 +1141,45 @@ func TestPopupFitsItsCard(t *testing.T) {
 		return height() == popupHeight
 	})
 }
+
+// A popup laid out shorter than it asked for asks again. On guppy the
+// window came up sized at one scale and was drawn at another, so the
+// canvas ended up shorter than the card with nothing about the card
+// changed; the layout is what notices.
+func TestPopupTakesBackItsHeight(t *testing.T) {
+	u, h, onUI := newUI(t, bridge.Options{})
+
+	present(t, h, sshAuthRequest("rescaled", false))
+	p := drawn(t, u, onUI, "rescaled")
+
+	height := func() float32 {
+		return read(onUI, func() float32 { return p.win.Canvas().Size().Height })
+	}
+
+	eventually(t, "the popup is fitted", func() bool {
+		return read(onUI, func() bool { return p.wanted > 0 && p.win.Canvas().Size().Height == p.wanted })
+	})
+
+	want := height()
+
+	// What a resize queued at the old scale does to the canvas.
+	onUI(func() { p.win.Resize(fyne.NewSize(popupWidth, want-120)) })
+
+	eventually(t, "the popup is as tall as its card again", func() bool {
+		return height() == want
+	})
+
+	// A window that keeps being made shorter is let be after a few tries,
+	// rather than fought for ever.
+	for range maxFitCorrections + 2 {
+		onUI(func() { p.win.Resize(fyne.NewSize(popupWidth, want-120)) })
+	}
+
+	eventually(t, "the corrections stop", func() bool {
+		return read(onUI, func() bool { return !p.refitQueued })
+	})
+
+	if got := read(onUI, func() int { return p.corrections }); got > maxFitCorrections {
+		t.Errorf("the popup corrected its height %d times, want at most %d", got, maxFitCorrections)
+	}
+}
