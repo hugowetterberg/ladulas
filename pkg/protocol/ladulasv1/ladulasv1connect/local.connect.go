@@ -227,6 +227,9 @@ const (
 	// ControlServiceChildControlProcedure is the fully-qualified name of the ControlService's
 	// ChildControl RPC.
 	ControlServiceChildControlProcedure = "/ladulas.v1.ControlService/ChildControl"
+	// ControlServiceImportToolRulesProcedure is the fully-qualified name of the ControlService's
+	// ImportToolRules RPC.
+	ControlServiceImportToolRulesProcedure = "/ladulas.v1.ControlService/ImportToolRules"
 )
 
 // SigningServiceClient is a client for the ladulas.v1.SigningService service.
@@ -666,6 +669,12 @@ type ControlServiceClient interface {
 	// has done what it asked, and the way to stop the sync process for a
 	// migration without stopping the daemon, which would seal the store.
 	ChildControl(context.Context, *connect.Request[ladulasv1.ChildControlRequest]) (*connect.Response[ladulasv1.ChildControlResponse], error)
+	// ImportToolRules puts a rule document in force, the JSON `ladulas rules
+	// export` writes and tools.json was: in place of every rule and the
+	// read-only setting, or merged into them by id. It is written as a rule
+	// saved from a card is, in one transaction, and like every rule write it
+	// is on the socket and never on the peer channel.
+	ImportToolRules(context.Context, *connect.Request[ladulasv1.ImportToolRulesRequest]) (*connect.Response[ladulasv1.ToolRulesResponse], error)
 }
 
 // NewControlServiceClient constructs a client for the ladulas.v1.ControlService service. By
@@ -1063,6 +1072,12 @@ func NewControlServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(controlServiceMethods.ByName("ChildControl")),
 			connect.WithClientOptions(opts...),
 		),
+		importToolRules: connect.NewClient[ladulasv1.ImportToolRulesRequest, ladulasv1.ToolRulesResponse](
+			httpClient,
+			baseURL+ControlServiceImportToolRulesProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("ImportToolRules")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -1132,6 +1147,7 @@ type controlServiceClient struct {
 	pinExecutingHolder     *connect.Client[ladulasv1.PinExecutingHolderRequest, ladulasv1.ExecutingHoldersResponse]
 	takeExecution          *connect.Client[ladulasv1.TakeExecutionRequest, ladulasv1.TakeExecutionResponse]
 	childControl           *connect.Client[ladulasv1.ChildControlRequest, ladulasv1.ChildControlResponse]
+	importToolRules        *connect.Client[ladulasv1.ImportToolRulesRequest, ladulasv1.ToolRulesResponse]
 }
 
 // Status calls ladulas.v1.ControlService.Status.
@@ -1452,6 +1468,11 @@ func (c *controlServiceClient) TakeExecution(ctx context.Context, req *connect.R
 // ChildControl calls ladulas.v1.ControlService.ChildControl.
 func (c *controlServiceClient) ChildControl(ctx context.Context, req *connect.Request[ladulasv1.ChildControlRequest]) (*connect.Response[ladulasv1.ChildControlResponse], error) {
 	return c.childControl.CallUnary(ctx, req)
+}
+
+// ImportToolRules calls ladulas.v1.ControlService.ImportToolRules.
+func (c *controlServiceClient) ImportToolRules(ctx context.Context, req *connect.Request[ladulasv1.ImportToolRulesRequest]) (*connect.Response[ladulasv1.ToolRulesResponse], error) {
+	return c.importToolRules.CallUnary(ctx, req)
 }
 
 // ControlServiceHandler is an implementation of the ladulas.v1.ControlService service.
@@ -1805,6 +1826,12 @@ type ControlServiceHandler interface {
 	// has done what it asked, and the way to stop the sync process for a
 	// migration without stopping the daemon, which would seal the store.
 	ChildControl(context.Context, *connect.Request[ladulasv1.ChildControlRequest]) (*connect.Response[ladulasv1.ChildControlResponse], error)
+	// ImportToolRules puts a rule document in force, the JSON `ladulas rules
+	// export` writes and tools.json was: in place of every rule and the
+	// read-only setting, or merged into them by id. It is written as a rule
+	// saved from a card is, in one transaction, and like every rule write it
+	// is on the socket and never on the peer channel.
+	ImportToolRules(context.Context, *connect.Request[ladulasv1.ImportToolRulesRequest]) (*connect.Response[ladulasv1.ToolRulesResponse], error)
 }
 
 // NewControlServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -2198,6 +2225,12 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 		connect.WithSchema(controlServiceMethods.ByName("ChildControl")),
 		connect.WithHandlerOptions(opts...),
 	)
+	controlServiceImportToolRulesHandler := connect.NewUnaryHandler(
+		ControlServiceImportToolRulesProcedure,
+		svc.ImportToolRules,
+		connect.WithSchema(controlServiceMethods.ByName("ImportToolRules")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/ladulas.v1.ControlService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ControlServiceStatusProcedure:
@@ -2328,6 +2361,8 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 			controlServiceTakeExecutionHandler.ServeHTTP(w, r)
 		case ControlServiceChildControlProcedure:
 			controlServiceChildControlHandler.ServeHTTP(w, r)
+		case ControlServiceImportToolRulesProcedure:
+			controlServiceImportToolRulesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -2591,4 +2626,8 @@ func (UnimplementedControlServiceHandler) TakeExecution(context.Context, *connec
 
 func (UnimplementedControlServiceHandler) ChildControl(context.Context, *connect.Request[ladulasv1.ChildControlRequest]) (*connect.Response[ladulasv1.ChildControlResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.ChildControl is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) ImportToolRules(context.Context, *connect.Request[ladulasv1.ImportToolRulesRequest]) (*connect.Response[ladulasv1.ToolRulesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.ImportToolRules is not implemented"))
 }

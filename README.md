@@ -564,9 +564,10 @@ socket, architecture §9, decision BC). The card goes to every screen a
 signing request goes to, the paired phone included, and every fact on it is
 marked as the asking program's word.
 
-Those requests have rules of their own in `~/.config/ladulas/tools.json`,
-which is docat's `rules.json` with one setting beside the list, and which —
-unlike `policy.json` — the screens write: the desktop application's **Rules**
+Those requests have rules of their own in `~/.local/share/ladulas/rules.db`,
+each row signed with a key derived from the store's data key so that
+nothing but the daemon can write one (decision BP), and which — unlike
+`policy.json` — the screens write: the desktop application's **Rules**
 page, which lists the commands and MCP servers the rules cover and opens each
 one's rules drawn as chips, and its rule sheet, which over a waiting request
 draws the request's command line for ← and → to pin fewer or more of its
@@ -582,12 +583,19 @@ ladulas rules set no-repo-delete --deny --match '{"argv":["gh","repo","delete","
 ladulas rules show gh-pr-view
 ladulas rules rm gh-pr-view
 ladulas rules read-only on
+ladulas rules export > rules.json      # docat's rules.json, with the setting
+ladulas rules import rules.json        # in place of every rule; --merge to add
 ```
 
-`--match` is the rule's match object as `tools.json` spells it, and the daemon
+`--match` is the rule's match object as `rules export` spells it, and the daemon
 checks it as it does a rule written from a screen. `set` replaces a rule with
-the same id. With `--on` only `ls` and `show` work: rules are not written over
-the peer channel.
+the same id. Editing the rules by hand is `export`, an edit and `import`: the
+database is not a file to edit, and a row changed outside the daemon is not
+believed — while one is there, no rule allows anything, and `ladulas rules ls`
+and `ladulas doctor` say what it is. The rules are loaded only while the store
+is unsealed. The first unlock imports a `~/.config/ladulas/tools.json` from an
+earlier build and renames it `tools.json.imported`. With `--on` only `ls` and
+`show` work: rules are not written over the peer channel.
 
 **Away.** While no desktop application or `ladulas tui` is attached, or the
 desk is soft-locked, rules that allow and read-only auto-approval stop
@@ -803,8 +811,8 @@ identifier, so `journalctl --user -t ladulas-<name>` is its log and
 ### Resetting
 
 Everything an instance is lives in three places:
-`~/.local/share/ladulas/` (store, audit log),
-`~/.config/ladulas/` (`policy.json`, `tools.json`), and
+`~/.local/share/ladulas/` (store, audit log, tool rules),
+`~/.config/ladulas/` (`policy.json`), and
 `$XDG_RUNTIME_DIR/ladulas/` (the sockets). Stop the unit, remove the first
 two, and the next `ladulas init` is a new instance with a new identity —
 every peer will see a stranger.
@@ -1198,7 +1206,7 @@ APNS_KEY_FILE=AuthKey_XXXX.p8 APNS_KEY_ID=… APNS_TEAM_ID=… \
 
 | Flag | Environment | Default | What it does |
 |---|---|---|---|
-| `--data-dir` | `LADULAS_DATA_DIR` | `$XDG_DATA_HOME/ladulas` | The encrypted store and the audit log |
+| `--data-dir` | `LADULAS_DATA_DIR` | `$XDG_DATA_HOME/ladulas` | The encrypted store, the audit log and the tool rules |
 | `--config-dir` | `LADULAS_CONFIG_DIR` | `$XDG_CONFIG_HOME/ladulas` | The policy document |
 | `--socket` | `LADULAS_AGENT_SOCK` | `$XDG_RUNTIME_DIR/ladulas/agent.sock` | Where the SSH agent listens. `SSH_AUTH_SOCK` points here |
 | `--control-socket` | `LADULAS_SOCK` | `$XDG_RUNTIME_DIR/ladulas/control.sock` | The signing and control services. The CLI and `ladulas-sign` both find the instance here |

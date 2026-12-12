@@ -16,6 +16,8 @@ package keystore
 
 import (
 	"bytes"
+	"crypto/hkdf"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -49,6 +51,10 @@ var ErrNoStore = errors.New("keystore: no store in directory")
 // ErrNoSuchKey is returned when a key is referenced that the store does not
 // hold.
 var ErrNoSuchKey = errors.New("keystore: no such key")
+
+// ErrSealedVault is what a vault that has been wiped answers when asked for
+// what only its data key could give.
+var ErrSealedVault = errors.New("keystore: the store has been sealed")
 
 // Options configures opening or creating a store.
 type Options struct {
@@ -976,4 +982,38 @@ func (v *Vault) revoke(id string) (bool, error) {
 	}
 
 	return found, nil
+}
+
+// DerivedKey is a 32-byte key for one purpose, derived from the store's data
+// key with HKDF-SHA256 and label as the info string (decision BP). The data
+// key itself never leaves the vault: what a caller holds is good for its own
+// label and nothing else, and goes with the seal like everything else here.
+//
+// The tool rules' MACs are the first use, under "ladulas tool rules v1". A
+// label is a version as much as a name: changing what is derived means a new
+// label, never a new meaning for an old one.
+func (v *Vault) DerivedKey(label string) ([]byte, error) {
+	if label == "" {
+		return nil, errors.New("a derived key needs a label")
+	}
+
+	v.mu.RLock()
+	defer v.mu.RUnlock()
+
+	if v.dek == nil {
+		return nil, ErrSealedVault
+	}
+
+	// The age identity's encoding is the one form of the scalar the age
+	// package hands out. It mints an unwipeable string, which is why a caller
+	// derives once per unseal rather than per use.
+	secret := []byte(v.dek.String())
+	defer Wipe(secret)
+
+	key, err := hkdf.Key(sha256.New, secret, nil, label, 32)
+	if err != nil {
+		return nil, fmt.Errorf("derive a key: %w", err)
+	}
+
+	return key, nil
 }

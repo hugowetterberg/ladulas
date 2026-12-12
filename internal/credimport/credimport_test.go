@@ -103,8 +103,21 @@ func newFixture(t *testing.T) fixture {
 
 	config := t.TempDir()
 
-	tools, err := toolrules.Open(filepath.Join(config, toolrules.FileName))
+	tools, err := toolrules.Open(filepath.Join(config, toolrules.FileName), "")
 	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() {
+		_ = tools.Close()
+	})
+
+	rulesKey, err := vault.DerivedKey(toolrules.KeyLabel)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := tools.Load(rulesKey); err != nil {
 		t.Fatal(err)
 	}
 

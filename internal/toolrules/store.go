@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"sync"
 	"time"
 
@@ -14,33 +13,99 @@ import (
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 )
 
-// FileName is the tool rules' file, beside policy.json in the daemon's
-// configuration directory.
-const FileName = "tools.json"
+// FileName is the tool rules' database, in the daemon's data directory beside
+// the store whose data key signs its rows (decision BP).
+const FileName = "rules.db"
 
-// document is tools.json: docat's rules.json with one setting beside the
-// list, so that a docat rule file reads as one of these as it is.
-type document struct {
+// LegacyFileName is the JSON file the rules were kept in until decision BP,
+// beside policy.json in the configuration directory. It is imported at the
+// first unlock that finds it and renamed with ImportedSuffix.
+const LegacyFileName = "tools.json"
+
+// ImportedSuffix is added to tools.json once its rules are in the database.
+const ImportedSuffix = ".imported"
+
+// KeyLabel is what the rules' MAC key is derived from the data key under.
+const KeyLabel = "ladulas tool rules v1"
+
+// ErrNotLoaded is a write while no rules are loaded: the store is sealed, and
+// a rule cannot be signed without its key.
+var ErrNotLoaded = errors.New("the tool rules are not loaded while the store is sealed")
+
+// Document is the rules as JSON: what `ladulas rules export` writes and
+// `ladulas rules import` reads, and what tools.json was. It is docat's
+// rules.json with one setting beside the list, so that a docat rule file
+// reads as one of these as it is.
+type Document struct {
 	ReadOnlyAutoApprove bool   `json:"read_only_auto_approve,omitempty"`
 	Rules               []Rule `json:"rules"`
 }
 
-// Store is the tool rules in force and the file they are kept in. ladulasd
-// owns it: the front ends change it through the control socket, and nothing
-// else writes the file.
-type Store struct {
-	path string
+// ParseDocument reads a Document, refusing a field it does not know and a
+// rule that does not validate: a file somebody hand-wrote is read strictly,
+// because a typo that quietly drops a condition widens a rule.
+func ParseDocument(data []byte, origin string) (Document, error) {
+	var doc Document
 
-	mu       sync.Mutex
-	set      *Ruleset
-	readOnly bool
-	onChange func()
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+
+	if err := dec.Decode(&doc); err != nil {
+		return Document{}, fmt.Errorf("decode the tool rules in %s: %w", origin, err)
+	}
+
+	for i := range doc.Rules {
+		doc.Rules[i].Source = SourceOperator
+		doc.Rules[i].Origin = origin
+
+		if err := doc.Rules[i].Validate(); err != nil {
+			return Document{}, fmt.Errorf("tool rules in %s: %w", origin, err)
+		}
+	}
+
+	return doc, nil
+}
+
+// Encode writes the document as indented JSON.
+func (d Document) Encode() ([]byte, error) {
+	if d.Rules == nil {
+		d.Rules = []Rule{}
+	}
+
+	data, err := json.MarshalIndent(d, "", "  ")
+	if err != nil {
+		return nil, fmt.Errorf("encode the tool rules: %w", err)
+	}
+
+	return append(data, '\n'), nil
+}
+
+// Store is the tool rules in force and the database they are kept in.
+// ladulasd owns it: the front ends change it through the control socket, and
+// nothing else writes the database.
+//
+// Every row is signed with a key derived from the store's data key, so the
+// rules are loaded at the unlock and dropped at the seal: a sealed instance
+// has no rules, and no engine to ask them either (decision BP).
+type Store struct {
+	path   string
+	legacy string
+	db     *rulesDB
+
+	mu         sync.Mutex
+	key        []byte
+	set        *Ruleset
+	readOnly   bool
+	problems   []string
+	intact     bool
+	failClosed []string
+	onChange   func()
 }
 
 // OnChange sets what is called after the rules in force change: a save, a
-// delete, the read-only setting, or a reload. It is how the engine comes to
-// look at the requests already waiting again (decision BC). It is called
-// with no lock held, so it may evaluate against the store.
+// delete, the read-only setting, an import, a load or a reload. It is how
+// the engine comes to look at the requests already waiting again (decision
+// BC). It is called with no lock held, so it may evaluate against the store.
 func (s *Store) OnChange(fn func()) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -58,17 +123,34 @@ func (s *Store) changed() {
 	}
 }
 
-// Open reads the rules at path. A file that does not exist is no rules and
-// read-only auto-approval off, which is the state a new instance starts in.
+// Open opens the database at path, creating it, and remembers legacy as the
+// tools.json to import at the first Load that finds it. Nothing is loaded
+// until Load is given the key.
 //
-// A file that cannot be read is an error, and the store comes back anyway,
-// holding no rules: the daemon starts, says why, and asks a person about
-// every tool request until the file is fixed and reloaded. Refusing to start
-// over a rule file would take signing down with it.
-func Open(path string) (*Store, error) {
-	s := &Store{path: path, set: NewRuleset()}
+// A database that cannot be opened is an error, and the store comes back
+// anyway, holding no rules: the daemon starts, says why, and asks a person
+// about every tool request. Refusing to start over the rules would take
+// signing down with them.
+func Open(path, legacy string) (*Store, error) {
+	s := &Store{path: path, legacy: legacy, set: NewRuleset(), intact: true}
 
-	return s, s.Reload()
+	db, err := openRulesDB(path)
+	if err != nil {
+		return s, err
+	}
+
+	s.db = db
+
+	return s, nil
+}
+
+// Close closes the database.
+func (s *Store) Close() error {
+	if s == nil || s.db == nil {
+		return nil
+	}
+
+	return s.db.close()
 }
 
 // Path is where the rules are kept.
@@ -76,57 +158,146 @@ func (s *Store) Path() string {
 	return s.path
 }
 
-// Reload reads the file again. A file that does not parse, or holds a rule
-// that does not validate, is refused and the rules in force stay as they
-// were.
-func (s *Store) Reload() error {
-	doc, err := readDocument(s.path)
-	if err != nil {
-		return err
+// Load puts the rules in force with the key derived from the data key: it
+// imports tools.json if there is one, then reads every row and believes the
+// ones whose MAC verifies. It is called at the unlock.
+//
+// An import that fails is returned as an error after the database's rules
+// are loaded anyway; tools.json is left where it is for the next unlock.
+func (s *Store) Load(key []byte) error {
+	if s.db == nil {
+		return fmt.Errorf("the tool rules database %s is not open", s.path)
+	}
+
+	if len(key) == 0 {
+		return errors.New("the tool rules need a key")
 	}
 
 	s.mu.Lock()
-	s.set = NewRuleset(doc.Rules...)
-	s.readOnly = doc.ReadOnlyAutoApprove
+	s.key = bytes.Clone(key)
 	s.mu.Unlock()
+
+	importErr := s.importLegacy()
+
+	if err := s.Reload(); err != nil {
+		return errors.Join(importErr, err)
+	}
+
+	return importErr
+}
+
+// Unload drops the key and the rules, at the seal.
+func (s *Store) Unload() {
+	s.mu.Lock()
+
+	for i := range s.key {
+		s.key[i] = 0
+	}
+
+	s.key = nil
+	s.set = NewRuleset()
+	s.readOnly = false
+	s.problems = nil
+	s.intact = true
+	s.failClosed = nil
+	s.mu.Unlock()
+
+	s.changed()
+}
+
+// Loaded reports whether the rules are in force, which is whether the store
+// is unsealed.
+func (s *Store) Loaded() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.key != nil
+}
+
+// Reload reads the database again and verifies every row.
+func (s *Store) Reload() error {
+	s.mu.Lock()
+	err := s.loadLocked()
+	s.mu.Unlock()
+
+	if err != nil {
+		return err
+	}
 
 	s.changed()
 
 	return nil
 }
 
-func readDocument(path string) (document, error) {
-	data, err := os.ReadFile(path)
+func (s *Store) loadLocked() error {
+	if s.key == nil {
+		return ErrNotLoaded
+	}
+
+	found, err := s.db.load(s.key, s.path)
+	if err != nil {
+		return err
+	}
+
+	s.set = NewRuleset(found.rules...)
+	s.readOnly = found.readOnly
+	s.problems = found.problems
+	s.intact = len(found.problems) == 0
+	s.failClosed = found.failClosed
+
+	return nil
+}
+
+// importLegacy brings tools.json into the database once and renames it. The
+// rules in it were the rules in force, so nothing about them is verified
+// beyond their parsing; a rule with the id of one already in the database
+// replaces it, since the file is there only if it was never imported or
+// somebody put it back on purpose.
+func (s *Store) importLegacy() error {
+	if s.legacy == "" {
+		return nil
+	}
+
+	data, err := os.ReadFile(s.legacy)
 	if errors.Is(err, os.ErrNotExist) {
-		return document{}, nil
+		return nil
 	}
 
 	if err != nil {
-		return document{}, fmt.Errorf("read the tool rules: %w", err)
+		return fmt.Errorf("read the old tool rules: %w", err)
 	}
 
-	var doc document
-
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
-
-	if err := dec.Decode(&doc); err != nil {
-		return document{}, fmt.Errorf("decode the tool rules in %s: %w", path, err)
+	doc, err := ParseDocument(data, s.legacy)
+	if err != nil {
+		return fmt.Errorf("%w; it is left where it is and tried again at the next unlock", err)
 	}
 
-	for i := range doc.Rules {
-		doc.Rules[i].Source = SourceOperator
-		doc.Rules[i].Origin = path
+	s.mu.Lock()
+	err = s.loadLocked()
+	s.mu.Unlock()
 
-		if err := doc.Rules[i].Validate(); err != nil {
-			return document{}, fmt.Errorf("tool rules in %s: %w", path, err)
-		}
+	if err != nil {
+		return err
 	}
 
-	return doc, nil
+	// Pruned as it is written: an expired allow rule in the file is one
+	// nothing would have applied.
+	if err := s.write(func(set *Ruleset, readOnly bool) (*Ruleset, bool, error) {
+		set.Layer(doc.Rules)
+
+		return set, readOnly || doc.ReadOnlyAutoApprove, nil
+	}, time.Now()); err != nil {
+		return err
+	}
+
+	if err := os.Rename(s.legacy, s.legacy+ImportedSuffix); err != nil {
+		return fmt.Errorf("rename %s after importing it: %w", s.legacy, err)
+	}
+
+	return nil
 }
 
-// Rules is the list in evaluation order, and ReadOnlyAutoApprove the setting.
+// Rules is the list in evaluation order.
 func (s *Store) Rules() []Rule {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -151,13 +322,35 @@ func (s *Store) Ruleset() *Ruleset {
 	return s.set
 }
 
-// Save adds a rule, or replaces the one with its id, and writes the file. A
-// rule whose globs do not compile is refused here, where the person who
-// wrote it is looking at it, rather than left to deny every request later.
+// Problems are the rows the last load did not believe, and why: a MAC that
+// does not verify, a row that is not in the signed set, a rule the set names
+// that is not there. Empty when the rules are intact.
+func (s *Store) Problems() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return append([]string(nil), s.problems...)
+}
+
+// Save adds a rule, or replaces the one with its id. A rule whose globs do
+// not compile is refused here, where the person who wrote it is looking at
+// it, rather than left to deny every request later.
 func (s *Store) Save(rule Rule, now time.Time) error {
 	rule.Source = SourceOperator
 	rule.Origin = s.path
 
+	if err := checkRule(rule, now); err != nil {
+		return err
+	}
+
+	return s.change(func(set *Ruleset, readOnly bool) (*Ruleset, bool, error) {
+		set.Layer([]Rule{rule})
+
+		return set, readOnly, nil
+	}, now)
+}
+
+func checkRule(rule Rule, now time.Time) error {
 	if err := rule.Validate(); err != nil {
 		return err
 	}
@@ -170,94 +363,86 @@ func (s *Store) Save(rule Rule, now time.Time) error {
 		return fmt.Errorf("rule %q has already expired", rule.ID)
 	}
 
-	if err := s.save(rule, now); err != nil {
-		return err
-	}
-
-	s.changed()
-
 	return nil
 }
 
-func (s *Store) save(rule Rule, now time.Time) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+// Import puts a document's rules in force: in place of every rule and the
+// setting, with replace, or added to them and replacing the ones with the
+// same ids, leaving the setting alone, without. It is written as one saved
+// from a card is, in one transaction, so a document with one bad rule
+// changes nothing.
+func (s *Store) Import(doc Document, replace bool, now time.Time) error {
+	for i := range doc.Rules {
+		doc.Rules[i].Source = SourceOperator
+		doc.Rules[i].Origin = s.path
 
-	doc, err := s.onDisk()
-	if err != nil {
-		return err
-	}
-
-	next := NewRuleset(doc.Rules...)
-	next.Layer([]Rule{rule})
-	next.Prune(now)
-
-	if err := s.write(next.Rules(), doc.ReadOnlyAutoApprove); err != nil {
-		return err
-	}
-
-	s.set = next
-	s.readOnly = doc.ReadOnlyAutoApprove
-
-	return nil
-}
-
-// Delete removes the rule with the given id and writes the file.
-func (s *Store) Delete(id string, now time.Time) error {
-	if err := s.delete(id, now); err != nil {
-		return err
-	}
-
-	s.changed()
-
-	return nil
-}
-
-func (s *Store) delete(id string, now time.Time) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	doc, err := s.onDisk()
-	if err != nil {
-		return err
-	}
-
-	var (
-		kept  []Rule
-		found bool
-	)
-
-	for _, r := range NewRuleset(doc.Rules...).Rules() {
-		if r.ID == id {
-			found = true
-
-			continue
+		if err := doc.Rules[i].Validate(); err != nil {
+			return err
 		}
 
-		kept = append(kept, r)
+		if err := doc.Rules[i].Match.ValidatePatterns(); err != nil {
+			return fmt.Errorf("rule %q: %w", doc.Rules[i].ID, err)
+		}
 	}
 
-	if !found {
-		return fmt.Errorf("no tool rule is called %q", id)
-	}
+	return s.change(func(set *Ruleset, readOnly bool) (*Ruleset, bool, error) {
+		if replace {
+			return NewRuleset(doc.Rules...), doc.ReadOnlyAutoApprove, nil
+		}
 
-	next := NewRuleset(kept...)
-	next.Prune(now)
+		set.Layer(doc.Rules)
 
-	if err := s.write(next.Rules(), doc.ReadOnlyAutoApprove); err != nil {
-		return err
-	}
-
-	s.set = next
-	s.readOnly = doc.ReadOnlyAutoApprove
-
-	return nil
+		return set, readOnly, nil
+	}, now)
 }
 
-// SetReadOnlyAutoApprove turns read-only auto-approval on or off and writes
-// the file.
+// Delete removes the rule with the given id. A row the last load did not
+// believe can be deleted too, which is how a reported one is cleared.
+func (s *Store) Delete(id string, now time.Time) error {
+	return s.change(func(set *Ruleset, readOnly bool) (*Ruleset, bool, error) {
+		var (
+			kept  []Rule
+			found bool
+		)
+
+		for _, r := range set.Rules() {
+			if r.ID == id {
+				found = true
+
+				continue
+			}
+
+			kept = append(kept, r)
+		}
+
+		if !found {
+			removed, err := s.db.deleteRow(id)
+			if err != nil {
+				return nil, false, err
+			}
+
+			if !removed {
+				return nil, false, fmt.Errorf("no tool rule is called %q", id)
+			}
+		}
+
+		return NewRuleset(kept...), readOnly, nil
+	}, now)
+}
+
+// SetReadOnlyAutoApprove turns read-only auto-approval on or off.
 func (s *Store) SetReadOnlyAutoApprove(enabled bool) error {
-	if err := s.setReadOnlyAutoApprove(enabled); err != nil {
+	return s.change(func(set *Ruleset, _ bool) (*Ruleset, bool, error) {
+		return set, enabled, nil
+	}, time.Now())
+}
+
+// change applies fn to the rules in force, writes the result, loads it back
+// and tells whoever is listening.
+func (s *Store) change(
+	fn func(set *Ruleset, readOnly bool) (*Ruleset, bool, error), now time.Time,
+) error {
+	if err := s.write(fn, now); err != nil {
 		return err
 	}
 
@@ -266,112 +451,41 @@ func (s *Store) SetReadOnlyAutoApprove(enabled bool) error {
 	return nil
 }
 
-func (s *Store) setReadOnlyAutoApprove(enabled bool) error {
+// write is change without the announcement. Every write starts from the
+// rules in force rather than from the rows on disk, and replaces the rows of
+// the rules it was given: a row the last load did not believe is left where
+// it is, still reported, rather than adopted into a set it never belonged to
+// by somebody saving an unrelated rule (decision BP).
+func (s *Store) write(
+	fn func(set *Ruleset, readOnly bool) (*Ruleset, bool, error), now time.Time,
+) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	doc, err := s.onDisk()
+	if s.key == nil {
+		return ErrNotLoaded
+	}
+
+	before := s.set.Rules()
+
+	next, readOnly, err := fn(NewRuleset(before...), s.readOnly)
 	if err != nil {
 		return err
 	}
 
-	set := NewRuleset(doc.Rules...)
+	next.Prune(now)
 
-	if err := s.write(set.Rules(), enabled); err != nil {
+	if err := s.db.replace(s.key, before, next.Rules(), readOnly); err != nil {
 		return err
 	}
 
-	s.set = set
-	s.readOnly = enabled
-
-	return nil
+	return s.loadLocked()
 }
 
-// onDisk is the file as it stands, which every write starts from rather
-// than from the rules in force: a hand edit that has not been reloaded yet
-// is adopted rather than reverted, as the signing budget's write does
-// (decision AJ). A file that does not parse is refused rather than
-// replaced, because the rules in force are then none and writing them back
-// with one rule added would delete every rule somebody wrote by hand —
-// deny rules among them — to save one from a screen.
-func (s *Store) onDisk() (document, error) {
-	doc, err := readDocument(s.path)
-	if err != nil {
-		return document{}, fmt.Errorf(
-			"%w; it is left as it is rather than replaced, so fix it by hand and reload", err)
-	}
-
-	return doc, nil
-}
-
-// write replaces the file with the given rules, through a file beside it and
-// a rename, so that a crash leaves the old rules or the new ones and never
-// half of either.
-func (s *Store) write(rules []Rule, readOnly bool) error {
-	if rules == nil {
-		rules = []Rule{}
-	}
-
-	data, err := json.MarshalIndent(document{
-		ReadOnlyAutoApprove: readOnly,
-		Rules:               rules,
-	}, "", "  ")
-	if err != nil {
-		return fmt.Errorf("encode the tool rules: %w", err)
-	}
-
-	dir := filepath.Dir(s.path)
-
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return fmt.Errorf("create the configuration directory: %w", err)
-	}
-
-	tmp, err := os.CreateTemp(dir, ".tools-*.json")
-	if err != nil {
-		return fmt.Errorf("write the tool rules: %w", err)
-	}
-
-	name := tmp.Name()
-
-	if err := writeAndClose(tmp, append(data, '\n')); err != nil {
-		return discard(name, err)
-	}
-
-	if err := os.Rename(name, s.path); err != nil {
-		return discard(name, err)
-	}
-
-	return nil
-}
-
-// writeAndClose fills the file beside the rules, makes it private, and
-// makes sure it is on the disk before it is renamed into place.
-func writeAndClose(tmp *os.File, data []byte) error {
-	_, err := tmp.Write(data)
-	if err != nil {
-		return errors.Join(err, tmp.Close())
-	}
-
-	if err := tmp.Chmod(0o600); err != nil {
-		return errors.Join(err, tmp.Close())
-	}
-
-	if err := tmp.Sync(); err != nil {
-		return errors.Join(err, tmp.Close())
-	}
-
-	return tmp.Close()
-}
-
-// discard removes the file beside the rules after a failed write.
-func discard(name string, err error) error {
-	removeErr := os.Remove(name)
-	if removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
-		err = errors.Join(err, removeErr)
-	}
-
-	return fmt.Errorf("write the tool rules: %w", err)
-}
+// Withheld is what a card says when a rule would have allowed a request and
+// the rules are not intact.
+const Withheld = "the tool rules were changed outside ladulasd, so no rule " +
+	"may allow anything until `ladulas doctor` is clean"
 
 // Evaluate implements approval.ToolRules.
 func (s *Store) Evaluate(
@@ -383,8 +497,17 @@ func (s *Store) Evaluate(
 	}
 
 	s.mu.Lock()
-	set, readOnly := s.set, s.readOnly
+	set, readOnly, intact := s.set, s.readOnly, s.intact
+	failClosed := append([]string(nil), s.failClosed...)
 	s.mu.Unlock()
+
+	// A deny rule that no longer verifies is still a deny rule somebody
+	// wrote: what it would have refused cannot be told, so everything is,
+	// as it is when a glob does not compile.
+	if len(failClosed) > 0 {
+		return approval.ToolVerdict{}, fmt.Errorf(
+			"deny rule %s does not verify, so what it refuses cannot be told", failClosed[0])
+	}
 
 	class, err := set.Evaluate(req, now)
 	if err != nil {
@@ -423,6 +546,12 @@ func (s *Store) Evaluate(
 	if req.Kind == KindSecrets {
 		verdict.ReadOnly = false
 		verdict.ClassRule = ""
+	}
+
+	// Rows somebody changed outside ladulasd: the deny rules that verify
+	// still deny, and nothing allows until a person has looked.
+	if !intact {
+		verdict.Withheld = Withheld
 	}
 
 	return verdict, nil

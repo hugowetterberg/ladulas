@@ -386,6 +386,12 @@ func (a *App) tearDown(current *core) {
 		a.Parked.Wipe("dropped with the seal")
 	}
 
+	// The tool rules go too: their key is derived from the data key, and a
+	// sealed instance has no engine to ask them (decision BP).
+	if a.Tools != nil {
+		a.Tools.Unload()
+	}
+
 	// Everything that could still be signing has stopped, so the store key and
 	// the private keys can be zeroed rather than merely dropped (M5). Best effort
 	// — Vault.Wipe says exactly what it can and cannot reach — but it takes the

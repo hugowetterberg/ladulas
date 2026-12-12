@@ -1,6 +1,7 @@
 package keystore_test
 
 import (
+	"bytes"
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/pem"
@@ -897,5 +898,47 @@ func TestAdoptKey(t *testing.T) {
 
 	if _, err := vault.AdoptKey(priv, "", "again"); !errors.Is(err, keystore.ErrDuplicateKey) {
 		t.Errorf("adopting the same key twice: %v", err)
+	}
+}
+
+// A derived key is the same for the same label across openings of the store,
+// different for another label, and gone with the seal.
+func TestDerivedKeysFollowTheLabel(t *testing.T) {
+	dir := t.TempDir()
+	opts := keystore.Options{
+		Dir:              dir,
+		Keyring:          keystore.NoKeyring{},
+		Passphrase:       staticPassphrase(testPassphrase),
+		ScryptWorkFactor: 10,
+	}
+
+	v, err := keystore.Create(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	a, err := v.DerivedKey("ladulas tool rules v1")
+	if err != nil || len(a) != 32 {
+		t.Fatalf("derive: %d bytes, %v", len(a), err)
+	}
+
+	b, _ := v.DerivedKey("something else v1")
+	if bytes.Equal(a, b) {
+		t.Error("two labels derived the same key")
+	}
+
+	again, err := keystore.Open(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if c, _ := again.DerivedKey("ladulas tool rules v1"); !bytes.Equal(a, c) {
+		t.Error("the same store derived another key for the same label")
+	}
+
+	again.Wipe()
+
+	if _, err := again.DerivedKey("ladulas tool rules v1"); !errors.Is(err, keystore.ErrSealedVault) {
+		t.Errorf("a wiped vault derived a key: %v", err)
 	}
 }

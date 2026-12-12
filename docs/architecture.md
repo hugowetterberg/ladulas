@@ -2841,8 +2841,9 @@ decides what is approved without asking anybody, so a settings screen that
 could write rules would put an auto-approve rule one mis-click from every
 process running as this user. A number that decides how long somebody has
 to answer cannot approve anything by itself. (*Qualified 2026-12-09 by
-decision BC, below:* tool and secrets requests have rules of their own in
-`tools.json`, which the desktop and the terminal do write. This paragraph
+decision BC, below:* tool and secrets requests have rules of their own,
+in `rules.db` since decision BP and `tools.json` before it, which the
+desktop and the terminal do write. This paragraph
 still holds for everything the signing policy decides, and nothing a
 screen writes reaches a signature.) Adding a second setting here
 is deliberate work, and that is the point. The bounds are on the surfaces
@@ -3347,15 +3348,27 @@ match naming a command line but no env file reaches command runs only,
 so a rule about running a command cannot decide whether its secrets are
 handed over. Two departures: a secret resolution is never read-only,
 whatever a class rule says, since what an approval hands over is the
-values; and docat's chat kind did not come. The rules live in
-`tools.json` beside `policy.json` — docat's `rules.json` with one setting
-beside the list, so one file reads as the other — and read-only
-auto-approval is that setting, off by default. Every write from a screen
-starts from the file as it stands, so a hand edit not yet reloaded is
-adopted rather than reverted, as the signing budget's write does; and a
-file that does not parse is refused rather than replaced, since the rules
-in force are then none and writing them back with one rule added would
-delete every rule written by hand, the deny rules among them.
+values; and docat's chat kind did not come. Read-only auto-approval is a
+setting beside the rules, off by default.
+
+**Where the rules live.** Since decision BP (§10), in `rules.db` in the
+data directory, one signed row per rule, loaded at the unlock and gone with
+the seal; `ladulas rules export` writes them as JSON and `ladulas rules
+import` reads that JSON back, which is how they are edited by hand. *Until
+2026-12-11* they lived in `tools.json` beside `policy.json` — docat's
+`rules.json` with one setting beside the list, so one file read as the
+other — and a hand edit was a supported way to write them: every write from
+a screen started from the file as it stood, so an edit not yet reloaded was
+adopted rather than reverted, as the signing budget's write does, and a
+file that did not parse was refused rather than replaced, since writing the
+rules in force back over it with one rule added would have deleted every
+rule written by hand, deny rules among them. What that cost is why it
+went: any process running as the user could append an allow rule to a
+file the daemon would then adopt on the next write from a screen, and
+nothing could tell that rule from one a person wrote. The first unlock on a
+build with BP imports `tools.json` and renames it `tools.json.imported`. Do
+not bring back a hand-edited rule file: export, edit and import is the same
+convenience without a file the daemon trusts because of where it is.
 
 **Unlike the signing policy, these rules are written from a front end**:
 the desktop application's Rules page and rule sheet, which checks the
@@ -3364,7 +3377,8 @@ rule being written against the request in front of you as it is typed
 `A` on a tool card in `ladulas tui`, which shows the proposed rule
 and saves it on a second press, `e` there, docat's rule editor with
 the same live check (decision BH), and `ladulas rules` on the command
-line, docat's `hpc rules`. Never from a phone. The rule RPCs are on
+line, docat's `hpc rules`, with `export` and `import` (`ImportToolRules`)
+for editing them as a document. Never from a phone. The rule RPCs are on
 the control socket and nowhere else — not the peer channel, and not
 `pkg/bridge`, which a phone serves — so a phone can approve a request
 once and cannot write a rule, which is the right asymmetry for a pocket.
@@ -3533,7 +3547,8 @@ typing it has a habit, not a typo. psync gets no alias.
 and brought in at an unlock — not a start, because the store it lands in
 is sealed until then — by `internal/credimport`: ttrun's `secrets.yaml`
 (decrypted with its key from the login keychain, `se.tt.ttrun`),
-`config.json` and `profiles.yaml`; docat's `rules.json` into `tools.json`,
+`config.json` and `profiles.yaml`; docat's `rules.json` into the tool
+rules (`tools.json` then, `rules.db` since decision BP),
 `commands.json` and `mcp.json` into `<config-dir>/broker/`, and the OAuth
 tokens under `tokens/` into the store. Nothing is moved, changed or
 deleted at the source, so the old tool can be put back. Nothing already
@@ -3583,7 +3598,7 @@ resolve an env file over the peer channel's `CredentialService`. The
 trusted machine's `ladulasd` names the asking machine from what the
 channel proved, never from the request, and hands an exec to its broker
 and a resolution to its own `resolveEnv`. Both are then decided there as
-a local request about that agent machine, so `tools.json`'s rules answer
+a local request about that agent machine, so this machine's tool rules answer
 them — which is what docat's HPC did, and is not decision BC's "a peer's
 tool request goes to a person": that is about a request arriving at an
 *approver* to be answered, and this is the machine that runs it deciding
@@ -4824,6 +4839,57 @@ leaves the database as it was and the file where it is, logged, to be
 tried again at the next start: the daemon does not refuse to come up over
 its history, and the history does not get a hole in it. Retention is none,
 as before; a setting can come when a file grows enough to need one.
+
+**The tool rules are `rules.db`**, in the data directory beside the store,
+written by `internal/toolrules` and nothing else. One row per rule — id,
+position, the match as JSON, class or effect, reason, expiry — and the
+read-only setting as a row of its own, **each carrying an HMAC** under a
+key derived from the store's data key with HKDF-SHA256 and the label
+`ladulas tool rules v1` (`Vault.DerivedKey`, which hands out a key for one
+label and never the data key). The MAC is over the row's columns,
+length-prefixed, so that `sqlite3` shows a person what is there and what is
+signed is exactly what is shown. **A third signed row lists the rules in
+force**, in order, with each one's MAC, and the setting's: a per-row MAC
+says ladulasd wrote a row once, and only the list says it is still meant
+to be there. Without it, deleting a deny row, or putting back an allow row
+a person had deleted, would verify.
+
+The key exists only while the store is unsealed, so **the rules are loaded
+at the unlock and again after each write, and a sealed instance has none**
+— nor an engine to ask them, so there is no path on which an unverified
+rule is evaluated. The file itself outlives the seal, as `tools.json` did.
+A row that does not verify is not a rule: it is reported (`ladulas
+doctor`, `ladulas rules ls`, `problems` on `ToolRulesResponse`) and never
+evaluated, and **an unverifiable row whose effect says deny makes every
+evaluation deny**, as a glob that does not compile does — what it would
+have refused cannot be told. A row that verifies but that the list does not
+name (put back), and a rule the list names that is not there (removed),
+are reported too. **While anything is reported, no rule allows anything**:
+deny rules that verify still deny, and every request a rule or read-only
+auto-approval would have answered yes goes to a person, with the card
+saying why (`ToolVerdict.Withheld`). That is a stronger reading of "skipped
+and reported" than a per-row check alone gives, and it is deliberate: a
+person writing a rule can be given a request to answer, and cannot be
+given back a deny rule nobody can see any more. A write starts from the
+rules in force rather than from the rows, so it does not adopt a row the
+load did not believe; `ladulas rules rm <id>` deletes one, and the next
+write re-signs the list. A rule removed outside ladulasd stops being
+reported at the next write, which is accepted: the report is there to be
+read before then.
+
+Rule writes are not decided requests — from a card, the TUI, `ladulas
+rules set` or `ladulas rules import` alike. The MAC is about the file, not
+the socket: a process that reaches the socket passes the uid check every
+call there rests on (§14), and the rows protect the rules from what can
+write the file and not the socket — a restored backup, a sync tool, an
+editor, a script. **Hand editing went** with this (decision BC has the
+history): `ladulas rules export` writes the rules as the JSON `tools.json`
+was, and `ladulas rules import <file>` puts such a document in force, in
+place of every rule or with `--merge` beside them, in one transaction. The
+first unlock imports `tools.json`, believing it as the rules that were in
+force, and renames it `tools.json.imported`; one that does not parse is
+left where it is, logged, and tried again at the next unlock. The signing
+policy, `policy.json`, is untouched by any of this.
 
 ## 11. Wake-ups and push (all optional)
 
@@ -6311,7 +6377,8 @@ rather than from inside the daemon, so four things joined the surface:
   `SetReadOnlyAutoApprove` (§9, decision BC): a local program asking about
   a tool or a secret resolution, and the rules that answer those — the
   only rules a screen writes, and only for those two kinds. `Status`
-  grew `away`.
+  grew `away`. `ImportToolRules` (decision BP) puts a rule document in
+  force, and `ToolRulesResponse` grew `problems` and `loaded`.
 
 The audit log stays a file read even from the front end — a database
 opened read-only since decision BP, a JSONL file before it — which is the
@@ -6897,7 +6964,7 @@ Added 2026-12-11:
 |---|----------|------------|
 | BN | What sync is called on disk and at runtime | **Ladulås's names; psync's only where psync's own state is read.** Journal identifier, reflog and keep messages, the remote-admin header (read and sent under psync's name too, for windows across an upgrade) and backups say `ladulas-sync`; nothing between machines changed. The per-folder directory is `.ladulas-sync`, `.psync` used in its place until `ladulasd sync migrate` (`ladulas-sync migrate` before decision BO) renames it, both names reserved for good. Rationale in §8 |
 | BO | How ladulasd runs what it does not hold | **As its own children, started from its own executable and supervised over their standard input and output.** One unit; a yamux session on the pipe with Connect on top; restarted with backoff, never on a state a person has to fix. Rationale in §3 |
-| BP | Where the audit log and the tool rules are kept | **In SQLite, two files; the secrets stay in `store.age`.** `audit.db` is unencrypted, readable while sealed, and hash-chained; `audit.jsonl` is imported once and renamed `.imported`. Rationale in §10 |
+| BP | Where the audit log and the tool rules are kept | **In SQLite, two files; the secrets stay in `store.age`.** `audit.db` is unencrypted, readable while sealed, and hash-chained; `audit.jsonl` is imported once and renamed `.imported`. `rules.db` holds one row per tool rule and the read-only setting, each HMAC'd under a key derived from the data key, and a signed list of the rules in force; rules load at the unlock and go with the seal, an unverifiable row is reported and never evaluated, an unverifiable deny row denies everything, and nothing allows while anything is reported. Hand-editing `tools.json` is replaced by `ladulas rules export`/`import`; rule writes are not decided. Rationale in §10 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the

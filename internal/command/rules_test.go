@@ -98,7 +98,8 @@ func TestRulesListSaysWhatEachRuleDoes(t *testing.T) {
 	var out bytes.Buffer
 
 	err := printRules(&out, &ladulasv1.ToolRulesResponse{
-		Path:                "/home/me/.config/ladulas/tools.json",
+		Path:                "/home/me/.local/share/ladulas/rules.db",
+		Loaded:              true,
 		ReadOnlyAutoApprove: true,
 		Rules: []*ladulasv1.ToolRule{
 			{Id: "no-delete", Effect: "deny", MatchJson: "{\n  \"argv\": [\"gh\", \"repo\", \"delete\", \"**\"]\n}"},

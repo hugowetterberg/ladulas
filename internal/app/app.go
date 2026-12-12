@@ -155,10 +155,17 @@ func (c Config) PolicyPath() string {
 	return filepath.Join(c.ConfigDir, "policy.json")
 }
 
-// ToolRulesPath is where the tool rules live (decision BC), beside the
-// policy.
+// ToolRulesPath is where the tool rules live (decision BC): a database beside
+// the store, whose data key signs its rows (decision BP).
 func (c Config) ToolRulesPath() string {
-	return filepath.Join(c.ConfigDir, toolrules.FileName)
+	return filepath.Join(c.DataDir, toolrules.FileName)
+}
+
+// LegacyToolRulesPath is tools.json, where the tool rules were kept beside
+// the policy until decision BP. The first unlock that finds it imports it and
+// renames it.
+func (c Config) LegacyToolRulesPath() string {
+	return filepath.Join(c.ConfigDir, toolrules.LegacyFileName)
 }
 
 // SecretsConfigDir holds ttrun's config.json and profiles.yaml as env-file
@@ -257,9 +264,10 @@ type App struct {
 	Parked *agent.LocalKeys
 
 	// Tools is the rules for tool-use and secret-resolution requests
-	// (decision BC). Like the policy it is configuration rather than store
-	// contents, so it outlives a seal; unlike the policy, the front ends
-	// write it.
+	// (decision BC). The database outlives a seal and the rules in it do
+	// not: their rows are signed with a key derived from the data key, so
+	// they are loaded at the unlock and dropped at the seal (decision BP).
+	// Unlike the policy, the front ends write it.
 	Tools *toolrules.Store
 
 	log *slog.Logger
@@ -488,9 +496,9 @@ func build(cfg Config) (*App, error) {
 		state = ladulasv1.LockState_LOCK_STATE_UNINITIALIZED
 	}
 
-	tools, err := toolrules.Open(cfg.ToolRulesPath())
+	tools, err := toolrules.Open(cfg.ToolRulesPath(), cfg.LegacyToolRulesPath())
 	if err != nil {
-		cfg.Logger.Error("the tool rules could not be read; every tool request will ask",
+		cfg.Logger.Error("the tool rules could not be opened; every tool request will ask",
 			"path", cfg.ToolRulesPath(), "error", err.Error())
 	}
 
@@ -586,6 +594,8 @@ func (a *App) buildCore(vault *keystore.Vault) (*core, error) {
 		return nil, err
 	}
 
+	a.loadToolRules(vault)
+
 	engine.SetToolRules(a.Tools)
 
 	a.removeRetiredDirs(cfg.DataDir)
@@ -611,6 +621,31 @@ func (a *App) buildCore(vault *keystore.Vault) (*core, error) {
 	built.peer = node
 
 	return built, nil
+}
+
+// loadToolRules puts the tool rules in force with their key, which is derived
+// from the data key and so exists only while the store is unsealed (decision
+// BP). A failure is logged rather than fatal, as a rule file that did not
+// parse always was: the rules that did load answer, and the rest is a person.
+func (a *App) loadToolRules(vault *keystore.Vault) {
+	key, err := vault.DerivedKey(toolrules.KeyLabel)
+	if err != nil {
+		a.log.Error("the tool rules' key could not be derived; every tool request will ask",
+			"error", err.Error())
+
+		return
+	}
+
+	if err := a.Tools.Load(key); err != nil {
+		a.log.Error("the tool rules did not load cleanly",
+			"path", a.Tools.Path(), "error", err.Error())
+	}
+
+	keystore.Wipe(key)
+
+	for _, problem := range a.Tools.Problems() {
+		a.log.Warn("a tool rule is not believed", "path", a.Tools.Path(), "problem", problem)
+	}
 }
 
 // listenSetting works out where the peer channel is to listen, and what decided
@@ -998,6 +1033,10 @@ func (a *App) Close() error {
 	a.tearDown(a.takeCore())
 
 	if err := a.Local.Close(); err != nil {
+		errs = append(errs, err)
+	}
+
+	if err := a.Tools.Close(); err != nil {
 		errs = append(errs, err)
 	}
 

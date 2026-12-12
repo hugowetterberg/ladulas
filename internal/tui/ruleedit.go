@@ -22,7 +22,7 @@ import (
 //
 // What changed on the way is where the rules live. docat's editor wrote
 // rules.json itself and checked a rule against the request in its own memory;
-// here the daemon owns tools.json, so every list, save and delete is a call,
+// here the daemon owns the rules database, so every list, save and delete is a call,
 // and the live check — "does the rule I am writing match the request in front
 // of me" — is ToolRules with a candidate, asked again after every change to
 // the form. docat's "session" expiry, a rule that lived as long as its TUI, is

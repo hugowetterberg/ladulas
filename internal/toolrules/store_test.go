@@ -1,8 +1,11 @@
 package toolrules
 
 import (
+	"database/sql"
+	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -21,14 +24,49 @@ func ghRequest(argv ...string) *ladulasv1.ApprovalRequest {
 	}
 }
 
+var testKey = []byte("0123456789abcdef0123456789abcdef")
+
+// openStore opens the rules in dir and loads them with key, as an unlock
+// does.
+func openStore(t *testing.T, dir string, key []byte) *Store {
+	t.Helper()
+
+	s, err := Open(filepath.Join(dir, FileName), filepath.Join(dir, LegacyFileName))
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+
+	t.Cleanup(func() {
+		_ = s.Close()
+	})
+
+	if err := s.Load(key); err != nil {
+		t.Fatalf("load: %v", err)
+	}
+
+	return s
+}
+
+func rawDB(t *testing.T, dir string) *sql.DB {
+	t.Helper()
+
+	db, err := sql.Open("sqlite", "file:"+filepath.Join(dir, FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() {
+		_ = db.Close()
+	})
+
+	return db
+}
+
 func TestStoreRoundTrip(t *testing.T) {
-	path := filepath.Join(t.TempDir(), FileName)
+	dir := t.TempDir()
 	now := time.Now()
 
-	s, err := Open(path)
-	if err != nil {
-		t.Fatalf("open an absent file: %v", err)
-	}
+	s := openStore(t, dir, testKey)
 
 	if err := s.Save(Rule{
 		ID: "gh-pr-view", Effect: EffectAllow,
@@ -37,9 +75,12 @@ func TestStoreRoundTrip(t *testing.T) {
 		t.Fatalf("save: %v", err)
 	}
 
+	expires := now.Add(time.Hour)
+
 	if err := s.Save(Rule{
-		ID: "gh-read", Class: ClassReadOnly,
-		Match: Match{Command: "gh", Argv: []string{"issue", "list"}},
+		ID: "gh-read", Class: ClassReadOnly, Expires: &expires,
+		Match: Match{Command: "gh", Argv: []string{"issue", "list"},
+			Where: map[string]Values{"cwd": {"/src/*"}}},
 	}, now); err != nil {
 		t.Fatalf("save: %v", err)
 	}
@@ -48,7 +89,7 @@ func TestStoreRoundTrip(t *testing.T) {
 		t.Fatalf("set read-only: %v", err)
 	}
 
-	info, err := os.Stat(path)
+	info, err := os.Stat(s.Path())
 	if err != nil {
 		t.Fatalf("stat: %v", err)
 	}
@@ -57,24 +98,20 @@ func TestStoreRoundTrip(t *testing.T) {
 		t.Errorf("mode %v", info.Mode().Perm())
 	}
 
-	again, err := Open(path)
-	if err != nil {
-		t.Fatalf("reopen: %v", err)
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
 	}
 
-	if len(again.Rules()) != 2 || !again.ReadOnlyAutoApprove() {
-		t.Fatalf("reopened with %d rules, read-only %v",
-			len(again.Rules()), again.ReadOnlyAutoApprove())
+	again := openStore(t, dir, testKey)
+
+	if len(again.Rules()) != 2 || !again.ReadOnlyAutoApprove() || len(again.Problems()) != 0 {
+		t.Fatalf("reopened with %d rules, read-only %v, problems %v",
+			len(again.Rules()), again.ReadOnlyAutoApprove(), again.Problems())
 	}
 
 	v, err := again.Evaluate(ghRequest("pr", "view", "12"), now)
-	if err != nil || v.Effect != approval.ToolEffectAllow || v.Rule != "gh-pr-view" {
+	if err != nil || v.Effect != approval.ToolEffectAllow || v.Rule != "gh-pr-view" || v.Withheld != "" {
 		t.Errorf("pr view: %+v, %v", v, err)
-	}
-
-	v, err = again.Evaluate(ghRequest("issue", "list"), now)
-	if err != nil || v.Effect != "" || !v.ReadOnly || !v.AutoApproveReadOnly {
-		t.Errorf("issue list: %+v, %v", v, err)
 	}
 
 	v, err = again.Evaluate(ghRequest("pr", "merge", "12"), now)
@@ -91,24 +128,59 @@ func TestStoreRoundTrip(t *testing.T) {
 	}
 }
 
-// docat's rules.json is a tools.json as it stands, so step 3 can copy it.
-func TestStoreReadsADocatRuleFile(t *testing.T) {
-	path := filepath.Join(t.TempDir(), FileName)
+// A sealed instance has no rules, and nothing can be written: there is no key
+// to sign a row with.
+func TestNothingIsLoadedWithoutTheKey(t *testing.T) {
+	dir := t.TempDir()
 
-	doc := `{"rules": [
+	s := openStore(t, dir, testKey)
+
+	if err := s.Save(Rule{ID: "gh", Effect: EffectAllow, Match: Match{Command: "gh"}}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+
+	s.Unload()
+
+	if s.Loaded() || len(s.Rules()) != 0 {
+		t.Fatalf("an unloaded store holds %d rules", len(s.Rules()))
+	}
+
+	err := s.Save(Rule{ID: "x", Effect: EffectAllow, Match: Match{Command: "x"}}, time.Now())
+	if !errors.Is(err, ErrNotLoaded) {
+		t.Errorf("a save while sealed: %v", err)
+	}
+
+	if err := s.Load(testKey); err != nil || len(s.Rules()) != 1 {
+		t.Errorf("loaded again: %d rules, %v", len(s.Rules()), err)
+	}
+}
+
+// docat's rules.json is a tools.json as it stands, and tools.json is imported
+// at the first unlock that finds it and renamed.
+func TestToolsJSONIsImportedOnce(t *testing.T) {
+	dir := t.TempDir()
+	legacy := filepath.Join(dir, LegacyFileName)
+
+	doc := `{"read_only_auto_approve": true, "rules": [
 	  {"id": "grafana-read", "match": {"server": "grafana", "tool": "alerting_manage_rules",
 	    "where": {"arguments.operation": ["list", "get"]}}, "class": "read-only"},
 	  {"id": "no-secrets-run", "match": {"kind": "secrets", "envfile": "*"}, "effect": "deny",
 	    "reason": "not today"}
 	]}`
 
-	if err := os.WriteFile(path, []byte(doc), 0o600); err != nil {
+	if err := os.WriteFile(legacy, []byte(doc), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
-	s, err := Open(path)
-	if err != nil {
-		t.Fatalf("open: %v", err)
+	s := openStore(t, dir, testKey)
+
+	if len(s.Rules()) != 2 || !s.ReadOnlyAutoApprove() || len(s.Problems()) != 0 {
+		t.Fatalf("imported %d rules, read-only %v, problems %v",
+			len(s.Rules()), s.ReadOnlyAutoApprove(), s.Problems())
+	}
+
+	if _, err := os.Stat(legacy + ImportedSuffix); err != nil {
+		t.Errorf("tools.json was not renamed: %v", err)
 	}
 
 	v, err := s.Evaluate(&ladulasv1.ApprovalRequest{
@@ -135,112 +207,236 @@ func TestStoreReadsADocatRuleFile(t *testing.T) {
 	}
 }
 
-// A file that does not parse is an error, and the store holds no rules.
-func TestStoreRefusesABrokenFile(t *testing.T) {
-	path := filepath.Join(t.TempDir(), FileName)
+// A tools.json that does not parse is left where it is, and the rules in the
+// database load anyway.
+func TestABrokenToolsJSONIsLeftAlone(t *testing.T) {
+	dir := t.TempDir()
+	legacy := filepath.Join(dir, LegacyFileName)
 
-	if err := os.WriteFile(path, []byte(`{"rules": [{"id": "x"}]}`), 0o600); err != nil {
+	s := openStore(t, dir, testKey)
+	if err := s.Save(Rule{ID: "gh", Effect: EffectAllow, Match: Match{Command: "gh"}}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 
-	s, err := Open(path)
-	if err == nil {
-		t.Fatal("a rule with neither class nor effect loaded")
+	s.Unload()
+
+	if err := os.WriteFile(legacy, []byte(`{"rules": [{"id": "x"}]}`), 0o600); err != nil {
+		t.Fatal(err)
 	}
 
-	if s == nil || len(s.Rules()) != 0 {
-		t.Fatal("a broken file should leave an empty store")
+	if err := s.Load(testKey); err == nil {
+		t.Fatal("a rule with neither class nor effect was imported")
+	}
+
+	if len(s.Rules()) != 1 {
+		t.Errorf("the database's rules did not load beside a broken tools.json: %d", len(s.Rules()))
+	}
+
+	if _, err := os.Stat(legacy); err != nil {
+		t.Errorf("the broken file was moved: %v", err)
 	}
 }
 
-// A write from a screen while the file does not parse is refused rather
-// than replacing the file: the rules in force are none then, so writing them
-// back with one rule added would delete every rule written by hand.
-func TestAWriteLeavesABrokenFileAlone(t *testing.T) {
-	path := filepath.Join(t.TempDir(), FileName)
-	broken := []byte(`{"rules": [{"id": "no-push", "effect": "deny", "match": {"command": "git"}}, ]}`)
+// A row changed outside ladulasd does not verify, is not in force, and stops
+// every allow rule answering until it is deleted. A changed deny row denies
+// everything.
+func TestAChangedRowIsNotBelieved(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Now()
 
-	if err := os.WriteFile(path, broken, 0o600); err != nil {
+	s := openStore(t, dir, testKey)
+
+	for _, r := range []Rule{
+		{ID: "gh-pr", Effect: EffectAllow, Match: Match{Command: "gh", Argv: []string{"pr", "**"}}},
+		{ID: "kubectl", Effect: EffectAllow, Match: Match{Command: "kubectl"}},
+		{ID: "no-push", Effect: EffectDeny, Match: Match{Command: "git", Argv: []string{"push", "**"}}},
+	} {
+		if err := s.Save(r, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	db := rawDB(t, dir)
+
+	// Widen an allow rule by hand.
+	if _, err := db.Exec(`UPDATE rules SET match = '{"command":"*"}' WHERE id = 'kubectl'`); err != nil {
 		t.Fatal(err)
 	}
 
-	s, err := Open(path)
-	if err == nil {
-		t.Fatal("a file that does not parse loaded")
-	}
-
-	rule := Rule{ID: "gh-pr-view", Effect: EffectAllow, Match: Match{Command: "gh"}}
-
-	if err := s.Save(rule, time.Now()); err == nil {
-		t.Error("a rule was saved over a file that does not parse")
-	}
-
-	if err := s.Delete("no-push", time.Now()); err == nil {
-		t.Error("a rule was deleted from a file that does not parse")
-	}
-
-	if err := s.SetReadOnlyAutoApprove(true); err == nil {
-		t.Error("read-only auto-approval was written over a file that does not parse")
-	}
-
-	data, err := os.ReadFile(path)
-	if err != nil {
+	if err := s.Reload(); err != nil {
 		t.Fatal(err)
 	}
 
-	if string(data) != string(broken) {
-		t.Fatalf("the broken file was replaced with %s", data)
+	if len(s.Rules()) != 2 || !strings.Contains(strings.Join(s.Problems(), "\n"), "rule kubectl does not verify") {
+		t.Fatalf("rules %d, problems %v", len(s.Rules()), s.Problems())
+	}
+
+	v, err := s.Evaluate(ghRequest("pr", "view"), now)
+	if err != nil || v.Effect != approval.ToolEffectAllow || v.Withheld == "" {
+		t.Errorf("an allow rule answered beside a changed row: %+v, %v", v, err)
+	}
+
+	// Deleting the changed row is how it is cleared.
+	if err := s.Delete("kubectl", now); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(s.Problems()) != 0 {
+		t.Errorf("problems after the delete: %v", s.Problems())
+	}
+
+	// Now turn the deny rule into an allow rule.
+	if _, err := db.Exec(`UPDATE rules SET effect = 'allow' WHERE id = 'no-push'`); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.Reload(); err != nil {
+		t.Fatal(err)
+	}
+
+	// Its effect column now says allow, but it is in the signed list, so
+	// what it was is not known; it is not in force, and allows are withheld.
+	v, err = s.Evaluate(ghRequest("pr", "view"), now)
+	if err != nil || v.Withheld == "" {
+		t.Errorf("after a deny rule was turned: %+v, %v", v, err)
+	}
+
+	// And a row that says deny and does not verify fails closed.
+	if _, err := db.Exec(`UPDATE rules SET effect = 'deny', reason = 'changed' WHERE id = 'no-push'`); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.Reload(); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.Evaluate(ghRequest("pr", "view"), now); err == nil {
+		t.Error("an unverifiable deny rule did not fail the evaluation")
 	}
 }
 
-// A write starts from the file, so a hand edit that has not been reloaded is
-// kept rather than reverted.
-func TestAWriteAdoptsAHandEdit(t *testing.T) {
-	path := filepath.Join(t.TempDir(), FileName)
+// A deny row removed outside ladulasd, or an allow row a person deleted put
+// back, verifies on its own; the signed list of rules is what catches it.
+func TestTheSignedListCatchesRemovalsAndReplays(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Now()
 
-	s, err := Open(path)
+	s := openStore(t, dir, testKey)
+
+	for _, r := range []Rule{
+		{ID: "gh", Effect: EffectAllow, Match: Match{Command: "gh"}},
+		{ID: "old", Effect: EffectAllow, Match: Match{Command: "rm"}},
+		{ID: "no-push", Effect: EffectDeny, Match: Match{Command: "git", Argv: []string{"push", "**"}}},
+	} {
+		if err := s.Save(r, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	db := rawDB(t, dir)
+
+	// Keep a copy of the allow row a person is about to delete.
+	if _, err := db.Exec(`CREATE TABLE kept AS SELECT * FROM rules WHERE id = 'old'`); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.Delete("old", now); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := db.Exec(`INSERT INTO rules SELECT * FROM kept`); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := db.Exec(`DELETE FROM rules WHERE id = 'no-push'`); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.Reload(); err != nil {
+		t.Fatal(err)
+	}
+
+	problems := strings.Join(s.Problems(), "\n")
+	if !strings.Contains(problems, "rule old is not one of the rules in force") ||
+		!strings.Contains(problems, "rule no-push was removed outside ladulasd") {
+		t.Fatalf("problems: %v", s.Problems())
+	}
+
+	for _, r := range s.Rules() {
+		if r.ID == "old" {
+			t.Error("a deleted rule put back is in force")
+		}
+	}
+
+	v, err := s.Evaluate(ghRequest("pr", "view"), now)
+	if err != nil || v.Withheld == "" {
+		t.Errorf("an allow rule answered beside a removed deny rule: %+v, %v", v, err)
+	}
+}
+
+// Rows signed under another store's key are not believed at all.
+func TestAnotherKeyVerifiesNothing(t *testing.T) {
+	dir := t.TempDir()
+
+	s := openStore(t, dir, testKey)
+	if err := s.Save(Rule{ID: "gh", Effect: EffectAllow, Match: Match{Command: "gh"}}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+
+	s.Unload()
+
+	if err := s.Load([]byte("another store's key, 32 bytes...")); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(s.Rules()) != 0 || len(s.Problems()) == 0 {
+		t.Errorf("another key loaded %d rules, problems %v", len(s.Rules()), s.Problems())
+	}
+}
+
+// An import replaces every rule and the setting, or adds to them, in one
+// write.
+func TestImportReplacesOrMerges(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Now()
+
+	s := openStore(t, dir, testKey)
+	if err := s.Save(Rule{ID: "gh", Effect: EffectAllow, Match: Match{Command: "gh"}}, now); err != nil {
+		t.Fatal(err)
+	}
+
+	doc, err := ParseDocument([]byte(`{"rules": [
+	  {"id": "kubectl", "effect": "allow", "match": {"command": "kubectl"}}]}`), "test")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	edited := []byte(`{"rules": [{"id": "no-push", "effect": "deny", "match": {"command": "git"}}]}`)
-
-	if err := os.WriteFile(path, edited, 0o600); err != nil {
-		t.Fatal(err)
+	if err := s.Import(doc, false, now); err != nil || len(s.Rules()) != 2 {
+		t.Fatalf("merged: %d rules, %v", len(s.Rules()), err)
 	}
 
-	rule := Rule{ID: "gh-pr-view", Effect: EffectAllow, Match: Match{Command: "gh"}}
-
-	if err := s.Save(rule, time.Now()); err != nil {
-		t.Fatalf("save: %v", err)
+	if err := s.Import(doc, true, now); err != nil || len(s.Rules()) != 1 {
+		t.Fatalf("replaced: %d rules, %v", len(s.Rules()), err)
 	}
 
-	again, err := Open(path)
-	if err != nil {
-		t.Fatal(err)
+	bad := Document{Rules: []Rule{
+		{ID: "ok", Effect: EffectAllow, Match: Match{Command: "ok"}},
+		{ID: "bad", Effect: EffectAllow, Match: Match{Command: "gh["}},
+	}}
+
+	if err := s.Import(bad, true, now); err == nil {
+		t.Fatal("a document with a broken glob was imported")
 	}
 
-	var ids []string
-	for _, r := range again.Rules() {
-		ids = append(ids, r.ID)
-	}
-
-	if len(ids) != 2 {
-		t.Fatalf("the file holds %v after the save, want the hand-written rule kept", ids)
-	}
-
-	if len(s.Rules()) != 2 {
-		t.Errorf("the rules in force are %d after the save, want 2", len(s.Rules()))
+	if len(s.Rules()) != 1 || s.Rules()[0].ID != "kubectl" {
+		t.Errorf("a refused import changed the rules: %v", s.Rules())
 	}
 }
 
 func TestStoreRefusesABadGlob(t *testing.T) {
-	s, err := Open(filepath.Join(t.TempDir(), FileName))
-	if err != nil {
-		t.Fatal(err)
-	}
+	s := openStore(t, t.TempDir(), testKey)
 
-	err = s.Save(Rule{ID: "bad", Effect: EffectAllow, Match: Match{Command: "gh["}}, time.Now())
+	err := s.Save(Rule{ID: "bad", Effect: EffectAllow, Match: Match{Command: "gh["}}, time.Now())
 	if err == nil {
 		t.Fatal("a glob that does not compile was saved")
 	}
@@ -248,10 +444,7 @@ func TestStoreRefusesABadGlob(t *testing.T) {
 
 // A secret resolution is never read-only, whatever a class rule says.
 func TestSecretsAreNeverReadOnly(t *testing.T) {
-	s, err := Open(filepath.Join(t.TempDir(), FileName))
-	if err != nil {
-		t.Fatal(err)
-	}
+	s := openStore(t, t.TempDir(), testKey)
 
 	if err := s.Save(Rule{
 		ID: "env-read", Class: ClassReadOnly, Match: Match{Kind: KindSecrets, EnvFile: "*"},
@@ -274,10 +467,7 @@ func TestSecretsAreNeverReadOnly(t *testing.T) {
 // released, so that what is told can evaluate against the store (decision
 // BC: a saved rule settles the requests waiting on it).
 func TestStoreAnnouncesEveryChange(t *testing.T) {
-	store, err := Open(filepath.Join(t.TempDir(), FileName))
-	if err != nil {
-		t.Fatalf("open: %v", err)
-	}
+	store := openStore(t, t.TempDir(), testKey)
 
 	var changes int
 

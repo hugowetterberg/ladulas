@@ -276,10 +276,42 @@ func (s *controlService) SetReadOnlyAutoApprove(
 	return connect.NewResponse(s.toolRulesResponse()), nil
 }
 
+// ImportToolRules puts a rule document in force (decision BP): what `ladulas
+// rules import` sends, in place of editing tools.json by hand. It is not a
+// decided request, as a rule saved from a card is not: the rows' MACs are
+// about the file, and the socket is the uid check every write here rests on.
+func (s *controlService) ImportToolRules(
+	_ context.Context, req *connect.Request[ladulasv1.ImportToolRulesRequest],
+) (*connect.Response[ladulasv1.ToolRulesResponse], error) {
+	doc, err := toolrules.ParseDocument([]byte(req.Msg.GetDocumentJson()), "the imported document")
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+
+	if err := s.app.Tools.Import(doc, !req.Msg.GetMerge(), time.Now()); err != nil {
+		if errors.Is(err, toolrules.ErrNotLoaded) {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+		}
+
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+
+	how := "in place of the rules"
+	if req.Msg.GetMerge() {
+		how = "merged into the rules"
+	}
+
+	s.app.lifecycle(fmt.Sprintf("%d tool rules imported, %s", len(doc.Rules), how))
+
+	return connect.NewResponse(s.toolRulesResponse()), nil
+}
+
 func (s *controlService) toolRulesResponse() *ladulasv1.ToolRulesResponse {
 	out := &ladulasv1.ToolRulesResponse{
 		ReadOnlyAutoApprove: s.app.Tools.ReadOnlyAutoApprove(),
 		Path:                s.app.Tools.Path(),
+		Problems:            s.app.Tools.Problems(),
+		Loaded:              s.app.Tools.Loaded(),
 	}
 
 	for _, rule := range s.app.Tools.Rules() {

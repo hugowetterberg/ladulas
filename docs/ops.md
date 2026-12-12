@@ -225,7 +225,7 @@ rotation that works while the phone is in a drawer.
 | The encrypted store | `~/.local/share/ladulas/store.age` | Keys, identity key, trust records, pending pairings, grants, wake-up routes, borrowed-key cache, and the tunnel setting, keys, persisted DERP region and each peer's tunnel offer, and the `local://` secrets env files resolve from (decision BD) |
 | The audit log | `~/.local/share/ladulas/audit.db` (SQLite, WAL) | Every request, decision, signature and transfer, hash-chained (decision BP). Outlives the store's key deliberately. `audit.jsonl.imported` beside it is the JSONL log from before, kept after its one import |
 | The policy | `~/.config/ladulas/policy.json` | Auto-approve, deny and prompt rules for signing. Re-read on SIGHUP and on `Reload` |
-| The tool rules | `~/.config/ladulas/tools.json` | Rules for tool-use and secret-resolution requests, and read-only auto-approval (decision BC). Written by the daemon for the desktop and the terminal; re-read on `Reload` |
+| The tool rules | `~/.local/share/ladulas/rules.db` (SQLite, WAL) | Rules for tool-use and secret-resolution requests, and read-only auto-approval (decision BC), each row signed with a key derived from the store's data key (decision BP). Written by the daemon for the desktop, the terminal and `ladulas rules`; loaded at the unlock and on `Reload`, empty while sealed. `~/.config/ladulas/tools.json.imported` is the file they were kept in before, kept after its one import |
 | Env-file configuration | `~/.config/ladulas/secrets/config.json`, `profiles.yaml` | ttrun's Vault address, cache setting, `api://` template and profiles, in ttrun's format (decision BD). Read per resolution |
 | Broker configuration | `~/.config/ladulas/broker/commands.json`, `mcp.json` | The published commands and MCP servers, in docat's format, brought in by the first-unlock import (decision BD) |
 | Sync's database | `~/.local/state/ladulas/sync/sync.db`, backups beside it in `backups/` | Parent folders, the index, rules and their history, peers' watermarks, conflicts and trash rows, chat. Migrated only by `ladulasd sync migrate` (decision BI) |
@@ -242,7 +242,11 @@ The store is a plain age file with scrypt passphrase recipients, so
 `age`/`rage` plus the passphrase opens a backup of it with no Ladulås
 involved. That is the recovery path of last resort and it is deliberate.
 
-**Backing up the databases.** `audit.db` is in WAL mode, so a copy of the
+**Backing up the databases.** `rules.db` is useless without the store it
+was written under: its rows are signed with a key derived from that store's
+data key, and a copy restored beside another store verifies nothing. Back it
+up with `store.age` and `dek.age`, or keep `ladulas rules export` output,
+which any instance can import. `audit.db` is in WAL mode, so a copy of the
 file alone while the daemon runs can miss the newest entries, which are in
 `audit.db-wal` until a checkpoint. Copy the three files together, or take
 the copy with `sqlite3 audit.db ".backup audit-copy.db"`, which is
@@ -1067,16 +1071,44 @@ is what away mode exists to stop.
 
 ### Every tool request is denied with "a tool rule is broken"
 
-A rule in `~/.config/ladulas/tools.json` has a glob that does not compile.
-A broken rule denies rather than being skipped (decision BC). Fix or delete
-it — the Rules page lists the rules under the command or server each is
-about, and one whose match does not read at all under Other — and the next request is evaluated
-again. A `tools.json` that does not parse at all is logged at start-up as
-"the tool rules could not be read", and until it is fixed and reloaded the
-daemon holds no tool rules, so every tool request asks. Saving or deleting a
-rule from the Rules page or the TUI is refused meanwhile, with the same
-parse error, rather than writing an empty list back over the file: the fix
-is by hand.
+Either a rule has a glob that does not compile, or a deny rule's row no
+longer verifies (decision BP) — the reason after the colon says which. A
+broken rule denies rather than being skipped (decision BC), and so does a
+deny rule whose row was changed outside ladulasd, since what it refused
+cannot be told. Fix or delete it — the Rules page lists the rules under the
+command or server each is about, and one whose match does not read at all
+under Other; `ladulas rules rm <id>` deletes an unverifiable row — and the
+next request is evaluated again.
+
+### Rules that allow stopped answering, and `ladulas doctor` says "Tool rules: not intact"
+
+A row of `rules.db` was changed, removed or put back by something other than
+`ladulasd` (decision BP): an editor, a restored backup of the file alone, a
+sync tool, a script. Deny rules that verify still deny; nothing allows, and
+every card says why, until it is cleared. `ladulas rules ls` lists what is
+not believed. A row that does not verify or is not in the signed list:
+look at it with `sqlite3 -readonly ~/.local/share/ladulas/rules.db "select *
+from rules"`, then `ladulas rules rm <id>` and write it again if it was
+wanted. A rule reported as removed: write it again if it should exist; any
+rule write re-signs the list, which clears the report. Treat the first
+cause as the account having been used by something it should not have been.
+
+### `ladulas rules` says "the tool rules are not loaded while the store is sealed"
+
+The rows are signed with a key derived from the data key, so a sealed
+instance has no rules and cannot write one. Unlock first. A `rules.db` that
+could not be opened at all is logged at start-up as "the tool rules could
+not be opened"; the daemon then holds no rules and every tool request asks.
+
+### "the tool rules did not load cleanly" after an upgrade
+
+Logged at error at the unlock when `~/.config/ladulas/tools.json` does not
+parse: the first unlock on a build with decision BP imports it, and a file
+that does not parse is left where it is and tried again at every unlock.
+Fix it and unlock again (or `ladulas reload`); once imported it is
+`tools.json.imported`, which nothing reads. Editing rules by hand is now
+`ladulas rules export > rules.json`, an edit, and `ladulas rules import
+rules.json`.
 
 ### `ladulas run` fails with "the resolution was refused"
 

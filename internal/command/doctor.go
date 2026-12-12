@@ -10,11 +10,13 @@ import (
 	"strings"
 	"time"
 
+	"connectrpc.com/connect"
 	"github.com/urfave/cli/v3"
 	"golang.org/x/crypto/ssh"
 	sshagent "golang.org/x/crypto/ssh/agent"
 
 	"github.com/hugowetterberg/ladulas/internal/app"
+	"github.com/hugowetterberg/ladulas/internal/auditdb"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 )
 
@@ -102,7 +104,13 @@ func runDoctor(ctx context.Context, cmd *cli.Command) error {
 		if parked := checkParked(ctx, cmd, live); parked != nil {
 			checks = append(checks, *parked)
 		}
+
+		if rules := checkToolRules(ctx, cmd); rules != nil {
+			checks = append(checks, *rules)
+		}
 	}
+
+	checks = append(checks, checkAuditChain(cfg))
 
 	if old := checkOldUnits(); old != nil {
 		checks = append(checks, *old)
@@ -275,6 +283,67 @@ func checkParked(
 		name:   "Parked keys",
 		found:  plural(len(parked), "key") + " added through the agent by programs",
 		remedy: lines,
+	}
+}
+
+// checkToolRules reports the tool rules the daemon does not believe
+// (decision BP): rows changed, removed or put back outside ladulasd. While
+// there are any, no rule allows anything, which is a working machine that
+// asks more than it should rather than a broken one.
+func checkToolRules(ctx context.Context, cmd *cli.Command) *check {
+	resp, err := controlClient(cmd).Control().ToolRules(ctx,
+		connect.NewRequest(&ladulasv1.ToolRulesRequest{}))
+	if err != nil || !resp.Msg.GetLoaded() {
+		return nil
+	}
+
+	problems := resp.Msg.GetProblems()
+	if len(problems) == 0 {
+		return &check{
+			level: checkOK,
+			name:  "Tool rules",
+			found: plural(len(resp.Msg.GetRules()), "rule") + ", every one verified",
+		}
+	}
+
+	remedy := append([]string(nil), problems...)
+	remedy = append(remedy,
+		"Something other than ladulasd wrote "+resp.Msg.GetPath()+".",
+		"Look at `ladulas rules ls`, then remove what is reported with",
+		"`ladulas rules rm <id>`; any rule write re-signs the list.")
+
+	return &check{
+		level:  checkWarn,
+		name:   "Tool rules",
+		found:  "not intact, so no rule allows anything",
+		remedy: remedy,
+	}
+}
+
+// checkAuditChain walks the audit log's hash chain (decision BP). It reads
+// the database directly, so it answers with the daemon down too.
+func checkAuditChain(cfg app.Config) check {
+	found, err := auditdb.Verify(cfg.AuditPath())
+	if err != nil {
+		return check{level: checkWarn, name: "Audit log", found: err.Error()}
+	}
+
+	if found.Broken != 0 {
+		return check{
+			level: checkProblem,
+			name:  "Audit log",
+			found: fmt.Sprintf("the hash chain breaks at entry %d", found.Broken),
+			remedy: []string{
+				"An entry at or before it was changed or removed after it was written.",
+				"See ops.md, \"`ladulas audit --verify` says the chain breaks\".",
+			},
+		}
+	}
+
+	return check{
+		level: checkOK,
+		name:  "Audit log",
+		found: fmt.Sprintf("%d entries, the chain unbroken", found.Entries),
 	}
 }
 

@@ -310,3 +310,43 @@ func TestSecretResolutionPrompt(t *testing.T) {
 		}
 	}
 }
+
+// A verdict that is withheld answers nothing yes, even with somebody here,
+// and the card says why and which rule would have (decision BP). A deny
+// rule is not withheld.
+func TestAWithheldVerdictGoesToAPerson(t *testing.T) {
+	f := newEngine(t, approval.DefaultPolicy())
+
+	here := &localStub{stubHandler{id: "desktop", answer: denyAnswer()}}
+	f.engine.Register(here)
+	f.engine.SetToolRules(fixedRules{verdict: approval.ToolVerdict{
+		Effect: approval.ToolEffectAllow, Rule: "gh-pr-merge",
+		Withheld: "Strict: a rule cannot answer this",
+	}})
+
+	resp := submitTool(t, f, toolRequest())
+
+	if resp.GetSource() != ladulasv1.DecisionSource_DECISION_SOURCE_USER {
+		t.Fatalf("decided by %v, want a person", resp.GetSource())
+	}
+
+	req := here.lastRequest()
+	if req == nil {
+		t.Fatal("nobody was asked")
+	}
+
+	warnings := strings.Join(req.Prompt.Warnings, "\n")
+	if !strings.Contains(warnings, "Strict: a rule cannot answer this") ||
+		!strings.Contains(warnings, "rule gh-pr-merge would allow this") {
+		t.Errorf("the card says %q", req.Prompt.Warnings)
+	}
+
+	f.engine.SetToolRules(fixedRules{verdict: approval.ToolVerdict{
+		Effect: approval.ToolEffectDeny, Rule: "no-merge", Withheld: "withheld",
+	}})
+
+	if resp := submitTool(t, f, toolRequest()); resp.GetSource() != ladulasv1.DecisionSource_DECISION_SOURCE_POLICY ||
+		resp.GetDecision() != ladulasv1.Decision_DECISION_DENY {
+		t.Errorf("a withheld deny rule: %v from %v", resp.GetDecision(), resp.GetSource())
+	}
+}

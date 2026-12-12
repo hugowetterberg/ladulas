@@ -489,6 +489,15 @@ service ControlService {
   // has done what it asked, and the way to stop the sync process for a
   // migration without stopping the daemon, which would seal the store.
   rpc ChildControl(ChildControlRequest) returns (ChildControlResponse);
+
+  // --- Decision BP: the tool rules in SQLite, and strict secrets. ---
+
+  // ImportToolRules puts a rule document in force, the JSON `ladulas rules
+  // export` writes and tools.json was: in place of every rule and the
+  // read-only setting, or merged into them by id. It is written as a rule
+  // saved from a card is, in one transaction, and like every rule write it
+  // is on the socket and never on the peer channel.
+  rpc ImportToolRules(ImportToolRulesRequest) returns (ToolRulesResponse);
 }
 
 message ChildControlRequest {
@@ -725,6 +734,13 @@ message ToolRulesResponse {
   // The id a SaveToolRule call saved the rule under: the one it was sent
   // with, or the one the daemon gave a rule sent without one.
   string saved_id = 9;
+  // Rows the daemon does not believe, and why (decision BP): a rule whose
+  // MAC does not verify, one put back or removed outside ladulasd. While
+  // there are any, no rule allows anything. Empty when the rules are intact.
+  repeated string problems = 10;
+  // Whether the rules are loaded, which they are only while the store is
+  // unsealed: their rows are signed with a key derived from its data key.
+  bool loaded = 11;
 }
 
 message SaveToolRuleRequest {
@@ -737,6 +753,15 @@ message DeleteToolRuleRequest {
 
 message SetReadOnlyAutoApproveRequest {
   bool enabled = 1;
+}
+
+message ImportToolRulesRequest {
+  // The document, as JSON.
+  string document_json = 1;
+  // Add the document's rules to the ones in force, replacing those with the
+  // same ids, and leave the read-only setting alone. Without it the
+  // document is the whole of the rules.
+  bool merge = 2;
 }
 
 message SettingsRequest {}

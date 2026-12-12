@@ -71,7 +71,7 @@ func importDocatRules(path string, t Target, rec *storepb.CredentialImport) erro
 
 	for _, rule := range file.Rules {
 		if slices.ContainsFunc(existing, func(r toolrules.Rule) bool { return r.ID == rule.ID }) {
-			rec.Left = append(rec.Left, "docat rule "+rule.ID+": a rule with that id is already in tools.json")
+			rec.Left = append(rec.Left, "docat rule "+rule.ID+": a rule with that id is already in the tool rules")
 
 			continue
 		}

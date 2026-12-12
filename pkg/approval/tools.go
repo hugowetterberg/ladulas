@@ -60,6 +60,11 @@ type ToolVerdict struct {
 	// AutoApproveReadOnly is the setting that lets a read-only request be
 	// approved without asking.
 	AutoApproveReadOnly bool
+	// Withheld, when set, is why no rule may answer this request yes: an
+	// allow rule and read-only auto-approval leave it to a person, and the
+	// sentence goes on the card. Deny rules are not withheld. The rules set
+	// it when they cannot vouch for themselves (decision BP).
+	Withheld string
 }
 
 // The effects a ToolVerdict can carry.
@@ -175,10 +180,28 @@ func toolRuleDecision(
 
 	var warnings []string
 
-	switch verdict.Effect {
-	case ToolEffectDeny:
+	if verdict.Effect == ToolEffectDeny {
 		return deny(ladulasv1.DecisionSource_DECISION_SOURCE_POLICY,
 			ruleReason(verdict.Rule, verdict.Reason)), nil
+	}
+
+	// Nothing may say yes: the card says why, and which rule would have.
+	if verdict.Withheld != "" {
+		warnings = append(warnings, verdict.Withheld)
+
+		switch {
+		case verdict.Effect == ToolEffectAllow:
+			warnings = append(warnings, fmt.Sprintf(
+				"rule %s would allow this, and is not answering", verdict.Rule))
+		case verdict.ReadOnly && verdict.AutoApproveReadOnly:
+			warnings = append(warnings,
+				"this is read-only and would be approved, and is not")
+		}
+
+		return nil, warnings
+	}
+
+	switch verdict.Effect {
 	case ToolEffectAllow:
 		if !away {
 			resp := approve(ladulasv1.DecisionSource_DECISION_SOURCE_POLICY,
