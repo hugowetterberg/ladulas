@@ -507,6 +507,149 @@ service ControlService {
   // nobody; loosening needs a person, so that a process at this socket
   // cannot clear a mark and then let a rule hand the secret over.
   rpc SetSecretStrict(SetSecretStrictRequest) returns (SetSecretStrictResponse);
+
+
+  // The Tools pages (decision BQ), added 2026-12-11. Appended here as a
+  // block so that the RPCs other work adds beside them stay apart.
+  //
+  // ToolsConfig reads the published MCP servers and commands, as the
+  // broker's mcp.json and commands.json hold them. A file that does not
+  // parse is reported rather than failing the call.
+  rpc ToolsConfig(ToolsConfigRequest) returns (ToolsConfigResponse);
+  // SaveMCPServer adds a published MCP server or replaces one, keeping the
+  // fields of the entry this machine does not know. A file that does not
+  // parse is refused rather than replaced. Not a decision.
+  rpc SaveMCPServer(SaveMCPServerRequest) returns (ToolsConfigResponse);
+  // DeleteMCPServer stops publishing an MCP server.
+  rpc DeleteMCPServer(DeleteMCPServerRequest) returns (ToolsConfigResponse);
+  // SavePublishedCommand publishes a command or replaces one, as
+  // SaveMCPServer does a server.
+  rpc SavePublishedCommand(SavePublishedCommandRequest)
+      returns (ToolsConfigResponse);
+  // DeletePublishedCommand stops publishing a command.
+  rpc DeletePublishedCommand(DeletePublishedCommandRequest)
+      returns (ToolsConfigResponse);
+  // MoveHeaderToSecret stores a published server's plain header value as a
+  // local:// secret and writes the reference in its place. The value never
+  // leaves ladulasd.
+  rpc MoveHeaderToSecret(MoveHeaderToSecretRequest)
+      returns (ToolsConfigResponse);
+  // SecretsConfig reads the resolver's configuration (config.json and
+  // profiles.yaml under the secrets configuration directory).
+  rpc SecretsConfig(SecretsConfigRequest) returns (SecretsConfigResponse);
+  // SetSecretsConfig writes config.json's Vault address, cache setting and
+  // api:// endpoint template.
+  rpc SetSecretsConfig(SetSecretsConfigRequest)
+      returns (SecretsConfigResponse);
+}
+
+// ConfigVariable is an environment variable or header of a published MCP
+// server or command, as the file holds it: a plain value, or one that
+// references secrets.
+message ConfigVariable {
+  string name = 1;
+  string value = 2;
+  // The references in value, filled in when it is read; ignored on a save.
+  repeated string refs = 3;
+}
+
+// MCPServerConfig is one entry of mcp.json.
+message MCPServerConfig {
+  string name = 1;
+  // "stdio" or "http".
+  string type = 2;
+  string command = 3;
+  repeated string args = 4;
+  repeated ConfigVariable env = 5;
+  string url = 6;
+  repeated ConfigVariable headers = 7;
+  // docat.readOnly: every tool the server exposes is read-only.
+  bool read_only = 8;
+  // An OAuth token is kept for the server. Read only.
+  bool signed_in = 9;
+  // A header named Authorization written in plain text. Read only.
+  bool plain_authorization = 10;
+}
+
+// CommandConfig is one entry of commands.json.
+message CommandConfig {
+  string name = 1;
+  string description = 2;
+  repeated string cwd_allow = 3;
+  string cwd_default = 4;
+  google.protobuf.Duration timeout = 5;
+  int64 max_output_bytes = 6;
+  repeated ConfigVariable env = 7;
+  // Where the command is found on this machine's PATH, empty when it is
+  // not. Read only.
+  string path = 8;
+}
+
+message ToolsConfigRequest {}
+
+message ToolsConfigResponse {
+  repeated MCPServerConfig servers = 1;
+  repeated CommandConfig commands = 2;
+  string servers_path = 3;
+  string commands_path = 4;
+  // Why a file could not be read, when it could not.
+  string servers_error = 5;
+  string commands_error = 6;
+}
+
+message SaveMCPServerRequest {
+  MCPServerConfig server = 1;
+  // The name it had, which is the entry being edited; empty for a new
+  // server, which is refused if the name is taken.
+  string previous_name = 2;
+}
+
+message DeleteMCPServerRequest {
+  string name = 1;
+}
+
+message SavePublishedCommandRequest {
+  CommandConfig command = 1;
+  // As SaveMCPServerRequest's.
+  string previous_name = 2;
+}
+
+message DeletePublishedCommandRequest {
+  string name = 1;
+}
+
+message MoveHeaderToSecretRequest {
+  string server = 1;
+  string header = 2;
+  // The local:// secret to store the value as.
+  string secret = 3;
+}
+
+message SecretsConfigRequest {}
+
+// SecretsProfile is one profile of profiles.yaml, summarised.
+message SecretsProfile {
+  string name = 1;
+  string vault_addr = 2;
+  string api_endpoint_template = 3;
+  repeated string variables = 4;
+  repeated string api_endpoints = 5;
+}
+
+message SecretsConfigResponse {
+  string vault_addr = 1;
+  bool cache = 2;
+  string api_endpoint_template = 3;
+  repeated SecretsProfile profiles = 4;
+  string dir = 5;
+  // Why the configuration could not be read, when it could not.
+  string error = 6;
+}
+
+message SetSecretsConfigRequest {
+  string vault_addr = 1;
+  bool cache = 2;
+  string api_endpoint_template = 3;
 }
 
 message ChildControlRequest {

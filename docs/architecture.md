@@ -3795,6 +3795,25 @@ over; a `GRAFANA_URL` is meant to be plain. The exception is a remote
 server's `Authorization` header written as it is sent, which is a
 credential in a plain file by construction.
 
+**The files are written through `ladulasd`.** `ToolsConfig`,
+`SaveMCPServer`, `DeleteMCPServer`, `SavePublishedCommand`,
+`DeletePublishedCommand` and `MoveHeaderToSecret` on the control socket
+read and write `mcp.json` and `commands.json`, and `SecretsConfig` and
+`SetSecretsConfig` the resolver's `config.json`. `ladulasd` writes them
+rather than the broker, although the broker reads them, for the reason
+the broker does not resolve: the process that runs what somebody else
+asked for has no business changing what it publishes. None of these is a
+decision. Writing a reference hands nothing over — it is resolved only for
+a run or a session that is itself decided — and they do what `ladulas
+commands publish` and an editor already do to the same files. A write
+starts from the file as it stands and changes one entry, and within it
+only the fields this program knows, so a key written by hand is carried
+through; it goes through a temporary file and a rename; and a file that
+does not parse is refused rather than replaced, as `tools.json` is
+(decision BC). `MoveHeaderToSecret` stores a plain header's value as a
+`local://` secret and writes the reference in its place inside `ladulasd`,
+so the value never crosses the socket. None of these is on the broker's
+channel or on remote administration's list.
 ### Agent machines' git configuration waits for a person — **decision BJ** (2026-12-10)
 
 An agent machine syncs projects with the trusted machines, and sync

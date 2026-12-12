@@ -203,21 +203,7 @@ func WriteCommandFile(path string, file CommandFile) error {
 		return fmt.Errorf("encode the commands: %w", err)
 	}
 
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return fmt.Errorf("create %s: %w", filepath.Dir(path), err)
-	}
-
-	tmp := path + ".tmp"
-
-	if err := os.WriteFile(tmp, append(data, '\n'), 0o600); err != nil {
-		return fmt.Errorf("write %s: %w", tmp, err)
-	}
-
-	if err := os.Rename(tmp, path); err != nil {
-		return fmt.Errorf("rename %s into place: %w", path, err)
-	}
-
-	return nil
+	return writeFileAtomic(path, append(data, '\n'))
 }
 
 // ErrCwdNotAllowed is a requested working directory outside the command's

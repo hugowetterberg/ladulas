@@ -722,6 +722,929 @@ func (x *SignPayloadResponse) GetApproval() *SignedApproval {
 	return nil
 }
 
+// ConfigVariable is an environment variable or header of a published MCP
+// server or command, as the file holds it: a plain value, or one that
+// references secrets.
+type ConfigVariable struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Value string                 `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
+	// The references in value, filled in when it is read; ignored on a save.
+	Refs          []string `protobuf:"bytes,3,rep,name=refs,proto3" json:"refs,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConfigVariable) Reset() {
+	*x = ConfigVariable{}
+	mi := &file_ladulas_v1_local_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConfigVariable) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConfigVariable) ProtoMessage() {}
+
+func (x *ConfigVariable) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_v1_local_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConfigVariable.ProtoReflect.Descriptor instead.
+func (*ConfigVariable) Descriptor() ([]byte, []int) {
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ConfigVariable) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ConfigVariable) GetValue() string {
+	if x != nil {
+		return x.Value
+	}
+	return ""
+}
+
+func (x *ConfigVariable) GetRefs() []string {
+	if x != nil {
+		return x.Refs
+	}
+	return nil
+}
+
+// MCPServerConfig is one entry of mcp.json.
+type MCPServerConfig struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// "stdio" or "http".
+	Type    string            `protobuf:"bytes,2,opt,name=type,proto3" json:"type,omitempty"`
+	Command string            `protobuf:"bytes,3,opt,name=command,proto3" json:"command,omitempty"`
+	Args    []string          `protobuf:"bytes,4,rep,name=args,proto3" json:"args,omitempty"`
+	Env     []*ConfigVariable `protobuf:"bytes,5,rep,name=env,proto3" json:"env,omitempty"`
+	Url     string            `protobuf:"bytes,6,opt,name=url,proto3" json:"url,omitempty"`
+	Headers []*ConfigVariable `protobuf:"bytes,7,rep,name=headers,proto3" json:"headers,omitempty"`
+	// docat.readOnly: every tool the server exposes is read-only.
+	ReadOnly bool `protobuf:"varint,8,opt,name=read_only,json=readOnly,proto3" json:"read_only,omitempty"`
+	// An OAuth token is kept for the server. Read only.
+	SignedIn bool `protobuf:"varint,9,opt,name=signed_in,json=signedIn,proto3" json:"signed_in,omitempty"`
+	// A header named Authorization written in plain text. Read only.
+	PlainAuthorization bool `protobuf:"varint,10,opt,name=plain_authorization,json=plainAuthorization,proto3" json:"plain_authorization,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *MCPServerConfig) Reset() {
+	*x = MCPServerConfig{}
+	mi := &file_ladulas_v1_local_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MCPServerConfig) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MCPServerConfig) ProtoMessage() {}
+
+func (x *MCPServerConfig) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_v1_local_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MCPServerConfig.ProtoReflect.Descriptor instead.
+func (*MCPServerConfig) Descriptor() ([]byte, []int) {
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *MCPServerConfig) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *MCPServerConfig) GetType() string {
+	if x != nil {
+		return x.Type
+	}
+	return ""
+}
+
+func (x *MCPServerConfig) GetCommand() string {
+	if x != nil {
+		return x.Command
+	}
+	return ""
+}
+
+func (x *MCPServerConfig) GetArgs() []string {
+	if x != nil {
+		return x.Args
+	}
+	return nil
+}
+
+func (x *MCPServerConfig) GetEnv() []*ConfigVariable {
+	if x != nil {
+		return x.Env
+	}
+	return nil
+}
+
+func (x *MCPServerConfig) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *MCPServerConfig) GetHeaders() []*ConfigVariable {
+	if x != nil {
+		return x.Headers
+	}
+	return nil
+}
+
+func (x *MCPServerConfig) GetReadOnly() bool {
+	if x != nil {
+		return x.ReadOnly
+	}
+	return false
+}
+
+func (x *MCPServerConfig) GetSignedIn() bool {
+	if x != nil {
+		return x.SignedIn
+	}
+	return false
+}
+
+func (x *MCPServerConfig) GetPlainAuthorization() bool {
+	if x != nil {
+		return x.PlainAuthorization
+	}
+	return false
+}
+
+// CommandConfig is one entry of commands.json.
+type CommandConfig struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Name           string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Description    string                 `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
+	CwdAllow       []string               `protobuf:"bytes,3,rep,name=cwd_allow,json=cwdAllow,proto3" json:"cwd_allow,omitempty"`
+	CwdDefault     string                 `protobuf:"bytes,4,opt,name=cwd_default,json=cwdDefault,proto3" json:"cwd_default,omitempty"`
+	Timeout        *durationpb.Duration   `protobuf:"bytes,5,opt,name=timeout,proto3" json:"timeout,omitempty"`
+	MaxOutputBytes int64                  `protobuf:"varint,6,opt,name=max_output_bytes,json=maxOutputBytes,proto3" json:"max_output_bytes,omitempty"`
+	Env            []*ConfigVariable      `protobuf:"bytes,7,rep,name=env,proto3" json:"env,omitempty"`
+	// Where the command is found on this machine's PATH, empty when it is
+	// not. Read only.
+	Path          string `protobuf:"bytes,8,opt,name=path,proto3" json:"path,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CommandConfig) Reset() {
+	*x = CommandConfig{}
+	mi := &file_ladulas_v1_local_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CommandConfig) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CommandConfig) ProtoMessage() {}
+
+func (x *CommandConfig) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_v1_local_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CommandConfig.ProtoReflect.Descriptor instead.
+func (*CommandConfig) Descriptor() ([]byte, []int) {
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *CommandConfig) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *CommandConfig) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *CommandConfig) GetCwdAllow() []string {
+	if x != nil {
+		return x.CwdAllow
+	}
+	return nil
+}
+
+func (x *CommandConfig) GetCwdDefault() string {
+	if x != nil {
+		return x.CwdDefault
+	}
+	return ""
+}
+
+func (x *CommandConfig) GetTimeout() *durationpb.Duration {
+	if x != nil {
+		return x.Timeout
+	}
+	return nil
+}
+
+func (x *CommandConfig) GetMaxOutputBytes() int64 {
+	if x != nil {
+		return x.MaxOutputBytes
+	}
+	return 0
+}
+
+func (x *CommandConfig) GetEnv() []*ConfigVariable {
+	if x != nil {
+		return x.Env
+	}
+	return nil
+}
+
+func (x *CommandConfig) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+type ToolsConfigRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ToolsConfigRequest) Reset() {
+	*x = ToolsConfigRequest{}
+	mi := &file_ladulas_v1_local_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ToolsConfigRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ToolsConfigRequest) ProtoMessage() {}
+
+func (x *ToolsConfigRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_v1_local_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ToolsConfigRequest.ProtoReflect.Descriptor instead.
+func (*ToolsConfigRequest) Descriptor() ([]byte, []int) {
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{5}
+}
+
+type ToolsConfigResponse struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Servers      []*MCPServerConfig     `protobuf:"bytes,1,rep,name=servers,proto3" json:"servers,omitempty"`
+	Commands     []*CommandConfig       `protobuf:"bytes,2,rep,name=commands,proto3" json:"commands,omitempty"`
+	ServersPath  string                 `protobuf:"bytes,3,opt,name=servers_path,json=serversPath,proto3" json:"servers_path,omitempty"`
+	CommandsPath string                 `protobuf:"bytes,4,opt,name=commands_path,json=commandsPath,proto3" json:"commands_path,omitempty"`
+	// Why a file could not be read, when it could not.
+	ServersError  string `protobuf:"bytes,5,opt,name=servers_error,json=serversError,proto3" json:"servers_error,omitempty"`
+	CommandsError string `protobuf:"bytes,6,opt,name=commands_error,json=commandsError,proto3" json:"commands_error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ToolsConfigResponse) Reset() {
+	*x = ToolsConfigResponse{}
+	mi := &file_ladulas_v1_local_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ToolsConfigResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ToolsConfigResponse) ProtoMessage() {}
+
+func (x *ToolsConfigResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_v1_local_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ToolsConfigResponse.ProtoReflect.Descriptor instead.
+func (*ToolsConfigResponse) Descriptor() ([]byte, []int) {
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *ToolsConfigResponse) GetServers() []*MCPServerConfig {
+	if x != nil {
+		return x.Servers
+	}
+	return nil
+}
+
+func (x *ToolsConfigResponse) GetCommands() []*CommandConfig {
+	if x != nil {
+		return x.Commands
+	}
+	return nil
+}
+
+func (x *ToolsConfigResponse) GetServersPath() string {
+	if x != nil {
+		return x.ServersPath
+	}
+	return ""
+}
+
+func (x *ToolsConfigResponse) GetCommandsPath() string {
+	if x != nil {
+		return x.CommandsPath
+	}
+	return ""
+}
+
+func (x *ToolsConfigResponse) GetServersError() string {
+	if x != nil {
+		return x.ServersError
+	}
+	return ""
+}
+
+func (x *ToolsConfigResponse) GetCommandsError() string {
+	if x != nil {
+		return x.CommandsError
+	}
+	return ""
+}
+
+type SaveMCPServerRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Server *MCPServerConfig       `protobuf:"bytes,1,opt,name=server,proto3" json:"server,omitempty"`
+	// The name it had, which is the entry being edited; empty for a new
+	// server, which is refused if the name is taken.
+	PreviousName  string `protobuf:"bytes,2,opt,name=previous_name,json=previousName,proto3" json:"previous_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SaveMCPServerRequest) Reset() {
+	*x = SaveMCPServerRequest{}
+	mi := &file_ladulas_v1_local_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveMCPServerRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveMCPServerRequest) ProtoMessage() {}
+
+func (x *SaveMCPServerRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_v1_local_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveMCPServerRequest.ProtoReflect.Descriptor instead.
+func (*SaveMCPServerRequest) Descriptor() ([]byte, []int) {
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *SaveMCPServerRequest) GetServer() *MCPServerConfig {
+	if x != nil {
+		return x.Server
+	}
+	return nil
+}
+
+func (x *SaveMCPServerRequest) GetPreviousName() string {
+	if x != nil {
+		return x.PreviousName
+	}
+	return ""
+}
+
+type DeleteMCPServerRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteMCPServerRequest) Reset() {
+	*x = DeleteMCPServerRequest{}
+	mi := &file_ladulas_v1_local_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteMCPServerRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteMCPServerRequest) ProtoMessage() {}
+
+func (x *DeleteMCPServerRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_v1_local_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteMCPServerRequest.ProtoReflect.Descriptor instead.
+func (*DeleteMCPServerRequest) Descriptor() ([]byte, []int) {
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *DeleteMCPServerRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+type SavePublishedCommandRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Command *CommandConfig         `protobuf:"bytes,1,opt,name=command,proto3" json:"command,omitempty"`
+	// As SaveMCPServerRequest's.
+	PreviousName  string `protobuf:"bytes,2,opt,name=previous_name,json=previousName,proto3" json:"previous_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SavePublishedCommandRequest) Reset() {
+	*x = SavePublishedCommandRequest{}
+	mi := &file_ladulas_v1_local_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SavePublishedCommandRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SavePublishedCommandRequest) ProtoMessage() {}
+
+func (x *SavePublishedCommandRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_v1_local_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SavePublishedCommandRequest.ProtoReflect.Descriptor instead.
+func (*SavePublishedCommandRequest) Descriptor() ([]byte, []int) {
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *SavePublishedCommandRequest) GetCommand() *CommandConfig {
+	if x != nil {
+		return x.Command
+	}
+	return nil
+}
+
+func (x *SavePublishedCommandRequest) GetPreviousName() string {
+	if x != nil {
+		return x.PreviousName
+	}
+	return ""
+}
+
+type DeletePublishedCommandRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeletePublishedCommandRequest) Reset() {
+	*x = DeletePublishedCommandRequest{}
+	mi := &file_ladulas_v1_local_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeletePublishedCommandRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeletePublishedCommandRequest) ProtoMessage() {}
+
+func (x *DeletePublishedCommandRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_v1_local_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeletePublishedCommandRequest.ProtoReflect.Descriptor instead.
+func (*DeletePublishedCommandRequest) Descriptor() ([]byte, []int) {
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *DeletePublishedCommandRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+type MoveHeaderToSecretRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Server string                 `protobuf:"bytes,1,opt,name=server,proto3" json:"server,omitempty"`
+	Header string                 `protobuf:"bytes,2,opt,name=header,proto3" json:"header,omitempty"`
+	// The local:// secret to store the value as.
+	Secret        string `protobuf:"bytes,3,opt,name=secret,proto3" json:"secret,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MoveHeaderToSecretRequest) Reset() {
+	*x = MoveHeaderToSecretRequest{}
+	mi := &file_ladulas_v1_local_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MoveHeaderToSecretRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MoveHeaderToSecretRequest) ProtoMessage() {}
+
+func (x *MoveHeaderToSecretRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_v1_local_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MoveHeaderToSecretRequest.ProtoReflect.Descriptor instead.
+func (*MoveHeaderToSecretRequest) Descriptor() ([]byte, []int) {
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *MoveHeaderToSecretRequest) GetServer() string {
+	if x != nil {
+		return x.Server
+	}
+	return ""
+}
+
+func (x *MoveHeaderToSecretRequest) GetHeader() string {
+	if x != nil {
+		return x.Header
+	}
+	return ""
+}
+
+func (x *MoveHeaderToSecretRequest) GetSecret() string {
+	if x != nil {
+		return x.Secret
+	}
+	return ""
+}
+
+type SecretsConfigRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SecretsConfigRequest) Reset() {
+	*x = SecretsConfigRequest{}
+	mi := &file_ladulas_v1_local_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SecretsConfigRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SecretsConfigRequest) ProtoMessage() {}
+
+func (x *SecretsConfigRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_v1_local_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SecretsConfigRequest.ProtoReflect.Descriptor instead.
+func (*SecretsConfigRequest) Descriptor() ([]byte, []int) {
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{12}
+}
+
+// SecretsProfile is one profile of profiles.yaml, summarised.
+type SecretsProfile struct {
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	Name                string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	VaultAddr           string                 `protobuf:"bytes,2,opt,name=vault_addr,json=vaultAddr,proto3" json:"vault_addr,omitempty"`
+	ApiEndpointTemplate string                 `protobuf:"bytes,3,opt,name=api_endpoint_template,json=apiEndpointTemplate,proto3" json:"api_endpoint_template,omitempty"`
+	Variables           []string               `protobuf:"bytes,4,rep,name=variables,proto3" json:"variables,omitempty"`
+	ApiEndpoints        []string               `protobuf:"bytes,5,rep,name=api_endpoints,json=apiEndpoints,proto3" json:"api_endpoints,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *SecretsProfile) Reset() {
+	*x = SecretsProfile{}
+	mi := &file_ladulas_v1_local_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SecretsProfile) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SecretsProfile) ProtoMessage() {}
+
+func (x *SecretsProfile) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_v1_local_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SecretsProfile.ProtoReflect.Descriptor instead.
+func (*SecretsProfile) Descriptor() ([]byte, []int) {
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *SecretsProfile) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *SecretsProfile) GetVaultAddr() string {
+	if x != nil {
+		return x.VaultAddr
+	}
+	return ""
+}
+
+func (x *SecretsProfile) GetApiEndpointTemplate() string {
+	if x != nil {
+		return x.ApiEndpointTemplate
+	}
+	return ""
+}
+
+func (x *SecretsProfile) GetVariables() []string {
+	if x != nil {
+		return x.Variables
+	}
+	return nil
+}
+
+func (x *SecretsProfile) GetApiEndpoints() []string {
+	if x != nil {
+		return x.ApiEndpoints
+	}
+	return nil
+}
+
+type SecretsConfigResponse struct {
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	VaultAddr           string                 `protobuf:"bytes,1,opt,name=vault_addr,json=vaultAddr,proto3" json:"vault_addr,omitempty"`
+	Cache               bool                   `protobuf:"varint,2,opt,name=cache,proto3" json:"cache,omitempty"`
+	ApiEndpointTemplate string                 `protobuf:"bytes,3,opt,name=api_endpoint_template,json=apiEndpointTemplate,proto3" json:"api_endpoint_template,omitempty"`
+	Profiles            []*SecretsProfile      `protobuf:"bytes,4,rep,name=profiles,proto3" json:"profiles,omitempty"`
+	Dir                 string                 `protobuf:"bytes,5,opt,name=dir,proto3" json:"dir,omitempty"`
+	// Why the configuration could not be read, when it could not.
+	Error         string `protobuf:"bytes,6,opt,name=error,proto3" json:"error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SecretsConfigResponse) Reset() {
+	*x = SecretsConfigResponse{}
+	mi := &file_ladulas_v1_local_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SecretsConfigResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SecretsConfigResponse) ProtoMessage() {}
+
+func (x *SecretsConfigResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_v1_local_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SecretsConfigResponse.ProtoReflect.Descriptor instead.
+func (*SecretsConfigResponse) Descriptor() ([]byte, []int) {
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *SecretsConfigResponse) GetVaultAddr() string {
+	if x != nil {
+		return x.VaultAddr
+	}
+	return ""
+}
+
+func (x *SecretsConfigResponse) GetCache() bool {
+	if x != nil {
+		return x.Cache
+	}
+	return false
+}
+
+func (x *SecretsConfigResponse) GetApiEndpointTemplate() string {
+	if x != nil {
+		return x.ApiEndpointTemplate
+	}
+	return ""
+}
+
+func (x *SecretsConfigResponse) GetProfiles() []*SecretsProfile {
+	if x != nil {
+		return x.Profiles
+	}
+	return nil
+}
+
+func (x *SecretsConfigResponse) GetDir() string {
+	if x != nil {
+		return x.Dir
+	}
+	return ""
+}
+
+func (x *SecretsConfigResponse) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
+type SetSecretsConfigRequest struct {
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	VaultAddr           string                 `protobuf:"bytes,1,opt,name=vault_addr,json=vaultAddr,proto3" json:"vault_addr,omitempty"`
+	Cache               bool                   `protobuf:"varint,2,opt,name=cache,proto3" json:"cache,omitempty"`
+	ApiEndpointTemplate string                 `protobuf:"bytes,3,opt,name=api_endpoint_template,json=apiEndpointTemplate,proto3" json:"api_endpoint_template,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *SetSecretsConfigRequest) Reset() {
+	*x = SetSecretsConfigRequest{}
+	mi := &file_ladulas_v1_local_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetSecretsConfigRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetSecretsConfigRequest) ProtoMessage() {}
+
+func (x *SetSecretsConfigRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_v1_local_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetSecretsConfigRequest.ProtoReflect.Descriptor instead.
+func (*SetSecretsConfigRequest) Descriptor() ([]byte, []int) {
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *SetSecretsConfigRequest) GetVaultAddr() string {
+	if x != nil {
+		return x.VaultAddr
+	}
+	return ""
+}
+
+func (x *SetSecretsConfigRequest) GetCache() bool {
+	if x != nil {
+		return x.Cache
+	}
+	return false
+}
+
+func (x *SetSecretsConfigRequest) GetApiEndpointTemplate() string {
+	if x != nil {
+		return x.ApiEndpointTemplate
+	}
+	return ""
+}
+
 type ChildControlRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// "sync" or "broker".
@@ -733,7 +1656,7 @@ type ChildControlRequest struct {
 
 func (x *ChildControlRequest) Reset() {
 	*x = ChildControlRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[2]
+	mi := &file_ladulas_v1_local_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -745,7 +1668,7 @@ func (x *ChildControlRequest) String() string {
 func (*ChildControlRequest) ProtoMessage() {}
 
 func (x *ChildControlRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[2]
+	mi := &file_ladulas_v1_local_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -758,7 +1681,7 @@ func (x *ChildControlRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChildControlRequest.ProtoReflect.Descriptor instead.
 func (*ChildControlRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{2}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ChildControlRequest) GetName() string {
@@ -784,7 +1707,7 @@ type ChildControlResponse struct {
 
 func (x *ChildControlResponse) Reset() {
 	*x = ChildControlResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[3]
+	mi := &file_ladulas_v1_local_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -796,7 +1719,7 @@ func (x *ChildControlResponse) String() string {
 func (*ChildControlResponse) ProtoMessage() {}
 
 func (x *ChildControlResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[3]
+	mi := &file_ladulas_v1_local_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -809,7 +1732,7 @@ func (x *ChildControlResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChildControlResponse.ProtoReflect.Descriptor instead.
 func (*ChildControlResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{3}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ChildControlResponse) GetChild() *ChildStatus {
@@ -827,7 +1750,7 @@ type ExecutingHoldersRequest struct {
 
 func (x *ExecutingHoldersRequest) Reset() {
 	*x = ExecutingHoldersRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[4]
+	mi := &file_ladulas_v1_local_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -839,7 +1762,7 @@ func (x *ExecutingHoldersRequest) String() string {
 func (*ExecutingHoldersRequest) ProtoMessage() {}
 
 func (x *ExecutingHoldersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[4]
+	mi := &file_ladulas_v1_local_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -852,7 +1775,7 @@ func (x *ExecutingHoldersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecutingHoldersRequest.ProtoReflect.Descriptor instead.
 func (*ExecutingHoldersRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{4}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{18}
 }
 
 type ExecutingHolder struct {
@@ -868,7 +1791,7 @@ type ExecutingHolder struct {
 
 func (x *ExecutingHolder) Reset() {
 	*x = ExecutingHolder{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[5]
+	mi := &file_ladulas_v1_local_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -880,7 +1803,7 @@ func (x *ExecutingHolder) String() string {
 func (*ExecutingHolder) ProtoMessage() {}
 
 func (x *ExecutingHolder) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[5]
+	mi := &file_ladulas_v1_local_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -893,7 +1816,7 @@ func (x *ExecutingHolder) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecutingHolder.ProtoReflect.Descriptor instead.
 func (*ExecutingHolder) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{5}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ExecutingHolder) GetName() string {
@@ -936,7 +1859,7 @@ type ExecutingHoldersResponse struct {
 
 func (x *ExecutingHoldersResponse) Reset() {
 	*x = ExecutingHoldersResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[6]
+	mi := &file_ladulas_v1_local_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -948,7 +1871,7 @@ func (x *ExecutingHoldersResponse) String() string {
 func (*ExecutingHoldersResponse) ProtoMessage() {}
 
 func (x *ExecutingHoldersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[6]
+	mi := &file_ladulas_v1_local_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -961,7 +1884,7 @@ func (x *ExecutingHoldersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecutingHoldersResponse.ProtoReflect.Descriptor instead.
 func (*ExecutingHoldersResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{6}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ExecutingHoldersResponse) GetHolders() []*ExecutingHolder {
@@ -988,7 +1911,7 @@ type PinExecutingHolderRequest struct {
 
 func (x *PinExecutingHolderRequest) Reset() {
 	*x = PinExecutingHolderRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[7]
+	mi := &file_ladulas_v1_local_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1000,7 +1923,7 @@ func (x *PinExecutingHolderRequest) String() string {
 func (*PinExecutingHolderRequest) ProtoMessage() {}
 
 func (x *PinExecutingHolderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[7]
+	mi := &file_ladulas_v1_local_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1013,7 +1936,7 @@ func (x *PinExecutingHolderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PinExecutingHolderRequest.ProtoReflect.Descriptor instead.
 func (*PinExecutingHolderRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{7}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *PinExecutingHolderRequest) GetHolder() string {
@@ -1032,7 +1955,7 @@ type TakeExecutionRequest struct {
 
 func (x *TakeExecutionRequest) Reset() {
 	*x = TakeExecutionRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[8]
+	mi := &file_ladulas_v1_local_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1044,7 +1967,7 @@ func (x *TakeExecutionRequest) String() string {
 func (*TakeExecutionRequest) ProtoMessage() {}
 
 func (x *TakeExecutionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[8]
+	mi := &file_ladulas_v1_local_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1057,7 +1980,7 @@ func (x *TakeExecutionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TakeExecutionRequest.ProtoReflect.Descriptor instead.
 func (*TakeExecutionRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{8}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *TakeExecutionRequest) GetClaim() bool {
@@ -1079,7 +2002,7 @@ type TakeExecutionResponse struct {
 
 func (x *TakeExecutionResponse) Reset() {
 	*x = TakeExecutionResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[9]
+	mi := &file_ladulas_v1_local_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1091,7 +2014,7 @@ func (x *TakeExecutionResponse) String() string {
 func (*TakeExecutionResponse) ProtoMessage() {}
 
 func (x *TakeExecutionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[9]
+	mi := &file_ladulas_v1_local_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1104,7 +2027,7 @@ func (x *TakeExecutionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TakeExecutionResponse.ProtoReflect.Descriptor instead.
 func (*TakeExecutionResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{9}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *TakeExecutionResponse) GetTold() []string {
@@ -1129,7 +2052,7 @@ type CredentialImportsRequest struct {
 
 func (x *CredentialImportsRequest) Reset() {
 	*x = CredentialImportsRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[10]
+	mi := &file_ladulas_v1_local_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1141,7 +2064,7 @@ func (x *CredentialImportsRequest) String() string {
 func (*CredentialImportsRequest) ProtoMessage() {}
 
 func (x *CredentialImportsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[10]
+	mi := &file_ladulas_v1_local_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1154,7 +2077,7 @@ func (x *CredentialImportsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialImportsRequest.ProtoReflect.Descriptor instead.
 func (*CredentialImportsRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{10}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{24}
 }
 
 type CredentialImportRecord struct {
@@ -1170,7 +2093,7 @@ type CredentialImportRecord struct {
 
 func (x *CredentialImportRecord) Reset() {
 	*x = CredentialImportRecord{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[11]
+	mi := &file_ladulas_v1_local_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1182,7 +2105,7 @@ func (x *CredentialImportRecord) String() string {
 func (*CredentialImportRecord) ProtoMessage() {}
 
 func (x *CredentialImportRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[11]
+	mi := &file_ladulas_v1_local_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1195,7 +2118,7 @@ func (x *CredentialImportRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialImportRecord.ProtoReflect.Descriptor instead.
 func (*CredentialImportRecord) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{11}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *CredentialImportRecord) GetSource() string {
@@ -1242,7 +2165,7 @@ type CredentialImportsResponse struct {
 
 func (x *CredentialImportsResponse) Reset() {
 	*x = CredentialImportsResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[12]
+	mi := &file_ladulas_v1_local_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1254,7 +2177,7 @@ func (x *CredentialImportsResponse) String() string {
 func (*CredentialImportsResponse) ProtoMessage() {}
 
 func (x *CredentialImportsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[12]
+	mi := &file_ladulas_v1_local_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1267,7 +2190,7 @@ func (x *CredentialImportsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialImportsResponse.ProtoReflect.Descriptor instead.
 func (*CredentialImportsResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{12}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *CredentialImportsResponse) GetImports() []*CredentialImportRecord {
@@ -1304,7 +2227,7 @@ type ResolveEnvRequest struct {
 
 func (x *ResolveEnvRequest) Reset() {
 	*x = ResolveEnvRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[13]
+	mi := &file_ladulas_v1_local_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1316,7 +2239,7 @@ func (x *ResolveEnvRequest) String() string {
 func (*ResolveEnvRequest) ProtoMessage() {}
 
 func (x *ResolveEnvRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[13]
+	mi := &file_ladulas_v1_local_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1329,7 +2252,7 @@ func (x *ResolveEnvRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveEnvRequest.ProtoReflect.Descriptor instead.
 func (*ResolveEnvRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{13}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ResolveEnvRequest) GetEnvFile() []byte {
@@ -1407,7 +2330,7 @@ type ResolvedVariable struct {
 
 func (x *ResolvedVariable) Reset() {
 	*x = ResolvedVariable{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[14]
+	mi := &file_ladulas_v1_local_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1419,7 +2342,7 @@ func (x *ResolvedVariable) String() string {
 func (*ResolvedVariable) ProtoMessage() {}
 
 func (x *ResolvedVariable) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[14]
+	mi := &file_ladulas_v1_local_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1432,7 +2355,7 @@ func (x *ResolvedVariable) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolvedVariable.ProtoReflect.Descriptor instead.
 func (*ResolvedVariable) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{14}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ResolvedVariable) GetName() string {
@@ -1475,7 +2398,7 @@ type ResolveEnvResponse struct {
 
 func (x *ResolveEnvResponse) Reset() {
 	*x = ResolveEnvResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[15]
+	mi := &file_ladulas_v1_local_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1487,7 +2410,7 @@ func (x *ResolveEnvResponse) String() string {
 func (*ResolveEnvResponse) ProtoMessage() {}
 
 func (x *ResolveEnvResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[15]
+	mi := &file_ladulas_v1_local_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1500,7 +2423,7 @@ func (x *ResolveEnvResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveEnvResponse.ProtoReflect.Descriptor instead.
 func (*ResolveEnvResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{15}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ResolveEnvResponse) GetDecision() Decision {
@@ -1568,7 +2491,7 @@ type ListSecretsRequest struct {
 
 func (x *ListSecretsRequest) Reset() {
 	*x = ListSecretsRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[16]
+	mi := &file_ladulas_v1_local_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1580,7 +2503,7 @@ func (x *ListSecretsRequest) String() string {
 func (*ListSecretsRequest) ProtoMessage() {}
 
 func (x *ListSecretsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[16]
+	mi := &file_ladulas_v1_local_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1593,7 +2516,7 @@ func (x *ListSecretsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSecretsRequest.ProtoReflect.Descriptor instead.
 func (*ListSecretsRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{16}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ListSecretsRequest) GetPrefix() string {
@@ -1612,7 +2535,7 @@ type ListSecretsResponse struct {
 
 func (x *ListSecretsResponse) Reset() {
 	*x = ListSecretsResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[17]
+	mi := &file_ladulas_v1_local_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1624,7 +2547,7 @@ func (x *ListSecretsResponse) String() string {
 func (*ListSecretsResponse) ProtoMessage() {}
 
 func (x *ListSecretsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[17]
+	mi := &file_ladulas_v1_local_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1637,7 +2560,7 @@ func (x *ListSecretsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSecretsResponse.ProtoReflect.Descriptor instead.
 func (*ListSecretsResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{17}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ListSecretsResponse) GetNames() []string {
@@ -1657,7 +2580,7 @@ type SetSecretRequest struct {
 
 func (x *SetSecretRequest) Reset() {
 	*x = SetSecretRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[18]
+	mi := &file_ladulas_v1_local_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1669,7 +2592,7 @@ func (x *SetSecretRequest) String() string {
 func (*SetSecretRequest) ProtoMessage() {}
 
 func (x *SetSecretRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[18]
+	mi := &file_ladulas_v1_local_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1682,7 +2605,7 @@ func (x *SetSecretRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSecretRequest.ProtoReflect.Descriptor instead.
 func (*SetSecretRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{18}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *SetSecretRequest) GetName() string {
@@ -1707,7 +2630,7 @@ type SetSecretResponse struct {
 
 func (x *SetSecretResponse) Reset() {
 	*x = SetSecretResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[19]
+	mi := &file_ladulas_v1_local_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1719,7 +2642,7 @@ func (x *SetSecretResponse) String() string {
 func (*SetSecretResponse) ProtoMessage() {}
 
 func (x *SetSecretResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[19]
+	mi := &file_ladulas_v1_local_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1732,7 +2655,7 @@ func (x *SetSecretResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSecretResponse.ProtoReflect.Descriptor instead.
 func (*SetSecretResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{19}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{33}
 }
 
 type DeleteSecretRequest struct {
@@ -1744,7 +2667,7 @@ type DeleteSecretRequest struct {
 
 func (x *DeleteSecretRequest) Reset() {
 	*x = DeleteSecretRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[20]
+	mi := &file_ladulas_v1_local_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1756,7 +2679,7 @@ func (x *DeleteSecretRequest) String() string {
 func (*DeleteSecretRequest) ProtoMessage() {}
 
 func (x *DeleteSecretRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[20]
+	mi := &file_ladulas_v1_local_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1769,7 +2692,7 @@ func (x *DeleteSecretRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSecretRequest.ProtoReflect.Descriptor instead.
 func (*DeleteSecretRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{20}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *DeleteSecretRequest) GetName() string {
@@ -1787,7 +2710,7 @@ type DeleteSecretResponse struct {
 
 func (x *DeleteSecretResponse) Reset() {
 	*x = DeleteSecretResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[21]
+	mi := &file_ladulas_v1_local_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1799,7 +2722,7 @@ func (x *DeleteSecretResponse) String() string {
 func (*DeleteSecretResponse) ProtoMessage() {}
 
 func (x *DeleteSecretResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[21]
+	mi := &file_ladulas_v1_local_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1812,7 +2735,7 @@ func (x *DeleteSecretResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSecretResponse.ProtoReflect.Descriptor instead.
 func (*DeleteSecretResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{21}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{35}
 }
 
 type MCPTokenRequest struct {
@@ -1824,7 +2747,7 @@ type MCPTokenRequest struct {
 
 func (x *MCPTokenRequest) Reset() {
 	*x = MCPTokenRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[22]
+	mi := &file_ladulas_v1_local_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1836,7 +2759,7 @@ func (x *MCPTokenRequest) String() string {
 func (*MCPTokenRequest) ProtoMessage() {}
 
 func (x *MCPTokenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[22]
+	mi := &file_ladulas_v1_local_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1849,7 +2772,7 @@ func (x *MCPTokenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MCPTokenRequest.ProtoReflect.Descriptor instead.
 func (*MCPTokenRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{22}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *MCPTokenRequest) GetServer() string {
@@ -1870,7 +2793,7 @@ type MCPTokenResponse struct {
 
 func (x *MCPTokenResponse) Reset() {
 	*x = MCPTokenResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[23]
+	mi := &file_ladulas_v1_local_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1882,7 +2805,7 @@ func (x *MCPTokenResponse) String() string {
 func (*MCPTokenResponse) ProtoMessage() {}
 
 func (x *MCPTokenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[23]
+	mi := &file_ladulas_v1_local_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1895,7 +2818,7 @@ func (x *MCPTokenResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MCPTokenResponse.ProtoReflect.Descriptor instead.
 func (*MCPTokenResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{23}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *MCPTokenResponse) GetTokenJson() []byte {
@@ -1922,7 +2845,7 @@ type SaveMCPTokenRequest struct {
 
 func (x *SaveMCPTokenRequest) Reset() {
 	*x = SaveMCPTokenRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[24]
+	mi := &file_ladulas_v1_local_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1934,7 +2857,7 @@ func (x *SaveMCPTokenRequest) String() string {
 func (*SaveMCPTokenRequest) ProtoMessage() {}
 
 func (x *SaveMCPTokenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[24]
+	mi := &file_ladulas_v1_local_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1947,7 +2870,7 @@ func (x *SaveMCPTokenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveMCPTokenRequest.ProtoReflect.Descriptor instead.
 func (*SaveMCPTokenRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{24}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *SaveMCPTokenRequest) GetServer() string {
@@ -1972,7 +2895,7 @@ type SaveMCPTokenResponse struct {
 
 func (x *SaveMCPTokenResponse) Reset() {
 	*x = SaveMCPTokenResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[25]
+	mi := &file_ladulas_v1_local_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1984,7 +2907,7 @@ func (x *SaveMCPTokenResponse) String() string {
 func (*SaveMCPTokenResponse) ProtoMessage() {}
 
 func (x *SaveMCPTokenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[25]
+	mi := &file_ladulas_v1_local_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1997,7 +2920,7 @@ func (x *SaveMCPTokenResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveMCPTokenResponse.ProtoReflect.Descriptor instead.
 func (*SaveMCPTokenResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{25}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{39}
 }
 
 type RequestDecisionRequest struct {
@@ -2015,7 +2938,7 @@ type RequestDecisionRequest struct {
 
 func (x *RequestDecisionRequest) Reset() {
 	*x = RequestDecisionRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[26]
+	mi := &file_ladulas_v1_local_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2027,7 +2950,7 @@ func (x *RequestDecisionRequest) String() string {
 func (*RequestDecisionRequest) ProtoMessage() {}
 
 func (x *RequestDecisionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[26]
+	mi := &file_ladulas_v1_local_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2040,7 +2963,7 @@ func (x *RequestDecisionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestDecisionRequest.ProtoReflect.Descriptor instead.
 func (*RequestDecisionRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{26}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *RequestDecisionRequest) GetOperation() isRequestDecisionRequest_Operation {
@@ -2115,7 +3038,7 @@ type RequestDecisionResponse struct {
 
 func (x *RequestDecisionResponse) Reset() {
 	*x = RequestDecisionResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[27]
+	mi := &file_ladulas_v1_local_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2127,7 +3050,7 @@ func (x *RequestDecisionResponse) String() string {
 func (*RequestDecisionResponse) ProtoMessage() {}
 
 func (x *RequestDecisionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[27]
+	mi := &file_ladulas_v1_local_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2140,7 +3063,7 @@ func (x *RequestDecisionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestDecisionResponse.ProtoReflect.Descriptor instead.
 func (*RequestDecisionResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{27}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *RequestDecisionResponse) GetDecision() Decision {
@@ -2220,7 +3143,7 @@ type ToolRule struct {
 
 func (x *ToolRule) Reset() {
 	*x = ToolRule{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[28]
+	mi := &file_ladulas_v1_local_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2232,7 +3155,7 @@ func (x *ToolRule) String() string {
 func (*ToolRule) ProtoMessage() {}
 
 func (x *ToolRule) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[28]
+	mi := &file_ladulas_v1_local_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2245,7 +3168,7 @@ func (x *ToolRule) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ToolRule.ProtoReflect.Descriptor instead.
 func (*ToolRule) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{28}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *ToolRule) GetId() string {
@@ -2308,7 +3231,7 @@ type ToolRulesRequest struct {
 
 func (x *ToolRulesRequest) Reset() {
 	*x = ToolRulesRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[29]
+	mi := &file_ladulas_v1_local_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2320,7 +3243,7 @@ func (x *ToolRulesRequest) String() string {
 func (*ToolRulesRequest) ProtoMessage() {}
 
 func (x *ToolRulesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[29]
+	mi := &file_ladulas_v1_local_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2333,7 +3256,7 @@ func (x *ToolRulesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ToolRulesRequest.ProtoReflect.Descriptor instead.
 func (*ToolRulesRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{29}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *ToolRulesRequest) GetRequestId() string {
@@ -2379,7 +3302,7 @@ type ToolRuleSubject struct {
 
 func (x *ToolRuleSubject) Reset() {
 	*x = ToolRuleSubject{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[30]
+	mi := &file_ladulas_v1_local_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2391,7 +3314,7 @@ func (x *ToolRuleSubject) String() string {
 func (*ToolRuleSubject) ProtoMessage() {}
 
 func (x *ToolRuleSubject) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[30]
+	mi := &file_ladulas_v1_local_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2404,7 +3327,7 @@ func (x *ToolRuleSubject) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ToolRuleSubject.ProtoReflect.Descriptor instead.
 func (*ToolRuleSubject) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{30}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *ToolRuleSubject) GetKind() string {
@@ -2495,7 +3418,7 @@ type ToolRulesResponse struct {
 
 func (x *ToolRulesResponse) Reset() {
 	*x = ToolRulesResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[31]
+	mi := &file_ladulas_v1_local_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2507,7 +3430,7 @@ func (x *ToolRulesResponse) String() string {
 func (*ToolRulesResponse) ProtoMessage() {}
 
 func (x *ToolRulesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[31]
+	mi := &file_ladulas_v1_local_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2520,7 +3443,7 @@ func (x *ToolRulesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ToolRulesResponse.ProtoReflect.Descriptor instead.
 func (*ToolRulesResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{31}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *ToolRulesResponse) GetRules() []*ToolRule {
@@ -2609,7 +3532,7 @@ type SaveToolRuleRequest struct {
 
 func (x *SaveToolRuleRequest) Reset() {
 	*x = SaveToolRuleRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[32]
+	mi := &file_ladulas_v1_local_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2621,7 +3544,7 @@ func (x *SaveToolRuleRequest) String() string {
 func (*SaveToolRuleRequest) ProtoMessage() {}
 
 func (x *SaveToolRuleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[32]
+	mi := &file_ladulas_v1_local_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2634,7 +3557,7 @@ func (x *SaveToolRuleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveToolRuleRequest.ProtoReflect.Descriptor instead.
 func (*SaveToolRuleRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{32}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *SaveToolRuleRequest) GetRule() *ToolRule {
@@ -2653,7 +3576,7 @@ type DeleteToolRuleRequest struct {
 
 func (x *DeleteToolRuleRequest) Reset() {
 	*x = DeleteToolRuleRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[33]
+	mi := &file_ladulas_v1_local_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2665,7 +3588,7 @@ func (x *DeleteToolRuleRequest) String() string {
 func (*DeleteToolRuleRequest) ProtoMessage() {}
 
 func (x *DeleteToolRuleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[33]
+	mi := &file_ladulas_v1_local_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2678,7 +3601,7 @@ func (x *DeleteToolRuleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteToolRuleRequest.ProtoReflect.Descriptor instead.
 func (*DeleteToolRuleRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{33}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *DeleteToolRuleRequest) GetId() string {
@@ -2697,7 +3620,7 @@ type SetReadOnlyAutoApproveRequest struct {
 
 func (x *SetReadOnlyAutoApproveRequest) Reset() {
 	*x = SetReadOnlyAutoApproveRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[34]
+	mi := &file_ladulas_v1_local_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2709,7 +3632,7 @@ func (x *SetReadOnlyAutoApproveRequest) String() string {
 func (*SetReadOnlyAutoApproveRequest) ProtoMessage() {}
 
 func (x *SetReadOnlyAutoApproveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[34]
+	mi := &file_ladulas_v1_local_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2722,7 +3645,7 @@ func (x *SetReadOnlyAutoApproveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetReadOnlyAutoApproveRequest.ProtoReflect.Descriptor instead.
 func (*SetReadOnlyAutoApproveRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{34}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *SetReadOnlyAutoApproveRequest) GetEnabled() bool {
@@ -2740,7 +3663,7 @@ type StrictSecretsRequest struct {
 
 func (x *StrictSecretsRequest) Reset() {
 	*x = StrictSecretsRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[35]
+	mi := &file_ladulas_v1_local_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2752,7 +3675,7 @@ func (x *StrictSecretsRequest) String() string {
 func (*StrictSecretsRequest) ProtoMessage() {}
 
 func (x *StrictSecretsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[35]
+	mi := &file_ladulas_v1_local_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2765,7 +3688,7 @@ func (x *StrictSecretsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StrictSecretsRequest.ProtoReflect.Descriptor instead.
 func (*StrictSecretsRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{35}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{49}
 }
 
 type StrictSecretsResponse struct {
@@ -2779,7 +3702,7 @@ type StrictSecretsResponse struct {
 
 func (x *StrictSecretsResponse) Reset() {
 	*x = StrictSecretsResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[36]
+	mi := &file_ladulas_v1_local_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2791,7 +3714,7 @@ func (x *StrictSecretsResponse) String() string {
 func (*StrictSecretsResponse) ProtoMessage() {}
 
 func (x *StrictSecretsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[36]
+	mi := &file_ladulas_v1_local_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2804,7 +3727,7 @@ func (x *StrictSecretsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StrictSecretsResponse.ProtoReflect.Descriptor instead.
 func (*StrictSecretsResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{36}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *StrictSecretsResponse) GetFolders() []string {
@@ -2835,7 +3758,7 @@ type SetSecretStrictRequest struct {
 
 func (x *SetSecretStrictRequest) Reset() {
 	*x = SetSecretStrictRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[37]
+	mi := &file_ladulas_v1_local_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2847,7 +3770,7 @@ func (x *SetSecretStrictRequest) String() string {
 func (*SetSecretStrictRequest) ProtoMessage() {}
 
 func (x *SetSecretStrictRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[37]
+	mi := &file_ladulas_v1_local_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2860,7 +3783,7 @@ func (x *SetSecretStrictRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSecretStrictRequest.ProtoReflect.Descriptor instead.
 func (*SetSecretStrictRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{37}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *SetSecretStrictRequest) GetTarget() string {
@@ -2900,7 +3823,7 @@ type SetSecretStrictResponse struct {
 
 func (x *SetSecretStrictResponse) Reset() {
 	*x = SetSecretStrictResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[38]
+	mi := &file_ladulas_v1_local_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2912,7 +3835,7 @@ func (x *SetSecretStrictResponse) String() string {
 func (*SetSecretStrictResponse) ProtoMessage() {}
 
 func (x *SetSecretStrictResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[38]
+	mi := &file_ladulas_v1_local_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2925,7 +3848,7 @@ func (x *SetSecretStrictResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSecretStrictResponse.ProtoReflect.Descriptor instead.
 func (*SetSecretStrictResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{38}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *SetSecretStrictResponse) GetDecision() Decision {
@@ -2977,7 +3900,7 @@ type ImportToolRulesRequest struct {
 
 func (x *ImportToolRulesRequest) Reset() {
 	*x = ImportToolRulesRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[39]
+	mi := &file_ladulas_v1_local_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2989,7 +3912,7 @@ func (x *ImportToolRulesRequest) String() string {
 func (*ImportToolRulesRequest) ProtoMessage() {}
 
 func (x *ImportToolRulesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[39]
+	mi := &file_ladulas_v1_local_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3002,7 +3925,7 @@ func (x *ImportToolRulesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportToolRulesRequest.ProtoReflect.Descriptor instead.
 func (*ImportToolRulesRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{39}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *ImportToolRulesRequest) GetDocumentJson() string {
@@ -3027,7 +3950,7 @@ type SettingsRequest struct {
 
 func (x *SettingsRequest) Reset() {
 	*x = SettingsRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[40]
+	mi := &file_ladulas_v1_local_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3039,7 +3962,7 @@ func (x *SettingsRequest) String() string {
 func (*SettingsRequest) ProtoMessage() {}
 
 func (x *SettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[40]
+	mi := &file_ladulas_v1_local_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3052,7 +3975,7 @@ func (x *SettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SettingsRequest.ProtoReflect.Descriptor instead.
 func (*SettingsRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{40}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{54}
 }
 
 // SettingsResponse is what a settings screen draws: the value in force, the
@@ -3085,7 +4008,7 @@ type SettingsResponse struct {
 
 func (x *SettingsResponse) Reset() {
 	*x = SettingsResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[41]
+	mi := &file_ladulas_v1_local_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3097,7 +4020,7 @@ func (x *SettingsResponse) String() string {
 func (*SettingsResponse) ProtoMessage() {}
 
 func (x *SettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[41]
+	mi := &file_ladulas_v1_local_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3110,7 +4033,7 @@ func (x *SettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SettingsResponse.ProtoReflect.Descriptor instead.
 func (*SettingsResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{41}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *SettingsResponse) GetSignTimeout() *durationpb.Duration {
@@ -3164,7 +4087,7 @@ type SetSignTimeoutRequest struct {
 
 func (x *SetSignTimeoutRequest) Reset() {
 	*x = SetSignTimeoutRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[42]
+	mi := &file_ladulas_v1_local_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3176,7 +4099,7 @@ func (x *SetSignTimeoutRequest) String() string {
 func (*SetSignTimeoutRequest) ProtoMessage() {}
 
 func (x *SetSignTimeoutRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[42]
+	mi := &file_ladulas_v1_local_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3189,7 +4112,7 @@ func (x *SetSignTimeoutRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSignTimeoutRequest.ProtoReflect.Descriptor instead.
 func (*SetSignTimeoutRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{42}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *SetSignTimeoutRequest) GetSignTimeout() *durationpb.Duration {
@@ -3207,7 +4130,7 @@ type StatusRequest struct {
 
 func (x *StatusRequest) Reset() {
 	*x = StatusRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[43]
+	mi := &file_ladulas_v1_local_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3219,7 +4142,7 @@ func (x *StatusRequest) String() string {
 func (*StatusRequest) ProtoMessage() {}
 
 func (x *StatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[43]
+	mi := &file_ladulas_v1_local_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3232,7 +4155,7 @@ func (x *StatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StatusRequest.ProtoReflect.Descriptor instead.
 func (*StatusRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{43}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{57}
 }
 
 // PeerStatus is a paired peer as the running instance sees it.
@@ -3290,7 +4213,7 @@ type PeerStatus struct {
 
 func (x *PeerStatus) Reset() {
 	*x = PeerStatus{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[44]
+	mi := &file_ladulas_v1_local_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3302,7 +4225,7 @@ func (x *PeerStatus) String() string {
 func (*PeerStatus) ProtoMessage() {}
 
 func (x *PeerStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[44]
+	mi := &file_ladulas_v1_local_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3315,7 +4238,7 @@ func (x *PeerStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PeerStatus.ProtoReflect.Descriptor instead.
 func (*PeerStatus) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{44}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *PeerStatus) GetName() string {
@@ -3518,7 +4441,7 @@ type StatusResponse struct {
 
 func (x *StatusResponse) Reset() {
 	*x = StatusResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[45]
+	mi := &file_ladulas_v1_local_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3530,7 +4453,7 @@ func (x *StatusResponse) String() string {
 func (*StatusResponse) ProtoMessage() {}
 
 func (x *StatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[45]
+	mi := &file_ladulas_v1_local_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3543,7 +4466,7 @@ func (x *StatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StatusResponse.ProtoReflect.Descriptor instead.
 func (*StatusResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{45}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *StatusResponse) GetInstanceName() string {
@@ -3699,7 +4622,7 @@ type InboundTunnel struct {
 
 func (x *InboundTunnel) Reset() {
 	*x = InboundTunnel{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[46]
+	mi := &file_ladulas_v1_local_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3711,7 +4634,7 @@ func (x *InboundTunnel) String() string {
 func (*InboundTunnel) ProtoMessage() {}
 
 func (x *InboundTunnel) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[46]
+	mi := &file_ladulas_v1_local_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3724,7 +4647,7 @@ func (x *InboundTunnel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InboundTunnel.ProtoReflect.Descriptor instead.
 func (*InboundTunnel) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{46}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *InboundTunnel) GetName() string {
@@ -3762,7 +4685,7 @@ type InstanceLocations struct {
 
 func (x *InstanceLocations) Reset() {
 	*x = InstanceLocations{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[47]
+	mi := &file_ladulas_v1_local_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3774,7 +4697,7 @@ func (x *InstanceLocations) String() string {
 func (*InstanceLocations) ProtoMessage() {}
 
 func (x *InstanceLocations) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[47]
+	mi := &file_ladulas_v1_local_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3787,7 +4710,7 @@ func (x *InstanceLocations) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstanceLocations.ProtoReflect.Descriptor instead.
 func (*InstanceLocations) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{47}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *InstanceLocations) GetStore() string {
@@ -3856,7 +4779,7 @@ type BorrowedKeyStatus struct {
 
 func (x *BorrowedKeyStatus) Reset() {
 	*x = BorrowedKeyStatus{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[48]
+	mi := &file_ladulas_v1_local_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3868,7 +4791,7 @@ func (x *BorrowedKeyStatus) String() string {
 func (*BorrowedKeyStatus) ProtoMessage() {}
 
 func (x *BorrowedKeyStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[48]
+	mi := &file_ladulas_v1_local_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3881,7 +4804,7 @@ func (x *BorrowedKeyStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BorrowedKeyStatus.ProtoReflect.Descriptor instead.
 func (*BorrowedKeyStatus) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{48}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *BorrowedKeyStatus) GetKey() *KeyRef {
@@ -3942,7 +4865,7 @@ type InitializeRequest struct {
 
 func (x *InitializeRequest) Reset() {
 	*x = InitializeRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[49]
+	mi := &file_ladulas_v1_local_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3954,7 +4877,7 @@ func (x *InitializeRequest) String() string {
 func (*InitializeRequest) ProtoMessage() {}
 
 func (x *InitializeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[49]
+	mi := &file_ladulas_v1_local_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3967,7 +4890,7 @@ func (x *InitializeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InitializeRequest.ProtoReflect.Descriptor instead.
 func (*InitializeRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{49}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *InitializeRequest) GetInstanceName() string {
@@ -4002,7 +4925,7 @@ type InitializeResponse struct {
 
 func (x *InitializeResponse) Reset() {
 	*x = InitializeResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[50]
+	mi := &file_ladulas_v1_local_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4014,7 +4937,7 @@ func (x *InitializeResponse) String() string {
 func (*InitializeResponse) ProtoMessage() {}
 
 func (x *InitializeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[50]
+	mi := &file_ladulas_v1_local_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4027,7 +4950,7 @@ func (x *InitializeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InitializeResponse.ProtoReflect.Descriptor instead.
 func (*InitializeResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{50}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *InitializeResponse) GetInstanceName() string {
@@ -4084,7 +5007,7 @@ type UnlockRequest struct {
 
 func (x *UnlockRequest) Reset() {
 	*x = UnlockRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[51]
+	mi := &file_ladulas_v1_local_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4096,7 +5019,7 @@ func (x *UnlockRequest) String() string {
 func (*UnlockRequest) ProtoMessage() {}
 
 func (x *UnlockRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[51]
+	mi := &file_ladulas_v1_local_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4109,7 +5032,7 @@ func (x *UnlockRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnlockRequest.ProtoReflect.Descriptor instead.
 func (*UnlockRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{51}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *UnlockRequest) GetPassphrase() []byte {
@@ -4131,7 +5054,7 @@ type UnlockResponse struct {
 
 func (x *UnlockResponse) Reset() {
 	*x = UnlockResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[52]
+	mi := &file_ladulas_v1_local_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4143,7 +5066,7 @@ func (x *UnlockResponse) String() string {
 func (*UnlockResponse) ProtoMessage() {}
 
 func (x *UnlockResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[52]
+	mi := &file_ladulas_v1_local_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4156,7 +5079,7 @@ func (x *UnlockResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnlockResponse.ProtoReflect.Descriptor instead.
 func (*UnlockResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{52}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *UnlockResponse) GetState() LockState {
@@ -4184,7 +5107,7 @@ type LockRequest struct {
 
 func (x *LockRequest) Reset() {
 	*x = LockRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[53]
+	mi := &file_ladulas_v1_local_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4196,7 +5119,7 @@ func (x *LockRequest) String() string {
 func (*LockRequest) ProtoMessage() {}
 
 func (x *LockRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[53]
+	mi := &file_ladulas_v1_local_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4209,7 +5132,7 @@ func (x *LockRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LockRequest.ProtoReflect.Descriptor instead.
 func (*LockRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{53}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *LockRequest) GetSeal() bool {
@@ -4228,7 +5151,7 @@ type LockResponse struct {
 
 func (x *LockResponse) Reset() {
 	*x = LockResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[54]
+	mi := &file_ladulas_v1_local_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4240,7 +5163,7 @@ func (x *LockResponse) String() string {
 func (*LockResponse) ProtoMessage() {}
 
 func (x *LockResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[54]
+	mi := &file_ladulas_v1_local_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4253,7 +5176,7 @@ func (x *LockResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LockResponse.ProtoReflect.Descriptor instead.
 func (*LockResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{54}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *LockResponse) GetState() LockState {
@@ -4277,7 +5200,7 @@ type AwaitStateRequest struct {
 
 func (x *AwaitStateRequest) Reset() {
 	*x = AwaitStateRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[55]
+	mi := &file_ladulas_v1_local_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4289,7 +5212,7 @@ func (x *AwaitStateRequest) String() string {
 func (*AwaitStateRequest) ProtoMessage() {}
 
 func (x *AwaitStateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[55]
+	mi := &file_ladulas_v1_local_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4302,7 +5225,7 @@ func (x *AwaitStateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AwaitStateRequest.ProtoReflect.Descriptor instead.
 func (*AwaitStateRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{55}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *AwaitStateRequest) GetStates() []LockState {
@@ -4334,7 +5257,7 @@ type AwaitStateResponse struct {
 
 func (x *AwaitStateResponse) Reset() {
 	*x = AwaitStateResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[56]
+	mi := &file_ladulas_v1_local_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4346,7 +5269,7 @@ func (x *AwaitStateResponse) String() string {
 func (*AwaitStateResponse) ProtoMessage() {}
 
 func (x *AwaitStateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[56]
+	mi := &file_ladulas_v1_local_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4359,7 +5282,7 @@ func (x *AwaitStateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AwaitStateResponse.ProtoReflect.Descriptor instead.
 func (*AwaitStateResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{56}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *AwaitStateResponse) GetState() LockState {
@@ -4398,7 +5321,7 @@ type KeyringStatusRequest struct {
 
 func (x *KeyringStatusRequest) Reset() {
 	*x = KeyringStatusRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[57]
+	mi := &file_ladulas_v1_local_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4410,7 +5333,7 @@ func (x *KeyringStatusRequest) String() string {
 func (*KeyringStatusRequest) ProtoMessage() {}
 
 func (x *KeyringStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[57]
+	mi := &file_ladulas_v1_local_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4423,7 +5346,7 @@ func (x *KeyringStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KeyringStatusRequest.ProtoReflect.Descriptor instead.
 func (*KeyringStatusRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{57}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{71}
 }
 
 type KeyringStatusResponse struct {
@@ -4440,7 +5363,7 @@ type KeyringStatusResponse struct {
 
 func (x *KeyringStatusResponse) Reset() {
 	*x = KeyringStatusResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[58]
+	mi := &file_ladulas_v1_local_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4452,7 +5375,7 @@ func (x *KeyringStatusResponse) String() string {
 func (*KeyringStatusResponse) ProtoMessage() {}
 
 func (x *KeyringStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[58]
+	mi := &file_ladulas_v1_local_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4465,7 +5388,7 @@ func (x *KeyringStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KeyringStatusResponse.ProtoReflect.Descriptor instead.
 func (*KeyringStatusResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{58}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *KeyringStatusResponse) GetEnrolled() bool {
@@ -4491,7 +5414,7 @@ type SetUnlockAtLoginRequest struct {
 
 func (x *SetUnlockAtLoginRequest) Reset() {
 	*x = SetUnlockAtLoginRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[59]
+	mi := &file_ladulas_v1_local_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4503,7 +5426,7 @@ func (x *SetUnlockAtLoginRequest) String() string {
 func (*SetUnlockAtLoginRequest) ProtoMessage() {}
 
 func (x *SetUnlockAtLoginRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[59]
+	mi := &file_ladulas_v1_local_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4516,7 +5439,7 @@ func (x *SetUnlockAtLoginRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetUnlockAtLoginRequest.ProtoReflect.Descriptor instead.
 func (*SetUnlockAtLoginRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{59}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *SetUnlockAtLoginRequest) GetEnrol() bool {
@@ -4535,7 +5458,7 @@ type SetUnlockAtLoginResponse struct {
 
 func (x *SetUnlockAtLoginResponse) Reset() {
 	*x = SetUnlockAtLoginResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[60]
+	mi := &file_ladulas_v1_local_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4547,7 +5470,7 @@ func (x *SetUnlockAtLoginResponse) String() string {
 func (*SetUnlockAtLoginResponse) ProtoMessage() {}
 
 func (x *SetUnlockAtLoginResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[60]
+	mi := &file_ladulas_v1_local_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4560,7 +5483,7 @@ func (x *SetUnlockAtLoginResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetUnlockAtLoginResponse.ProtoReflect.Descriptor instead.
 func (*SetUnlockAtLoginResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{60}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *SetUnlockAtLoginResponse) GetEnrolled() bool {
@@ -4584,7 +5507,7 @@ type SkippedListenAddress struct {
 
 func (x *SkippedListenAddress) Reset() {
 	*x = SkippedListenAddress{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[61]
+	mi := &file_ladulas_v1_local_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4596,7 +5519,7 @@ func (x *SkippedListenAddress) String() string {
 func (*SkippedListenAddress) ProtoMessage() {}
 
 func (x *SkippedListenAddress) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[61]
+	mi := &file_ladulas_v1_local_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4609,7 +5532,7 @@ func (x *SkippedListenAddress) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SkippedListenAddress.ProtoReflect.Descriptor instead.
 func (*SkippedListenAddress) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{61}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *SkippedListenAddress) GetAddress() string {
@@ -4665,7 +5588,7 @@ type PeerListenState struct {
 
 func (x *PeerListenState) Reset() {
 	*x = PeerListenState{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[62]
+	mi := &file_ladulas_v1_local_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4677,7 +5600,7 @@ func (x *PeerListenState) String() string {
 func (*PeerListenState) ProtoMessage() {}
 
 func (x *PeerListenState) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[62]
+	mi := &file_ladulas_v1_local_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4690,7 +5613,7 @@ func (x *PeerListenState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PeerListenState.ProtoReflect.Descriptor instead.
 func (*PeerListenState) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{62}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *PeerListenState) GetSpec() string {
@@ -4771,7 +5694,7 @@ type TunnelRequest struct {
 
 func (x *TunnelRequest) Reset() {
 	*x = TunnelRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[63]
+	mi := &file_ladulas_v1_local_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4783,7 +5706,7 @@ func (x *TunnelRequest) String() string {
 func (*TunnelRequest) ProtoMessage() {}
 
 func (x *TunnelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[63]
+	mi := &file_ladulas_v1_local_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4796,7 +5719,7 @@ func (x *TunnelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TunnelRequest.ProtoReflect.Descriptor instead.
 func (*TunnelRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{63}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{77}
 }
 
 type SetTunnelRequest struct {
@@ -4819,7 +5742,7 @@ type SetTunnelRequest struct {
 
 func (x *SetTunnelRequest) Reset() {
 	*x = SetTunnelRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[64]
+	mi := &file_ladulas_v1_local_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4831,7 +5754,7 @@ func (x *SetTunnelRequest) String() string {
 func (*SetTunnelRequest) ProtoMessage() {}
 
 func (x *SetTunnelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[64]
+	mi := &file_ladulas_v1_local_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4844,7 +5767,7 @@ func (x *SetTunnelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetTunnelRequest.ProtoReflect.Descriptor instead.
 func (*SetTunnelRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{64}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *SetTunnelRequest) GetEnabled() bool {
@@ -4904,7 +5827,7 @@ type TunnelState struct {
 
 func (x *TunnelState) Reset() {
 	*x = TunnelState{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[65]
+	mi := &file_ladulas_v1_local_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4916,7 +5839,7 @@ func (x *TunnelState) String() string {
 func (*TunnelState) ProtoMessage() {}
 
 func (x *TunnelState) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[65]
+	mi := &file_ladulas_v1_local_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4929,7 +5852,7 @@ func (x *TunnelState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TunnelState.ProtoReflect.Descriptor instead.
 func (*TunnelState) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{65}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *TunnelState) GetAvailable() bool {
@@ -5011,7 +5934,7 @@ type TunnelResponse struct {
 
 func (x *TunnelResponse) Reset() {
 	*x = TunnelResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[66]
+	mi := &file_ladulas_v1_local_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5023,7 +5946,7 @@ func (x *TunnelResponse) String() string {
 func (*TunnelResponse) ProtoMessage() {}
 
 func (x *TunnelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[66]
+	mi := &file_ladulas_v1_local_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5036,7 +5959,7 @@ func (x *TunnelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TunnelResponse.ProtoReflect.Descriptor instead.
 func (*TunnelResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{66}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *TunnelResponse) GetState() *TunnelState {
@@ -5054,7 +5977,7 @@ type PeerListenRequest struct {
 
 func (x *PeerListenRequest) Reset() {
 	*x = PeerListenRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[67]
+	mi := &file_ladulas_v1_local_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5066,7 +5989,7 @@ func (x *PeerListenRequest) String() string {
 func (*PeerListenRequest) ProtoMessage() {}
 
 func (x *PeerListenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[67]
+	mi := &file_ladulas_v1_local_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5079,7 +6002,7 @@ func (x *PeerListenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PeerListenRequest.ProtoReflect.Descriptor instead.
 func (*PeerListenRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{67}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{81}
 }
 
 type PeerListenResponse struct {
@@ -5091,7 +6014,7 @@ type PeerListenResponse struct {
 
 func (x *PeerListenResponse) Reset() {
 	*x = PeerListenResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[68]
+	mi := &file_ladulas_v1_local_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5103,7 +6026,7 @@ func (x *PeerListenResponse) String() string {
 func (*PeerListenResponse) ProtoMessage() {}
 
 func (x *PeerListenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[68]
+	mi := &file_ladulas_v1_local_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5116,7 +6039,7 @@ func (x *PeerListenResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PeerListenResponse.ProtoReflect.Descriptor instead.
 func (*PeerListenResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{68}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *PeerListenResponse) GetState() *PeerListenState {
@@ -5142,7 +6065,7 @@ type SetPeerListenRequest struct {
 
 func (x *SetPeerListenRequest) Reset() {
 	*x = SetPeerListenRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[69]
+	mi := &file_ladulas_v1_local_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5154,7 +6077,7 @@ func (x *SetPeerListenRequest) String() string {
 func (*SetPeerListenRequest) ProtoMessage() {}
 
 func (x *SetPeerListenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[69]
+	mi := &file_ladulas_v1_local_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5167,7 +6090,7 @@ func (x *SetPeerListenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPeerListenRequest.ProtoReflect.Descriptor instead.
 func (*SetPeerListenRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{69}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *SetPeerListenRequest) GetSpec() string {
@@ -5203,7 +6126,7 @@ type SetPeerListenResponse struct {
 
 func (x *SetPeerListenResponse) Reset() {
 	*x = SetPeerListenResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[70]
+	mi := &file_ladulas_v1_local_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5215,7 +6138,7 @@ func (x *SetPeerListenResponse) String() string {
 func (*SetPeerListenResponse) ProtoMessage() {}
 
 func (x *SetPeerListenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[70]
+	mi := &file_ladulas_v1_local_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5228,7 +6151,7 @@ func (x *SetPeerListenResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPeerListenResponse.ProtoReflect.Descriptor instead.
 func (*SetPeerListenResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{70}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *SetPeerListenResponse) GetState() *PeerListenState {
@@ -5258,7 +6181,7 @@ type KeyTransferInfo struct {
 
 func (x *KeyTransferInfo) Reset() {
 	*x = KeyTransferInfo{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[71]
+	mi := &file_ladulas_v1_local_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5270,7 +6193,7 @@ func (x *KeyTransferInfo) String() string {
 func (*KeyTransferInfo) ProtoMessage() {}
 
 func (x *KeyTransferInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[71]
+	mi := &file_ladulas_v1_local_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5283,7 +6206,7 @@ func (x *KeyTransferInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KeyTransferInfo.ProtoReflect.Descriptor instead.
 func (*KeyTransferInfo) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{71}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *KeyTransferInfo) GetPeerFingerprint() string {
@@ -5343,7 +6266,7 @@ type KeyInfo struct {
 
 func (x *KeyInfo) Reset() {
 	*x = KeyInfo{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[72]
+	mi := &file_ladulas_v1_local_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5355,7 +6278,7 @@ func (x *KeyInfo) String() string {
 func (*KeyInfo) ProtoMessage() {}
 
 func (x *KeyInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[72]
+	mi := &file_ladulas_v1_local_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5368,7 +6291,7 @@ func (x *KeyInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KeyInfo.ProtoReflect.Descriptor instead.
 func (*KeyInfo) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{72}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *KeyInfo) GetLabel() string {
@@ -5463,7 +6386,7 @@ type ListStoredKeysRequest struct {
 
 func (x *ListStoredKeysRequest) Reset() {
 	*x = ListStoredKeysRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[73]
+	mi := &file_ladulas_v1_local_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5475,7 +6398,7 @@ func (x *ListStoredKeysRequest) String() string {
 func (*ListStoredKeysRequest) ProtoMessage() {}
 
 func (x *ListStoredKeysRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[73]
+	mi := &file_ladulas_v1_local_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5488,7 +6411,7 @@ func (x *ListStoredKeysRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListStoredKeysRequest.ProtoReflect.Descriptor instead.
 func (*ListStoredKeysRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{73}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{87}
 }
 
 type ListStoredKeysResponse struct {
@@ -5500,7 +6423,7 @@ type ListStoredKeysResponse struct {
 
 func (x *ListStoredKeysResponse) Reset() {
 	*x = ListStoredKeysResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[74]
+	mi := &file_ladulas_v1_local_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5512,7 +6435,7 @@ func (x *ListStoredKeysResponse) String() string {
 func (*ListStoredKeysResponse) ProtoMessage() {}
 
 func (x *ListStoredKeysResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[74]
+	mi := &file_ladulas_v1_local_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5525,7 +6448,7 @@ func (x *ListStoredKeysResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListStoredKeysResponse.ProtoReflect.Descriptor instead.
 func (*ListStoredKeysResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{74}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *ListStoredKeysResponse) GetKeys() []*KeyInfo {
@@ -5545,7 +6468,7 @@ type GenerateKeyRequest struct {
 
 func (x *GenerateKeyRequest) Reset() {
 	*x = GenerateKeyRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[75]
+	mi := &file_ladulas_v1_local_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5557,7 +6480,7 @@ func (x *GenerateKeyRequest) String() string {
 func (*GenerateKeyRequest) ProtoMessage() {}
 
 func (x *GenerateKeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[75]
+	mi := &file_ladulas_v1_local_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5570,7 +6493,7 @@ func (x *GenerateKeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenerateKeyRequest.ProtoReflect.Descriptor instead.
 func (*GenerateKeyRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{75}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *GenerateKeyRequest) GetLabel() string {
@@ -5596,7 +6519,7 @@ type GenerateKeyResponse struct {
 
 func (x *GenerateKeyResponse) Reset() {
 	*x = GenerateKeyResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[76]
+	mi := &file_ladulas_v1_local_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5608,7 +6531,7 @@ func (x *GenerateKeyResponse) String() string {
 func (*GenerateKeyResponse) ProtoMessage() {}
 
 func (x *GenerateKeyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[76]
+	mi := &file_ladulas_v1_local_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5621,7 +6544,7 @@ func (x *GenerateKeyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenerateKeyResponse.ProtoReflect.Descriptor instead.
 func (*GenerateKeyResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{76}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *GenerateKeyResponse) GetKey() *KeyInfo {
@@ -5645,7 +6568,7 @@ type ImportKeyRequest struct {
 
 func (x *ImportKeyRequest) Reset() {
 	*x = ImportKeyRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[77]
+	mi := &file_ladulas_v1_local_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5657,7 +6580,7 @@ func (x *ImportKeyRequest) String() string {
 func (*ImportKeyRequest) ProtoMessage() {}
 
 func (x *ImportKeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[77]
+	mi := &file_ladulas_v1_local_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5670,7 +6593,7 @@ func (x *ImportKeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportKeyRequest.ProtoReflect.Descriptor instead.
 func (*ImportKeyRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{77}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{91}
 }
 
 func (x *ImportKeyRequest) GetPrivateKey() []byte {
@@ -5707,7 +6630,7 @@ type ImportKeyResponse struct {
 
 func (x *ImportKeyResponse) Reset() {
 	*x = ImportKeyResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[78]
+	mi := &file_ladulas_v1_local_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5719,7 +6642,7 @@ func (x *ImportKeyResponse) String() string {
 func (*ImportKeyResponse) ProtoMessage() {}
 
 func (x *ImportKeyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[78]
+	mi := &file_ladulas_v1_local_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5732,7 +6655,7 @@ func (x *ImportKeyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportKeyResponse.ProtoReflect.Descriptor instead.
 func (*ImportKeyResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{78}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{92}
 }
 
 func (x *ImportKeyResponse) GetKey() *KeyInfo {
@@ -5759,7 +6682,7 @@ type RemoveKeyRequest struct {
 
 func (x *RemoveKeyRequest) Reset() {
 	*x = RemoveKeyRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[79]
+	mi := &file_ladulas_v1_local_proto_msgTypes[93]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5771,7 +6694,7 @@ func (x *RemoveKeyRequest) String() string {
 func (*RemoveKeyRequest) ProtoMessage() {}
 
 func (x *RemoveKeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[79]
+	mi := &file_ladulas_v1_local_proto_msgTypes[93]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5784,7 +6707,7 @@ func (x *RemoveKeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveKeyRequest.ProtoReflect.Descriptor instead.
 func (*RemoveKeyRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{79}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{93}
 }
 
 func (x *RemoveKeyRequest) GetKey() string {
@@ -5803,7 +6726,7 @@ type RemoveKeyResponse struct {
 
 func (x *RemoveKeyResponse) Reset() {
 	*x = RemoveKeyResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[80]
+	mi := &file_ladulas_v1_local_proto_msgTypes[94]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5815,7 +6738,7 @@ func (x *RemoveKeyResponse) String() string {
 func (*RemoveKeyResponse) ProtoMessage() {}
 
 func (x *RemoveKeyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[80]
+	mi := &file_ladulas_v1_local_proto_msgTypes[94]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5828,7 +6751,7 @@ func (x *RemoveKeyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveKeyResponse.ProtoReflect.Descriptor instead.
 func (*RemoveKeyResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{80}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{94}
 }
 
 func (x *RemoveKeyResponse) GetFingerprint() string {
@@ -5848,7 +6771,7 @@ type SetKeyEnabledRequest struct {
 
 func (x *SetKeyEnabledRequest) Reset() {
 	*x = SetKeyEnabledRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[81]
+	mi := &file_ladulas_v1_local_proto_msgTypes[95]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5860,7 +6783,7 @@ func (x *SetKeyEnabledRequest) String() string {
 func (*SetKeyEnabledRequest) ProtoMessage() {}
 
 func (x *SetKeyEnabledRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[81]
+	mi := &file_ladulas_v1_local_proto_msgTypes[95]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5873,7 +6796,7 @@ func (x *SetKeyEnabledRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetKeyEnabledRequest.ProtoReflect.Descriptor instead.
 func (*SetKeyEnabledRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{81}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{95}
 }
 
 func (x *SetKeyEnabledRequest) GetKey() string {
@@ -5899,7 +6822,7 @@ type SetKeyEnabledResponse struct {
 
 func (x *SetKeyEnabledResponse) Reset() {
 	*x = SetKeyEnabledResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[82]
+	mi := &file_ladulas_v1_local_proto_msgTypes[96]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5911,7 +6834,7 @@ func (x *SetKeyEnabledResponse) String() string {
 func (*SetKeyEnabledResponse) ProtoMessage() {}
 
 func (x *SetKeyEnabledResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[82]
+	mi := &file_ladulas_v1_local_proto_msgTypes[96]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5924,7 +6847,7 @@ func (x *SetKeyEnabledResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetKeyEnabledResponse.ProtoReflect.Descriptor instead.
 func (*SetKeyEnabledResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{82}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{96}
 }
 
 func (x *SetKeyEnabledResponse) GetKey() *KeyInfo {
@@ -5944,7 +6867,7 @@ type SetKeyAgentUseRequest struct {
 
 func (x *SetKeyAgentUseRequest) Reset() {
 	*x = SetKeyAgentUseRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[83]
+	mi := &file_ladulas_v1_local_proto_msgTypes[97]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5956,7 +6879,7 @@ func (x *SetKeyAgentUseRequest) String() string {
 func (*SetKeyAgentUseRequest) ProtoMessage() {}
 
 func (x *SetKeyAgentUseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[83]
+	mi := &file_ladulas_v1_local_proto_msgTypes[97]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5969,7 +6892,7 @@ func (x *SetKeyAgentUseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetKeyAgentUseRequest.ProtoReflect.Descriptor instead.
 func (*SetKeyAgentUseRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{83}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{97}
 }
 
 func (x *SetKeyAgentUseRequest) GetKey() string {
@@ -5995,7 +6918,7 @@ type SetKeyAgentUseResponse struct {
 
 func (x *SetKeyAgentUseResponse) Reset() {
 	*x = SetKeyAgentUseResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[84]
+	mi := &file_ladulas_v1_local_proto_msgTypes[98]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6007,7 +6930,7 @@ func (x *SetKeyAgentUseResponse) String() string {
 func (*SetKeyAgentUseResponse) ProtoMessage() {}
 
 func (x *SetKeyAgentUseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[84]
+	mi := &file_ladulas_v1_local_proto_msgTypes[98]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6020,7 +6943,7 @@ func (x *SetKeyAgentUseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetKeyAgentUseResponse.ProtoReflect.Descriptor instead.
 func (*SetKeyAgentUseResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{84}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{98}
 }
 
 func (x *SetKeyAgentUseResponse) GetKey() *KeyInfo {
@@ -6046,7 +6969,7 @@ type SendKeyRequest struct {
 
 func (x *SendKeyRequest) Reset() {
 	*x = SendKeyRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[85]
+	mi := &file_ladulas_v1_local_proto_msgTypes[99]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6058,7 +6981,7 @@ func (x *SendKeyRequest) String() string {
 func (*SendKeyRequest) ProtoMessage() {}
 
 func (x *SendKeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[85]
+	mi := &file_ladulas_v1_local_proto_msgTypes[99]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6071,7 +6994,7 @@ func (x *SendKeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendKeyRequest.ProtoReflect.Descriptor instead.
 func (*SendKeyRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{85}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{99}
 }
 
 func (x *SendKeyRequest) GetKey() string {
@@ -6109,7 +7032,7 @@ type SendKeyResponse struct {
 
 func (x *SendKeyResponse) Reset() {
 	*x = SendKeyResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[86]
+	mi := &file_ladulas_v1_local_proto_msgTypes[100]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6121,7 +7044,7 @@ func (x *SendKeyResponse) String() string {
 func (*SendKeyResponse) ProtoMessage() {}
 
 func (x *SendKeyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[86]
+	mi := &file_ladulas_v1_local_proto_msgTypes[100]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6134,7 +7057,7 @@ func (x *SendKeyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendKeyResponse.ProtoReflect.Descriptor instead.
 func (*SendKeyResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{86}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{100}
 }
 
 func (x *SendKeyResponse) GetFingerprint() string {
@@ -6178,7 +7101,7 @@ type KeyOfferInfo struct {
 
 func (x *KeyOfferInfo) Reset() {
 	*x = KeyOfferInfo{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[87]
+	mi := &file_ladulas_v1_local_proto_msgTypes[101]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6190,7 +7113,7 @@ func (x *KeyOfferInfo) String() string {
 func (*KeyOfferInfo) ProtoMessage() {}
 
 func (x *KeyOfferInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[87]
+	mi := &file_ladulas_v1_local_proto_msgTypes[101]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6203,7 +7126,7 @@ func (x *KeyOfferInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KeyOfferInfo.ProtoReflect.Descriptor instead.
 func (*KeyOfferInfo) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{87}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{101}
 }
 
 func (x *KeyOfferInfo) GetId() string {
@@ -6306,7 +7229,7 @@ type LocalKeyInfo struct {
 
 func (x *LocalKeyInfo) Reset() {
 	*x = LocalKeyInfo{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[88]
+	mi := &file_ladulas_v1_local_proto_msgTypes[102]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6318,7 +7241,7 @@ func (x *LocalKeyInfo) String() string {
 func (*LocalKeyInfo) ProtoMessage() {}
 
 func (x *LocalKeyInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[88]
+	mi := &file_ladulas_v1_local_proto_msgTypes[102]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6331,7 +7254,7 @@ func (x *LocalKeyInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LocalKeyInfo.ProtoReflect.Descriptor instead.
 func (*LocalKeyInfo) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{88}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{102}
 }
 
 func (x *LocalKeyInfo) GetLabel() string {
@@ -6412,7 +7335,7 @@ type ListLocalKeysRequest struct {
 
 func (x *ListLocalKeysRequest) Reset() {
 	*x = ListLocalKeysRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[89]
+	mi := &file_ladulas_v1_local_proto_msgTypes[103]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6424,7 +7347,7 @@ func (x *ListLocalKeysRequest) String() string {
 func (*ListLocalKeysRequest) ProtoMessage() {}
 
 func (x *ListLocalKeysRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[89]
+	mi := &file_ladulas_v1_local_proto_msgTypes[103]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6437,7 +7360,7 @@ func (x *ListLocalKeysRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListLocalKeysRequest.ProtoReflect.Descriptor instead.
 func (*ListLocalKeysRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{89}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{103}
 }
 
 type ListLocalKeysResponse struct {
@@ -6449,7 +7372,7 @@ type ListLocalKeysResponse struct {
 
 func (x *ListLocalKeysResponse) Reset() {
 	*x = ListLocalKeysResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[90]
+	mi := &file_ladulas_v1_local_proto_msgTypes[104]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6461,7 +7384,7 @@ func (x *ListLocalKeysResponse) String() string {
 func (*ListLocalKeysResponse) ProtoMessage() {}
 
 func (x *ListLocalKeysResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[90]
+	mi := &file_ladulas_v1_local_proto_msgTypes[104]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6474,7 +7397,7 @@ func (x *ListLocalKeysResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListLocalKeysResponse.ProtoReflect.Descriptor instead.
 func (*ListLocalKeysResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{90}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{104}
 }
 
 func (x *ListLocalKeysResponse) GetKeys() []*LocalKeyInfo {
@@ -6494,7 +7417,7 @@ type ForgetLocalKeyRequest struct {
 
 func (x *ForgetLocalKeyRequest) Reset() {
 	*x = ForgetLocalKeyRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[91]
+	mi := &file_ladulas_v1_local_proto_msgTypes[105]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6506,7 +7429,7 @@ func (x *ForgetLocalKeyRequest) String() string {
 func (*ForgetLocalKeyRequest) ProtoMessage() {}
 
 func (x *ForgetLocalKeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[91]
+	mi := &file_ladulas_v1_local_proto_msgTypes[105]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6519,7 +7442,7 @@ func (x *ForgetLocalKeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForgetLocalKeyRequest.ProtoReflect.Descriptor instead.
 func (*ForgetLocalKeyRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{91}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{105}
 }
 
 func (x *ForgetLocalKeyRequest) GetKey() string {
@@ -6538,7 +7461,7 @@ type ForgetLocalKeyResponse struct {
 
 func (x *ForgetLocalKeyResponse) Reset() {
 	*x = ForgetLocalKeyResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[92]
+	mi := &file_ladulas_v1_local_proto_msgTypes[106]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6550,7 +7473,7 @@ func (x *ForgetLocalKeyResponse) String() string {
 func (*ForgetLocalKeyResponse) ProtoMessage() {}
 
 func (x *ForgetLocalKeyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[92]
+	mi := &file_ladulas_v1_local_proto_msgTypes[106]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6563,7 +7486,7 @@ func (x *ForgetLocalKeyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForgetLocalKeyResponse.ProtoReflect.Descriptor instead.
 func (*ForgetLocalKeyResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{92}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{106}
 }
 
 func (x *ForgetLocalKeyResponse) GetKey() *LocalKeyInfo {
@@ -6589,7 +7512,7 @@ type PromoteLocalKeyRequest struct {
 
 func (x *PromoteLocalKeyRequest) Reset() {
 	*x = PromoteLocalKeyRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[93]
+	mi := &file_ladulas_v1_local_proto_msgTypes[107]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6601,7 +7524,7 @@ func (x *PromoteLocalKeyRequest) String() string {
 func (*PromoteLocalKeyRequest) ProtoMessage() {}
 
 func (x *PromoteLocalKeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[93]
+	mi := &file_ladulas_v1_local_proto_msgTypes[107]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6614,7 +7537,7 @@ func (x *PromoteLocalKeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PromoteLocalKeyRequest.ProtoReflect.Descriptor instead.
 func (*PromoteLocalKeyRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{93}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{107}
 }
 
 func (x *PromoteLocalKeyRequest) GetKey() string {
@@ -6650,7 +7573,7 @@ type PromoteLocalKeyResponse struct {
 
 func (x *PromoteLocalKeyResponse) Reset() {
 	*x = PromoteLocalKeyResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[94]
+	mi := &file_ladulas_v1_local_proto_msgTypes[108]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6662,7 +7585,7 @@ func (x *PromoteLocalKeyResponse) String() string {
 func (*PromoteLocalKeyResponse) ProtoMessage() {}
 
 func (x *PromoteLocalKeyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[94]
+	mi := &file_ladulas_v1_local_proto_msgTypes[108]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6675,7 +7598,7 @@ func (x *PromoteLocalKeyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PromoteLocalKeyResponse.ProtoReflect.Descriptor instead.
 func (*PromoteLocalKeyResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{94}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{108}
 }
 
 func (x *PromoteLocalKeyResponse) GetKey() *KeyInfo {
@@ -6700,7 +7623,7 @@ type ListKeyOffersRequest struct {
 
 func (x *ListKeyOffersRequest) Reset() {
 	*x = ListKeyOffersRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[95]
+	mi := &file_ladulas_v1_local_proto_msgTypes[109]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6712,7 +7635,7 @@ func (x *ListKeyOffersRequest) String() string {
 func (*ListKeyOffersRequest) ProtoMessage() {}
 
 func (x *ListKeyOffersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[95]
+	mi := &file_ladulas_v1_local_proto_msgTypes[109]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6725,7 +7648,7 @@ func (x *ListKeyOffersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListKeyOffersRequest.ProtoReflect.Descriptor instead.
 func (*ListKeyOffersRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{95}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{109}
 }
 
 type ListKeyOffersResponse struct {
@@ -6737,7 +7660,7 @@ type ListKeyOffersResponse struct {
 
 func (x *ListKeyOffersResponse) Reset() {
 	*x = ListKeyOffersResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[96]
+	mi := &file_ladulas_v1_local_proto_msgTypes[110]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6749,7 +7672,7 @@ func (x *ListKeyOffersResponse) String() string {
 func (*ListKeyOffersResponse) ProtoMessage() {}
 
 func (x *ListKeyOffersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[96]
+	mi := &file_ladulas_v1_local_proto_msgTypes[110]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6762,7 +7685,7 @@ func (x *ListKeyOffersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListKeyOffersResponse.ProtoReflect.Descriptor instead.
 func (*ListKeyOffersResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{96}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{110}
 }
 
 func (x *ListKeyOffersResponse) GetOffers() []*KeyOfferInfo {
@@ -6785,7 +7708,7 @@ type AnswerKeyOfferRequest struct {
 
 func (x *AnswerKeyOfferRequest) Reset() {
 	*x = AnswerKeyOfferRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[97]
+	mi := &file_ladulas_v1_local_proto_msgTypes[111]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6797,7 +7720,7 @@ func (x *AnswerKeyOfferRequest) String() string {
 func (*AnswerKeyOfferRequest) ProtoMessage() {}
 
 func (x *AnswerKeyOfferRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[97]
+	mi := &file_ladulas_v1_local_proto_msgTypes[111]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6810,7 +7733,7 @@ func (x *AnswerKeyOfferRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnswerKeyOfferRequest.ProtoReflect.Descriptor instead.
 func (*AnswerKeyOfferRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{97}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{111}
 }
 
 func (x *AnswerKeyOfferRequest) GetId() string {
@@ -6844,7 +7767,7 @@ type AnswerKeyOfferResponse struct {
 
 func (x *AnswerKeyOfferResponse) Reset() {
 	*x = AnswerKeyOfferResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[98]
+	mi := &file_ladulas_v1_local_proto_msgTypes[112]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6856,7 +7779,7 @@ func (x *AnswerKeyOfferResponse) String() string {
 func (*AnswerKeyOfferResponse) ProtoMessage() {}
 
 func (x *AnswerKeyOfferResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[98]
+	mi := &file_ladulas_v1_local_proto_msgTypes[112]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6869,7 +7792,7 @@ func (x *AnswerKeyOfferResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnswerKeyOfferResponse.ProtoReflect.Descriptor instead.
 func (*AnswerKeyOfferResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{98}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{112}
 }
 
 func (x *AnswerKeyOfferResponse) GetKey() *KeyInfo {
@@ -6887,7 +7810,7 @@ type ListGrantsRequest struct {
 
 func (x *ListGrantsRequest) Reset() {
 	*x = ListGrantsRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[99]
+	mi := &file_ladulas_v1_local_proto_msgTypes[113]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6899,7 +7822,7 @@ func (x *ListGrantsRequest) String() string {
 func (*ListGrantsRequest) ProtoMessage() {}
 
 func (x *ListGrantsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[99]
+	mi := &file_ladulas_v1_local_proto_msgTypes[113]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6912,7 +7835,7 @@ func (x *ListGrantsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListGrantsRequest.ProtoReflect.Descriptor instead.
 func (*ListGrantsRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{99}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{113}
 }
 
 type ListGrantsResponse struct {
@@ -6924,7 +7847,7 @@ type ListGrantsResponse struct {
 
 func (x *ListGrantsResponse) Reset() {
 	*x = ListGrantsResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[100]
+	mi := &file_ladulas_v1_local_proto_msgTypes[114]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6936,7 +7859,7 @@ func (x *ListGrantsResponse) String() string {
 func (*ListGrantsResponse) ProtoMessage() {}
 
 func (x *ListGrantsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[100]
+	mi := &file_ladulas_v1_local_proto_msgTypes[114]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6949,7 +7872,7 @@ func (x *ListGrantsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListGrantsResponse.ProtoReflect.Descriptor instead.
 func (*ListGrantsResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{100}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{114}
 }
 
 func (x *ListGrantsResponse) GetGrants() []*Grant {
@@ -6973,7 +7896,7 @@ type ExtendGrantRequest struct {
 
 func (x *ExtendGrantRequest) Reset() {
 	*x = ExtendGrantRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[101]
+	mi := &file_ladulas_v1_local_proto_msgTypes[115]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6985,7 +7908,7 @@ func (x *ExtendGrantRequest) String() string {
 func (*ExtendGrantRequest) ProtoMessage() {}
 
 func (x *ExtendGrantRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[101]
+	mi := &file_ladulas_v1_local_proto_msgTypes[115]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6998,7 +7921,7 @@ func (x *ExtendGrantRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExtendGrantRequest.ProtoReflect.Descriptor instead.
 func (*ExtendGrantRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{101}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{115}
 }
 
 func (x *ExtendGrantRequest) GetGrantId() string {
@@ -7024,7 +7947,7 @@ type ExtendGrantResponse struct {
 
 func (x *ExtendGrantResponse) Reset() {
 	*x = ExtendGrantResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[102]
+	mi := &file_ladulas_v1_local_proto_msgTypes[116]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7036,7 +7959,7 @@ func (x *ExtendGrantResponse) String() string {
 func (*ExtendGrantResponse) ProtoMessage() {}
 
 func (x *ExtendGrantResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[102]
+	mi := &file_ladulas_v1_local_proto_msgTypes[116]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7049,7 +7972,7 @@ func (x *ExtendGrantResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExtendGrantResponse.ProtoReflect.Descriptor instead.
 func (*ExtendGrantResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{102}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{116}
 }
 
 func (x *ExtendGrantResponse) GetGrant() *Grant {
@@ -7094,7 +8017,7 @@ type RequestGrantRequest struct {
 
 func (x *RequestGrantRequest) Reset() {
 	*x = RequestGrantRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[103]
+	mi := &file_ladulas_v1_local_proto_msgTypes[117]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7106,7 +8029,7 @@ func (x *RequestGrantRequest) String() string {
 func (*RequestGrantRequest) ProtoMessage() {}
 
 func (x *RequestGrantRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[103]
+	mi := &file_ladulas_v1_local_proto_msgTypes[117]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7119,7 +8042,7 @@ func (x *RequestGrantRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestGrantRequest.ProtoReflect.Descriptor instead.
 func (*RequestGrantRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{103}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{117}
 }
 
 func (x *RequestGrantRequest) GetPublicKey() []byte {
@@ -7170,7 +8093,7 @@ type RequestGrantResponse struct {
 
 func (x *RequestGrantResponse) Reset() {
 	*x = RequestGrantResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[104]
+	mi := &file_ladulas_v1_local_proto_msgTypes[118]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7182,7 +8105,7 @@ func (x *RequestGrantResponse) String() string {
 func (*RequestGrantResponse) ProtoMessage() {}
 
 func (x *RequestGrantResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[104]
+	mi := &file_ladulas_v1_local_proto_msgTypes[118]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7195,7 +8118,7 @@ func (x *RequestGrantResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestGrantResponse.ProtoReflect.Descriptor instead.
 func (*RequestGrantResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{104}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{118}
 }
 
 func (x *RequestGrantResponse) GetGrant() *Grant {
@@ -7227,7 +8150,7 @@ type ListDelegationsRequest struct {
 
 func (x *ListDelegationsRequest) Reset() {
 	*x = ListDelegationsRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[105]
+	mi := &file_ladulas_v1_local_proto_msgTypes[119]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7239,7 +8162,7 @@ func (x *ListDelegationsRequest) String() string {
 func (*ListDelegationsRequest) ProtoMessage() {}
 
 func (x *ListDelegationsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[105]
+	mi := &file_ladulas_v1_local_proto_msgTypes[119]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7252,7 +8175,7 @@ func (x *ListDelegationsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDelegationsRequest.ProtoReflect.Descriptor instead.
 func (*ListDelegationsRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{105}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{119}
 }
 
 type ListDelegationsResponse struct {
@@ -7264,7 +8187,7 @@ type ListDelegationsResponse struct {
 
 func (x *ListDelegationsResponse) Reset() {
 	*x = ListDelegationsResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[106]
+	mi := &file_ladulas_v1_local_proto_msgTypes[120]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7276,7 +8199,7 @@ func (x *ListDelegationsResponse) String() string {
 func (*ListDelegationsResponse) ProtoMessage() {}
 
 func (x *ListDelegationsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[106]
+	mi := &file_ladulas_v1_local_proto_msgTypes[120]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7289,7 +8212,7 @@ func (x *ListDelegationsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDelegationsResponse.ProtoReflect.Descriptor instead.
 func (*ListDelegationsResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{106}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{120}
 }
 
 func (x *ListDelegationsResponse) GetDelegations() []*HeldDelegationInfo {
@@ -7322,7 +8245,7 @@ type HeldDelegationInfo struct {
 
 func (x *HeldDelegationInfo) Reset() {
 	*x = HeldDelegationInfo{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[107]
+	mi := &file_ladulas_v1_local_proto_msgTypes[121]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7334,7 +8257,7 @@ func (x *HeldDelegationInfo) String() string {
 func (*HeldDelegationInfo) ProtoMessage() {}
 
 func (x *HeldDelegationInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[107]
+	mi := &file_ladulas_v1_local_proto_msgTypes[121]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7347,7 +8270,7 @@ func (x *HeldDelegationInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeldDelegationInfo.ProtoReflect.Descriptor instead.
 func (*HeldDelegationInfo) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{107}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{121}
 }
 
 func (x *HeldDelegationInfo) GetDelegation() *Delegation {
@@ -7386,7 +8309,7 @@ type ListEndorsementsRequest struct {
 
 func (x *ListEndorsementsRequest) Reset() {
 	*x = ListEndorsementsRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[108]
+	mi := &file_ladulas_v1_local_proto_msgTypes[122]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7398,7 +8321,7 @@ func (x *ListEndorsementsRequest) String() string {
 func (*ListEndorsementsRequest) ProtoMessage() {}
 
 func (x *ListEndorsementsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[108]
+	mi := &file_ladulas_v1_local_proto_msgTypes[122]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7411,7 +8334,7 @@ func (x *ListEndorsementsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEndorsementsRequest.ProtoReflect.Descriptor instead.
 func (*ListEndorsementsRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{108}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{122}
 }
 
 type ListEndorsementsResponse struct {
@@ -7424,7 +8347,7 @@ type ListEndorsementsResponse struct {
 
 func (x *ListEndorsementsResponse) Reset() {
 	*x = ListEndorsementsResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[109]
+	mi := &file_ladulas_v1_local_proto_msgTypes[123]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7436,7 +8359,7 @@ func (x *ListEndorsementsResponse) String() string {
 func (*ListEndorsementsResponse) ProtoMessage() {}
 
 func (x *ListEndorsementsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[109]
+	mi := &file_ladulas_v1_local_proto_msgTypes[123]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7449,7 +8372,7 @@ func (x *ListEndorsementsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEndorsementsResponse.ProtoReflect.Descriptor instead.
 func (*ListEndorsementsResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{109}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{123}
 }
 
 func (x *ListEndorsementsResponse) GetEndorsements() []*HeldEndorsementInfo {
@@ -7492,7 +8415,7 @@ type HeldEndorsementInfo struct {
 
 func (x *HeldEndorsementInfo) Reset() {
 	*x = HeldEndorsementInfo{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[110]
+	mi := &file_ladulas_v1_local_proto_msgTypes[124]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7504,7 +8427,7 @@ func (x *HeldEndorsementInfo) String() string {
 func (*HeldEndorsementInfo) ProtoMessage() {}
 
 func (x *HeldEndorsementInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[110]
+	mi := &file_ladulas_v1_local_proto_msgTypes[124]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7517,7 +8440,7 @@ func (x *HeldEndorsementInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeldEndorsementInfo.ProtoReflect.Descriptor instead.
 func (*HeldEndorsementInfo) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{110}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{124}
 }
 
 func (x *HeldEndorsementInfo) GetEndorsement() *Endorsement {
@@ -7579,7 +8502,7 @@ type RetractionInfo struct {
 
 func (x *RetractionInfo) Reset() {
 	*x = RetractionInfo{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[111]
+	mi := &file_ladulas_v1_local_proto_msgTypes[125]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7591,7 +8514,7 @@ func (x *RetractionInfo) String() string {
 func (*RetractionInfo) ProtoMessage() {}
 
 func (x *RetractionInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[111]
+	mi := &file_ladulas_v1_local_proto_msgTypes[125]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7604,7 +8527,7 @@ func (x *RetractionInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RetractionInfo.ProtoReflect.Descriptor instead.
 func (*RetractionInfo) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{111}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{125}
 }
 
 func (x *RetractionInfo) GetRetraction() *Retraction {
@@ -7635,7 +8558,7 @@ type RetractEndorsementRequest struct {
 
 func (x *RetractEndorsementRequest) Reset() {
 	*x = RetractEndorsementRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[112]
+	mi := &file_ladulas_v1_local_proto_msgTypes[126]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7647,7 +8570,7 @@ func (x *RetractEndorsementRequest) String() string {
 func (*RetractEndorsementRequest) ProtoMessage() {}
 
 func (x *RetractEndorsementRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[112]
+	mi := &file_ladulas_v1_local_proto_msgTypes[126]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7660,7 +8583,7 @@ func (x *RetractEndorsementRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RetractEndorsementRequest.ProtoReflect.Descriptor instead.
 func (*RetractEndorsementRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{112}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{126}
 }
 
 func (x *RetractEndorsementRequest) GetEndorsementId() string {
@@ -7700,7 +8623,7 @@ type RetractEndorsementResponse struct {
 
 func (x *RetractEndorsementResponse) Reset() {
 	*x = RetractEndorsementResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[113]
+	mi := &file_ladulas_v1_local_proto_msgTypes[127]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7712,7 +8635,7 @@ func (x *RetractEndorsementResponse) String() string {
 func (*RetractEndorsementResponse) ProtoMessage() {}
 
 func (x *RetractEndorsementResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[113]
+	mi := &file_ladulas_v1_local_proto_msgTypes[127]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7725,7 +8648,7 @@ func (x *RetractEndorsementResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RetractEndorsementResponse.ProtoReflect.Descriptor instead.
 func (*RetractEndorsementResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{113}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{127}
 }
 
 func (x *RetractEndorsementResponse) GetTold() []string {
@@ -7758,7 +8681,7 @@ type RevokeGrantRequest struct {
 
 func (x *RevokeGrantRequest) Reset() {
 	*x = RevokeGrantRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[114]
+	mi := &file_ladulas_v1_local_proto_msgTypes[128]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7770,7 +8693,7 @@ func (x *RevokeGrantRequest) String() string {
 func (*RevokeGrantRequest) ProtoMessage() {}
 
 func (x *RevokeGrantRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[114]
+	mi := &file_ladulas_v1_local_proto_msgTypes[128]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7783,7 +8706,7 @@ func (x *RevokeGrantRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeGrantRequest.ProtoReflect.Descriptor instead.
 func (*RevokeGrantRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{114}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{128}
 }
 
 func (x *RevokeGrantRequest) GetGrantId() string {
@@ -7809,7 +8732,7 @@ type RevokeGrantResponse struct {
 
 func (x *RevokeGrantResponse) Reset() {
 	*x = RevokeGrantResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[115]
+	mi := &file_ladulas_v1_local_proto_msgTypes[129]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7821,7 +8744,7 @@ func (x *RevokeGrantResponse) String() string {
 func (*RevokeGrantResponse) ProtoMessage() {}
 
 func (x *RevokeGrantResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[115]
+	mi := &file_ladulas_v1_local_proto_msgTypes[129]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7834,7 +8757,7 @@ func (x *RevokeGrantResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeGrantResponse.ProtoReflect.Descriptor instead.
 func (*RevokeGrantResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{115}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{129}
 }
 
 func (x *RevokeGrantResponse) GetGrantId() string {
@@ -7870,7 +8793,7 @@ type BeginPairingRequest struct {
 
 func (x *BeginPairingRequest) Reset() {
 	*x = BeginPairingRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[116]
+	mi := &file_ladulas_v1_local_proto_msgTypes[130]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7882,7 +8805,7 @@ func (x *BeginPairingRequest) String() string {
 func (*BeginPairingRequest) ProtoMessage() {}
 
 func (x *BeginPairingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[116]
+	mi := &file_ladulas_v1_local_proto_msgTypes[130]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7895,7 +8818,7 @@ func (x *BeginPairingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BeginPairingRequest.ProtoReflect.Descriptor instead.
 func (*BeginPairingRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{116}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{130}
 }
 
 func (x *BeginPairingRequest) GetTier() PairingTier {
@@ -7924,7 +8847,7 @@ type PairWithPeerRequest struct {
 
 func (x *PairWithPeerRequest) Reset() {
 	*x = PairWithPeerRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[117]
+	mi := &file_ladulas_v1_local_proto_msgTypes[131]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7936,7 +8859,7 @@ func (x *PairWithPeerRequest) String() string {
 func (*PairWithPeerRequest) ProtoMessage() {}
 
 func (x *PairWithPeerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[117]
+	mi := &file_ladulas_v1_local_proto_msgTypes[131]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7949,7 +8872,7 @@ func (x *PairWithPeerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PairWithPeerRequest.ProtoReflect.Descriptor instead.
 func (*PairWithPeerRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{117}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{131}
 }
 
 func (x *PairWithPeerRequest) GetAddress() string {
@@ -7981,7 +8904,7 @@ type BrowsePairingsRequest struct {
 
 func (x *BrowsePairingsRequest) Reset() {
 	*x = BrowsePairingsRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[118]
+	mi := &file_ladulas_v1_local_proto_msgTypes[132]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7993,7 +8916,7 @@ func (x *BrowsePairingsRequest) String() string {
 func (*BrowsePairingsRequest) ProtoMessage() {}
 
 func (x *BrowsePairingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[118]
+	mi := &file_ladulas_v1_local_proto_msgTypes[132]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8006,7 +8929,7 @@ func (x *BrowsePairingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BrowsePairingsRequest.ProtoReflect.Descriptor instead.
 func (*BrowsePairingsRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{118}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{132}
 }
 
 // NearbyPairing is one machine showing a pairing PIN, as heard on the local
@@ -8035,7 +8958,7 @@ type NearbyPairing struct {
 
 func (x *NearbyPairing) Reset() {
 	*x = NearbyPairing{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[119]
+	mi := &file_ladulas_v1_local_proto_msgTypes[133]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8047,7 +8970,7 @@ func (x *NearbyPairing) String() string {
 func (*NearbyPairing) ProtoMessage() {}
 
 func (x *NearbyPairing) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[119]
+	mi := &file_ladulas_v1_local_proto_msgTypes[133]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8060,7 +8983,7 @@ func (x *NearbyPairing) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NearbyPairing.ProtoReflect.Descriptor instead.
 func (*NearbyPairing) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{119}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{133}
 }
 
 func (x *NearbyPairing) GetId() string {
@@ -8114,7 +9037,7 @@ type NearbyPairings struct {
 
 func (x *NearbyPairings) Reset() {
 	*x = NearbyPairings{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[120]
+	mi := &file_ladulas_v1_local_proto_msgTypes[134]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8126,7 +9049,7 @@ func (x *NearbyPairings) String() string {
 func (*NearbyPairings) ProtoMessage() {}
 
 func (x *NearbyPairings) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[120]
+	mi := &file_ladulas_v1_local_proto_msgTypes[134]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8139,7 +9062,7 @@ func (x *NearbyPairings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NearbyPairings.ProtoReflect.Descriptor instead.
 func (*NearbyPairings) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{120}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{134}
 }
 
 func (x *NearbyPairings) GetPairings() []*NearbyPairing {
@@ -8191,7 +9114,7 @@ type PairingProgress struct {
 
 func (x *PairingProgress) Reset() {
 	*x = PairingProgress{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[121]
+	mi := &file_ladulas_v1_local_proto_msgTypes[135]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8203,7 +9126,7 @@ func (x *PairingProgress) String() string {
 func (*PairingProgress) ProtoMessage() {}
 
 func (x *PairingProgress) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[121]
+	mi := &file_ladulas_v1_local_proto_msgTypes[135]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8216,7 +9139,7 @@ func (x *PairingProgress) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PairingProgress.ProtoReflect.Descriptor instead.
 func (*PairingProgress) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{121}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{135}
 }
 
 func (x *PairingProgress) GetKind() PairingProgressKind {
@@ -8328,7 +9251,7 @@ type AnswerPairingRequest struct {
 
 func (x *AnswerPairingRequest) Reset() {
 	*x = AnswerPairingRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[122]
+	mi := &file_ladulas_v1_local_proto_msgTypes[136]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8340,7 +9263,7 @@ func (x *AnswerPairingRequest) String() string {
 func (*AnswerPairingRequest) ProtoMessage() {}
 
 func (x *AnswerPairingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[122]
+	mi := &file_ladulas_v1_local_proto_msgTypes[136]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8353,7 +9276,7 @@ func (x *AnswerPairingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnswerPairingRequest.ProtoReflect.Descriptor instead.
 func (*AnswerPairingRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{122}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{136}
 }
 
 func (x *AnswerPairingRequest) GetRequestId() string {
@@ -8385,7 +9308,7 @@ type AnswerPairingResponse struct {
 
 func (x *AnswerPairingResponse) Reset() {
 	*x = AnswerPairingResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[123]
+	mi := &file_ladulas_v1_local_proto_msgTypes[137]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8397,7 +9320,7 @@ func (x *AnswerPairingResponse) String() string {
 func (*AnswerPairingResponse) ProtoMessage() {}
 
 func (x *AnswerPairingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[123]
+	mi := &file_ladulas_v1_local_proto_msgTypes[137]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8410,7 +9333,7 @@ func (x *AnswerPairingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnswerPairingResponse.ProtoReflect.Descriptor instead.
 func (*AnswerPairingResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{123}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{137}
 }
 
 // PendingPairingStatus is one pairing under way, as the management surface
@@ -8448,7 +9371,7 @@ type PendingPairingStatus struct {
 
 func (x *PendingPairingStatus) Reset() {
 	*x = PendingPairingStatus{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[124]
+	mi := &file_ladulas_v1_local_proto_msgTypes[138]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8460,7 +9383,7 @@ func (x *PendingPairingStatus) String() string {
 func (*PendingPairingStatus) ProtoMessage() {}
 
 func (x *PendingPairingStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[124]
+	mi := &file_ladulas_v1_local_proto_msgTypes[138]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8473,7 +9396,7 @@ func (x *PendingPairingStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PendingPairingStatus.ProtoReflect.Descriptor instead.
 func (*PendingPairingStatus) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{124}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{138}
 }
 
 func (x *PendingPairingStatus) GetSessionId() string {
@@ -8596,7 +9519,7 @@ type ListPendingPairingsRequest struct {
 
 func (x *ListPendingPairingsRequest) Reset() {
 	*x = ListPendingPairingsRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[125]
+	mi := &file_ladulas_v1_local_proto_msgTypes[139]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8608,7 +9531,7 @@ func (x *ListPendingPairingsRequest) String() string {
 func (*ListPendingPairingsRequest) ProtoMessage() {}
 
 func (x *ListPendingPairingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[125]
+	mi := &file_ladulas_v1_local_proto_msgTypes[139]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8621,7 +9544,7 @@ func (x *ListPendingPairingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPendingPairingsRequest.ProtoReflect.Descriptor instead.
 func (*ListPendingPairingsRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{125}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{139}
 }
 
 type ListPendingPairingsResponse struct {
@@ -8633,7 +9556,7 @@ type ListPendingPairingsResponse struct {
 
 func (x *ListPendingPairingsResponse) Reset() {
 	*x = ListPendingPairingsResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[126]
+	mi := &file_ladulas_v1_local_proto_msgTypes[140]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8645,7 +9568,7 @@ func (x *ListPendingPairingsResponse) String() string {
 func (*ListPendingPairingsResponse) ProtoMessage() {}
 
 func (x *ListPendingPairingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[126]
+	mi := &file_ladulas_v1_local_proto_msgTypes[140]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8658,7 +9581,7 @@ func (x *ListPendingPairingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPendingPairingsResponse.ProtoReflect.Descriptor instead.
 func (*ListPendingPairingsResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{126}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{140}
 }
 
 func (x *ListPendingPairingsResponse) GetPairings() []*PendingPairingStatus {
@@ -8680,7 +9603,7 @@ type AnswerPendingPairingRequest struct {
 
 func (x *AnswerPendingPairingRequest) Reset() {
 	*x = AnswerPendingPairingRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[127]
+	mi := &file_ladulas_v1_local_proto_msgTypes[141]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8692,7 +9615,7 @@ func (x *AnswerPendingPairingRequest) String() string {
 func (*AnswerPendingPairingRequest) ProtoMessage() {}
 
 func (x *AnswerPendingPairingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[127]
+	mi := &file_ladulas_v1_local_proto_msgTypes[141]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8705,7 +9628,7 @@ func (x *AnswerPendingPairingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnswerPendingPairingRequest.ProtoReflect.Descriptor instead.
 func (*AnswerPendingPairingRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{127}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{141}
 }
 
 func (x *AnswerPendingPairingRequest) GetPairing() string {
@@ -8743,7 +9666,7 @@ type AnswerPendingPairingResponse struct {
 
 func (x *AnswerPendingPairingResponse) Reset() {
 	*x = AnswerPendingPairingResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[128]
+	mi := &file_ladulas_v1_local_proto_msgTypes[142]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8755,7 +9678,7 @@ func (x *AnswerPendingPairingResponse) String() string {
 func (*AnswerPendingPairingResponse) ProtoMessage() {}
 
 func (x *AnswerPendingPairingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[128]
+	mi := &file_ladulas_v1_local_proto_msgTypes[142]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8768,7 +9691,7 @@ func (x *AnswerPendingPairingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnswerPendingPairingResponse.ProtoReflect.Descriptor instead.
 func (*AnswerPendingPairingResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{128}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{142}
 }
 
 func (x *AnswerPendingPairingResponse) GetState() PairingRecordState {
@@ -8810,7 +9733,7 @@ type WithdrawPairingRequest struct {
 
 func (x *WithdrawPairingRequest) Reset() {
 	*x = WithdrawPairingRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[129]
+	mi := &file_ladulas_v1_local_proto_msgTypes[143]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8822,7 +9745,7 @@ func (x *WithdrawPairingRequest) String() string {
 func (*WithdrawPairingRequest) ProtoMessage() {}
 
 func (x *WithdrawPairingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[129]
+	mi := &file_ladulas_v1_local_proto_msgTypes[143]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8835,7 +9758,7 @@ func (x *WithdrawPairingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WithdrawPairingRequest.ProtoReflect.Descriptor instead.
 func (*WithdrawPairingRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{129}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{143}
 }
 
 func (x *WithdrawPairingRequest) GetPairing() string {
@@ -8866,7 +9789,7 @@ type WithdrawPairingResponse struct {
 
 func (x *WithdrawPairingResponse) Reset() {
 	*x = WithdrawPairingResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[130]
+	mi := &file_ladulas_v1_local_proto_msgTypes[144]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8878,7 +9801,7 @@ func (x *WithdrawPairingResponse) String() string {
 func (*WithdrawPairingResponse) ProtoMessage() {}
 
 func (x *WithdrawPairingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[130]
+	mi := &file_ladulas_v1_local_proto_msgTypes[144]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8891,7 +9814,7 @@ func (x *WithdrawPairingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WithdrawPairingResponse.ProtoReflect.Descriptor instead.
 func (*WithdrawPairingResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{130}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{144}
 }
 
 func (x *WithdrawPairingResponse) GetSessionId() string {
@@ -8943,7 +9866,7 @@ type SetPeerDirectionsRequest struct {
 
 func (x *SetPeerDirectionsRequest) Reset() {
 	*x = SetPeerDirectionsRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[131]
+	mi := &file_ladulas_v1_local_proto_msgTypes[145]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8955,7 +9878,7 @@ func (x *SetPeerDirectionsRequest) String() string {
 func (*SetPeerDirectionsRequest) ProtoMessage() {}
 
 func (x *SetPeerDirectionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[131]
+	mi := &file_ladulas_v1_local_proto_msgTypes[145]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8968,7 +9891,7 @@ func (x *SetPeerDirectionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPeerDirectionsRequest.ProtoReflect.Descriptor instead.
 func (*SetPeerDirectionsRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{131}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{145}
 }
 
 func (x *SetPeerDirectionsRequest) GetPeer() string {
@@ -9015,7 +9938,7 @@ type SetPeerDirectionsResponse struct {
 
 func (x *SetPeerDirectionsResponse) Reset() {
 	*x = SetPeerDirectionsResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[132]
+	mi := &file_ladulas_v1_local_proto_msgTypes[146]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9027,7 +9950,7 @@ func (x *SetPeerDirectionsResponse) String() string {
 func (*SetPeerDirectionsResponse) ProtoMessage() {}
 
 func (x *SetPeerDirectionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[132]
+	mi := &file_ladulas_v1_local_proto_msgTypes[146]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9040,7 +9963,7 @@ func (x *SetPeerDirectionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPeerDirectionsResponse.ProtoReflect.Descriptor instead.
 func (*SetPeerDirectionsResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{132}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{146}
 }
 
 func (x *SetPeerDirectionsResponse) GetPeer() *PeerStatus {
@@ -9061,7 +9984,7 @@ type RenamePeerRequest struct {
 
 func (x *RenamePeerRequest) Reset() {
 	*x = RenamePeerRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[133]
+	mi := &file_ladulas_v1_local_proto_msgTypes[147]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9073,7 +9996,7 @@ func (x *RenamePeerRequest) String() string {
 func (*RenamePeerRequest) ProtoMessage() {}
 
 func (x *RenamePeerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[133]
+	mi := &file_ladulas_v1_local_proto_msgTypes[147]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9086,7 +10009,7 @@ func (x *RenamePeerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenamePeerRequest.ProtoReflect.Descriptor instead.
 func (*RenamePeerRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{133}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{147}
 }
 
 func (x *RenamePeerRequest) GetPeer() string {
@@ -9112,7 +10035,7 @@ type RenamePeerResponse struct {
 
 func (x *RenamePeerResponse) Reset() {
 	*x = RenamePeerResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[134]
+	mi := &file_ladulas_v1_local_proto_msgTypes[148]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9124,7 +10047,7 @@ func (x *RenamePeerResponse) String() string {
 func (*RenamePeerResponse) ProtoMessage() {}
 
 func (x *RenamePeerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[134]
+	mi := &file_ladulas_v1_local_proto_msgTypes[148]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9137,7 +10060,7 @@ func (x *RenamePeerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenamePeerResponse.ProtoReflect.Descriptor instead.
 func (*RenamePeerResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{134}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{148}
 }
 
 func (x *RenamePeerResponse) GetPeer() *PeerStatus {
@@ -9156,7 +10079,7 @@ type RevokePeerRequest struct {
 
 func (x *RevokePeerRequest) Reset() {
 	*x = RevokePeerRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[135]
+	mi := &file_ladulas_v1_local_proto_msgTypes[149]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9168,7 +10091,7 @@ func (x *RevokePeerRequest) String() string {
 func (*RevokePeerRequest) ProtoMessage() {}
 
 func (x *RevokePeerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[135]
+	mi := &file_ladulas_v1_local_proto_msgTypes[149]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9181,7 +10104,7 @@ func (x *RevokePeerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokePeerRequest.ProtoReflect.Descriptor instead.
 func (*RevokePeerRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{135}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{149}
 }
 
 func (x *RevokePeerRequest) GetPeer() string {
@@ -9200,7 +10123,7 @@ type RevokePeerResponse struct {
 
 func (x *RevokePeerResponse) Reset() {
 	*x = RevokePeerResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[136]
+	mi := &file_ladulas_v1_local_proto_msgTypes[150]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9212,7 +10135,7 @@ func (x *RevokePeerResponse) String() string {
 func (*RevokePeerResponse) ProtoMessage() {}
 
 func (x *RevokePeerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[136]
+	mi := &file_ladulas_v1_local_proto_msgTypes[150]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9225,7 +10148,7 @@ func (x *RevokePeerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokePeerResponse.ProtoReflect.Descriptor instead.
 func (*RevokePeerResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{136}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{150}
 }
 
 func (x *RevokePeerResponse) GetFingerprint() string {
@@ -9249,7 +10172,7 @@ type WatchApprovalsRequest struct {
 
 func (x *WatchApprovalsRequest) Reset() {
 	*x = WatchApprovalsRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[137]
+	mi := &file_ladulas_v1_local_proto_msgTypes[151]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9261,7 +10184,7 @@ func (x *WatchApprovalsRequest) String() string {
 func (*WatchApprovalsRequest) ProtoMessage() {}
 
 func (x *WatchApprovalsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[137]
+	mi := &file_ladulas_v1_local_proto_msgTypes[151]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9274,7 +10197,7 @@ func (x *WatchApprovalsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchApprovalsRequest.ProtoReflect.Descriptor instead.
 func (*WatchApprovalsRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{137}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{151}
 }
 
 func (x *WatchApprovalsRequest) GetApproverId() string {
@@ -9319,7 +10242,7 @@ type ApprovalPrompt struct {
 
 func (x *ApprovalPrompt) Reset() {
 	*x = ApprovalPrompt{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[138]
+	mi := &file_ladulas_v1_local_proto_msgTypes[152]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9331,7 +10254,7 @@ func (x *ApprovalPrompt) String() string {
 func (*ApprovalPrompt) ProtoMessage() {}
 
 func (x *ApprovalPrompt) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[138]
+	mi := &file_ladulas_v1_local_proto_msgTypes[152]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9344,7 +10267,7 @@ func (x *ApprovalPrompt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApprovalPrompt.ProtoReflect.Descriptor instead.
 func (*ApprovalPrompt) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{138}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{152}
 }
 
 func (x *ApprovalPrompt) GetKind() ApprovalPromptKind {
@@ -9418,7 +10341,7 @@ type GrantOffer struct {
 
 func (x *GrantOffer) Reset() {
 	*x = GrantOffer{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[139]
+	mi := &file_ladulas_v1_local_proto_msgTypes[153]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9430,7 +10353,7 @@ func (x *GrantOffer) String() string {
 func (*GrantOffer) ProtoMessage() {}
 
 func (x *GrantOffer) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[139]
+	mi := &file_ladulas_v1_local_proto_msgTypes[153]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9443,7 +10366,7 @@ func (x *GrantOffer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GrantOffer.ProtoReflect.Descriptor instead.
 func (*GrantOffer) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{139}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{153}
 }
 
 func (x *GrantOffer) GetTtls() []*durationpb.Duration {
@@ -9499,7 +10422,7 @@ type AnswerApprovalRequest struct {
 
 func (x *AnswerApprovalRequest) Reset() {
 	*x = AnswerApprovalRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[140]
+	mi := &file_ladulas_v1_local_proto_msgTypes[154]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9511,7 +10434,7 @@ func (x *AnswerApprovalRequest) String() string {
 func (*AnswerApprovalRequest) ProtoMessage() {}
 
 func (x *AnswerApprovalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[140]
+	mi := &file_ladulas_v1_local_proto_msgTypes[154]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9524,7 +10447,7 @@ func (x *AnswerApprovalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnswerApprovalRequest.ProtoReflect.Descriptor instead.
 func (*AnswerApprovalRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{140}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{154}
 }
 
 func (x *AnswerApprovalRequest) GetRequestId() string {
@@ -9577,7 +10500,7 @@ type AnswerApprovalResponse struct {
 
 func (x *AnswerApprovalResponse) Reset() {
 	*x = AnswerApprovalResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[141]
+	mi := &file_ladulas_v1_local_proto_msgTypes[155]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9589,7 +10512,7 @@ func (x *AnswerApprovalResponse) String() string {
 func (*AnswerApprovalResponse) ProtoMessage() {}
 
 func (x *AnswerApprovalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[141]
+	mi := &file_ladulas_v1_local_proto_msgTypes[155]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9602,7 +10525,7 @@ func (x *AnswerApprovalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnswerApprovalResponse.ProtoReflect.Descriptor instead.
 func (*AnswerApprovalResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{141}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{155}
 }
 
 type FetchRequestDiffRequest struct {
@@ -9616,7 +10539,7 @@ type FetchRequestDiffRequest struct {
 
 func (x *FetchRequestDiffRequest) Reset() {
 	*x = FetchRequestDiffRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[142]
+	mi := &file_ladulas_v1_local_proto_msgTypes[156]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9628,7 +10551,7 @@ func (x *FetchRequestDiffRequest) String() string {
 func (*FetchRequestDiffRequest) ProtoMessage() {}
 
 func (x *FetchRequestDiffRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[142]
+	mi := &file_ladulas_v1_local_proto_msgTypes[156]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9641,7 +10564,7 @@ func (x *FetchRequestDiffRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FetchRequestDiffRequest.ProtoReflect.Descriptor instead.
 func (*FetchRequestDiffRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{142}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{156}
 }
 
 func (x *FetchRequestDiffRequest) GetRequestId() string {
@@ -9667,7 +10590,7 @@ type FetchRequestDiffResponse struct {
 
 func (x *FetchRequestDiffResponse) Reset() {
 	*x = FetchRequestDiffResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[143]
+	mi := &file_ladulas_v1_local_proto_msgTypes[157]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9679,7 +10602,7 @@ func (x *FetchRequestDiffResponse) String() string {
 func (*FetchRequestDiffResponse) ProtoMessage() {}
 
 func (x *FetchRequestDiffResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[143]
+	mi := &file_ladulas_v1_local_proto_msgTypes[157]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9692,7 +10615,7 @@ func (x *FetchRequestDiffResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FetchRequestDiffResponse.ProtoReflect.Descriptor instead.
 func (*FetchRequestDiffResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{143}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{157}
 }
 
 func (x *FetchRequestDiffResponse) GetDiff() *GitDiff {
@@ -9710,7 +10633,7 @@ type ReloadRequest struct {
 
 func (x *ReloadRequest) Reset() {
 	*x = ReloadRequest{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[144]
+	mi := &file_ladulas_v1_local_proto_msgTypes[158]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9722,7 +10645,7 @@ func (x *ReloadRequest) String() string {
 func (*ReloadRequest) ProtoMessage() {}
 
 func (x *ReloadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[144]
+	mi := &file_ladulas_v1_local_proto_msgTypes[158]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9735,7 +10658,7 @@ func (x *ReloadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReloadRequest.ProtoReflect.Descriptor instead.
 func (*ReloadRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{144}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{158}
 }
 
 type ReloadResponse struct {
@@ -9746,7 +10669,7 @@ type ReloadResponse struct {
 
 func (x *ReloadResponse) Reset() {
 	*x = ReloadResponse{}
-	mi := &file_ladulas_v1_local_proto_msgTypes[145]
+	mi := &file_ladulas_v1_local_proto_msgTypes[159]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9758,7 +10681,7 @@ func (x *ReloadResponse) String() string {
 func (*ReloadResponse) ProtoMessage() {}
 
 func (x *ReloadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_local_proto_msgTypes[145]
+	mi := &file_ladulas_v1_local_proto_msgTypes[159]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9771,7 +10694,7 @@ func (x *ReloadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReloadResponse.ProtoReflect.Descriptor instead.
 func (*ReloadResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{145}
+	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{159}
 }
 
 var File_ladulas_v1_local_proto protoreflect.FileDescriptor
@@ -9796,7 +10719,76 @@ const file_ladulas_v1_local_proto_rawDesc = "" +
 	"\x06source\x18\x03 \x01(\x0e2\x1a.ladulas.v1.DecisionSourceR\x06source\x12\x16\n" +
 	"\x06reason\x18\x04 \x01(\tR\x06reason\x12+\n" +
 	"\x11armored_signature\x18\x05 \x01(\tR\x10armoredSignature\x126\n" +
-	"\bapproval\x18\x06 \x01(\v2\x1a.ladulas.v1.SignedApprovalR\bapproval\"Z\n" +
+	"\bapproval\x18\x06 \x01(\v2\x1a.ladulas.v1.SignedApprovalR\bapproval\"N\n" +
+	"\x0eConfigVariable\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value\x12\x12\n" +
+	"\x04refs\x18\x03 \x03(\tR\x04refs\"\xc8\x02\n" +
+	"\x0fMCPServerConfig\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
+	"\x04type\x18\x02 \x01(\tR\x04type\x12\x18\n" +
+	"\acommand\x18\x03 \x01(\tR\acommand\x12\x12\n" +
+	"\x04args\x18\x04 \x03(\tR\x04args\x12,\n" +
+	"\x03env\x18\x05 \x03(\v2\x1a.ladulas.v1.ConfigVariableR\x03env\x12\x10\n" +
+	"\x03url\x18\x06 \x01(\tR\x03url\x124\n" +
+	"\aheaders\x18\a \x03(\v2\x1a.ladulas.v1.ConfigVariableR\aheaders\x12\x1b\n" +
+	"\tread_only\x18\b \x01(\bR\breadOnly\x12\x1b\n" +
+	"\tsigned_in\x18\t \x01(\bR\bsignedIn\x12/\n" +
+	"\x13plain_authorization\x18\n" +
+	" \x01(\bR\x12plainAuthorization\"\xa4\x02\n" +
+	"\rCommandConfig\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
+	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x1b\n" +
+	"\tcwd_allow\x18\x03 \x03(\tR\bcwdAllow\x12\x1f\n" +
+	"\vcwd_default\x18\x04 \x01(\tR\n" +
+	"cwdDefault\x123\n" +
+	"\atimeout\x18\x05 \x01(\v2\x19.google.protobuf.DurationR\atimeout\x12(\n" +
+	"\x10max_output_bytes\x18\x06 \x01(\x03R\x0emaxOutputBytes\x12,\n" +
+	"\x03env\x18\a \x03(\v2\x1a.ladulas.v1.ConfigVariableR\x03env\x12\x12\n" +
+	"\x04path\x18\b \x01(\tR\x04path\"\x14\n" +
+	"\x12ToolsConfigRequest\"\x97\x02\n" +
+	"\x13ToolsConfigResponse\x125\n" +
+	"\aservers\x18\x01 \x03(\v2\x1b.ladulas.v1.MCPServerConfigR\aservers\x125\n" +
+	"\bcommands\x18\x02 \x03(\v2\x19.ladulas.v1.CommandConfigR\bcommands\x12!\n" +
+	"\fservers_path\x18\x03 \x01(\tR\vserversPath\x12#\n" +
+	"\rcommands_path\x18\x04 \x01(\tR\fcommandsPath\x12#\n" +
+	"\rservers_error\x18\x05 \x01(\tR\fserversError\x12%\n" +
+	"\x0ecommands_error\x18\x06 \x01(\tR\rcommandsError\"p\n" +
+	"\x14SaveMCPServerRequest\x123\n" +
+	"\x06server\x18\x01 \x01(\v2\x1b.ladulas.v1.MCPServerConfigR\x06server\x12#\n" +
+	"\rprevious_name\x18\x02 \x01(\tR\fpreviousName\",\n" +
+	"\x16DeleteMCPServerRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\"w\n" +
+	"\x1bSavePublishedCommandRequest\x123\n" +
+	"\acommand\x18\x01 \x01(\v2\x19.ladulas.v1.CommandConfigR\acommand\x12#\n" +
+	"\rprevious_name\x18\x02 \x01(\tR\fpreviousName\"3\n" +
+	"\x1dDeletePublishedCommandRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\"c\n" +
+	"\x19MoveHeaderToSecretRequest\x12\x16\n" +
+	"\x06server\x18\x01 \x01(\tR\x06server\x12\x16\n" +
+	"\x06header\x18\x02 \x01(\tR\x06header\x12\x16\n" +
+	"\x06secret\x18\x03 \x01(\tR\x06secret\"\x16\n" +
+	"\x14SecretsConfigRequest\"\xba\x01\n" +
+	"\x0eSecretsProfile\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1d\n" +
+	"\n" +
+	"vault_addr\x18\x02 \x01(\tR\tvaultAddr\x122\n" +
+	"\x15api_endpoint_template\x18\x03 \x01(\tR\x13apiEndpointTemplate\x12\x1c\n" +
+	"\tvariables\x18\x04 \x03(\tR\tvariables\x12#\n" +
+	"\rapi_endpoints\x18\x05 \x03(\tR\fapiEndpoints\"\xe0\x01\n" +
+	"\x15SecretsConfigResponse\x12\x1d\n" +
+	"\n" +
+	"vault_addr\x18\x01 \x01(\tR\tvaultAddr\x12\x14\n" +
+	"\x05cache\x18\x02 \x01(\bR\x05cache\x122\n" +
+	"\x15api_endpoint_template\x18\x03 \x01(\tR\x13apiEndpointTemplate\x126\n" +
+	"\bprofiles\x18\x04 \x03(\v2\x1a.ladulas.v1.SecretsProfileR\bprofiles\x12\x10\n" +
+	"\x03dir\x18\x05 \x01(\tR\x03dir\x12\x14\n" +
+	"\x05error\x18\x06 \x01(\tR\x05error\"\x82\x01\n" +
+	"\x17SetSecretsConfigRequest\x12\x1d\n" +
+	"\n" +
+	"vault_addr\x18\x01 \x01(\tR\tvaultAddr\x12\x14\n" +
+	"\x05cache\x18\x02 \x01(\bR\x05cache\x122\n" +
+	"\x15api_endpoint_template\x18\x03 \x01(\tR\x13apiEndpointTemplate\"Z\n" +
 	"\x13ChildControlRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12/\n" +
 	"\x06action\x18\x02 \x01(\x0e2\x17.ladulas.v1.ChildActionR\x06action\"E\n" +
@@ -10495,7 +11487,7 @@ const file_ladulas_v1_local_proto_rawDesc = "" +
 	"\x13GRANT_REACH_SESSION\x10\x01\x12\x17\n" +
 	"\x13GRANT_REACH_MACHINE\x10\x022`\n" +
 	"\x0eSigningService\x12N\n" +
-	"\vSignPayload\x12\x1e.ladulas.v1.SignPayloadRequest\x1a\x1f.ladulas.v1.SignPayloadResponse2\xdc+\n" +
+	"\vSignPayload\x12\x1e.ladulas.v1.SignPayloadRequest\x1a\x1f.ladulas.v1.SignPayloadResponse2\xb01\n" +
 	"\x0eControlService\x12?\n" +
 	"\x06Status\x12\x19.ladulas.v1.StatusRequest\x1a\x1a.ladulas.v1.StatusResponse\x12K\n" +
 	"\n" +
@@ -10571,7 +11563,15 @@ const file_ladulas_v1_local_proto_rawDesc = "" +
 	"\fChildControl\x12\x1f.ladulas.v1.ChildControlRequest\x1a .ladulas.v1.ChildControlResponse\x12T\n" +
 	"\x0fImportToolRules\x12\".ladulas.v1.ImportToolRulesRequest\x1a\x1d.ladulas.v1.ToolRulesResponse\x12T\n" +
 	"\rStrictSecrets\x12 .ladulas.v1.StrictSecretsRequest\x1a!.ladulas.v1.StrictSecretsResponse\x12Z\n" +
-	"\x0fSetSecretStrict\x12\".ladulas.v1.SetSecretStrictRequest\x1a#.ladulas.v1.SetSecretStrictResponseBDZBgithub.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1;ladulasv1b\x06proto3"
+	"\x0fSetSecretStrict\x12\".ladulas.v1.SetSecretStrictRequest\x1a#.ladulas.v1.SetSecretStrictResponse\x12N\n" +
+	"\vToolsConfig\x12\x1e.ladulas.v1.ToolsConfigRequest\x1a\x1f.ladulas.v1.ToolsConfigResponse\x12R\n" +
+	"\rSaveMCPServer\x12 .ladulas.v1.SaveMCPServerRequest\x1a\x1f.ladulas.v1.ToolsConfigResponse\x12V\n" +
+	"\x0fDeleteMCPServer\x12\".ladulas.v1.DeleteMCPServerRequest\x1a\x1f.ladulas.v1.ToolsConfigResponse\x12`\n" +
+	"\x14SavePublishedCommand\x12'.ladulas.v1.SavePublishedCommandRequest\x1a\x1f.ladulas.v1.ToolsConfigResponse\x12d\n" +
+	"\x16DeletePublishedCommand\x12).ladulas.v1.DeletePublishedCommandRequest\x1a\x1f.ladulas.v1.ToolsConfigResponse\x12\\\n" +
+	"\x12MoveHeaderToSecret\x12%.ladulas.v1.MoveHeaderToSecretRequest\x1a\x1f.ladulas.v1.ToolsConfigResponse\x12T\n" +
+	"\rSecretsConfig\x12 .ladulas.v1.SecretsConfigRequest\x1a!.ladulas.v1.SecretsConfigResponse\x12Z\n" +
+	"\x10SetSecretsConfig\x12#.ladulas.v1.SetSecretsConfigRequest\x1a!.ladulas.v1.SecretsConfigResponseBDZBgithub.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1;ladulasv1b\x06proto3"
 
 var (
 	file_ladulas_v1_local_proto_rawDescOnce sync.Once
@@ -10586,7 +11586,7 @@ func file_ladulas_v1_local_proto_rawDescGZIP() []byte {
 }
 
 var file_ladulas_v1_local_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
-var file_ladulas_v1_local_proto_msgTypes = make([]protoimpl.MessageInfo, 147)
+var file_ladulas_v1_local_proto_msgTypes = make([]protoimpl.MessageInfo, 161)
 var file_ladulas_v1_local_proto_goTypes = []any{
 	(ChildAction)(0),                      // 0: ladulas.v1.ChildAction
 	(LockState)(0),                        // 1: ladulas.v1.LockState
@@ -10598,449 +11598,488 @@ var file_ladulas_v1_local_proto_goTypes = []any{
 	(GrantReach)(0),                       // 7: ladulas.v1.GrantReach
 	(*SignPayloadRequest)(nil),            // 8: ladulas.v1.SignPayloadRequest
 	(*SignPayloadResponse)(nil),           // 9: ladulas.v1.SignPayloadResponse
-	(*ChildControlRequest)(nil),           // 10: ladulas.v1.ChildControlRequest
-	(*ChildControlResponse)(nil),          // 11: ladulas.v1.ChildControlResponse
-	(*ExecutingHoldersRequest)(nil),       // 12: ladulas.v1.ExecutingHoldersRequest
-	(*ExecutingHolder)(nil),               // 13: ladulas.v1.ExecutingHolder
-	(*ExecutingHoldersResponse)(nil),      // 14: ladulas.v1.ExecutingHoldersResponse
-	(*PinExecutingHolderRequest)(nil),     // 15: ladulas.v1.PinExecutingHolderRequest
-	(*TakeExecutionRequest)(nil),          // 16: ladulas.v1.TakeExecutionRequest
-	(*TakeExecutionResponse)(nil),         // 17: ladulas.v1.TakeExecutionResponse
-	(*CredentialImportsRequest)(nil),      // 18: ladulas.v1.CredentialImportsRequest
-	(*CredentialImportRecord)(nil),        // 19: ladulas.v1.CredentialImportRecord
-	(*CredentialImportsResponse)(nil),     // 20: ladulas.v1.CredentialImportsResponse
-	(*ResolveEnvRequest)(nil),             // 21: ladulas.v1.ResolveEnvRequest
-	(*ResolvedVariable)(nil),              // 22: ladulas.v1.ResolvedVariable
-	(*ResolveEnvResponse)(nil),            // 23: ladulas.v1.ResolveEnvResponse
-	(*ListSecretsRequest)(nil),            // 24: ladulas.v1.ListSecretsRequest
-	(*ListSecretsResponse)(nil),           // 25: ladulas.v1.ListSecretsResponse
-	(*SetSecretRequest)(nil),              // 26: ladulas.v1.SetSecretRequest
-	(*SetSecretResponse)(nil),             // 27: ladulas.v1.SetSecretResponse
-	(*DeleteSecretRequest)(nil),           // 28: ladulas.v1.DeleteSecretRequest
-	(*DeleteSecretResponse)(nil),          // 29: ladulas.v1.DeleteSecretResponse
-	(*MCPTokenRequest)(nil),               // 30: ladulas.v1.MCPTokenRequest
-	(*MCPTokenResponse)(nil),              // 31: ladulas.v1.MCPTokenResponse
-	(*SaveMCPTokenRequest)(nil),           // 32: ladulas.v1.SaveMCPTokenRequest
-	(*SaveMCPTokenResponse)(nil),          // 33: ladulas.v1.SaveMCPTokenResponse
-	(*RequestDecisionRequest)(nil),        // 34: ladulas.v1.RequestDecisionRequest
-	(*RequestDecisionResponse)(nil),       // 35: ladulas.v1.RequestDecisionResponse
-	(*ToolRule)(nil),                      // 36: ladulas.v1.ToolRule
-	(*ToolRulesRequest)(nil),              // 37: ladulas.v1.ToolRulesRequest
-	(*ToolRuleSubject)(nil),               // 38: ladulas.v1.ToolRuleSubject
-	(*ToolRulesResponse)(nil),             // 39: ladulas.v1.ToolRulesResponse
-	(*SaveToolRuleRequest)(nil),           // 40: ladulas.v1.SaveToolRuleRequest
-	(*DeleteToolRuleRequest)(nil),         // 41: ladulas.v1.DeleteToolRuleRequest
-	(*SetReadOnlyAutoApproveRequest)(nil), // 42: ladulas.v1.SetReadOnlyAutoApproveRequest
-	(*StrictSecretsRequest)(nil),          // 43: ladulas.v1.StrictSecretsRequest
-	(*StrictSecretsResponse)(nil),         // 44: ladulas.v1.StrictSecretsResponse
-	(*SetSecretStrictRequest)(nil),        // 45: ladulas.v1.SetSecretStrictRequest
-	(*SetSecretStrictResponse)(nil),       // 46: ladulas.v1.SetSecretStrictResponse
-	(*ImportToolRulesRequest)(nil),        // 47: ladulas.v1.ImportToolRulesRequest
-	(*SettingsRequest)(nil),               // 48: ladulas.v1.SettingsRequest
-	(*SettingsResponse)(nil),              // 49: ladulas.v1.SettingsResponse
-	(*SetSignTimeoutRequest)(nil),         // 50: ladulas.v1.SetSignTimeoutRequest
-	(*StatusRequest)(nil),                 // 51: ladulas.v1.StatusRequest
-	(*PeerStatus)(nil),                    // 52: ladulas.v1.PeerStatus
-	(*StatusResponse)(nil),                // 53: ladulas.v1.StatusResponse
-	(*InboundTunnel)(nil),                 // 54: ladulas.v1.InboundTunnel
-	(*InstanceLocations)(nil),             // 55: ladulas.v1.InstanceLocations
-	(*BorrowedKeyStatus)(nil),             // 56: ladulas.v1.BorrowedKeyStatus
-	(*InitializeRequest)(nil),             // 57: ladulas.v1.InitializeRequest
-	(*InitializeResponse)(nil),            // 58: ladulas.v1.InitializeResponse
-	(*UnlockRequest)(nil),                 // 59: ladulas.v1.UnlockRequest
-	(*UnlockResponse)(nil),                // 60: ladulas.v1.UnlockResponse
-	(*LockRequest)(nil),                   // 61: ladulas.v1.LockRequest
-	(*LockResponse)(nil),                  // 62: ladulas.v1.LockResponse
-	(*AwaitStateRequest)(nil),             // 63: ladulas.v1.AwaitStateRequest
-	(*AwaitStateResponse)(nil),            // 64: ladulas.v1.AwaitStateResponse
-	(*KeyringStatusRequest)(nil),          // 65: ladulas.v1.KeyringStatusRequest
-	(*KeyringStatusResponse)(nil),         // 66: ladulas.v1.KeyringStatusResponse
-	(*SetUnlockAtLoginRequest)(nil),       // 67: ladulas.v1.SetUnlockAtLoginRequest
-	(*SetUnlockAtLoginResponse)(nil),      // 68: ladulas.v1.SetUnlockAtLoginResponse
-	(*SkippedListenAddress)(nil),          // 69: ladulas.v1.SkippedListenAddress
-	(*PeerListenState)(nil),               // 70: ladulas.v1.PeerListenState
-	(*TunnelRequest)(nil),                 // 71: ladulas.v1.TunnelRequest
-	(*SetTunnelRequest)(nil),              // 72: ladulas.v1.SetTunnelRequest
-	(*TunnelState)(nil),                   // 73: ladulas.v1.TunnelState
-	(*TunnelResponse)(nil),                // 74: ladulas.v1.TunnelResponse
-	(*PeerListenRequest)(nil),             // 75: ladulas.v1.PeerListenRequest
-	(*PeerListenResponse)(nil),            // 76: ladulas.v1.PeerListenResponse
-	(*SetPeerListenRequest)(nil),          // 77: ladulas.v1.SetPeerListenRequest
-	(*SetPeerListenResponse)(nil),         // 78: ladulas.v1.SetPeerListenResponse
-	(*KeyTransferInfo)(nil),               // 79: ladulas.v1.KeyTransferInfo
-	(*KeyInfo)(nil),                       // 80: ladulas.v1.KeyInfo
-	(*ListStoredKeysRequest)(nil),         // 81: ladulas.v1.ListStoredKeysRequest
-	(*ListStoredKeysResponse)(nil),        // 82: ladulas.v1.ListStoredKeysResponse
-	(*GenerateKeyRequest)(nil),            // 83: ladulas.v1.GenerateKeyRequest
-	(*GenerateKeyResponse)(nil),           // 84: ladulas.v1.GenerateKeyResponse
-	(*ImportKeyRequest)(nil),              // 85: ladulas.v1.ImportKeyRequest
-	(*ImportKeyResponse)(nil),             // 86: ladulas.v1.ImportKeyResponse
-	(*RemoveKeyRequest)(nil),              // 87: ladulas.v1.RemoveKeyRequest
-	(*RemoveKeyResponse)(nil),             // 88: ladulas.v1.RemoveKeyResponse
-	(*SetKeyEnabledRequest)(nil),          // 89: ladulas.v1.SetKeyEnabledRequest
-	(*SetKeyEnabledResponse)(nil),         // 90: ladulas.v1.SetKeyEnabledResponse
-	(*SetKeyAgentUseRequest)(nil),         // 91: ladulas.v1.SetKeyAgentUseRequest
-	(*SetKeyAgentUseResponse)(nil),        // 92: ladulas.v1.SetKeyAgentUseResponse
-	(*SendKeyRequest)(nil),                // 93: ladulas.v1.SendKeyRequest
-	(*SendKeyResponse)(nil),               // 94: ladulas.v1.SendKeyResponse
-	(*KeyOfferInfo)(nil),                  // 95: ladulas.v1.KeyOfferInfo
-	(*LocalKeyInfo)(nil),                  // 96: ladulas.v1.LocalKeyInfo
-	(*ListLocalKeysRequest)(nil),          // 97: ladulas.v1.ListLocalKeysRequest
-	(*ListLocalKeysResponse)(nil),         // 98: ladulas.v1.ListLocalKeysResponse
-	(*ForgetLocalKeyRequest)(nil),         // 99: ladulas.v1.ForgetLocalKeyRequest
-	(*ForgetLocalKeyResponse)(nil),        // 100: ladulas.v1.ForgetLocalKeyResponse
-	(*PromoteLocalKeyRequest)(nil),        // 101: ladulas.v1.PromoteLocalKeyRequest
-	(*PromoteLocalKeyResponse)(nil),       // 102: ladulas.v1.PromoteLocalKeyResponse
-	(*ListKeyOffersRequest)(nil),          // 103: ladulas.v1.ListKeyOffersRequest
-	(*ListKeyOffersResponse)(nil),         // 104: ladulas.v1.ListKeyOffersResponse
-	(*AnswerKeyOfferRequest)(nil),         // 105: ladulas.v1.AnswerKeyOfferRequest
-	(*AnswerKeyOfferResponse)(nil),        // 106: ladulas.v1.AnswerKeyOfferResponse
-	(*ListGrantsRequest)(nil),             // 107: ladulas.v1.ListGrantsRequest
-	(*ListGrantsResponse)(nil),            // 108: ladulas.v1.ListGrantsResponse
-	(*ExtendGrantRequest)(nil),            // 109: ladulas.v1.ExtendGrantRequest
-	(*ExtendGrantResponse)(nil),           // 110: ladulas.v1.ExtendGrantResponse
-	(*RequestGrantRequest)(nil),           // 111: ladulas.v1.RequestGrantRequest
-	(*RequestGrantResponse)(nil),          // 112: ladulas.v1.RequestGrantResponse
-	(*ListDelegationsRequest)(nil),        // 113: ladulas.v1.ListDelegationsRequest
-	(*ListDelegationsResponse)(nil),       // 114: ladulas.v1.ListDelegationsResponse
-	(*HeldDelegationInfo)(nil),            // 115: ladulas.v1.HeldDelegationInfo
-	(*ListEndorsementsRequest)(nil),       // 116: ladulas.v1.ListEndorsementsRequest
-	(*ListEndorsementsResponse)(nil),      // 117: ladulas.v1.ListEndorsementsResponse
-	(*HeldEndorsementInfo)(nil),           // 118: ladulas.v1.HeldEndorsementInfo
-	(*RetractionInfo)(nil),                // 119: ladulas.v1.RetractionInfo
-	(*RetractEndorsementRequest)(nil),     // 120: ladulas.v1.RetractEndorsementRequest
-	(*RetractEndorsementResponse)(nil),    // 121: ladulas.v1.RetractEndorsementResponse
-	(*RevokeGrantRequest)(nil),            // 122: ladulas.v1.RevokeGrantRequest
-	(*RevokeGrantResponse)(nil),           // 123: ladulas.v1.RevokeGrantResponse
-	(*BeginPairingRequest)(nil),           // 124: ladulas.v1.BeginPairingRequest
-	(*PairWithPeerRequest)(nil),           // 125: ladulas.v1.PairWithPeerRequest
-	(*BrowsePairingsRequest)(nil),         // 126: ladulas.v1.BrowsePairingsRequest
-	(*NearbyPairing)(nil),                 // 127: ladulas.v1.NearbyPairing
-	(*NearbyPairings)(nil),                // 128: ladulas.v1.NearbyPairings
-	(*PairingProgress)(nil),               // 129: ladulas.v1.PairingProgress
-	(*AnswerPairingRequest)(nil),          // 130: ladulas.v1.AnswerPairingRequest
-	(*AnswerPairingResponse)(nil),         // 131: ladulas.v1.AnswerPairingResponse
-	(*PendingPairingStatus)(nil),          // 132: ladulas.v1.PendingPairingStatus
-	(*ListPendingPairingsRequest)(nil),    // 133: ladulas.v1.ListPendingPairingsRequest
-	(*ListPendingPairingsResponse)(nil),   // 134: ladulas.v1.ListPendingPairingsResponse
-	(*AnswerPendingPairingRequest)(nil),   // 135: ladulas.v1.AnswerPendingPairingRequest
-	(*AnswerPendingPairingResponse)(nil),  // 136: ladulas.v1.AnswerPendingPairingResponse
-	(*WithdrawPairingRequest)(nil),        // 137: ladulas.v1.WithdrawPairingRequest
-	(*WithdrawPairingResponse)(nil),       // 138: ladulas.v1.WithdrawPairingResponse
-	(*SetPeerDirectionsRequest)(nil),      // 139: ladulas.v1.SetPeerDirectionsRequest
-	(*SetPeerDirectionsResponse)(nil),     // 140: ladulas.v1.SetPeerDirectionsResponse
-	(*RenamePeerRequest)(nil),             // 141: ladulas.v1.RenamePeerRequest
-	(*RenamePeerResponse)(nil),            // 142: ladulas.v1.RenamePeerResponse
-	(*RevokePeerRequest)(nil),             // 143: ladulas.v1.RevokePeerRequest
-	(*RevokePeerResponse)(nil),            // 144: ladulas.v1.RevokePeerResponse
-	(*WatchApprovalsRequest)(nil),         // 145: ladulas.v1.WatchApprovalsRequest
-	(*ApprovalPrompt)(nil),                // 146: ladulas.v1.ApprovalPrompt
-	(*GrantOffer)(nil),                    // 147: ladulas.v1.GrantOffer
-	(*AnswerApprovalRequest)(nil),         // 148: ladulas.v1.AnswerApprovalRequest
-	(*AnswerApprovalResponse)(nil),        // 149: ladulas.v1.AnswerApprovalResponse
-	(*FetchRequestDiffRequest)(nil),       // 150: ladulas.v1.FetchRequestDiffRequest
-	(*FetchRequestDiffResponse)(nil),      // 151: ladulas.v1.FetchRequestDiffResponse
-	(*ReloadRequest)(nil),                 // 152: ladulas.v1.ReloadRequest
-	(*ReloadResponse)(nil),                // 153: ladulas.v1.ReloadResponse
-	nil,                                   // 154: ladulas.v1.ResolveEnvRequest.EnvironEntry
-	(*GitContext)(nil),                    // 155: ladulas.v1.GitContext
-	(*durationpb.Duration)(nil),           // 156: google.protobuf.Duration
-	(DecisionSource)(0),                   // 157: ladulas.v1.DecisionSource
-	(*SignedApproval)(nil),                // 158: ladulas.v1.SignedApproval
-	(*ChildStatus)(nil),                   // 159: ladulas.v1.ChildStatus
-	(*timestamppb.Timestamp)(nil),         // 160: google.protobuf.Timestamp
-	(*AgentContext)(nil),                  // 161: ladulas.v1.AgentContext
-	(Decision)(0),                         // 162: ladulas.v1.Decision
-	(*ApproverInfo)(nil),                  // 163: ladulas.v1.ApproverInfo
-	(*ToolUseRequest)(nil),                // 164: ladulas.v1.ToolUseRequest
-	(*SecretResolutionRequest)(nil),       // 165: ladulas.v1.SecretResolutionRequest
-	(*KeyRef)(nil),                        // 166: ladulas.v1.KeyRef
-	(*ClientProcess)(nil),                 // 167: ladulas.v1.ClientProcess
-	(*Grant)(nil),                         // 168: ladulas.v1.Grant
-	(*Delegation)(nil),                    // 169: ladulas.v1.Delegation
-	(*Endorsement)(nil),                   // 170: ladulas.v1.Endorsement
-	(*Retraction)(nil),                    // 171: ladulas.v1.Retraction
-	(*ApprovalRequest)(nil),               // 172: ladulas.v1.ApprovalRequest
-	(*PairingAttempt)(nil),                // 173: ladulas.v1.PairingAttempt
-	(PairingAnswer)(0),                    // 174: ladulas.v1.PairingAnswer
-	(PairingRecordState)(0),               // 175: ladulas.v1.PairingRecordState
-	(*ApprovalResponse)(nil),              // 176: ladulas.v1.ApprovalResponse
-	(*GitDiff)(nil),                       // 177: ladulas.v1.GitDiff
-	(*ExecRequest)(nil),                   // 178: ladulas.v1.ExecRequest
-	(*MCPSessionRequest)(nil),             // 179: ladulas.v1.MCPSessionRequest
-	(*ExecResponse)(nil),                  // 180: ladulas.v1.ExecResponse
-	(*MCPSessionResponse)(nil),            // 181: ladulas.v1.MCPSessionResponse
+	(*ConfigVariable)(nil),                // 10: ladulas.v1.ConfigVariable
+	(*MCPServerConfig)(nil),               // 11: ladulas.v1.MCPServerConfig
+	(*CommandConfig)(nil),                 // 12: ladulas.v1.CommandConfig
+	(*ToolsConfigRequest)(nil),            // 13: ladulas.v1.ToolsConfigRequest
+	(*ToolsConfigResponse)(nil),           // 14: ladulas.v1.ToolsConfigResponse
+	(*SaveMCPServerRequest)(nil),          // 15: ladulas.v1.SaveMCPServerRequest
+	(*DeleteMCPServerRequest)(nil),        // 16: ladulas.v1.DeleteMCPServerRequest
+	(*SavePublishedCommandRequest)(nil),   // 17: ladulas.v1.SavePublishedCommandRequest
+	(*DeletePublishedCommandRequest)(nil), // 18: ladulas.v1.DeletePublishedCommandRequest
+	(*MoveHeaderToSecretRequest)(nil),     // 19: ladulas.v1.MoveHeaderToSecretRequest
+	(*SecretsConfigRequest)(nil),          // 20: ladulas.v1.SecretsConfigRequest
+	(*SecretsProfile)(nil),                // 21: ladulas.v1.SecretsProfile
+	(*SecretsConfigResponse)(nil),         // 22: ladulas.v1.SecretsConfigResponse
+	(*SetSecretsConfigRequest)(nil),       // 23: ladulas.v1.SetSecretsConfigRequest
+	(*ChildControlRequest)(nil),           // 24: ladulas.v1.ChildControlRequest
+	(*ChildControlResponse)(nil),          // 25: ladulas.v1.ChildControlResponse
+	(*ExecutingHoldersRequest)(nil),       // 26: ladulas.v1.ExecutingHoldersRequest
+	(*ExecutingHolder)(nil),               // 27: ladulas.v1.ExecutingHolder
+	(*ExecutingHoldersResponse)(nil),      // 28: ladulas.v1.ExecutingHoldersResponse
+	(*PinExecutingHolderRequest)(nil),     // 29: ladulas.v1.PinExecutingHolderRequest
+	(*TakeExecutionRequest)(nil),          // 30: ladulas.v1.TakeExecutionRequest
+	(*TakeExecutionResponse)(nil),         // 31: ladulas.v1.TakeExecutionResponse
+	(*CredentialImportsRequest)(nil),      // 32: ladulas.v1.CredentialImportsRequest
+	(*CredentialImportRecord)(nil),        // 33: ladulas.v1.CredentialImportRecord
+	(*CredentialImportsResponse)(nil),     // 34: ladulas.v1.CredentialImportsResponse
+	(*ResolveEnvRequest)(nil),             // 35: ladulas.v1.ResolveEnvRequest
+	(*ResolvedVariable)(nil),              // 36: ladulas.v1.ResolvedVariable
+	(*ResolveEnvResponse)(nil),            // 37: ladulas.v1.ResolveEnvResponse
+	(*ListSecretsRequest)(nil),            // 38: ladulas.v1.ListSecretsRequest
+	(*ListSecretsResponse)(nil),           // 39: ladulas.v1.ListSecretsResponse
+	(*SetSecretRequest)(nil),              // 40: ladulas.v1.SetSecretRequest
+	(*SetSecretResponse)(nil),             // 41: ladulas.v1.SetSecretResponse
+	(*DeleteSecretRequest)(nil),           // 42: ladulas.v1.DeleteSecretRequest
+	(*DeleteSecretResponse)(nil),          // 43: ladulas.v1.DeleteSecretResponse
+	(*MCPTokenRequest)(nil),               // 44: ladulas.v1.MCPTokenRequest
+	(*MCPTokenResponse)(nil),              // 45: ladulas.v1.MCPTokenResponse
+	(*SaveMCPTokenRequest)(nil),           // 46: ladulas.v1.SaveMCPTokenRequest
+	(*SaveMCPTokenResponse)(nil),          // 47: ladulas.v1.SaveMCPTokenResponse
+	(*RequestDecisionRequest)(nil),        // 48: ladulas.v1.RequestDecisionRequest
+	(*RequestDecisionResponse)(nil),       // 49: ladulas.v1.RequestDecisionResponse
+	(*ToolRule)(nil),                      // 50: ladulas.v1.ToolRule
+	(*ToolRulesRequest)(nil),              // 51: ladulas.v1.ToolRulesRequest
+	(*ToolRuleSubject)(nil),               // 52: ladulas.v1.ToolRuleSubject
+	(*ToolRulesResponse)(nil),             // 53: ladulas.v1.ToolRulesResponse
+	(*SaveToolRuleRequest)(nil),           // 54: ladulas.v1.SaveToolRuleRequest
+	(*DeleteToolRuleRequest)(nil),         // 55: ladulas.v1.DeleteToolRuleRequest
+	(*SetReadOnlyAutoApproveRequest)(nil), // 56: ladulas.v1.SetReadOnlyAutoApproveRequest
+	(*StrictSecretsRequest)(nil),          // 57: ladulas.v1.StrictSecretsRequest
+	(*StrictSecretsResponse)(nil),         // 58: ladulas.v1.StrictSecretsResponse
+	(*SetSecretStrictRequest)(nil),        // 59: ladulas.v1.SetSecretStrictRequest
+	(*SetSecretStrictResponse)(nil),       // 60: ladulas.v1.SetSecretStrictResponse
+	(*ImportToolRulesRequest)(nil),        // 61: ladulas.v1.ImportToolRulesRequest
+	(*SettingsRequest)(nil),               // 62: ladulas.v1.SettingsRequest
+	(*SettingsResponse)(nil),              // 63: ladulas.v1.SettingsResponse
+	(*SetSignTimeoutRequest)(nil),         // 64: ladulas.v1.SetSignTimeoutRequest
+	(*StatusRequest)(nil),                 // 65: ladulas.v1.StatusRequest
+	(*PeerStatus)(nil),                    // 66: ladulas.v1.PeerStatus
+	(*StatusResponse)(nil),                // 67: ladulas.v1.StatusResponse
+	(*InboundTunnel)(nil),                 // 68: ladulas.v1.InboundTunnel
+	(*InstanceLocations)(nil),             // 69: ladulas.v1.InstanceLocations
+	(*BorrowedKeyStatus)(nil),             // 70: ladulas.v1.BorrowedKeyStatus
+	(*InitializeRequest)(nil),             // 71: ladulas.v1.InitializeRequest
+	(*InitializeResponse)(nil),            // 72: ladulas.v1.InitializeResponse
+	(*UnlockRequest)(nil),                 // 73: ladulas.v1.UnlockRequest
+	(*UnlockResponse)(nil),                // 74: ladulas.v1.UnlockResponse
+	(*LockRequest)(nil),                   // 75: ladulas.v1.LockRequest
+	(*LockResponse)(nil),                  // 76: ladulas.v1.LockResponse
+	(*AwaitStateRequest)(nil),             // 77: ladulas.v1.AwaitStateRequest
+	(*AwaitStateResponse)(nil),            // 78: ladulas.v1.AwaitStateResponse
+	(*KeyringStatusRequest)(nil),          // 79: ladulas.v1.KeyringStatusRequest
+	(*KeyringStatusResponse)(nil),         // 80: ladulas.v1.KeyringStatusResponse
+	(*SetUnlockAtLoginRequest)(nil),       // 81: ladulas.v1.SetUnlockAtLoginRequest
+	(*SetUnlockAtLoginResponse)(nil),      // 82: ladulas.v1.SetUnlockAtLoginResponse
+	(*SkippedListenAddress)(nil),          // 83: ladulas.v1.SkippedListenAddress
+	(*PeerListenState)(nil),               // 84: ladulas.v1.PeerListenState
+	(*TunnelRequest)(nil),                 // 85: ladulas.v1.TunnelRequest
+	(*SetTunnelRequest)(nil),              // 86: ladulas.v1.SetTunnelRequest
+	(*TunnelState)(nil),                   // 87: ladulas.v1.TunnelState
+	(*TunnelResponse)(nil),                // 88: ladulas.v1.TunnelResponse
+	(*PeerListenRequest)(nil),             // 89: ladulas.v1.PeerListenRequest
+	(*PeerListenResponse)(nil),            // 90: ladulas.v1.PeerListenResponse
+	(*SetPeerListenRequest)(nil),          // 91: ladulas.v1.SetPeerListenRequest
+	(*SetPeerListenResponse)(nil),         // 92: ladulas.v1.SetPeerListenResponse
+	(*KeyTransferInfo)(nil),               // 93: ladulas.v1.KeyTransferInfo
+	(*KeyInfo)(nil),                       // 94: ladulas.v1.KeyInfo
+	(*ListStoredKeysRequest)(nil),         // 95: ladulas.v1.ListStoredKeysRequest
+	(*ListStoredKeysResponse)(nil),        // 96: ladulas.v1.ListStoredKeysResponse
+	(*GenerateKeyRequest)(nil),            // 97: ladulas.v1.GenerateKeyRequest
+	(*GenerateKeyResponse)(nil),           // 98: ladulas.v1.GenerateKeyResponse
+	(*ImportKeyRequest)(nil),              // 99: ladulas.v1.ImportKeyRequest
+	(*ImportKeyResponse)(nil),             // 100: ladulas.v1.ImportKeyResponse
+	(*RemoveKeyRequest)(nil),              // 101: ladulas.v1.RemoveKeyRequest
+	(*RemoveKeyResponse)(nil),             // 102: ladulas.v1.RemoveKeyResponse
+	(*SetKeyEnabledRequest)(nil),          // 103: ladulas.v1.SetKeyEnabledRequest
+	(*SetKeyEnabledResponse)(nil),         // 104: ladulas.v1.SetKeyEnabledResponse
+	(*SetKeyAgentUseRequest)(nil),         // 105: ladulas.v1.SetKeyAgentUseRequest
+	(*SetKeyAgentUseResponse)(nil),        // 106: ladulas.v1.SetKeyAgentUseResponse
+	(*SendKeyRequest)(nil),                // 107: ladulas.v1.SendKeyRequest
+	(*SendKeyResponse)(nil),               // 108: ladulas.v1.SendKeyResponse
+	(*KeyOfferInfo)(nil),                  // 109: ladulas.v1.KeyOfferInfo
+	(*LocalKeyInfo)(nil),                  // 110: ladulas.v1.LocalKeyInfo
+	(*ListLocalKeysRequest)(nil),          // 111: ladulas.v1.ListLocalKeysRequest
+	(*ListLocalKeysResponse)(nil),         // 112: ladulas.v1.ListLocalKeysResponse
+	(*ForgetLocalKeyRequest)(nil),         // 113: ladulas.v1.ForgetLocalKeyRequest
+	(*ForgetLocalKeyResponse)(nil),        // 114: ladulas.v1.ForgetLocalKeyResponse
+	(*PromoteLocalKeyRequest)(nil),        // 115: ladulas.v1.PromoteLocalKeyRequest
+	(*PromoteLocalKeyResponse)(nil),       // 116: ladulas.v1.PromoteLocalKeyResponse
+	(*ListKeyOffersRequest)(nil),          // 117: ladulas.v1.ListKeyOffersRequest
+	(*ListKeyOffersResponse)(nil),         // 118: ladulas.v1.ListKeyOffersResponse
+	(*AnswerKeyOfferRequest)(nil),         // 119: ladulas.v1.AnswerKeyOfferRequest
+	(*AnswerKeyOfferResponse)(nil),        // 120: ladulas.v1.AnswerKeyOfferResponse
+	(*ListGrantsRequest)(nil),             // 121: ladulas.v1.ListGrantsRequest
+	(*ListGrantsResponse)(nil),            // 122: ladulas.v1.ListGrantsResponse
+	(*ExtendGrantRequest)(nil),            // 123: ladulas.v1.ExtendGrantRequest
+	(*ExtendGrantResponse)(nil),           // 124: ladulas.v1.ExtendGrantResponse
+	(*RequestGrantRequest)(nil),           // 125: ladulas.v1.RequestGrantRequest
+	(*RequestGrantResponse)(nil),          // 126: ladulas.v1.RequestGrantResponse
+	(*ListDelegationsRequest)(nil),        // 127: ladulas.v1.ListDelegationsRequest
+	(*ListDelegationsResponse)(nil),       // 128: ladulas.v1.ListDelegationsResponse
+	(*HeldDelegationInfo)(nil),            // 129: ladulas.v1.HeldDelegationInfo
+	(*ListEndorsementsRequest)(nil),       // 130: ladulas.v1.ListEndorsementsRequest
+	(*ListEndorsementsResponse)(nil),      // 131: ladulas.v1.ListEndorsementsResponse
+	(*HeldEndorsementInfo)(nil),           // 132: ladulas.v1.HeldEndorsementInfo
+	(*RetractionInfo)(nil),                // 133: ladulas.v1.RetractionInfo
+	(*RetractEndorsementRequest)(nil),     // 134: ladulas.v1.RetractEndorsementRequest
+	(*RetractEndorsementResponse)(nil),    // 135: ladulas.v1.RetractEndorsementResponse
+	(*RevokeGrantRequest)(nil),            // 136: ladulas.v1.RevokeGrantRequest
+	(*RevokeGrantResponse)(nil),           // 137: ladulas.v1.RevokeGrantResponse
+	(*BeginPairingRequest)(nil),           // 138: ladulas.v1.BeginPairingRequest
+	(*PairWithPeerRequest)(nil),           // 139: ladulas.v1.PairWithPeerRequest
+	(*BrowsePairingsRequest)(nil),         // 140: ladulas.v1.BrowsePairingsRequest
+	(*NearbyPairing)(nil),                 // 141: ladulas.v1.NearbyPairing
+	(*NearbyPairings)(nil),                // 142: ladulas.v1.NearbyPairings
+	(*PairingProgress)(nil),               // 143: ladulas.v1.PairingProgress
+	(*AnswerPairingRequest)(nil),          // 144: ladulas.v1.AnswerPairingRequest
+	(*AnswerPairingResponse)(nil),         // 145: ladulas.v1.AnswerPairingResponse
+	(*PendingPairingStatus)(nil),          // 146: ladulas.v1.PendingPairingStatus
+	(*ListPendingPairingsRequest)(nil),    // 147: ladulas.v1.ListPendingPairingsRequest
+	(*ListPendingPairingsResponse)(nil),   // 148: ladulas.v1.ListPendingPairingsResponse
+	(*AnswerPendingPairingRequest)(nil),   // 149: ladulas.v1.AnswerPendingPairingRequest
+	(*AnswerPendingPairingResponse)(nil),  // 150: ladulas.v1.AnswerPendingPairingResponse
+	(*WithdrawPairingRequest)(nil),        // 151: ladulas.v1.WithdrawPairingRequest
+	(*WithdrawPairingResponse)(nil),       // 152: ladulas.v1.WithdrawPairingResponse
+	(*SetPeerDirectionsRequest)(nil),      // 153: ladulas.v1.SetPeerDirectionsRequest
+	(*SetPeerDirectionsResponse)(nil),     // 154: ladulas.v1.SetPeerDirectionsResponse
+	(*RenamePeerRequest)(nil),             // 155: ladulas.v1.RenamePeerRequest
+	(*RenamePeerResponse)(nil),            // 156: ladulas.v1.RenamePeerResponse
+	(*RevokePeerRequest)(nil),             // 157: ladulas.v1.RevokePeerRequest
+	(*RevokePeerResponse)(nil),            // 158: ladulas.v1.RevokePeerResponse
+	(*WatchApprovalsRequest)(nil),         // 159: ladulas.v1.WatchApprovalsRequest
+	(*ApprovalPrompt)(nil),                // 160: ladulas.v1.ApprovalPrompt
+	(*GrantOffer)(nil),                    // 161: ladulas.v1.GrantOffer
+	(*AnswerApprovalRequest)(nil),         // 162: ladulas.v1.AnswerApprovalRequest
+	(*AnswerApprovalResponse)(nil),        // 163: ladulas.v1.AnswerApprovalResponse
+	(*FetchRequestDiffRequest)(nil),       // 164: ladulas.v1.FetchRequestDiffRequest
+	(*FetchRequestDiffResponse)(nil),      // 165: ladulas.v1.FetchRequestDiffResponse
+	(*ReloadRequest)(nil),                 // 166: ladulas.v1.ReloadRequest
+	(*ReloadResponse)(nil),                // 167: ladulas.v1.ReloadResponse
+	nil,                                   // 168: ladulas.v1.ResolveEnvRequest.EnvironEntry
+	(*GitContext)(nil),                    // 169: ladulas.v1.GitContext
+	(*durationpb.Duration)(nil),           // 170: google.protobuf.Duration
+	(DecisionSource)(0),                   // 171: ladulas.v1.DecisionSource
+	(*SignedApproval)(nil),                // 172: ladulas.v1.SignedApproval
+	(*ChildStatus)(nil),                   // 173: ladulas.v1.ChildStatus
+	(*timestamppb.Timestamp)(nil),         // 174: google.protobuf.Timestamp
+	(*AgentContext)(nil),                  // 175: ladulas.v1.AgentContext
+	(Decision)(0),                         // 176: ladulas.v1.Decision
+	(*ApproverInfo)(nil),                  // 177: ladulas.v1.ApproverInfo
+	(*ToolUseRequest)(nil),                // 178: ladulas.v1.ToolUseRequest
+	(*SecretResolutionRequest)(nil),       // 179: ladulas.v1.SecretResolutionRequest
+	(*KeyRef)(nil),                        // 180: ladulas.v1.KeyRef
+	(*ClientProcess)(nil),                 // 181: ladulas.v1.ClientProcess
+	(*Grant)(nil),                         // 182: ladulas.v1.Grant
+	(*Delegation)(nil),                    // 183: ladulas.v1.Delegation
+	(*Endorsement)(nil),                   // 184: ladulas.v1.Endorsement
+	(*Retraction)(nil),                    // 185: ladulas.v1.Retraction
+	(*ApprovalRequest)(nil),               // 186: ladulas.v1.ApprovalRequest
+	(*PairingAttempt)(nil),                // 187: ladulas.v1.PairingAttempt
+	(PairingAnswer)(0),                    // 188: ladulas.v1.PairingAnswer
+	(PairingRecordState)(0),               // 189: ladulas.v1.PairingRecordState
+	(*ApprovalResponse)(nil),              // 190: ladulas.v1.ApprovalResponse
+	(*GitDiff)(nil),                       // 191: ladulas.v1.GitDiff
+	(*ExecRequest)(nil),                   // 192: ladulas.v1.ExecRequest
+	(*MCPSessionRequest)(nil),             // 193: ladulas.v1.MCPSessionRequest
+	(*ExecResponse)(nil),                  // 194: ladulas.v1.ExecResponse
+	(*MCPSessionResponse)(nil),            // 195: ladulas.v1.MCPSessionResponse
 }
 var file_ladulas_v1_local_proto_depIdxs = []int32{
-	155, // 0: ladulas.v1.SignPayloadRequest.git_context:type_name -> ladulas.v1.GitContext
-	156, // 1: ladulas.v1.SignPayloadRequest.timeout:type_name -> google.protobuf.Duration
-	157, // 2: ladulas.v1.SignPayloadResponse.source:type_name -> ladulas.v1.DecisionSource
-	158, // 3: ladulas.v1.SignPayloadResponse.approval:type_name -> ladulas.v1.SignedApproval
-	0,   // 4: ladulas.v1.ChildControlRequest.action:type_name -> ladulas.v1.ChildAction
-	159, // 5: ladulas.v1.ChildControlResponse.child:type_name -> ladulas.v1.ChildStatus
-	13,  // 6: ladulas.v1.ExecutingHoldersResponse.holders:type_name -> ladulas.v1.ExecutingHolder
-	160, // 7: ladulas.v1.CredentialImportRecord.at:type_name -> google.protobuf.Timestamp
-	19,  // 8: ladulas.v1.CredentialImportsResponse.imports:type_name -> ladulas.v1.CredentialImportRecord
-	154, // 9: ladulas.v1.ResolveEnvRequest.environ:type_name -> ladulas.v1.ResolveEnvRequest.EnvironEntry
-	156, // 10: ladulas.v1.ResolveEnvRequest.timeout:type_name -> google.protobuf.Duration
-	161, // 11: ladulas.v1.ResolveEnvRequest.agent:type_name -> ladulas.v1.AgentContext
-	162, // 12: ladulas.v1.ResolveEnvResponse.decision:type_name -> ladulas.v1.Decision
-	157, // 13: ladulas.v1.ResolveEnvResponse.source:type_name -> ladulas.v1.DecisionSource
-	163, // 14: ladulas.v1.ResolveEnvResponse.approver:type_name -> ladulas.v1.ApproverInfo
-	22,  // 15: ladulas.v1.ResolveEnvResponse.variables:type_name -> ladulas.v1.ResolvedVariable
-	164, // 16: ladulas.v1.RequestDecisionRequest.tool_use:type_name -> ladulas.v1.ToolUseRequest
-	165, // 17: ladulas.v1.RequestDecisionRequest.secret_resolution:type_name -> ladulas.v1.SecretResolutionRequest
-	156, // 18: ladulas.v1.RequestDecisionRequest.timeout:type_name -> google.protobuf.Duration
-	162, // 19: ladulas.v1.RequestDecisionResponse.decision:type_name -> ladulas.v1.Decision
-	157, // 20: ladulas.v1.RequestDecisionResponse.source:type_name -> ladulas.v1.DecisionSource
-	163, // 21: ladulas.v1.RequestDecisionResponse.approver:type_name -> ladulas.v1.ApproverInfo
-	158, // 22: ladulas.v1.RequestDecisionResponse.signed:type_name -> ladulas.v1.SignedApproval
-	22,  // 23: ladulas.v1.RequestDecisionResponse.secret_env:type_name -> ladulas.v1.ResolvedVariable
-	22,  // 24: ladulas.v1.RequestDecisionResponse.secret_headers:type_name -> ladulas.v1.ResolvedVariable
-	160, // 25: ladulas.v1.ToolRule.expires:type_name -> google.protobuf.Timestamp
-	36,  // 26: ladulas.v1.ToolRulesRequest.candidate:type_name -> ladulas.v1.ToolRule
-	36,  // 27: ladulas.v1.ToolRulesResponse.rules:type_name -> ladulas.v1.ToolRule
-	36,  // 28: ladulas.v1.ToolRulesResponse.proposed:type_name -> ladulas.v1.ToolRule
-	38,  // 29: ladulas.v1.ToolRulesResponse.subject:type_name -> ladulas.v1.ToolRuleSubject
-	36,  // 30: ladulas.v1.SaveToolRuleRequest.rule:type_name -> ladulas.v1.ToolRule
-	156, // 31: ladulas.v1.SetSecretStrictRequest.timeout:type_name -> google.protobuf.Duration
-	162, // 32: ladulas.v1.SetSecretStrictResponse.decision:type_name -> ladulas.v1.Decision
-	157, // 33: ladulas.v1.SetSecretStrictResponse.source:type_name -> ladulas.v1.DecisionSource
-	44,  // 34: ladulas.v1.SetSecretStrictResponse.marks:type_name -> ladulas.v1.StrictSecretsResponse
-	156, // 35: ladulas.v1.SettingsResponse.sign_timeout:type_name -> google.protobuf.Duration
-	156, // 36: ladulas.v1.SettingsResponse.default_sign_timeout:type_name -> google.protobuf.Duration
-	156, // 37: ladulas.v1.SettingsResponse.min_sign_timeout:type_name -> google.protobuf.Duration
-	156, // 38: ladulas.v1.SettingsResponse.max_sign_timeout:type_name -> google.protobuf.Duration
-	156, // 39: ladulas.v1.SettingsResponse.max_grant_ttl:type_name -> google.protobuf.Duration
-	156, // 40: ladulas.v1.SetSignTimeoutRequest.sign_timeout:type_name -> google.protobuf.Duration
-	166, // 41: ladulas.v1.PeerStatus.offered_keys:type_name -> ladulas.v1.KeyRef
-	160, // 42: ladulas.v1.PeerStatus.paired_at:type_name -> google.protobuf.Timestamp
-	160, // 43: ladulas.v1.PeerStatus.last_seen_at:type_name -> google.protobuf.Timestamp
-	4,   // 44: ladulas.v1.PeerStatus.tier:type_name -> ladulas.v1.PairingTier
-	52,  // 45: ladulas.v1.StatusResponse.peers:type_name -> ladulas.v1.PeerStatus
-	1,   // 46: ladulas.v1.StatusResponse.lock_state:type_name -> ladulas.v1.LockState
-	160, // 47: ladulas.v1.StatusResponse.state_since:type_name -> google.protobuf.Timestamp
-	56,  // 48: ladulas.v1.StatusResponse.borrowed_keys:type_name -> ladulas.v1.BorrowedKeyStatus
-	55,  // 49: ladulas.v1.StatusResponse.locations:type_name -> ladulas.v1.InstanceLocations
-	54,  // 50: ladulas.v1.StatusResponse.inbound_tunnels:type_name -> ladulas.v1.InboundTunnel
-	159, // 51: ladulas.v1.StatusResponse.children:type_name -> ladulas.v1.ChildStatus
-	166, // 52: ladulas.v1.BorrowedKeyStatus.key:type_name -> ladulas.v1.KeyRef
-	160, // 53: ladulas.v1.BorrowedKeyStatus.last_seen_at:type_name -> google.protobuf.Timestamp
-	1,   // 54: ladulas.v1.InitializeResponse.state:type_name -> ladulas.v1.LockState
-	1,   // 55: ladulas.v1.UnlockResponse.state:type_name -> ladulas.v1.LockState
-	1,   // 56: ladulas.v1.LockResponse.state:type_name -> ladulas.v1.LockState
-	1,   // 57: ladulas.v1.AwaitStateRequest.states:type_name -> ladulas.v1.LockState
-	156, // 58: ladulas.v1.AwaitStateRequest.timeout:type_name -> google.protobuf.Duration
-	1,   // 59: ladulas.v1.AwaitStateResponse.state:type_name -> ladulas.v1.LockState
-	160, // 60: ladulas.v1.AwaitStateResponse.state_since:type_name -> google.protobuf.Timestamp
-	2,   // 61: ladulas.v1.PeerListenState.source:type_name -> ladulas.v1.ListenSource
-	69,  // 62: ladulas.v1.PeerListenState.skipped:type_name -> ladulas.v1.SkippedListenAddress
-	73,  // 63: ladulas.v1.TunnelResponse.state:type_name -> ladulas.v1.TunnelState
-	70,  // 64: ladulas.v1.PeerListenResponse.state:type_name -> ladulas.v1.PeerListenState
-	70,  // 65: ladulas.v1.SetPeerListenResponse.state:type_name -> ladulas.v1.PeerListenState
-	160, // 66: ladulas.v1.KeyTransferInfo.at:type_name -> google.protobuf.Timestamp
-	3,   // 67: ladulas.v1.KeyInfo.origin:type_name -> ladulas.v1.KeyOrigin
-	160, // 68: ladulas.v1.KeyInfo.added_at:type_name -> google.protobuf.Timestamp
-	79,  // 69: ladulas.v1.KeyInfo.handed_to:type_name -> ladulas.v1.KeyTransferInfo
-	79,  // 70: ladulas.v1.KeyInfo.received_from:type_name -> ladulas.v1.KeyTransferInfo
-	80,  // 71: ladulas.v1.ListStoredKeysResponse.keys:type_name -> ladulas.v1.KeyInfo
-	80,  // 72: ladulas.v1.GenerateKeyResponse.key:type_name -> ladulas.v1.KeyInfo
-	80,  // 73: ladulas.v1.ImportKeyResponse.key:type_name -> ladulas.v1.KeyInfo
-	80,  // 74: ladulas.v1.SetKeyEnabledResponse.key:type_name -> ladulas.v1.KeyInfo
-	80,  // 75: ladulas.v1.SetKeyAgentUseResponse.key:type_name -> ladulas.v1.KeyInfo
-	160, // 76: ladulas.v1.KeyOfferInfo.received_at:type_name -> google.protobuf.Timestamp
-	167, // 77: ladulas.v1.LocalKeyInfo.added_by:type_name -> ladulas.v1.ClientProcess
-	160, // 78: ladulas.v1.LocalKeyInfo.added_at:type_name -> google.protobuf.Timestamp
-	160, // 79: ladulas.v1.LocalKeyInfo.expires_at:type_name -> google.protobuf.Timestamp
-	96,  // 80: ladulas.v1.ListLocalKeysResponse.keys:type_name -> ladulas.v1.LocalKeyInfo
-	96,  // 81: ladulas.v1.ForgetLocalKeyResponse.key:type_name -> ladulas.v1.LocalKeyInfo
-	80,  // 82: ladulas.v1.PromoteLocalKeyResponse.key:type_name -> ladulas.v1.KeyInfo
-	95,  // 83: ladulas.v1.ListKeyOffersResponse.offers:type_name -> ladulas.v1.KeyOfferInfo
-	80,  // 84: ladulas.v1.AnswerKeyOfferResponse.key:type_name -> ladulas.v1.KeyInfo
-	168, // 85: ladulas.v1.ListGrantsResponse.grants:type_name -> ladulas.v1.Grant
-	156, // 86: ladulas.v1.ExtendGrantRequest.extend_by:type_name -> google.protobuf.Duration
-	168, // 87: ladulas.v1.ExtendGrantResponse.grant:type_name -> ladulas.v1.Grant
-	156, // 88: ladulas.v1.RequestGrantRequest.ttl:type_name -> google.protobuf.Duration
-	168, // 89: ladulas.v1.RequestGrantResponse.grant:type_name -> ladulas.v1.Grant
-	162, // 90: ladulas.v1.RequestGrantResponse.decision:type_name -> ladulas.v1.Decision
-	115, // 91: ladulas.v1.ListDelegationsResponse.delegations:type_name -> ladulas.v1.HeldDelegationInfo
-	169, // 92: ladulas.v1.HeldDelegationInfo.delegation:type_name -> ladulas.v1.Delegation
-	160, // 93: ladulas.v1.HeldDelegationInfo.received_at:type_name -> google.protobuf.Timestamp
-	118, // 94: ladulas.v1.ListEndorsementsResponse.endorsements:type_name -> ladulas.v1.HeldEndorsementInfo
-	119, // 95: ladulas.v1.ListEndorsementsResponse.retractions:type_name -> ladulas.v1.RetractionInfo
-	170, // 96: ladulas.v1.HeldEndorsementInfo.endorsement:type_name -> ladulas.v1.Endorsement
-	160, // 97: ladulas.v1.HeldEndorsementInfo.received_at:type_name -> google.protobuf.Timestamp
-	171, // 98: ladulas.v1.RetractionInfo.retraction:type_name -> ladulas.v1.Retraction
-	160, // 99: ladulas.v1.RetractionInfo.received_at:type_name -> google.protobuf.Timestamp
-	4,   // 100: ladulas.v1.BeginPairingRequest.tier:type_name -> ladulas.v1.PairingTier
-	160, // 101: ladulas.v1.NearbyPairing.seen_at:type_name -> google.protobuf.Timestamp
-	127, // 102: ladulas.v1.NearbyPairings.pairings:type_name -> ladulas.v1.NearbyPairing
-	5,   // 103: ladulas.v1.PairingProgress.kind:type_name -> ladulas.v1.PairingProgressKind
-	160, // 104: ladulas.v1.PairingProgress.expires_at:type_name -> google.protobuf.Timestamp
-	172, // 105: ladulas.v1.PairingProgress.confirmation:type_name -> ladulas.v1.ApprovalRequest
-	52,  // 106: ladulas.v1.PairingProgress.peer:type_name -> ladulas.v1.PeerStatus
-	4,   // 107: ladulas.v1.PairingProgress.tier:type_name -> ladulas.v1.PairingTier
-	173, // 108: ladulas.v1.PairingProgress.attempt:type_name -> ladulas.v1.PairingAttempt
-	174, // 109: ladulas.v1.PendingPairingStatus.our_answer:type_name -> ladulas.v1.PairingAnswer
-	174, // 110: ladulas.v1.PendingPairingStatus.their_answer:type_name -> ladulas.v1.PairingAnswer
-	160, // 111: ladulas.v1.PendingPairingStatus.started_at:type_name -> google.protobuf.Timestamp
-	160, // 112: ladulas.v1.PendingPairingStatus.answered_at:type_name -> google.protobuf.Timestamp
-	132, // 113: ladulas.v1.ListPendingPairingsResponse.pairings:type_name -> ladulas.v1.PendingPairingStatus
-	175, // 114: ladulas.v1.AnswerPendingPairingResponse.state:type_name -> ladulas.v1.PairingRecordState
-	132, // 115: ladulas.v1.AnswerPendingPairingResponse.pairing:type_name -> ladulas.v1.PendingPairingStatus
-	52,  // 116: ladulas.v1.AnswerPendingPairingResponse.peer:type_name -> ladulas.v1.PeerStatus
-	52,  // 117: ladulas.v1.SetPeerDirectionsResponse.peer:type_name -> ladulas.v1.PeerStatus
-	52,  // 118: ladulas.v1.RenamePeerResponse.peer:type_name -> ladulas.v1.PeerStatus
-	6,   // 119: ladulas.v1.ApprovalPrompt.kind:type_name -> ladulas.v1.ApprovalPromptKind
-	147, // 120: ladulas.v1.ApprovalPrompt.grant:type_name -> ladulas.v1.GrantOffer
-	176, // 121: ladulas.v1.ApprovalPrompt.response:type_name -> ladulas.v1.ApprovalResponse
-	156, // 122: ladulas.v1.GrantOffer.ttls:type_name -> google.protobuf.Duration
-	156, // 123: ladulas.v1.GrantOffer.max_ttl:type_name -> google.protobuf.Duration
-	162, // 124: ladulas.v1.AnswerApprovalRequest.decision:type_name -> ladulas.v1.Decision
-	156, // 125: ladulas.v1.AnswerApprovalRequest.grant_ttl:type_name -> google.protobuf.Duration
-	7,   // 126: ladulas.v1.AnswerApprovalRequest.grant_reach:type_name -> ladulas.v1.GrantReach
-	177, // 127: ladulas.v1.FetchRequestDiffResponse.diff:type_name -> ladulas.v1.GitDiff
-	8,   // 128: ladulas.v1.SigningService.SignPayload:input_type -> ladulas.v1.SignPayloadRequest
-	51,  // 129: ladulas.v1.ControlService.Status:input_type -> ladulas.v1.StatusRequest
-	57,  // 130: ladulas.v1.ControlService.Initialize:input_type -> ladulas.v1.InitializeRequest
-	59,  // 131: ladulas.v1.ControlService.Unlock:input_type -> ladulas.v1.UnlockRequest
-	61,  // 132: ladulas.v1.ControlService.Lock:input_type -> ladulas.v1.LockRequest
-	63,  // 133: ladulas.v1.ControlService.AwaitState:input_type -> ladulas.v1.AwaitStateRequest
-	65,  // 134: ladulas.v1.ControlService.KeyringStatus:input_type -> ladulas.v1.KeyringStatusRequest
-	67,  // 135: ladulas.v1.ControlService.SetUnlockAtLogin:input_type -> ladulas.v1.SetUnlockAtLoginRequest
-	75,  // 136: ladulas.v1.ControlService.PeerListen:input_type -> ladulas.v1.PeerListenRequest
-	77,  // 137: ladulas.v1.ControlService.SetPeerListen:input_type -> ladulas.v1.SetPeerListenRequest
-	71,  // 138: ladulas.v1.ControlService.Tunnel:input_type -> ladulas.v1.TunnelRequest
-	72,  // 139: ladulas.v1.ControlService.SetTunnel:input_type -> ladulas.v1.SetTunnelRequest
-	81,  // 140: ladulas.v1.ControlService.ListStoredKeys:input_type -> ladulas.v1.ListStoredKeysRequest
-	83,  // 141: ladulas.v1.ControlService.GenerateKey:input_type -> ladulas.v1.GenerateKeyRequest
-	85,  // 142: ladulas.v1.ControlService.ImportKey:input_type -> ladulas.v1.ImportKeyRequest
-	87,  // 143: ladulas.v1.ControlService.RemoveKey:input_type -> ladulas.v1.RemoveKeyRequest
-	89,  // 144: ladulas.v1.ControlService.SetKeyEnabled:input_type -> ladulas.v1.SetKeyEnabledRequest
-	91,  // 145: ladulas.v1.ControlService.SetKeyAgentUse:input_type -> ladulas.v1.SetKeyAgentUseRequest
-	93,  // 146: ladulas.v1.ControlService.SendKey:input_type -> ladulas.v1.SendKeyRequest
-	103, // 147: ladulas.v1.ControlService.ListKeyOffers:input_type -> ladulas.v1.ListKeyOffersRequest
-	105, // 148: ladulas.v1.ControlService.AnswerKeyOffer:input_type -> ladulas.v1.AnswerKeyOfferRequest
-	97,  // 149: ladulas.v1.ControlService.ListLocalKeys:input_type -> ladulas.v1.ListLocalKeysRequest
-	99,  // 150: ladulas.v1.ControlService.ForgetLocalKey:input_type -> ladulas.v1.ForgetLocalKeyRequest
-	101, // 151: ladulas.v1.ControlService.PromoteLocalKey:input_type -> ladulas.v1.PromoteLocalKeyRequest
-	107, // 152: ladulas.v1.ControlService.ListGrants:input_type -> ladulas.v1.ListGrantsRequest
-	122, // 153: ladulas.v1.ControlService.RevokeGrant:input_type -> ladulas.v1.RevokeGrantRequest
-	109, // 154: ladulas.v1.ControlService.ExtendGrant:input_type -> ladulas.v1.ExtendGrantRequest
-	111, // 155: ladulas.v1.ControlService.RequestGrant:input_type -> ladulas.v1.RequestGrantRequest
-	113, // 156: ladulas.v1.ControlService.ListDelegations:input_type -> ladulas.v1.ListDelegationsRequest
-	116, // 157: ladulas.v1.ControlService.ListEndorsements:input_type -> ladulas.v1.ListEndorsementsRequest
-	120, // 158: ladulas.v1.ControlService.RetractEndorsement:input_type -> ladulas.v1.RetractEndorsementRequest
-	124, // 159: ladulas.v1.ControlService.BeginPairing:input_type -> ladulas.v1.BeginPairingRequest
-	125, // 160: ladulas.v1.ControlService.PairWithPeer:input_type -> ladulas.v1.PairWithPeerRequest
-	126, // 161: ladulas.v1.ControlService.BrowsePairings:input_type -> ladulas.v1.BrowsePairingsRequest
-	130, // 162: ladulas.v1.ControlService.AnswerPairing:input_type -> ladulas.v1.AnswerPairingRequest
-	133, // 163: ladulas.v1.ControlService.ListPendingPairings:input_type -> ladulas.v1.ListPendingPairingsRequest
-	135, // 164: ladulas.v1.ControlService.AnswerPendingPairing:input_type -> ladulas.v1.AnswerPendingPairingRequest
-	137, // 165: ladulas.v1.ControlService.WithdrawPairing:input_type -> ladulas.v1.WithdrawPairingRequest
-	139, // 166: ladulas.v1.ControlService.SetPeerDirections:input_type -> ladulas.v1.SetPeerDirectionsRequest
-	141, // 167: ladulas.v1.ControlService.RenamePeer:input_type -> ladulas.v1.RenamePeerRequest
-	143, // 168: ladulas.v1.ControlService.RevokePeer:input_type -> ladulas.v1.RevokePeerRequest
-	145, // 169: ladulas.v1.ControlService.WatchApprovals:input_type -> ladulas.v1.WatchApprovalsRequest
-	148, // 170: ladulas.v1.ControlService.AnswerApproval:input_type -> ladulas.v1.AnswerApprovalRequest
-	150, // 171: ladulas.v1.ControlService.FetchRequestDiff:input_type -> ladulas.v1.FetchRequestDiffRequest
-	152, // 172: ladulas.v1.ControlService.Reload:input_type -> ladulas.v1.ReloadRequest
-	48,  // 173: ladulas.v1.ControlService.Settings:input_type -> ladulas.v1.SettingsRequest
-	50,  // 174: ladulas.v1.ControlService.SetSignTimeout:input_type -> ladulas.v1.SetSignTimeoutRequest
-	34,  // 175: ladulas.v1.ControlService.RequestDecision:input_type -> ladulas.v1.RequestDecisionRequest
-	37,  // 176: ladulas.v1.ControlService.ToolRules:input_type -> ladulas.v1.ToolRulesRequest
-	40,  // 177: ladulas.v1.ControlService.SaveToolRule:input_type -> ladulas.v1.SaveToolRuleRequest
-	41,  // 178: ladulas.v1.ControlService.DeleteToolRule:input_type -> ladulas.v1.DeleteToolRuleRequest
-	42,  // 179: ladulas.v1.ControlService.SetReadOnlyAutoApprove:input_type -> ladulas.v1.SetReadOnlyAutoApproveRequest
-	21,  // 180: ladulas.v1.ControlService.ResolveEnv:input_type -> ladulas.v1.ResolveEnvRequest
-	24,  // 181: ladulas.v1.ControlService.ListSecrets:input_type -> ladulas.v1.ListSecretsRequest
-	26,  // 182: ladulas.v1.ControlService.SetSecret:input_type -> ladulas.v1.SetSecretRequest
-	28,  // 183: ladulas.v1.ControlService.DeleteSecret:input_type -> ladulas.v1.DeleteSecretRequest
-	30,  // 184: ladulas.v1.ControlService.MCPToken:input_type -> ladulas.v1.MCPTokenRequest
-	32,  // 185: ladulas.v1.ControlService.SaveMCPToken:input_type -> ladulas.v1.SaveMCPTokenRequest
-	18,  // 186: ladulas.v1.ControlService.CredentialImports:input_type -> ladulas.v1.CredentialImportsRequest
-	178, // 187: ladulas.v1.ControlService.RemoteExec:input_type -> ladulas.v1.ExecRequest
-	179, // 188: ladulas.v1.ControlService.RemoteMCPSession:input_type -> ladulas.v1.MCPSessionRequest
-	12,  // 189: ladulas.v1.ControlService.ExecutingHolders:input_type -> ladulas.v1.ExecutingHoldersRequest
-	15,  // 190: ladulas.v1.ControlService.PinExecutingHolder:input_type -> ladulas.v1.PinExecutingHolderRequest
-	16,  // 191: ladulas.v1.ControlService.TakeExecution:input_type -> ladulas.v1.TakeExecutionRequest
-	10,  // 192: ladulas.v1.ControlService.ChildControl:input_type -> ladulas.v1.ChildControlRequest
-	47,  // 193: ladulas.v1.ControlService.ImportToolRules:input_type -> ladulas.v1.ImportToolRulesRequest
-	43,  // 194: ladulas.v1.ControlService.StrictSecrets:input_type -> ladulas.v1.StrictSecretsRequest
-	45,  // 195: ladulas.v1.ControlService.SetSecretStrict:input_type -> ladulas.v1.SetSecretStrictRequest
-	9,   // 196: ladulas.v1.SigningService.SignPayload:output_type -> ladulas.v1.SignPayloadResponse
-	53,  // 197: ladulas.v1.ControlService.Status:output_type -> ladulas.v1.StatusResponse
-	58,  // 198: ladulas.v1.ControlService.Initialize:output_type -> ladulas.v1.InitializeResponse
-	60,  // 199: ladulas.v1.ControlService.Unlock:output_type -> ladulas.v1.UnlockResponse
-	62,  // 200: ladulas.v1.ControlService.Lock:output_type -> ladulas.v1.LockResponse
-	64,  // 201: ladulas.v1.ControlService.AwaitState:output_type -> ladulas.v1.AwaitStateResponse
-	66,  // 202: ladulas.v1.ControlService.KeyringStatus:output_type -> ladulas.v1.KeyringStatusResponse
-	68,  // 203: ladulas.v1.ControlService.SetUnlockAtLogin:output_type -> ladulas.v1.SetUnlockAtLoginResponse
-	76,  // 204: ladulas.v1.ControlService.PeerListen:output_type -> ladulas.v1.PeerListenResponse
-	78,  // 205: ladulas.v1.ControlService.SetPeerListen:output_type -> ladulas.v1.SetPeerListenResponse
-	74,  // 206: ladulas.v1.ControlService.Tunnel:output_type -> ladulas.v1.TunnelResponse
-	74,  // 207: ladulas.v1.ControlService.SetTunnel:output_type -> ladulas.v1.TunnelResponse
-	82,  // 208: ladulas.v1.ControlService.ListStoredKeys:output_type -> ladulas.v1.ListStoredKeysResponse
-	84,  // 209: ladulas.v1.ControlService.GenerateKey:output_type -> ladulas.v1.GenerateKeyResponse
-	86,  // 210: ladulas.v1.ControlService.ImportKey:output_type -> ladulas.v1.ImportKeyResponse
-	88,  // 211: ladulas.v1.ControlService.RemoveKey:output_type -> ladulas.v1.RemoveKeyResponse
-	90,  // 212: ladulas.v1.ControlService.SetKeyEnabled:output_type -> ladulas.v1.SetKeyEnabledResponse
-	92,  // 213: ladulas.v1.ControlService.SetKeyAgentUse:output_type -> ladulas.v1.SetKeyAgentUseResponse
-	94,  // 214: ladulas.v1.ControlService.SendKey:output_type -> ladulas.v1.SendKeyResponse
-	104, // 215: ladulas.v1.ControlService.ListKeyOffers:output_type -> ladulas.v1.ListKeyOffersResponse
-	106, // 216: ladulas.v1.ControlService.AnswerKeyOffer:output_type -> ladulas.v1.AnswerKeyOfferResponse
-	98,  // 217: ladulas.v1.ControlService.ListLocalKeys:output_type -> ladulas.v1.ListLocalKeysResponse
-	100, // 218: ladulas.v1.ControlService.ForgetLocalKey:output_type -> ladulas.v1.ForgetLocalKeyResponse
-	102, // 219: ladulas.v1.ControlService.PromoteLocalKey:output_type -> ladulas.v1.PromoteLocalKeyResponse
-	108, // 220: ladulas.v1.ControlService.ListGrants:output_type -> ladulas.v1.ListGrantsResponse
-	123, // 221: ladulas.v1.ControlService.RevokeGrant:output_type -> ladulas.v1.RevokeGrantResponse
-	110, // 222: ladulas.v1.ControlService.ExtendGrant:output_type -> ladulas.v1.ExtendGrantResponse
-	112, // 223: ladulas.v1.ControlService.RequestGrant:output_type -> ladulas.v1.RequestGrantResponse
-	114, // 224: ladulas.v1.ControlService.ListDelegations:output_type -> ladulas.v1.ListDelegationsResponse
-	117, // 225: ladulas.v1.ControlService.ListEndorsements:output_type -> ladulas.v1.ListEndorsementsResponse
-	121, // 226: ladulas.v1.ControlService.RetractEndorsement:output_type -> ladulas.v1.RetractEndorsementResponse
-	129, // 227: ladulas.v1.ControlService.BeginPairing:output_type -> ladulas.v1.PairingProgress
-	129, // 228: ladulas.v1.ControlService.PairWithPeer:output_type -> ladulas.v1.PairingProgress
-	128, // 229: ladulas.v1.ControlService.BrowsePairings:output_type -> ladulas.v1.NearbyPairings
-	131, // 230: ladulas.v1.ControlService.AnswerPairing:output_type -> ladulas.v1.AnswerPairingResponse
-	134, // 231: ladulas.v1.ControlService.ListPendingPairings:output_type -> ladulas.v1.ListPendingPairingsResponse
-	136, // 232: ladulas.v1.ControlService.AnswerPendingPairing:output_type -> ladulas.v1.AnswerPendingPairingResponse
-	138, // 233: ladulas.v1.ControlService.WithdrawPairing:output_type -> ladulas.v1.WithdrawPairingResponse
-	140, // 234: ladulas.v1.ControlService.SetPeerDirections:output_type -> ladulas.v1.SetPeerDirectionsResponse
-	142, // 235: ladulas.v1.ControlService.RenamePeer:output_type -> ladulas.v1.RenamePeerResponse
-	144, // 236: ladulas.v1.ControlService.RevokePeer:output_type -> ladulas.v1.RevokePeerResponse
-	146, // 237: ladulas.v1.ControlService.WatchApprovals:output_type -> ladulas.v1.ApprovalPrompt
-	149, // 238: ladulas.v1.ControlService.AnswerApproval:output_type -> ladulas.v1.AnswerApprovalResponse
-	151, // 239: ladulas.v1.ControlService.FetchRequestDiff:output_type -> ladulas.v1.FetchRequestDiffResponse
-	153, // 240: ladulas.v1.ControlService.Reload:output_type -> ladulas.v1.ReloadResponse
-	49,  // 241: ladulas.v1.ControlService.Settings:output_type -> ladulas.v1.SettingsResponse
-	49,  // 242: ladulas.v1.ControlService.SetSignTimeout:output_type -> ladulas.v1.SettingsResponse
-	35,  // 243: ladulas.v1.ControlService.RequestDecision:output_type -> ladulas.v1.RequestDecisionResponse
-	39,  // 244: ladulas.v1.ControlService.ToolRules:output_type -> ladulas.v1.ToolRulesResponse
-	39,  // 245: ladulas.v1.ControlService.SaveToolRule:output_type -> ladulas.v1.ToolRulesResponse
-	39,  // 246: ladulas.v1.ControlService.DeleteToolRule:output_type -> ladulas.v1.ToolRulesResponse
-	39,  // 247: ladulas.v1.ControlService.SetReadOnlyAutoApprove:output_type -> ladulas.v1.ToolRulesResponse
-	23,  // 248: ladulas.v1.ControlService.ResolveEnv:output_type -> ladulas.v1.ResolveEnvResponse
-	25,  // 249: ladulas.v1.ControlService.ListSecrets:output_type -> ladulas.v1.ListSecretsResponse
-	27,  // 250: ladulas.v1.ControlService.SetSecret:output_type -> ladulas.v1.SetSecretResponse
-	29,  // 251: ladulas.v1.ControlService.DeleteSecret:output_type -> ladulas.v1.DeleteSecretResponse
-	31,  // 252: ladulas.v1.ControlService.MCPToken:output_type -> ladulas.v1.MCPTokenResponse
-	33,  // 253: ladulas.v1.ControlService.SaveMCPToken:output_type -> ladulas.v1.SaveMCPTokenResponse
-	20,  // 254: ladulas.v1.ControlService.CredentialImports:output_type -> ladulas.v1.CredentialImportsResponse
-	180, // 255: ladulas.v1.ControlService.RemoteExec:output_type -> ladulas.v1.ExecResponse
-	181, // 256: ladulas.v1.ControlService.RemoteMCPSession:output_type -> ladulas.v1.MCPSessionResponse
-	14,  // 257: ladulas.v1.ControlService.ExecutingHolders:output_type -> ladulas.v1.ExecutingHoldersResponse
-	14,  // 258: ladulas.v1.ControlService.PinExecutingHolder:output_type -> ladulas.v1.ExecutingHoldersResponse
-	17,  // 259: ladulas.v1.ControlService.TakeExecution:output_type -> ladulas.v1.TakeExecutionResponse
-	11,  // 260: ladulas.v1.ControlService.ChildControl:output_type -> ladulas.v1.ChildControlResponse
-	39,  // 261: ladulas.v1.ControlService.ImportToolRules:output_type -> ladulas.v1.ToolRulesResponse
-	44,  // 262: ladulas.v1.ControlService.StrictSecrets:output_type -> ladulas.v1.StrictSecretsResponse
-	46,  // 263: ladulas.v1.ControlService.SetSecretStrict:output_type -> ladulas.v1.SetSecretStrictResponse
-	196, // [196:264] is the sub-list for method output_type
-	128, // [128:196] is the sub-list for method input_type
-	128, // [128:128] is the sub-list for extension type_name
-	128, // [128:128] is the sub-list for extension extendee
-	0,   // [0:128] is the sub-list for field type_name
+	169, // 0: ladulas.v1.SignPayloadRequest.git_context:type_name -> ladulas.v1.GitContext
+	170, // 1: ladulas.v1.SignPayloadRequest.timeout:type_name -> google.protobuf.Duration
+	171, // 2: ladulas.v1.SignPayloadResponse.source:type_name -> ladulas.v1.DecisionSource
+	172, // 3: ladulas.v1.SignPayloadResponse.approval:type_name -> ladulas.v1.SignedApproval
+	10,  // 4: ladulas.v1.MCPServerConfig.env:type_name -> ladulas.v1.ConfigVariable
+	10,  // 5: ladulas.v1.MCPServerConfig.headers:type_name -> ladulas.v1.ConfigVariable
+	170, // 6: ladulas.v1.CommandConfig.timeout:type_name -> google.protobuf.Duration
+	10,  // 7: ladulas.v1.CommandConfig.env:type_name -> ladulas.v1.ConfigVariable
+	11,  // 8: ladulas.v1.ToolsConfigResponse.servers:type_name -> ladulas.v1.MCPServerConfig
+	12,  // 9: ladulas.v1.ToolsConfigResponse.commands:type_name -> ladulas.v1.CommandConfig
+	11,  // 10: ladulas.v1.SaveMCPServerRequest.server:type_name -> ladulas.v1.MCPServerConfig
+	12,  // 11: ladulas.v1.SavePublishedCommandRequest.command:type_name -> ladulas.v1.CommandConfig
+	21,  // 12: ladulas.v1.SecretsConfigResponse.profiles:type_name -> ladulas.v1.SecretsProfile
+	0,   // 13: ladulas.v1.ChildControlRequest.action:type_name -> ladulas.v1.ChildAction
+	173, // 14: ladulas.v1.ChildControlResponse.child:type_name -> ladulas.v1.ChildStatus
+	27,  // 15: ladulas.v1.ExecutingHoldersResponse.holders:type_name -> ladulas.v1.ExecutingHolder
+	174, // 16: ladulas.v1.CredentialImportRecord.at:type_name -> google.protobuf.Timestamp
+	33,  // 17: ladulas.v1.CredentialImportsResponse.imports:type_name -> ladulas.v1.CredentialImportRecord
+	168, // 18: ladulas.v1.ResolveEnvRequest.environ:type_name -> ladulas.v1.ResolveEnvRequest.EnvironEntry
+	170, // 19: ladulas.v1.ResolveEnvRequest.timeout:type_name -> google.protobuf.Duration
+	175, // 20: ladulas.v1.ResolveEnvRequest.agent:type_name -> ladulas.v1.AgentContext
+	176, // 21: ladulas.v1.ResolveEnvResponse.decision:type_name -> ladulas.v1.Decision
+	171, // 22: ladulas.v1.ResolveEnvResponse.source:type_name -> ladulas.v1.DecisionSource
+	177, // 23: ladulas.v1.ResolveEnvResponse.approver:type_name -> ladulas.v1.ApproverInfo
+	36,  // 24: ladulas.v1.ResolveEnvResponse.variables:type_name -> ladulas.v1.ResolvedVariable
+	178, // 25: ladulas.v1.RequestDecisionRequest.tool_use:type_name -> ladulas.v1.ToolUseRequest
+	179, // 26: ladulas.v1.RequestDecisionRequest.secret_resolution:type_name -> ladulas.v1.SecretResolutionRequest
+	170, // 27: ladulas.v1.RequestDecisionRequest.timeout:type_name -> google.protobuf.Duration
+	176, // 28: ladulas.v1.RequestDecisionResponse.decision:type_name -> ladulas.v1.Decision
+	171, // 29: ladulas.v1.RequestDecisionResponse.source:type_name -> ladulas.v1.DecisionSource
+	177, // 30: ladulas.v1.RequestDecisionResponse.approver:type_name -> ladulas.v1.ApproverInfo
+	172, // 31: ladulas.v1.RequestDecisionResponse.signed:type_name -> ladulas.v1.SignedApproval
+	36,  // 32: ladulas.v1.RequestDecisionResponse.secret_env:type_name -> ladulas.v1.ResolvedVariable
+	36,  // 33: ladulas.v1.RequestDecisionResponse.secret_headers:type_name -> ladulas.v1.ResolvedVariable
+	174, // 34: ladulas.v1.ToolRule.expires:type_name -> google.protobuf.Timestamp
+	50,  // 35: ladulas.v1.ToolRulesRequest.candidate:type_name -> ladulas.v1.ToolRule
+	50,  // 36: ladulas.v1.ToolRulesResponse.rules:type_name -> ladulas.v1.ToolRule
+	50,  // 37: ladulas.v1.ToolRulesResponse.proposed:type_name -> ladulas.v1.ToolRule
+	52,  // 38: ladulas.v1.ToolRulesResponse.subject:type_name -> ladulas.v1.ToolRuleSubject
+	50,  // 39: ladulas.v1.SaveToolRuleRequest.rule:type_name -> ladulas.v1.ToolRule
+	170, // 40: ladulas.v1.SetSecretStrictRequest.timeout:type_name -> google.protobuf.Duration
+	176, // 41: ladulas.v1.SetSecretStrictResponse.decision:type_name -> ladulas.v1.Decision
+	171, // 42: ladulas.v1.SetSecretStrictResponse.source:type_name -> ladulas.v1.DecisionSource
+	58,  // 43: ladulas.v1.SetSecretStrictResponse.marks:type_name -> ladulas.v1.StrictSecretsResponse
+	170, // 44: ladulas.v1.SettingsResponse.sign_timeout:type_name -> google.protobuf.Duration
+	170, // 45: ladulas.v1.SettingsResponse.default_sign_timeout:type_name -> google.protobuf.Duration
+	170, // 46: ladulas.v1.SettingsResponse.min_sign_timeout:type_name -> google.protobuf.Duration
+	170, // 47: ladulas.v1.SettingsResponse.max_sign_timeout:type_name -> google.protobuf.Duration
+	170, // 48: ladulas.v1.SettingsResponse.max_grant_ttl:type_name -> google.protobuf.Duration
+	170, // 49: ladulas.v1.SetSignTimeoutRequest.sign_timeout:type_name -> google.protobuf.Duration
+	180, // 50: ladulas.v1.PeerStatus.offered_keys:type_name -> ladulas.v1.KeyRef
+	174, // 51: ladulas.v1.PeerStatus.paired_at:type_name -> google.protobuf.Timestamp
+	174, // 52: ladulas.v1.PeerStatus.last_seen_at:type_name -> google.protobuf.Timestamp
+	4,   // 53: ladulas.v1.PeerStatus.tier:type_name -> ladulas.v1.PairingTier
+	66,  // 54: ladulas.v1.StatusResponse.peers:type_name -> ladulas.v1.PeerStatus
+	1,   // 55: ladulas.v1.StatusResponse.lock_state:type_name -> ladulas.v1.LockState
+	174, // 56: ladulas.v1.StatusResponse.state_since:type_name -> google.protobuf.Timestamp
+	70,  // 57: ladulas.v1.StatusResponse.borrowed_keys:type_name -> ladulas.v1.BorrowedKeyStatus
+	69,  // 58: ladulas.v1.StatusResponse.locations:type_name -> ladulas.v1.InstanceLocations
+	68,  // 59: ladulas.v1.StatusResponse.inbound_tunnels:type_name -> ladulas.v1.InboundTunnel
+	173, // 60: ladulas.v1.StatusResponse.children:type_name -> ladulas.v1.ChildStatus
+	180, // 61: ladulas.v1.BorrowedKeyStatus.key:type_name -> ladulas.v1.KeyRef
+	174, // 62: ladulas.v1.BorrowedKeyStatus.last_seen_at:type_name -> google.protobuf.Timestamp
+	1,   // 63: ladulas.v1.InitializeResponse.state:type_name -> ladulas.v1.LockState
+	1,   // 64: ladulas.v1.UnlockResponse.state:type_name -> ladulas.v1.LockState
+	1,   // 65: ladulas.v1.LockResponse.state:type_name -> ladulas.v1.LockState
+	1,   // 66: ladulas.v1.AwaitStateRequest.states:type_name -> ladulas.v1.LockState
+	170, // 67: ladulas.v1.AwaitStateRequest.timeout:type_name -> google.protobuf.Duration
+	1,   // 68: ladulas.v1.AwaitStateResponse.state:type_name -> ladulas.v1.LockState
+	174, // 69: ladulas.v1.AwaitStateResponse.state_since:type_name -> google.protobuf.Timestamp
+	2,   // 70: ladulas.v1.PeerListenState.source:type_name -> ladulas.v1.ListenSource
+	83,  // 71: ladulas.v1.PeerListenState.skipped:type_name -> ladulas.v1.SkippedListenAddress
+	87,  // 72: ladulas.v1.TunnelResponse.state:type_name -> ladulas.v1.TunnelState
+	84,  // 73: ladulas.v1.PeerListenResponse.state:type_name -> ladulas.v1.PeerListenState
+	84,  // 74: ladulas.v1.SetPeerListenResponse.state:type_name -> ladulas.v1.PeerListenState
+	174, // 75: ladulas.v1.KeyTransferInfo.at:type_name -> google.protobuf.Timestamp
+	3,   // 76: ladulas.v1.KeyInfo.origin:type_name -> ladulas.v1.KeyOrigin
+	174, // 77: ladulas.v1.KeyInfo.added_at:type_name -> google.protobuf.Timestamp
+	93,  // 78: ladulas.v1.KeyInfo.handed_to:type_name -> ladulas.v1.KeyTransferInfo
+	93,  // 79: ladulas.v1.KeyInfo.received_from:type_name -> ladulas.v1.KeyTransferInfo
+	94,  // 80: ladulas.v1.ListStoredKeysResponse.keys:type_name -> ladulas.v1.KeyInfo
+	94,  // 81: ladulas.v1.GenerateKeyResponse.key:type_name -> ladulas.v1.KeyInfo
+	94,  // 82: ladulas.v1.ImportKeyResponse.key:type_name -> ladulas.v1.KeyInfo
+	94,  // 83: ladulas.v1.SetKeyEnabledResponse.key:type_name -> ladulas.v1.KeyInfo
+	94,  // 84: ladulas.v1.SetKeyAgentUseResponse.key:type_name -> ladulas.v1.KeyInfo
+	174, // 85: ladulas.v1.KeyOfferInfo.received_at:type_name -> google.protobuf.Timestamp
+	181, // 86: ladulas.v1.LocalKeyInfo.added_by:type_name -> ladulas.v1.ClientProcess
+	174, // 87: ladulas.v1.LocalKeyInfo.added_at:type_name -> google.protobuf.Timestamp
+	174, // 88: ladulas.v1.LocalKeyInfo.expires_at:type_name -> google.protobuf.Timestamp
+	110, // 89: ladulas.v1.ListLocalKeysResponse.keys:type_name -> ladulas.v1.LocalKeyInfo
+	110, // 90: ladulas.v1.ForgetLocalKeyResponse.key:type_name -> ladulas.v1.LocalKeyInfo
+	94,  // 91: ladulas.v1.PromoteLocalKeyResponse.key:type_name -> ladulas.v1.KeyInfo
+	109, // 92: ladulas.v1.ListKeyOffersResponse.offers:type_name -> ladulas.v1.KeyOfferInfo
+	94,  // 93: ladulas.v1.AnswerKeyOfferResponse.key:type_name -> ladulas.v1.KeyInfo
+	182, // 94: ladulas.v1.ListGrantsResponse.grants:type_name -> ladulas.v1.Grant
+	170, // 95: ladulas.v1.ExtendGrantRequest.extend_by:type_name -> google.protobuf.Duration
+	182, // 96: ladulas.v1.ExtendGrantResponse.grant:type_name -> ladulas.v1.Grant
+	170, // 97: ladulas.v1.RequestGrantRequest.ttl:type_name -> google.protobuf.Duration
+	182, // 98: ladulas.v1.RequestGrantResponse.grant:type_name -> ladulas.v1.Grant
+	176, // 99: ladulas.v1.RequestGrantResponse.decision:type_name -> ladulas.v1.Decision
+	129, // 100: ladulas.v1.ListDelegationsResponse.delegations:type_name -> ladulas.v1.HeldDelegationInfo
+	183, // 101: ladulas.v1.HeldDelegationInfo.delegation:type_name -> ladulas.v1.Delegation
+	174, // 102: ladulas.v1.HeldDelegationInfo.received_at:type_name -> google.protobuf.Timestamp
+	132, // 103: ladulas.v1.ListEndorsementsResponse.endorsements:type_name -> ladulas.v1.HeldEndorsementInfo
+	133, // 104: ladulas.v1.ListEndorsementsResponse.retractions:type_name -> ladulas.v1.RetractionInfo
+	184, // 105: ladulas.v1.HeldEndorsementInfo.endorsement:type_name -> ladulas.v1.Endorsement
+	174, // 106: ladulas.v1.HeldEndorsementInfo.received_at:type_name -> google.protobuf.Timestamp
+	185, // 107: ladulas.v1.RetractionInfo.retraction:type_name -> ladulas.v1.Retraction
+	174, // 108: ladulas.v1.RetractionInfo.received_at:type_name -> google.protobuf.Timestamp
+	4,   // 109: ladulas.v1.BeginPairingRequest.tier:type_name -> ladulas.v1.PairingTier
+	174, // 110: ladulas.v1.NearbyPairing.seen_at:type_name -> google.protobuf.Timestamp
+	141, // 111: ladulas.v1.NearbyPairings.pairings:type_name -> ladulas.v1.NearbyPairing
+	5,   // 112: ladulas.v1.PairingProgress.kind:type_name -> ladulas.v1.PairingProgressKind
+	174, // 113: ladulas.v1.PairingProgress.expires_at:type_name -> google.protobuf.Timestamp
+	186, // 114: ladulas.v1.PairingProgress.confirmation:type_name -> ladulas.v1.ApprovalRequest
+	66,  // 115: ladulas.v1.PairingProgress.peer:type_name -> ladulas.v1.PeerStatus
+	4,   // 116: ladulas.v1.PairingProgress.tier:type_name -> ladulas.v1.PairingTier
+	187, // 117: ladulas.v1.PairingProgress.attempt:type_name -> ladulas.v1.PairingAttempt
+	188, // 118: ladulas.v1.PendingPairingStatus.our_answer:type_name -> ladulas.v1.PairingAnswer
+	188, // 119: ladulas.v1.PendingPairingStatus.their_answer:type_name -> ladulas.v1.PairingAnswer
+	174, // 120: ladulas.v1.PendingPairingStatus.started_at:type_name -> google.protobuf.Timestamp
+	174, // 121: ladulas.v1.PendingPairingStatus.answered_at:type_name -> google.protobuf.Timestamp
+	146, // 122: ladulas.v1.ListPendingPairingsResponse.pairings:type_name -> ladulas.v1.PendingPairingStatus
+	189, // 123: ladulas.v1.AnswerPendingPairingResponse.state:type_name -> ladulas.v1.PairingRecordState
+	146, // 124: ladulas.v1.AnswerPendingPairingResponse.pairing:type_name -> ladulas.v1.PendingPairingStatus
+	66,  // 125: ladulas.v1.AnswerPendingPairingResponse.peer:type_name -> ladulas.v1.PeerStatus
+	66,  // 126: ladulas.v1.SetPeerDirectionsResponse.peer:type_name -> ladulas.v1.PeerStatus
+	66,  // 127: ladulas.v1.RenamePeerResponse.peer:type_name -> ladulas.v1.PeerStatus
+	6,   // 128: ladulas.v1.ApprovalPrompt.kind:type_name -> ladulas.v1.ApprovalPromptKind
+	161, // 129: ladulas.v1.ApprovalPrompt.grant:type_name -> ladulas.v1.GrantOffer
+	190, // 130: ladulas.v1.ApprovalPrompt.response:type_name -> ladulas.v1.ApprovalResponse
+	170, // 131: ladulas.v1.GrantOffer.ttls:type_name -> google.protobuf.Duration
+	170, // 132: ladulas.v1.GrantOffer.max_ttl:type_name -> google.protobuf.Duration
+	176, // 133: ladulas.v1.AnswerApprovalRequest.decision:type_name -> ladulas.v1.Decision
+	170, // 134: ladulas.v1.AnswerApprovalRequest.grant_ttl:type_name -> google.protobuf.Duration
+	7,   // 135: ladulas.v1.AnswerApprovalRequest.grant_reach:type_name -> ladulas.v1.GrantReach
+	191, // 136: ladulas.v1.FetchRequestDiffResponse.diff:type_name -> ladulas.v1.GitDiff
+	8,   // 137: ladulas.v1.SigningService.SignPayload:input_type -> ladulas.v1.SignPayloadRequest
+	65,  // 138: ladulas.v1.ControlService.Status:input_type -> ladulas.v1.StatusRequest
+	71,  // 139: ladulas.v1.ControlService.Initialize:input_type -> ladulas.v1.InitializeRequest
+	73,  // 140: ladulas.v1.ControlService.Unlock:input_type -> ladulas.v1.UnlockRequest
+	75,  // 141: ladulas.v1.ControlService.Lock:input_type -> ladulas.v1.LockRequest
+	77,  // 142: ladulas.v1.ControlService.AwaitState:input_type -> ladulas.v1.AwaitStateRequest
+	79,  // 143: ladulas.v1.ControlService.KeyringStatus:input_type -> ladulas.v1.KeyringStatusRequest
+	81,  // 144: ladulas.v1.ControlService.SetUnlockAtLogin:input_type -> ladulas.v1.SetUnlockAtLoginRequest
+	89,  // 145: ladulas.v1.ControlService.PeerListen:input_type -> ladulas.v1.PeerListenRequest
+	91,  // 146: ladulas.v1.ControlService.SetPeerListen:input_type -> ladulas.v1.SetPeerListenRequest
+	85,  // 147: ladulas.v1.ControlService.Tunnel:input_type -> ladulas.v1.TunnelRequest
+	86,  // 148: ladulas.v1.ControlService.SetTunnel:input_type -> ladulas.v1.SetTunnelRequest
+	95,  // 149: ladulas.v1.ControlService.ListStoredKeys:input_type -> ladulas.v1.ListStoredKeysRequest
+	97,  // 150: ladulas.v1.ControlService.GenerateKey:input_type -> ladulas.v1.GenerateKeyRequest
+	99,  // 151: ladulas.v1.ControlService.ImportKey:input_type -> ladulas.v1.ImportKeyRequest
+	101, // 152: ladulas.v1.ControlService.RemoveKey:input_type -> ladulas.v1.RemoveKeyRequest
+	103, // 153: ladulas.v1.ControlService.SetKeyEnabled:input_type -> ladulas.v1.SetKeyEnabledRequest
+	105, // 154: ladulas.v1.ControlService.SetKeyAgentUse:input_type -> ladulas.v1.SetKeyAgentUseRequest
+	107, // 155: ladulas.v1.ControlService.SendKey:input_type -> ladulas.v1.SendKeyRequest
+	117, // 156: ladulas.v1.ControlService.ListKeyOffers:input_type -> ladulas.v1.ListKeyOffersRequest
+	119, // 157: ladulas.v1.ControlService.AnswerKeyOffer:input_type -> ladulas.v1.AnswerKeyOfferRequest
+	111, // 158: ladulas.v1.ControlService.ListLocalKeys:input_type -> ladulas.v1.ListLocalKeysRequest
+	113, // 159: ladulas.v1.ControlService.ForgetLocalKey:input_type -> ladulas.v1.ForgetLocalKeyRequest
+	115, // 160: ladulas.v1.ControlService.PromoteLocalKey:input_type -> ladulas.v1.PromoteLocalKeyRequest
+	121, // 161: ladulas.v1.ControlService.ListGrants:input_type -> ladulas.v1.ListGrantsRequest
+	136, // 162: ladulas.v1.ControlService.RevokeGrant:input_type -> ladulas.v1.RevokeGrantRequest
+	123, // 163: ladulas.v1.ControlService.ExtendGrant:input_type -> ladulas.v1.ExtendGrantRequest
+	125, // 164: ladulas.v1.ControlService.RequestGrant:input_type -> ladulas.v1.RequestGrantRequest
+	127, // 165: ladulas.v1.ControlService.ListDelegations:input_type -> ladulas.v1.ListDelegationsRequest
+	130, // 166: ladulas.v1.ControlService.ListEndorsements:input_type -> ladulas.v1.ListEndorsementsRequest
+	134, // 167: ladulas.v1.ControlService.RetractEndorsement:input_type -> ladulas.v1.RetractEndorsementRequest
+	138, // 168: ladulas.v1.ControlService.BeginPairing:input_type -> ladulas.v1.BeginPairingRequest
+	139, // 169: ladulas.v1.ControlService.PairWithPeer:input_type -> ladulas.v1.PairWithPeerRequest
+	140, // 170: ladulas.v1.ControlService.BrowsePairings:input_type -> ladulas.v1.BrowsePairingsRequest
+	144, // 171: ladulas.v1.ControlService.AnswerPairing:input_type -> ladulas.v1.AnswerPairingRequest
+	147, // 172: ladulas.v1.ControlService.ListPendingPairings:input_type -> ladulas.v1.ListPendingPairingsRequest
+	149, // 173: ladulas.v1.ControlService.AnswerPendingPairing:input_type -> ladulas.v1.AnswerPendingPairingRequest
+	151, // 174: ladulas.v1.ControlService.WithdrawPairing:input_type -> ladulas.v1.WithdrawPairingRequest
+	153, // 175: ladulas.v1.ControlService.SetPeerDirections:input_type -> ladulas.v1.SetPeerDirectionsRequest
+	155, // 176: ladulas.v1.ControlService.RenamePeer:input_type -> ladulas.v1.RenamePeerRequest
+	157, // 177: ladulas.v1.ControlService.RevokePeer:input_type -> ladulas.v1.RevokePeerRequest
+	159, // 178: ladulas.v1.ControlService.WatchApprovals:input_type -> ladulas.v1.WatchApprovalsRequest
+	162, // 179: ladulas.v1.ControlService.AnswerApproval:input_type -> ladulas.v1.AnswerApprovalRequest
+	164, // 180: ladulas.v1.ControlService.FetchRequestDiff:input_type -> ladulas.v1.FetchRequestDiffRequest
+	166, // 181: ladulas.v1.ControlService.Reload:input_type -> ladulas.v1.ReloadRequest
+	62,  // 182: ladulas.v1.ControlService.Settings:input_type -> ladulas.v1.SettingsRequest
+	64,  // 183: ladulas.v1.ControlService.SetSignTimeout:input_type -> ladulas.v1.SetSignTimeoutRequest
+	48,  // 184: ladulas.v1.ControlService.RequestDecision:input_type -> ladulas.v1.RequestDecisionRequest
+	51,  // 185: ladulas.v1.ControlService.ToolRules:input_type -> ladulas.v1.ToolRulesRequest
+	54,  // 186: ladulas.v1.ControlService.SaveToolRule:input_type -> ladulas.v1.SaveToolRuleRequest
+	55,  // 187: ladulas.v1.ControlService.DeleteToolRule:input_type -> ladulas.v1.DeleteToolRuleRequest
+	56,  // 188: ladulas.v1.ControlService.SetReadOnlyAutoApprove:input_type -> ladulas.v1.SetReadOnlyAutoApproveRequest
+	35,  // 189: ladulas.v1.ControlService.ResolveEnv:input_type -> ladulas.v1.ResolveEnvRequest
+	38,  // 190: ladulas.v1.ControlService.ListSecrets:input_type -> ladulas.v1.ListSecretsRequest
+	40,  // 191: ladulas.v1.ControlService.SetSecret:input_type -> ladulas.v1.SetSecretRequest
+	42,  // 192: ladulas.v1.ControlService.DeleteSecret:input_type -> ladulas.v1.DeleteSecretRequest
+	44,  // 193: ladulas.v1.ControlService.MCPToken:input_type -> ladulas.v1.MCPTokenRequest
+	46,  // 194: ladulas.v1.ControlService.SaveMCPToken:input_type -> ladulas.v1.SaveMCPTokenRequest
+	32,  // 195: ladulas.v1.ControlService.CredentialImports:input_type -> ladulas.v1.CredentialImportsRequest
+	192, // 196: ladulas.v1.ControlService.RemoteExec:input_type -> ladulas.v1.ExecRequest
+	193, // 197: ladulas.v1.ControlService.RemoteMCPSession:input_type -> ladulas.v1.MCPSessionRequest
+	26,  // 198: ladulas.v1.ControlService.ExecutingHolders:input_type -> ladulas.v1.ExecutingHoldersRequest
+	29,  // 199: ladulas.v1.ControlService.PinExecutingHolder:input_type -> ladulas.v1.PinExecutingHolderRequest
+	30,  // 200: ladulas.v1.ControlService.TakeExecution:input_type -> ladulas.v1.TakeExecutionRequest
+	24,  // 201: ladulas.v1.ControlService.ChildControl:input_type -> ladulas.v1.ChildControlRequest
+	61,  // 202: ladulas.v1.ControlService.ImportToolRules:input_type -> ladulas.v1.ImportToolRulesRequest
+	57,  // 203: ladulas.v1.ControlService.StrictSecrets:input_type -> ladulas.v1.StrictSecretsRequest
+	59,  // 204: ladulas.v1.ControlService.SetSecretStrict:input_type -> ladulas.v1.SetSecretStrictRequest
+	13,  // 205: ladulas.v1.ControlService.ToolsConfig:input_type -> ladulas.v1.ToolsConfigRequest
+	15,  // 206: ladulas.v1.ControlService.SaveMCPServer:input_type -> ladulas.v1.SaveMCPServerRequest
+	16,  // 207: ladulas.v1.ControlService.DeleteMCPServer:input_type -> ladulas.v1.DeleteMCPServerRequest
+	17,  // 208: ladulas.v1.ControlService.SavePublishedCommand:input_type -> ladulas.v1.SavePublishedCommandRequest
+	18,  // 209: ladulas.v1.ControlService.DeletePublishedCommand:input_type -> ladulas.v1.DeletePublishedCommandRequest
+	19,  // 210: ladulas.v1.ControlService.MoveHeaderToSecret:input_type -> ladulas.v1.MoveHeaderToSecretRequest
+	20,  // 211: ladulas.v1.ControlService.SecretsConfig:input_type -> ladulas.v1.SecretsConfigRequest
+	23,  // 212: ladulas.v1.ControlService.SetSecretsConfig:input_type -> ladulas.v1.SetSecretsConfigRequest
+	9,   // 213: ladulas.v1.SigningService.SignPayload:output_type -> ladulas.v1.SignPayloadResponse
+	67,  // 214: ladulas.v1.ControlService.Status:output_type -> ladulas.v1.StatusResponse
+	72,  // 215: ladulas.v1.ControlService.Initialize:output_type -> ladulas.v1.InitializeResponse
+	74,  // 216: ladulas.v1.ControlService.Unlock:output_type -> ladulas.v1.UnlockResponse
+	76,  // 217: ladulas.v1.ControlService.Lock:output_type -> ladulas.v1.LockResponse
+	78,  // 218: ladulas.v1.ControlService.AwaitState:output_type -> ladulas.v1.AwaitStateResponse
+	80,  // 219: ladulas.v1.ControlService.KeyringStatus:output_type -> ladulas.v1.KeyringStatusResponse
+	82,  // 220: ladulas.v1.ControlService.SetUnlockAtLogin:output_type -> ladulas.v1.SetUnlockAtLoginResponse
+	90,  // 221: ladulas.v1.ControlService.PeerListen:output_type -> ladulas.v1.PeerListenResponse
+	92,  // 222: ladulas.v1.ControlService.SetPeerListen:output_type -> ladulas.v1.SetPeerListenResponse
+	88,  // 223: ladulas.v1.ControlService.Tunnel:output_type -> ladulas.v1.TunnelResponse
+	88,  // 224: ladulas.v1.ControlService.SetTunnel:output_type -> ladulas.v1.TunnelResponse
+	96,  // 225: ladulas.v1.ControlService.ListStoredKeys:output_type -> ladulas.v1.ListStoredKeysResponse
+	98,  // 226: ladulas.v1.ControlService.GenerateKey:output_type -> ladulas.v1.GenerateKeyResponse
+	100, // 227: ladulas.v1.ControlService.ImportKey:output_type -> ladulas.v1.ImportKeyResponse
+	102, // 228: ladulas.v1.ControlService.RemoveKey:output_type -> ladulas.v1.RemoveKeyResponse
+	104, // 229: ladulas.v1.ControlService.SetKeyEnabled:output_type -> ladulas.v1.SetKeyEnabledResponse
+	106, // 230: ladulas.v1.ControlService.SetKeyAgentUse:output_type -> ladulas.v1.SetKeyAgentUseResponse
+	108, // 231: ladulas.v1.ControlService.SendKey:output_type -> ladulas.v1.SendKeyResponse
+	118, // 232: ladulas.v1.ControlService.ListKeyOffers:output_type -> ladulas.v1.ListKeyOffersResponse
+	120, // 233: ladulas.v1.ControlService.AnswerKeyOffer:output_type -> ladulas.v1.AnswerKeyOfferResponse
+	112, // 234: ladulas.v1.ControlService.ListLocalKeys:output_type -> ladulas.v1.ListLocalKeysResponse
+	114, // 235: ladulas.v1.ControlService.ForgetLocalKey:output_type -> ladulas.v1.ForgetLocalKeyResponse
+	116, // 236: ladulas.v1.ControlService.PromoteLocalKey:output_type -> ladulas.v1.PromoteLocalKeyResponse
+	122, // 237: ladulas.v1.ControlService.ListGrants:output_type -> ladulas.v1.ListGrantsResponse
+	137, // 238: ladulas.v1.ControlService.RevokeGrant:output_type -> ladulas.v1.RevokeGrantResponse
+	124, // 239: ladulas.v1.ControlService.ExtendGrant:output_type -> ladulas.v1.ExtendGrantResponse
+	126, // 240: ladulas.v1.ControlService.RequestGrant:output_type -> ladulas.v1.RequestGrantResponse
+	128, // 241: ladulas.v1.ControlService.ListDelegations:output_type -> ladulas.v1.ListDelegationsResponse
+	131, // 242: ladulas.v1.ControlService.ListEndorsements:output_type -> ladulas.v1.ListEndorsementsResponse
+	135, // 243: ladulas.v1.ControlService.RetractEndorsement:output_type -> ladulas.v1.RetractEndorsementResponse
+	143, // 244: ladulas.v1.ControlService.BeginPairing:output_type -> ladulas.v1.PairingProgress
+	143, // 245: ladulas.v1.ControlService.PairWithPeer:output_type -> ladulas.v1.PairingProgress
+	142, // 246: ladulas.v1.ControlService.BrowsePairings:output_type -> ladulas.v1.NearbyPairings
+	145, // 247: ladulas.v1.ControlService.AnswerPairing:output_type -> ladulas.v1.AnswerPairingResponse
+	148, // 248: ladulas.v1.ControlService.ListPendingPairings:output_type -> ladulas.v1.ListPendingPairingsResponse
+	150, // 249: ladulas.v1.ControlService.AnswerPendingPairing:output_type -> ladulas.v1.AnswerPendingPairingResponse
+	152, // 250: ladulas.v1.ControlService.WithdrawPairing:output_type -> ladulas.v1.WithdrawPairingResponse
+	154, // 251: ladulas.v1.ControlService.SetPeerDirections:output_type -> ladulas.v1.SetPeerDirectionsResponse
+	156, // 252: ladulas.v1.ControlService.RenamePeer:output_type -> ladulas.v1.RenamePeerResponse
+	158, // 253: ladulas.v1.ControlService.RevokePeer:output_type -> ladulas.v1.RevokePeerResponse
+	160, // 254: ladulas.v1.ControlService.WatchApprovals:output_type -> ladulas.v1.ApprovalPrompt
+	163, // 255: ladulas.v1.ControlService.AnswerApproval:output_type -> ladulas.v1.AnswerApprovalResponse
+	165, // 256: ladulas.v1.ControlService.FetchRequestDiff:output_type -> ladulas.v1.FetchRequestDiffResponse
+	167, // 257: ladulas.v1.ControlService.Reload:output_type -> ladulas.v1.ReloadResponse
+	63,  // 258: ladulas.v1.ControlService.Settings:output_type -> ladulas.v1.SettingsResponse
+	63,  // 259: ladulas.v1.ControlService.SetSignTimeout:output_type -> ladulas.v1.SettingsResponse
+	49,  // 260: ladulas.v1.ControlService.RequestDecision:output_type -> ladulas.v1.RequestDecisionResponse
+	53,  // 261: ladulas.v1.ControlService.ToolRules:output_type -> ladulas.v1.ToolRulesResponse
+	53,  // 262: ladulas.v1.ControlService.SaveToolRule:output_type -> ladulas.v1.ToolRulesResponse
+	53,  // 263: ladulas.v1.ControlService.DeleteToolRule:output_type -> ladulas.v1.ToolRulesResponse
+	53,  // 264: ladulas.v1.ControlService.SetReadOnlyAutoApprove:output_type -> ladulas.v1.ToolRulesResponse
+	37,  // 265: ladulas.v1.ControlService.ResolveEnv:output_type -> ladulas.v1.ResolveEnvResponse
+	39,  // 266: ladulas.v1.ControlService.ListSecrets:output_type -> ladulas.v1.ListSecretsResponse
+	41,  // 267: ladulas.v1.ControlService.SetSecret:output_type -> ladulas.v1.SetSecretResponse
+	43,  // 268: ladulas.v1.ControlService.DeleteSecret:output_type -> ladulas.v1.DeleteSecretResponse
+	45,  // 269: ladulas.v1.ControlService.MCPToken:output_type -> ladulas.v1.MCPTokenResponse
+	47,  // 270: ladulas.v1.ControlService.SaveMCPToken:output_type -> ladulas.v1.SaveMCPTokenResponse
+	34,  // 271: ladulas.v1.ControlService.CredentialImports:output_type -> ladulas.v1.CredentialImportsResponse
+	194, // 272: ladulas.v1.ControlService.RemoteExec:output_type -> ladulas.v1.ExecResponse
+	195, // 273: ladulas.v1.ControlService.RemoteMCPSession:output_type -> ladulas.v1.MCPSessionResponse
+	28,  // 274: ladulas.v1.ControlService.ExecutingHolders:output_type -> ladulas.v1.ExecutingHoldersResponse
+	28,  // 275: ladulas.v1.ControlService.PinExecutingHolder:output_type -> ladulas.v1.ExecutingHoldersResponse
+	31,  // 276: ladulas.v1.ControlService.TakeExecution:output_type -> ladulas.v1.TakeExecutionResponse
+	25,  // 277: ladulas.v1.ControlService.ChildControl:output_type -> ladulas.v1.ChildControlResponse
+	53,  // 278: ladulas.v1.ControlService.ImportToolRules:output_type -> ladulas.v1.ToolRulesResponse
+	58,  // 279: ladulas.v1.ControlService.StrictSecrets:output_type -> ladulas.v1.StrictSecretsResponse
+	60,  // 280: ladulas.v1.ControlService.SetSecretStrict:output_type -> ladulas.v1.SetSecretStrictResponse
+	14,  // 281: ladulas.v1.ControlService.ToolsConfig:output_type -> ladulas.v1.ToolsConfigResponse
+	14,  // 282: ladulas.v1.ControlService.SaveMCPServer:output_type -> ladulas.v1.ToolsConfigResponse
+	14,  // 283: ladulas.v1.ControlService.DeleteMCPServer:output_type -> ladulas.v1.ToolsConfigResponse
+	14,  // 284: ladulas.v1.ControlService.SavePublishedCommand:output_type -> ladulas.v1.ToolsConfigResponse
+	14,  // 285: ladulas.v1.ControlService.DeletePublishedCommand:output_type -> ladulas.v1.ToolsConfigResponse
+	14,  // 286: ladulas.v1.ControlService.MoveHeaderToSecret:output_type -> ladulas.v1.ToolsConfigResponse
+	22,  // 287: ladulas.v1.ControlService.SecretsConfig:output_type -> ladulas.v1.SecretsConfigResponse
+	22,  // 288: ladulas.v1.ControlService.SetSecretsConfig:output_type -> ladulas.v1.SecretsConfigResponse
+	213, // [213:289] is the sub-list for method output_type
+	137, // [137:213] is the sub-list for method input_type
+	137, // [137:137] is the sub-list for extension type_name
+	137, // [137:137] is the sub-list for extension extendee
+	0,   // [0:137] is the sub-list for field type_name
 }
 
 func init() { file_ladulas_v1_local_proto_init() }
@@ -11052,20 +12091,20 @@ func file_ladulas_v1_local_proto_init() {
 	file_ladulas_v1_broker_proto_init()
 	file_ladulas_v1_child_proto_init()
 	file_ladulas_v1_service_proto_init()
-	file_ladulas_v1_local_proto_msgTypes[26].OneofWrappers = []any{
+	file_ladulas_v1_local_proto_msgTypes[40].OneofWrappers = []any{
 		(*RequestDecisionRequest_ToolUse)(nil),
 		(*RequestDecisionRequest_SecretResolution)(nil),
 	}
-	file_ladulas_v1_local_proto_msgTypes[29].OneofWrappers = []any{}
-	file_ladulas_v1_local_proto_msgTypes[64].OneofWrappers = []any{}
-	file_ladulas_v1_local_proto_msgTypes[72].OneofWrappers = []any{}
+	file_ladulas_v1_local_proto_msgTypes[43].OneofWrappers = []any{}
+	file_ladulas_v1_local_proto_msgTypes[78].OneofWrappers = []any{}
+	file_ladulas_v1_local_proto_msgTypes[86].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ladulas_v1_local_proto_rawDesc), len(file_ladulas_v1_local_proto_rawDesc)),
 			NumEnums:      8,
-			NumMessages:   147,
+			NumMessages:   161,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

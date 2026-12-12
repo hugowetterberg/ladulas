@@ -236,6 +236,30 @@ const (
 	// ControlServiceSetSecretStrictProcedure is the fully-qualified name of the ControlService's
 	// SetSecretStrict RPC.
 	ControlServiceSetSecretStrictProcedure = "/ladulas.v1.ControlService/SetSecretStrict"
+	// ControlServiceToolsConfigProcedure is the fully-qualified name of the ControlService's
+	// ToolsConfig RPC.
+	ControlServiceToolsConfigProcedure = "/ladulas.v1.ControlService/ToolsConfig"
+	// ControlServiceSaveMCPServerProcedure is the fully-qualified name of the ControlService's
+	// SaveMCPServer RPC.
+	ControlServiceSaveMCPServerProcedure = "/ladulas.v1.ControlService/SaveMCPServer"
+	// ControlServiceDeleteMCPServerProcedure is the fully-qualified name of the ControlService's
+	// DeleteMCPServer RPC.
+	ControlServiceDeleteMCPServerProcedure = "/ladulas.v1.ControlService/DeleteMCPServer"
+	// ControlServiceSavePublishedCommandProcedure is the fully-qualified name of the ControlService's
+	// SavePublishedCommand RPC.
+	ControlServiceSavePublishedCommandProcedure = "/ladulas.v1.ControlService/SavePublishedCommand"
+	// ControlServiceDeletePublishedCommandProcedure is the fully-qualified name of the ControlService's
+	// DeletePublishedCommand RPC.
+	ControlServiceDeletePublishedCommandProcedure = "/ladulas.v1.ControlService/DeletePublishedCommand"
+	// ControlServiceMoveHeaderToSecretProcedure is the fully-qualified name of the ControlService's
+	// MoveHeaderToSecret RPC.
+	ControlServiceMoveHeaderToSecretProcedure = "/ladulas.v1.ControlService/MoveHeaderToSecret"
+	// ControlServiceSecretsConfigProcedure is the fully-qualified name of the ControlService's
+	// SecretsConfig RPC.
+	ControlServiceSecretsConfigProcedure = "/ladulas.v1.ControlService/SecretsConfig"
+	// ControlServiceSetSecretsConfigProcedure is the fully-qualified name of the ControlService's
+	// SetSecretsConfig RPC.
+	ControlServiceSetSecretsConfigProcedure = "/ladulas.v1.ControlService/SetSecretsConfig"
 )
 
 // SigningServiceClient is a client for the ladulas.v1.SigningService service.
@@ -690,6 +714,34 @@ type ControlServiceClient interface {
 	// nobody; loosening needs a person, so that a process at this socket
 	// cannot clear a mark and then let a rule hand the secret over.
 	SetSecretStrict(context.Context, *connect.Request[ladulasv1.SetSecretStrictRequest]) (*connect.Response[ladulasv1.SetSecretStrictResponse], error)
+	// The Tools pages (decision BQ), added 2026-12-11. Appended here as a
+	// block so that the RPCs other work adds beside them stay apart.
+	//
+	// ToolsConfig reads the published MCP servers and commands, as the
+	// broker's mcp.json and commands.json hold them. A file that does not
+	// parse is reported rather than failing the call.
+	ToolsConfig(context.Context, *connect.Request[ladulasv1.ToolsConfigRequest]) (*connect.Response[ladulasv1.ToolsConfigResponse], error)
+	// SaveMCPServer adds a published MCP server or replaces one, keeping the
+	// fields of the entry this machine does not know. A file that does not
+	// parse is refused rather than replaced. Not a decision.
+	SaveMCPServer(context.Context, *connect.Request[ladulasv1.SaveMCPServerRequest]) (*connect.Response[ladulasv1.ToolsConfigResponse], error)
+	// DeleteMCPServer stops publishing an MCP server.
+	DeleteMCPServer(context.Context, *connect.Request[ladulasv1.DeleteMCPServerRequest]) (*connect.Response[ladulasv1.ToolsConfigResponse], error)
+	// SavePublishedCommand publishes a command or replaces one, as
+	// SaveMCPServer does a server.
+	SavePublishedCommand(context.Context, *connect.Request[ladulasv1.SavePublishedCommandRequest]) (*connect.Response[ladulasv1.ToolsConfigResponse], error)
+	// DeletePublishedCommand stops publishing a command.
+	DeletePublishedCommand(context.Context, *connect.Request[ladulasv1.DeletePublishedCommandRequest]) (*connect.Response[ladulasv1.ToolsConfigResponse], error)
+	// MoveHeaderToSecret stores a published server's plain header value as a
+	// local:// secret and writes the reference in its place. The value never
+	// leaves ladulasd.
+	MoveHeaderToSecret(context.Context, *connect.Request[ladulasv1.MoveHeaderToSecretRequest]) (*connect.Response[ladulasv1.ToolsConfigResponse], error)
+	// SecretsConfig reads the resolver's configuration (config.json and
+	// profiles.yaml under the secrets configuration directory).
+	SecretsConfig(context.Context, *connect.Request[ladulasv1.SecretsConfigRequest]) (*connect.Response[ladulasv1.SecretsConfigResponse], error)
+	// SetSecretsConfig writes config.json's Vault address, cache setting and
+	// api:// endpoint template.
+	SetSecretsConfig(context.Context, *connect.Request[ladulasv1.SetSecretsConfigRequest]) (*connect.Response[ladulasv1.SecretsConfigResponse], error)
 }
 
 // NewControlServiceClient constructs a client for the ladulas.v1.ControlService service. By
@@ -1105,6 +1157,54 @@ func NewControlServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(controlServiceMethods.ByName("SetSecretStrict")),
 			connect.WithClientOptions(opts...),
 		),
+		toolsConfig: connect.NewClient[ladulasv1.ToolsConfigRequest, ladulasv1.ToolsConfigResponse](
+			httpClient,
+			baseURL+ControlServiceToolsConfigProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("ToolsConfig")),
+			connect.WithClientOptions(opts...),
+		),
+		saveMCPServer: connect.NewClient[ladulasv1.SaveMCPServerRequest, ladulasv1.ToolsConfigResponse](
+			httpClient,
+			baseURL+ControlServiceSaveMCPServerProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("SaveMCPServer")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteMCPServer: connect.NewClient[ladulasv1.DeleteMCPServerRequest, ladulasv1.ToolsConfigResponse](
+			httpClient,
+			baseURL+ControlServiceDeleteMCPServerProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("DeleteMCPServer")),
+			connect.WithClientOptions(opts...),
+		),
+		savePublishedCommand: connect.NewClient[ladulasv1.SavePublishedCommandRequest, ladulasv1.ToolsConfigResponse](
+			httpClient,
+			baseURL+ControlServiceSavePublishedCommandProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("SavePublishedCommand")),
+			connect.WithClientOptions(opts...),
+		),
+		deletePublishedCommand: connect.NewClient[ladulasv1.DeletePublishedCommandRequest, ladulasv1.ToolsConfigResponse](
+			httpClient,
+			baseURL+ControlServiceDeletePublishedCommandProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("DeletePublishedCommand")),
+			connect.WithClientOptions(opts...),
+		),
+		moveHeaderToSecret: connect.NewClient[ladulasv1.MoveHeaderToSecretRequest, ladulasv1.ToolsConfigResponse](
+			httpClient,
+			baseURL+ControlServiceMoveHeaderToSecretProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("MoveHeaderToSecret")),
+			connect.WithClientOptions(opts...),
+		),
+		secretsConfig: connect.NewClient[ladulasv1.SecretsConfigRequest, ladulasv1.SecretsConfigResponse](
+			httpClient,
+			baseURL+ControlServiceSecretsConfigProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("SecretsConfig")),
+			connect.WithClientOptions(opts...),
+		),
+		setSecretsConfig: connect.NewClient[ladulasv1.SetSecretsConfigRequest, ladulasv1.SecretsConfigResponse](
+			httpClient,
+			baseURL+ControlServiceSetSecretsConfigProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("SetSecretsConfig")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -1177,6 +1277,14 @@ type controlServiceClient struct {
 	importToolRules        *connect.Client[ladulasv1.ImportToolRulesRequest, ladulasv1.ToolRulesResponse]
 	strictSecrets          *connect.Client[ladulasv1.StrictSecretsRequest, ladulasv1.StrictSecretsResponse]
 	setSecretStrict        *connect.Client[ladulasv1.SetSecretStrictRequest, ladulasv1.SetSecretStrictResponse]
+	toolsConfig            *connect.Client[ladulasv1.ToolsConfigRequest, ladulasv1.ToolsConfigResponse]
+	saveMCPServer          *connect.Client[ladulasv1.SaveMCPServerRequest, ladulasv1.ToolsConfigResponse]
+	deleteMCPServer        *connect.Client[ladulasv1.DeleteMCPServerRequest, ladulasv1.ToolsConfigResponse]
+	savePublishedCommand   *connect.Client[ladulasv1.SavePublishedCommandRequest, ladulasv1.ToolsConfigResponse]
+	deletePublishedCommand *connect.Client[ladulasv1.DeletePublishedCommandRequest, ladulasv1.ToolsConfigResponse]
+	moveHeaderToSecret     *connect.Client[ladulasv1.MoveHeaderToSecretRequest, ladulasv1.ToolsConfigResponse]
+	secretsConfig          *connect.Client[ladulasv1.SecretsConfigRequest, ladulasv1.SecretsConfigResponse]
+	setSecretsConfig       *connect.Client[ladulasv1.SetSecretsConfigRequest, ladulasv1.SecretsConfigResponse]
 }
 
 // Status calls ladulas.v1.ControlService.Status.
@@ -1512,6 +1620,46 @@ func (c *controlServiceClient) StrictSecrets(ctx context.Context, req *connect.R
 // SetSecretStrict calls ladulas.v1.ControlService.SetSecretStrict.
 func (c *controlServiceClient) SetSecretStrict(ctx context.Context, req *connect.Request[ladulasv1.SetSecretStrictRequest]) (*connect.Response[ladulasv1.SetSecretStrictResponse], error) {
 	return c.setSecretStrict.CallUnary(ctx, req)
+}
+
+// ToolsConfig calls ladulas.v1.ControlService.ToolsConfig.
+func (c *controlServiceClient) ToolsConfig(ctx context.Context, req *connect.Request[ladulasv1.ToolsConfigRequest]) (*connect.Response[ladulasv1.ToolsConfigResponse], error) {
+	return c.toolsConfig.CallUnary(ctx, req)
+}
+
+// SaveMCPServer calls ladulas.v1.ControlService.SaveMCPServer.
+func (c *controlServiceClient) SaveMCPServer(ctx context.Context, req *connect.Request[ladulasv1.SaveMCPServerRequest]) (*connect.Response[ladulasv1.ToolsConfigResponse], error) {
+	return c.saveMCPServer.CallUnary(ctx, req)
+}
+
+// DeleteMCPServer calls ladulas.v1.ControlService.DeleteMCPServer.
+func (c *controlServiceClient) DeleteMCPServer(ctx context.Context, req *connect.Request[ladulasv1.DeleteMCPServerRequest]) (*connect.Response[ladulasv1.ToolsConfigResponse], error) {
+	return c.deleteMCPServer.CallUnary(ctx, req)
+}
+
+// SavePublishedCommand calls ladulas.v1.ControlService.SavePublishedCommand.
+func (c *controlServiceClient) SavePublishedCommand(ctx context.Context, req *connect.Request[ladulasv1.SavePublishedCommandRequest]) (*connect.Response[ladulasv1.ToolsConfigResponse], error) {
+	return c.savePublishedCommand.CallUnary(ctx, req)
+}
+
+// DeletePublishedCommand calls ladulas.v1.ControlService.DeletePublishedCommand.
+func (c *controlServiceClient) DeletePublishedCommand(ctx context.Context, req *connect.Request[ladulasv1.DeletePublishedCommandRequest]) (*connect.Response[ladulasv1.ToolsConfigResponse], error) {
+	return c.deletePublishedCommand.CallUnary(ctx, req)
+}
+
+// MoveHeaderToSecret calls ladulas.v1.ControlService.MoveHeaderToSecret.
+func (c *controlServiceClient) MoveHeaderToSecret(ctx context.Context, req *connect.Request[ladulasv1.MoveHeaderToSecretRequest]) (*connect.Response[ladulasv1.ToolsConfigResponse], error) {
+	return c.moveHeaderToSecret.CallUnary(ctx, req)
+}
+
+// SecretsConfig calls ladulas.v1.ControlService.SecretsConfig.
+func (c *controlServiceClient) SecretsConfig(ctx context.Context, req *connect.Request[ladulasv1.SecretsConfigRequest]) (*connect.Response[ladulasv1.SecretsConfigResponse], error) {
+	return c.secretsConfig.CallUnary(ctx, req)
+}
+
+// SetSecretsConfig calls ladulas.v1.ControlService.SetSecretsConfig.
+func (c *controlServiceClient) SetSecretsConfig(ctx context.Context, req *connect.Request[ladulasv1.SetSecretsConfigRequest]) (*connect.Response[ladulasv1.SecretsConfigResponse], error) {
+	return c.setSecretsConfig.CallUnary(ctx, req)
 }
 
 // ControlServiceHandler is an implementation of the ladulas.v1.ControlService service.
@@ -1880,6 +2028,34 @@ type ControlServiceHandler interface {
 	// nobody; loosening needs a person, so that a process at this socket
 	// cannot clear a mark and then let a rule hand the secret over.
 	SetSecretStrict(context.Context, *connect.Request[ladulasv1.SetSecretStrictRequest]) (*connect.Response[ladulasv1.SetSecretStrictResponse], error)
+	// The Tools pages (decision BQ), added 2026-12-11. Appended here as a
+	// block so that the RPCs other work adds beside them stay apart.
+	//
+	// ToolsConfig reads the published MCP servers and commands, as the
+	// broker's mcp.json and commands.json hold them. A file that does not
+	// parse is reported rather than failing the call.
+	ToolsConfig(context.Context, *connect.Request[ladulasv1.ToolsConfigRequest]) (*connect.Response[ladulasv1.ToolsConfigResponse], error)
+	// SaveMCPServer adds a published MCP server or replaces one, keeping the
+	// fields of the entry this machine does not know. A file that does not
+	// parse is refused rather than replaced. Not a decision.
+	SaveMCPServer(context.Context, *connect.Request[ladulasv1.SaveMCPServerRequest]) (*connect.Response[ladulasv1.ToolsConfigResponse], error)
+	// DeleteMCPServer stops publishing an MCP server.
+	DeleteMCPServer(context.Context, *connect.Request[ladulasv1.DeleteMCPServerRequest]) (*connect.Response[ladulasv1.ToolsConfigResponse], error)
+	// SavePublishedCommand publishes a command or replaces one, as
+	// SaveMCPServer does a server.
+	SavePublishedCommand(context.Context, *connect.Request[ladulasv1.SavePublishedCommandRequest]) (*connect.Response[ladulasv1.ToolsConfigResponse], error)
+	// DeletePublishedCommand stops publishing a command.
+	DeletePublishedCommand(context.Context, *connect.Request[ladulasv1.DeletePublishedCommandRequest]) (*connect.Response[ladulasv1.ToolsConfigResponse], error)
+	// MoveHeaderToSecret stores a published server's plain header value as a
+	// local:// secret and writes the reference in its place. The value never
+	// leaves ladulasd.
+	MoveHeaderToSecret(context.Context, *connect.Request[ladulasv1.MoveHeaderToSecretRequest]) (*connect.Response[ladulasv1.ToolsConfigResponse], error)
+	// SecretsConfig reads the resolver's configuration (config.json and
+	// profiles.yaml under the secrets configuration directory).
+	SecretsConfig(context.Context, *connect.Request[ladulasv1.SecretsConfigRequest]) (*connect.Response[ladulasv1.SecretsConfigResponse], error)
+	// SetSecretsConfig writes config.json's Vault address, cache setting and
+	// api:// endpoint template.
+	SetSecretsConfig(context.Context, *connect.Request[ladulasv1.SetSecretsConfigRequest]) (*connect.Response[ladulasv1.SecretsConfigResponse], error)
 }
 
 // NewControlServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -2291,6 +2467,54 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 		connect.WithSchema(controlServiceMethods.ByName("SetSecretStrict")),
 		connect.WithHandlerOptions(opts...),
 	)
+	controlServiceToolsConfigHandler := connect.NewUnaryHandler(
+		ControlServiceToolsConfigProcedure,
+		svc.ToolsConfig,
+		connect.WithSchema(controlServiceMethods.ByName("ToolsConfig")),
+		connect.WithHandlerOptions(opts...),
+	)
+	controlServiceSaveMCPServerHandler := connect.NewUnaryHandler(
+		ControlServiceSaveMCPServerProcedure,
+		svc.SaveMCPServer,
+		connect.WithSchema(controlServiceMethods.ByName("SaveMCPServer")),
+		connect.WithHandlerOptions(opts...),
+	)
+	controlServiceDeleteMCPServerHandler := connect.NewUnaryHandler(
+		ControlServiceDeleteMCPServerProcedure,
+		svc.DeleteMCPServer,
+		connect.WithSchema(controlServiceMethods.ByName("DeleteMCPServer")),
+		connect.WithHandlerOptions(opts...),
+	)
+	controlServiceSavePublishedCommandHandler := connect.NewUnaryHandler(
+		ControlServiceSavePublishedCommandProcedure,
+		svc.SavePublishedCommand,
+		connect.WithSchema(controlServiceMethods.ByName("SavePublishedCommand")),
+		connect.WithHandlerOptions(opts...),
+	)
+	controlServiceDeletePublishedCommandHandler := connect.NewUnaryHandler(
+		ControlServiceDeletePublishedCommandProcedure,
+		svc.DeletePublishedCommand,
+		connect.WithSchema(controlServiceMethods.ByName("DeletePublishedCommand")),
+		connect.WithHandlerOptions(opts...),
+	)
+	controlServiceMoveHeaderToSecretHandler := connect.NewUnaryHandler(
+		ControlServiceMoveHeaderToSecretProcedure,
+		svc.MoveHeaderToSecret,
+		connect.WithSchema(controlServiceMethods.ByName("MoveHeaderToSecret")),
+		connect.WithHandlerOptions(opts...),
+	)
+	controlServiceSecretsConfigHandler := connect.NewUnaryHandler(
+		ControlServiceSecretsConfigProcedure,
+		svc.SecretsConfig,
+		connect.WithSchema(controlServiceMethods.ByName("SecretsConfig")),
+		connect.WithHandlerOptions(opts...),
+	)
+	controlServiceSetSecretsConfigHandler := connect.NewUnaryHandler(
+		ControlServiceSetSecretsConfigProcedure,
+		svc.SetSecretsConfig,
+		connect.WithSchema(controlServiceMethods.ByName("SetSecretsConfig")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/ladulas.v1.ControlService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ControlServiceStatusProcedure:
@@ -2427,6 +2651,22 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 			controlServiceStrictSecretsHandler.ServeHTTP(w, r)
 		case ControlServiceSetSecretStrictProcedure:
 			controlServiceSetSecretStrictHandler.ServeHTTP(w, r)
+		case ControlServiceToolsConfigProcedure:
+			controlServiceToolsConfigHandler.ServeHTTP(w, r)
+		case ControlServiceSaveMCPServerProcedure:
+			controlServiceSaveMCPServerHandler.ServeHTTP(w, r)
+		case ControlServiceDeleteMCPServerProcedure:
+			controlServiceDeleteMCPServerHandler.ServeHTTP(w, r)
+		case ControlServiceSavePublishedCommandProcedure:
+			controlServiceSavePublishedCommandHandler.ServeHTTP(w, r)
+		case ControlServiceDeletePublishedCommandProcedure:
+			controlServiceDeletePublishedCommandHandler.ServeHTTP(w, r)
+		case ControlServiceMoveHeaderToSecretProcedure:
+			controlServiceMoveHeaderToSecretHandler.ServeHTTP(w, r)
+		case ControlServiceSecretsConfigProcedure:
+			controlServiceSecretsConfigHandler.ServeHTTP(w, r)
+		case ControlServiceSetSecretsConfigProcedure:
+			controlServiceSetSecretsConfigHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -2702,4 +2942,36 @@ func (UnimplementedControlServiceHandler) StrictSecrets(context.Context, *connec
 
 func (UnimplementedControlServiceHandler) SetSecretStrict(context.Context, *connect.Request[ladulasv1.SetSecretStrictRequest]) (*connect.Response[ladulasv1.SetSecretStrictResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.SetSecretStrict is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) ToolsConfig(context.Context, *connect.Request[ladulasv1.ToolsConfigRequest]) (*connect.Response[ladulasv1.ToolsConfigResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.ToolsConfig is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) SaveMCPServer(context.Context, *connect.Request[ladulasv1.SaveMCPServerRequest]) (*connect.Response[ladulasv1.ToolsConfigResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.SaveMCPServer is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) DeleteMCPServer(context.Context, *connect.Request[ladulasv1.DeleteMCPServerRequest]) (*connect.Response[ladulasv1.ToolsConfigResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.DeleteMCPServer is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) SavePublishedCommand(context.Context, *connect.Request[ladulasv1.SavePublishedCommandRequest]) (*connect.Response[ladulasv1.ToolsConfigResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.SavePublishedCommand is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) DeletePublishedCommand(context.Context, *connect.Request[ladulasv1.DeletePublishedCommandRequest]) (*connect.Response[ladulasv1.ToolsConfigResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.DeletePublishedCommand is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) MoveHeaderToSecret(context.Context, *connect.Request[ladulasv1.MoveHeaderToSecretRequest]) (*connect.Response[ladulasv1.ToolsConfigResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.MoveHeaderToSecret is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) SecretsConfig(context.Context, *connect.Request[ladulasv1.SecretsConfigRequest]) (*connect.Response[ladulasv1.SecretsConfigResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.SecretsConfig is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) SetSecretsConfig(context.Context, *connect.Request[ladulasv1.SetSecretsConfigRequest]) (*connect.Response[ladulasv1.SecretsConfigResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.SetSecretsConfig is not implemented"))
 }

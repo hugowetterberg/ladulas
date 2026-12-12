@@ -1,0 +1,357 @@
+package frontend
+
+import (
+	"fmt"
+	"math"
+	"time"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/durationpb"
+
+	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
+)
+
+// The Tools pages (decision BQ): the published MCP servers and commands, the
+// local:// secrets by name, and the resolver's configuration. Like the tool
+// rules, these go straight to the control socket and never through the
+// bridge, which a phone serves: a phone does not edit what this machine
+// publishes, and it never sees a secret's name list either.
+
+// ConfigVar is an environment variable or header of a published server or
+// command: a plain value, or one built from secret references.
+type ConfigVar struct {
+	Name  string
+	Value string
+	// Refs is the references in Value, as the daemon read them.
+	Refs []string
+}
+
+// MCPServer is one entry of mcp.json.
+type MCPServer struct {
+	Name string
+	// Type is "stdio" or "http".
+	Type     string
+	Command  string
+	Args     []string
+	Env      []ConfigVar
+	URL      string
+	Headers  []ConfigVar
+	ReadOnly bool
+
+	// SignedIn says an OAuth token is kept for a remote server, and
+	// PlainAuthorization that its Authorization header is written in the
+	// file as it is sent. Neither is saved.
+	SignedIn           bool
+	PlainAuthorization bool
+}
+
+// Remote reports a Streamable HTTP server.
+func (s MCPServer) Remote() bool {
+	return s.Type == "http"
+}
+
+// PublishedCommand is one entry of commands.json.
+type PublishedCommand struct {
+	Name           string
+	Description    string
+	CwdAllow       []string
+	CwdDefault     string
+	Timeout        time.Duration
+	MaxOutputBytes int
+	Env            []ConfigVar
+	// Path is where the command is found on the daemon's PATH. Not saved.
+	Path string
+}
+
+// ToolsConfig is what the broker publishes, as its files hold it.
+type ToolsConfig struct {
+	Servers      []MCPServer
+	Commands     []PublishedCommand
+	ServersPath  string
+	CommandsPath string
+	// ServersError and CommandsError say why a file could not be read.
+	ServersError  string
+	CommandsError string
+}
+
+// SecretsConfig is the resolver's configuration.
+type SecretsConfig struct {
+	VaultAddr   string
+	Cache       bool
+	APITemplate string
+	Profiles    []SecretsProfile
+	Dir         string
+	Error       string
+}
+
+// SecretsProfile is one profile, summarised.
+type SecretsProfile struct {
+	Name         string
+	VaultAddr    string
+	APITemplate  string
+	Variables    []string
+	APIEndpoints []string
+}
+
+// ToolsConfig reads the published servers and commands.
+func (f *Frontend) ToolsConfig() (ToolsConfig, error) {
+	ctx, cancel := call()
+	defer cancel()
+
+	resp, err := f.client.ToolsConfig(ctx, connect.NewRequest(&ladulasv1.ToolsConfigRequest{}))
+	if err != nil {
+		return ToolsConfig{}, fmt.Errorf("read what this machine publishes: %w", err)
+	}
+
+	return toolsConfigOf(resp.Msg), nil
+}
+
+// SaveMCPServer saves a server: a new one with previous empty, or the one
+// called previous, renamed if its name changed.
+func (f *Frontend) SaveMCPServer(previous string, server MCPServer) (ToolsConfig, error) {
+	ctx, cancel := call()
+	defer cancel()
+
+	resp, err := f.client.SaveMCPServer(ctx, connect.NewRequest(&ladulasv1.SaveMCPServerRequest{
+		Server: &ladulasv1.MCPServerConfig{
+			Name:     server.Name,
+			Type:     server.Type,
+			Command:  server.Command,
+			Args:     server.Args,
+			Env:      varsToWire(server.Env),
+			Url:      server.URL,
+			Headers:  varsToWire(server.Headers),
+			ReadOnly: server.ReadOnly,
+		},
+		PreviousName: previous,
+	}))
+	if err != nil {
+		return ToolsConfig{}, fmt.Errorf("save the server: %w", err)
+	}
+
+	return toolsConfigOf(resp.Msg), nil
+}
+
+// DeleteMCPServer stops publishing a server.
+func (f *Frontend) DeleteMCPServer(name string) (ToolsConfig, error) {
+	ctx, cancel := call()
+	defer cancel()
+
+	resp, err := f.client.DeleteMCPServer(ctx, connect.NewRequest(&ladulasv1.DeleteMCPServerRequest{Name: name}))
+	if err != nil {
+		return ToolsConfig{}, fmt.Errorf("remove the server: %w", err)
+	}
+
+	return toolsConfigOf(resp.Msg), nil
+}
+
+// SaveCommand publishes a command, as SaveMCPServer saves a server.
+func (f *Frontend) SaveCommand(previous string, cmd PublishedCommand) (ToolsConfig, error) {
+	ctx, cancel := call()
+	defer cancel()
+
+	wire := &ladulasv1.CommandConfig{
+		Name:           cmd.Name,
+		Description:    cmd.Description,
+		CwdAllow:       cmd.CwdAllow,
+		CwdDefault:     cmd.CwdDefault,
+		MaxOutputBytes: int64(cmd.MaxOutputBytes),
+		Env:            varsToWire(cmd.Env),
+	}
+
+	if cmd.Timeout > 0 {
+		wire.Timeout = durationpb.New(cmd.Timeout)
+	}
+
+	resp, err := f.client.SavePublishedCommand(ctx, connect.NewRequest(
+		&ladulasv1.SavePublishedCommandRequest{Command: wire, PreviousName: previous}))
+	if err != nil {
+		return ToolsConfig{}, fmt.Errorf("save the command: %w", err)
+	}
+
+	return toolsConfigOf(resp.Msg), nil
+}
+
+// DeleteCommand stops publishing a command.
+func (f *Frontend) DeleteCommand(name string) (ToolsConfig, error) {
+	ctx, cancel := call()
+	defer cancel()
+
+	resp, err := f.client.DeletePublishedCommand(ctx, connect.NewRequest(
+		&ladulasv1.DeletePublishedCommandRequest{Name: name}))
+	if err != nil {
+		return ToolsConfig{}, fmt.Errorf("stop publishing the command: %w", err)
+	}
+
+	return toolsConfigOf(resp.Msg), nil
+}
+
+// MoveHeaderToSecret stores a server's plain header as the secret named and
+// puts the reference in its place. The value stays in the daemon.
+func (f *Frontend) MoveHeaderToSecret(server, header, secret string) (ToolsConfig, error) {
+	ctx, cancel := call()
+	defer cancel()
+
+	resp, err := f.client.MoveHeaderToSecret(ctx, connect.NewRequest(&ladulasv1.MoveHeaderToSecretRequest{
+		Server: server, Header: header, Secret: secret,
+	}))
+	if err != nil {
+		return ToolsConfig{}, fmt.Errorf("move the header to the secrets: %w", err)
+	}
+
+	return toolsConfigOf(resp.Msg), nil
+}
+
+// SecretNames lists the local:// secrets by name. Never a value.
+func (f *Frontend) SecretNames() ([]string, error) {
+	ctx, cancel := call()
+	defer cancel()
+
+	resp, err := f.client.ListSecrets(ctx, connect.NewRequest(&ladulasv1.ListSecretsRequest{}))
+	if err != nil {
+		return nil, fmt.Errorf("list the secrets: %w", err)
+	}
+
+	return resp.Msg.GetNames(), nil
+}
+
+// SetSecret stores a local:// secret, adding it or replacing its value.
+func (f *Frontend) SetSecret(name, value string) error {
+	ctx, cancel := call()
+	defer cancel()
+
+	_, err := f.client.SetSecret(ctx, connect.NewRequest(&ladulasv1.SetSecretRequest{Name: name, Value: value}))
+	if err != nil {
+		return fmt.Errorf("store the secret: %w", err)
+	}
+
+	return nil
+}
+
+// DeleteSecret removes a local:// secret.
+func (f *Frontend) DeleteSecret(name string) error {
+	ctx, cancel := call()
+	defer cancel()
+
+	_, err := f.client.DeleteSecret(ctx, connect.NewRequest(&ladulasv1.DeleteSecretRequest{Name: name}))
+	if err != nil {
+		return fmt.Errorf("delete the secret: %w", err)
+	}
+
+	return nil
+}
+
+// SecretsConfig reads the resolver's configuration.
+func (f *Frontend) SecretsConfig() (SecretsConfig, error) {
+	ctx, cancel := call()
+	defer cancel()
+
+	resp, err := f.client.SecretsConfig(ctx, connect.NewRequest(&ladulasv1.SecretsConfigRequest{}))
+	if err != nil {
+		return SecretsConfig{}, fmt.Errorf("read the secrets configuration: %w", err)
+	}
+
+	return secretsConfigOf(resp.Msg), nil
+}
+
+// SetSecretsConfig writes the Vault address, the cache setting and the
+// api:// endpoint template.
+func (f *Frontend) SetSecretsConfig(vaultAddr string, cache bool, apiTemplate string) (SecretsConfig, error) {
+	ctx, cancel := call()
+	defer cancel()
+
+	resp, err := f.client.SetSecretsConfig(ctx, connect.NewRequest(&ladulasv1.SetSecretsConfigRequest{
+		VaultAddr: vaultAddr, Cache: cache, ApiEndpointTemplate: apiTemplate,
+	}))
+	if err != nil {
+		return SecretsConfig{}, fmt.Errorf("save the secrets configuration: %w", err)
+	}
+
+	return secretsConfigOf(resp.Msg), nil
+}
+
+func toolsConfigOf(msg *ladulasv1.ToolsConfigResponse) ToolsConfig {
+	out := ToolsConfig{
+		ServersPath:   msg.GetServersPath(),
+		CommandsPath:  msg.GetCommandsPath(),
+		ServersError:  msg.GetServersError(),
+		CommandsError: msg.GetCommandsError(),
+	}
+
+	for _, s := range msg.GetServers() {
+		out.Servers = append(out.Servers, MCPServer{
+			Name:               s.GetName(),
+			Type:               s.GetType(),
+			Command:            s.GetCommand(),
+			Args:               s.GetArgs(),
+			Env:                varsOf(s.GetEnv()),
+			URL:                s.GetUrl(),
+			Headers:            varsOf(s.GetHeaders()),
+			ReadOnly:           s.GetReadOnly(),
+			SignedIn:           s.GetSignedIn(),
+			PlainAuthorization: s.GetPlainAuthorization(),
+		})
+	}
+
+	for _, c := range msg.GetCommands() {
+		cmd := PublishedCommand{
+			Name:           c.GetName(),
+			Description:    c.GetDescription(),
+			CwdAllow:       c.GetCwdAllow(),
+			CwdDefault:     c.GetCwdDefault(),
+			MaxOutputBytes: int(min(c.GetMaxOutputBytes(), math.MaxInt32)),
+			Env:            varsOf(c.GetEnv()),
+			Path:           c.GetPath(),
+		}
+
+		if c.GetTimeout() != nil {
+			cmd.Timeout = c.GetTimeout().AsDuration()
+		}
+
+		out.Commands = append(out.Commands, cmd)
+	}
+
+	return out
+}
+
+func secretsConfigOf(msg *ladulasv1.SecretsConfigResponse) SecretsConfig {
+	out := SecretsConfig{
+		VaultAddr:   msg.GetVaultAddr(),
+		Cache:       msg.GetCache(),
+		APITemplate: msg.GetApiEndpointTemplate(),
+		Dir:         msg.GetDir(),
+		Error:       msg.GetError(),
+	}
+
+	for _, p := range msg.GetProfiles() {
+		out.Profiles = append(out.Profiles, SecretsProfile{
+			Name:         p.GetName(),
+			VaultAddr:    p.GetVaultAddr(),
+			APITemplate:  p.GetApiEndpointTemplate(),
+			Variables:    p.GetVariables(),
+			APIEndpoints: p.GetApiEndpoints(),
+		})
+	}
+
+	return out
+}
+
+func varsOf(wire []*ladulasv1.ConfigVariable) []ConfigVar {
+	out := make([]ConfigVar, 0, len(wire))
+
+	for _, v := range wire {
+		out = append(out, ConfigVar{Name: v.GetName(), Value: v.GetValue(), Refs: v.GetRefs()})
+	}
+
+	return out
+}
+
+func varsToWire(vars []ConfigVar) []*ladulasv1.ConfigVariable {
+	out := make([]*ladulasv1.ConfigVariable, 0, len(vars))
+
+	for _, v := range vars {
+		out = append(out, &ladulasv1.ConfigVariable{Name: v.Name, Value: v.Value})
+	}
+
+	return out
+}
