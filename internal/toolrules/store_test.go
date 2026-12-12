@@ -516,3 +516,47 @@ func TestStoreAnnouncesEveryChange(t *testing.T) {
 		t.Error("a delete that changed nothing was announced")
 	}
 }
+
+// A secret resolution that names a strict secret is withheld from every allow
+// rule; a deny rule still denies it (decision BP).
+func TestAStrictSecretIsWithheld(t *testing.T) {
+	s := openStore(t, t.TempDir(), testKey)
+	now := time.Now()
+
+	if err := s.Save(Rule{
+		ID: "env", Effect: EffectAllow, Match: Match{Kind: KindSecrets, EnvFile: "*"},
+	}, now); err != nil {
+		t.Fatal(err)
+	}
+
+	s.SetStrictness(func(refs []string) []string {
+		var strict []string
+
+		for _, r := range refs {
+			if strings.HasPrefix(r, "local://prod/") {
+				strict = append(strict, r)
+			}
+		}
+
+		return strict
+	})
+
+	resolve := func(refs ...string) *ladulasv1.ApprovalRequest {
+		return &ladulasv1.ApprovalRequest{
+			Kind: ladulasv1.RequestKind_REQUEST_KIND_SECRET_RESOLUTION,
+			Operation: &ladulasv1.ApprovalRequest_SecretResolution{
+				SecretResolution: &ladulasv1.SecretResolutionRequest{EnvFile: "ttrun.env", Refs: refs},
+			},
+		}
+	}
+
+	v, err := s.Evaluate(resolve("local://dev/db"), now)
+	if err != nil || v.Effect != approval.ToolEffectAllow || v.Withheld != "" {
+		t.Errorf("a resolution of nothing strict: %+v, %v", v, err)
+	}
+
+	v, err = s.Evaluate(resolve("local://dev/db", "local://prod/db"), now)
+	if err != nil || !strings.HasPrefix(v.Withheld, "Strict: a rule cannot answer this") || !strings.Contains(v.Withheld, "local://prod/db") {
+		t.Errorf("a resolution of a strict secret: %+v, %v", v, err)
+	}
+}

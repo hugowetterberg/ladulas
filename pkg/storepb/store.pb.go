@@ -1563,8 +1563,15 @@ type StoreDocument struct {
 	// The trusted machine pinned to execute for this one (decision BE), by
 	// fingerprint. Empty lets presence choose.
 	ExecutingHolder string `protobuf:"bytes,26,opt,name=executing_holder,json=executingHolder,proto3" json:"executing_holder,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// The strict marks on the local:// secrets (decision BP): folders, each
+	// ending in "/" and covering every secret below it at any depth, and single
+	// secrets by name. A resolution that names a strict secret goes to a person
+	// whatever an allow rule says. A mark outlives the secret it names, so a
+	// secret deleted and stored again is strict again.
+	StrictFolders []string `protobuf:"bytes,27,rep,name=strict_folders,json=strictFolders,proto3" json:"strict_folders,omitempty"`
+	StrictNames   []string `protobuf:"bytes,28,rep,name=strict_names,json=strictNames,proto3" json:"strict_names,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *StoreDocument) Reset() {
@@ -1763,6 +1770,20 @@ func (x *StoreDocument) GetExecutingHolder() string {
 		return x.ExecutingHolder
 	}
 	return ""
+}
+
+func (x *StoreDocument) GetStrictFolders() []string {
+	if x != nil {
+		return x.StrictFolders
+	}
+	return nil
+}
+
+func (x *StoreDocument) GetStrictNames() []string {
+	if x != nil {
+		return x.StrictNames
+	}
+	return nil
 }
 
 // StoredSecret is one local:// secret, by the path an env file names it with
@@ -2371,7 +2392,7 @@ const file_ladulas_store_v1_store_proto_rawDesc = "" +
 	"client_key\x18\x05 \x01(\fR\tclientKey\x12\x16\n" +
 	"\x06region\x18\x06 \x01(\fR\x06region\x129\n" +
 	"\n" +
-	"updated_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xd2\v\n" +
+	"updated_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\x9c\f\n" +
 	"\rStoreDocument\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\x05R\aversion\x12#\n" +
 	"\rinstance_name\x18\x02 \x01(\tR\finstanceName\x12!\n" +
@@ -2399,7 +2420,9 @@ const file_ladulas_store_v1_store_proto_rawDesc = "" +
 	"\asecrets\x18\x17 \x03(\v2\x1e.ladulas.store.v1.StoredSecretR\asecrets\x12Q\n" +
 	"\x12credential_imports\x18\x18 \x03(\v2\".ladulas.store.v1.CredentialImportR\x11credentialImports\x12B\n" +
 	"\rbroker_tokens\x18\x19 \x03(\v2\x1d.ladulas.store.v1.BrokerTokenR\fbrokerTokens\x12)\n" +
-	"\x10executing_holder\x18\x1a \x01(\tR\x0fexecutingHolderJ\x04\b\b\x10\tJ\x04\b\x0e\x10\x0fR\fpublicationsR\fauto_publish\"s\n" +
+	"\x10executing_holder\x18\x1a \x01(\tR\x0fexecutingHolder\x12%\n" +
+	"\x0estrict_folders\x18\x1b \x03(\tR\rstrictFolders\x12!\n" +
+	"\fstrict_names\x18\x1c \x03(\tR\vstrictNamesJ\x04\b\b\x10\tJ\x04\b\x0e\x10\x0fR\fpublicationsR\fauto_publish\"s\n" +
 	"\fStoredSecret\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value\x129\n" +

@@ -4891,6 +4891,37 @@ force, and renames it `tools.json.imported`; one that does not parse is
 left where it is, logged, and tried again at the next unlock. The signing
 policy, `policy.json`, is untouched by any of this.
 
+**Strict secrets.** A `local://` secret can be marked strict, or a folder of
+them (`prod/`, covering everything below it at any depth). A secret
+resolution whose references include a strict one is never answered by an
+allow rule or read-only auto-approval: a person decides it, every time, and
+the card says "Strict: a rule cannot answer this" with the references.
+Deny rules still answer, since refusing needs nobody. The marks are in the
+store document beside the secrets (`strict_folders`, `strict_names`), sealed
+with them, and a mark outlives the secret it names, so a secret deleted and
+stored again is strict again. The engine learns of it through the tool
+rules' verdict (`Withheld`, as for rules that are not intact); the card
+learns of it from `SecretResolutionRequest.strict_refs`, which the daemon
+fills from its own marks on the way in — overwriting whatever a caller of
+`RequestDecision` sent — because every surface renders the card from the
+request and an engine-side warning does not cross the socket.
+`App.StrictReferences` is the one check, for what else hands configured
+secrets over: an MCP session or a command whose configuration names a
+strict secret is to ask it before letting a rule open it.
+
+**Tightening is immediate and loosening is decided.** `SetSecretStrict`
+with `strict` marks at once; without it, it puts a
+`REQUEST_KIND_STRICT_LIFT` request to a person and waits — no rule, grant
+or away mode answers one, as with a git hold (decision BJ) or a rule
+protection (decision BM) — and lifts the mark only on an approval. The card
+names the mark, the secrets it covers today and any mark that will still
+cover some of them. Without that asymmetry a mark would stop nothing that
+can reach the control socket, which is every process running as the user,
+the same ones that can write a rule. `ladulas secrets strict` is the CLI;
+the calls are on the socket only. Strict for `vault://` references is not
+decided: it needs a way to name a Vault path that a person can read on a
+card, and that design has not been done.
+
 ## 11. Wake-ups and push (all optional)
 
 The baseline works with zero infrastructure: approvers with a live
@@ -6379,6 +6410,8 @@ rather than from inside the daemon, so four things joined the surface:
   only rules a screen writes, and only for those two kinds. `Status`
   grew `away`. `ImportToolRules` (decision BP) puts a rule document in
   force, and `ToolRulesResponse` grew `problems` and `loaded`.
+  `StrictSecrets` and `SetSecretStrict` (decision BP) list and set the
+  strict marks on the secrets; lifting one waits for a person.
 
 The audit log stays a file read even from the front end — a database
 opened read-only since decision BP, a JSONL file before it — which is the
@@ -6964,7 +6997,7 @@ Added 2026-12-11:
 |---|----------|------------|
 | BN | What sync is called on disk and at runtime | **Ladulås's names; psync's only where psync's own state is read.** Journal identifier, reflog and keep messages, the remote-admin header (read and sent under psync's name too, for windows across an upgrade) and backups say `ladulas-sync`; nothing between machines changed. The per-folder directory is `.ladulas-sync`, `.psync` used in its place until `ladulasd sync migrate` (`ladulas-sync migrate` before decision BO) renames it, both names reserved for good. Rationale in §8 |
 | BO | How ladulasd runs what it does not hold | **As its own children, started from its own executable and supervised over their standard input and output.** One unit; a yamux session on the pipe with Connect on top; restarted with backoff, never on a state a person has to fix. Rationale in §3 |
-| BP | Where the audit log and the tool rules are kept | **In SQLite, two files; the secrets stay in `store.age`.** `audit.db` is unencrypted, readable while sealed, and hash-chained; `audit.jsonl` is imported once and renamed `.imported`. `rules.db` holds one row per tool rule and the read-only setting, each HMAC'd under a key derived from the data key, and a signed list of the rules in force; rules load at the unlock and go with the seal, an unverifiable row is reported and never evaluated, an unverifiable deny row denies everything, and nothing allows while anything is reported. Hand-editing `tools.json` is replaced by `ladulas rules export`/`import`; rule writes are not decided. Rationale in §10 |
+| BP | Where the audit log and the tool rules are kept | **In SQLite, two files; the secrets stay in `store.age`.** `audit.db` is unencrypted, readable while sealed, and hash-chained; `audit.jsonl` is imported once and renamed `.imported`. `rules.db` holds one row per tool rule and the read-only setting, each HMAC'd under a key derived from the data key, and a signed list of the rules in force; rules load at the unlock and go with the seal, an unverifiable row is reported and never evaluated, an unverifiable deny row denies everything, and nothing allows while anything is reported. Hand-editing `tools.json` is replaced by `ladulas rules export`/`import`; rule writes are not decided. A `local://` secret or folder can be strict: no allow rule answers a resolution that names one; marking is immediate and lifting is a `STRICT_LIFT` request a person decides. Rationale in §10 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the

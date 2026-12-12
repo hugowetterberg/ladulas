@@ -63,7 +63,9 @@ its author meant, a phone that nobody is picking up.
   reached the engine. `origin` is `local` for something on this machine
   (ssh, `ladulas-sign`) and `peer` for a paired instance asking this one to
   decide or to sign; `kind` is the request kind — `ssh_auth`, `git_sign`,
-  `sshsig`, `key_list`, `pairing`, `opaque_sign`. A rise in
+  `sshsig`, `key_list`, `pairing`, `opaque_sign`, `tool_use`,
+  `secret_resolution`, `git_hold`, `rule_protect`, and `strict_lift` for a
+  request to lift a strict mark from a secret (decision BP). A rise in
   `{origin="peer"}` is somebody else's machine using a key that lives here,
   which is either the point of the pairing or the first sign that a
   requester has been taken.

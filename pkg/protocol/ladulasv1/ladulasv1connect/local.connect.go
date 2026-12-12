@@ -230,6 +230,12 @@ const (
 	// ControlServiceImportToolRulesProcedure is the fully-qualified name of the ControlService's
 	// ImportToolRules RPC.
 	ControlServiceImportToolRulesProcedure = "/ladulas.v1.ControlService/ImportToolRules"
+	// ControlServiceStrictSecretsProcedure is the fully-qualified name of the ControlService's
+	// StrictSecrets RPC.
+	ControlServiceStrictSecretsProcedure = "/ladulas.v1.ControlService/StrictSecrets"
+	// ControlServiceSetSecretStrictProcedure is the fully-qualified name of the ControlService's
+	// SetSecretStrict RPC.
+	ControlServiceSetSecretStrictProcedure = "/ladulas.v1.ControlService/SetSecretStrict"
 )
 
 // SigningServiceClient is a client for the ladulas.v1.SigningService service.
@@ -675,6 +681,15 @@ type ControlServiceClient interface {
 	// saved from a card is, in one transaction, and like every rule write it
 	// is on the socket and never on the peer channel.
 	ImportToolRules(context.Context, *connect.Request[ladulasv1.ImportToolRulesRequest]) (*connect.Response[ladulasv1.ToolRulesResponse], error)
+	// StrictSecrets lists the strict marks on the local:// secrets. Names
+	// only, as ListSecrets.
+	StrictSecrets(context.Context, *connect.Request[ladulasv1.StrictSecretsRequest]) (*connect.Response[ladulasv1.StrictSecretsResponse], error)
+	// SetSecretStrict marks a secret or a folder ("prod/") strict, at once, or
+	// with strict false asks for the mark to be lifted: a STRICT_LIFT request
+	// a person decides, and the call waits for the answer. Tightening needs
+	// nobody; loosening needs a person, so that a process at this socket
+	// cannot clear a mark and then let a rule hand the secret over.
+	SetSecretStrict(context.Context, *connect.Request[ladulasv1.SetSecretStrictRequest]) (*connect.Response[ladulasv1.SetSecretStrictResponse], error)
 }
 
 // NewControlServiceClient constructs a client for the ladulas.v1.ControlService service. By
@@ -1078,6 +1093,18 @@ func NewControlServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(controlServiceMethods.ByName("ImportToolRules")),
 			connect.WithClientOptions(opts...),
 		),
+		strictSecrets: connect.NewClient[ladulasv1.StrictSecretsRequest, ladulasv1.StrictSecretsResponse](
+			httpClient,
+			baseURL+ControlServiceStrictSecretsProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("StrictSecrets")),
+			connect.WithClientOptions(opts...),
+		),
+		setSecretStrict: connect.NewClient[ladulasv1.SetSecretStrictRequest, ladulasv1.SetSecretStrictResponse](
+			httpClient,
+			baseURL+ControlServiceSetSecretStrictProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("SetSecretStrict")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -1148,6 +1175,8 @@ type controlServiceClient struct {
 	takeExecution          *connect.Client[ladulasv1.TakeExecutionRequest, ladulasv1.TakeExecutionResponse]
 	childControl           *connect.Client[ladulasv1.ChildControlRequest, ladulasv1.ChildControlResponse]
 	importToolRules        *connect.Client[ladulasv1.ImportToolRulesRequest, ladulasv1.ToolRulesResponse]
+	strictSecrets          *connect.Client[ladulasv1.StrictSecretsRequest, ladulasv1.StrictSecretsResponse]
+	setSecretStrict        *connect.Client[ladulasv1.SetSecretStrictRequest, ladulasv1.SetSecretStrictResponse]
 }
 
 // Status calls ladulas.v1.ControlService.Status.
@@ -1473,6 +1502,16 @@ func (c *controlServiceClient) ChildControl(ctx context.Context, req *connect.Re
 // ImportToolRules calls ladulas.v1.ControlService.ImportToolRules.
 func (c *controlServiceClient) ImportToolRules(ctx context.Context, req *connect.Request[ladulasv1.ImportToolRulesRequest]) (*connect.Response[ladulasv1.ToolRulesResponse], error) {
 	return c.importToolRules.CallUnary(ctx, req)
+}
+
+// StrictSecrets calls ladulas.v1.ControlService.StrictSecrets.
+func (c *controlServiceClient) StrictSecrets(ctx context.Context, req *connect.Request[ladulasv1.StrictSecretsRequest]) (*connect.Response[ladulasv1.StrictSecretsResponse], error) {
+	return c.strictSecrets.CallUnary(ctx, req)
+}
+
+// SetSecretStrict calls ladulas.v1.ControlService.SetSecretStrict.
+func (c *controlServiceClient) SetSecretStrict(ctx context.Context, req *connect.Request[ladulasv1.SetSecretStrictRequest]) (*connect.Response[ladulasv1.SetSecretStrictResponse], error) {
+	return c.setSecretStrict.CallUnary(ctx, req)
 }
 
 // ControlServiceHandler is an implementation of the ladulas.v1.ControlService service.
@@ -1832,6 +1871,15 @@ type ControlServiceHandler interface {
 	// saved from a card is, in one transaction, and like every rule write it
 	// is on the socket and never on the peer channel.
 	ImportToolRules(context.Context, *connect.Request[ladulasv1.ImportToolRulesRequest]) (*connect.Response[ladulasv1.ToolRulesResponse], error)
+	// StrictSecrets lists the strict marks on the local:// secrets. Names
+	// only, as ListSecrets.
+	StrictSecrets(context.Context, *connect.Request[ladulasv1.StrictSecretsRequest]) (*connect.Response[ladulasv1.StrictSecretsResponse], error)
+	// SetSecretStrict marks a secret or a folder ("prod/") strict, at once, or
+	// with strict false asks for the mark to be lifted: a STRICT_LIFT request
+	// a person decides, and the call waits for the answer. Tightening needs
+	// nobody; loosening needs a person, so that a process at this socket
+	// cannot clear a mark and then let a rule hand the secret over.
+	SetSecretStrict(context.Context, *connect.Request[ladulasv1.SetSecretStrictRequest]) (*connect.Response[ladulasv1.SetSecretStrictResponse], error)
 }
 
 // NewControlServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -2231,6 +2279,18 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 		connect.WithSchema(controlServiceMethods.ByName("ImportToolRules")),
 		connect.WithHandlerOptions(opts...),
 	)
+	controlServiceStrictSecretsHandler := connect.NewUnaryHandler(
+		ControlServiceStrictSecretsProcedure,
+		svc.StrictSecrets,
+		connect.WithSchema(controlServiceMethods.ByName("StrictSecrets")),
+		connect.WithHandlerOptions(opts...),
+	)
+	controlServiceSetSecretStrictHandler := connect.NewUnaryHandler(
+		ControlServiceSetSecretStrictProcedure,
+		svc.SetSecretStrict,
+		connect.WithSchema(controlServiceMethods.ByName("SetSecretStrict")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/ladulas.v1.ControlService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ControlServiceStatusProcedure:
@@ -2363,6 +2423,10 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 			controlServiceChildControlHandler.ServeHTTP(w, r)
 		case ControlServiceImportToolRulesProcedure:
 			controlServiceImportToolRulesHandler.ServeHTTP(w, r)
+		case ControlServiceStrictSecretsProcedure:
+			controlServiceStrictSecretsHandler.ServeHTTP(w, r)
+		case ControlServiceSetSecretStrictProcedure:
+			controlServiceSetSecretStrictHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -2630,4 +2694,12 @@ func (UnimplementedControlServiceHandler) ChildControl(context.Context, *connect
 
 func (UnimplementedControlServiceHandler) ImportToolRules(context.Context, *connect.Request[ladulasv1.ImportToolRulesRequest]) (*connect.Response[ladulasv1.ToolRulesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.ImportToolRules is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) StrictSecrets(context.Context, *connect.Request[ladulasv1.StrictSecretsRequest]) (*connect.Response[ladulasv1.StrictSecretsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.StrictSecrets is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) SetSecretStrict(context.Context, *connect.Request[ladulasv1.SetSecretStrictRequest]) (*connect.Response[ladulasv1.SetSecretStrictResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.SetSecretStrict is not implemented"))
 }

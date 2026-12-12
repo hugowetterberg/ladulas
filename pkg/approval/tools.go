@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -154,7 +155,13 @@ func (e *Engine) decideTool(
 			return resp, nil
 		}
 
-		req.Prompt.Warnings = append(req.Prompt.Warnings, warnings...)
+		// A warning the card already carries — a strict secret, rendered
+		// from the request — is not said twice.
+		for _, w := range warnings {
+			if !slices.Contains(req.Prompt.Warnings, w) {
+				req.Prompt.Warnings = append(req.Prompt.Warnings, w)
+			}
+		}
 	}
 
 	return e.prompt(ctx, req, policy)
@@ -427,8 +434,19 @@ func renderSecretResolution(p *Prompt, req *ladulasv1.ApprovalRequest) {
 
 	renderMatchedRule(p, res.GetMatchedRule(), res.GetMatchedRuleOrigin())
 
+	if strict := res.GetStrictRefs(); len(strict) > 0 {
+		p.Warnings = append(p.Warnings, StrictWarning(strict))
+	}
+
 	p.Warnings = append(p.Warnings, fmt.Sprintf(
 		"approving hands %s the secret values themselves, not the output of a command", machine))
+}
+
+// StrictWarning is what a card says about a request that names strict
+// secrets (decision BP), and what the tool rules give as the reason none of
+// them may answer it.
+func StrictWarning(refs []string) string {
+	return "Strict: a rule cannot answer this (" + strings.Join(refs, ", ") + ")"
 }
 
 func renderAgent(p *Prompt, agent *ladulasv1.AgentContext) {

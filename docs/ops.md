@@ -222,7 +222,7 @@ rotation that works while the phone is in a drawer.
 
 | Store | Path | Authoritative for |
 |---|---|---|
-| The encrypted store | `~/.local/share/ladulas/store.age` | Keys, identity key, trust records, pending pairings, grants, wake-up routes, borrowed-key cache, and the tunnel setting, keys, persisted DERP region and each peer's tunnel offer, and the `local://` secrets env files resolve from (decision BD) |
+| The encrypted store | `~/.local/share/ladulas/store.age` | Keys, identity key, trust records, pending pairings, grants, wake-up routes, borrowed-key cache, and the tunnel setting, keys, persisted DERP region and each peer's tunnel offer, and the `local://` secrets env files resolve from (decision BD) with their strict marks (decision BP) |
 | The audit log | `~/.local/share/ladulas/audit.db` (SQLite, WAL) | Every request, decision, signature and transfer, hash-chained (decision BP). Outlives the store's key deliberately. `audit.jsonl.imported` beside it is the JSONL log from before, kept after its one import |
 | The policy | `~/.config/ladulas/policy.json` | Auto-approve, deny and prompt rules for signing. Re-read on SIGHUP and on `Reload` |
 | The tool rules | `~/.local/share/ladulas/rules.db` (SQLite, WAL) | Rules for tool-use and secret-resolution requests, and read-only auto-approval (decision BC), each row signed with a key derived from the store's data key (decision BP). Written by the daemon for the desktop, the terminal and `ladulas rules`; loaded at the unlock and on `Reload`, empty while sealed. `~/.config/ladulas/tools.json.imported` is the file they were kept in before, kept after its one import |
@@ -1069,6 +1069,12 @@ the soft lock, and the rules answer again. This is the design, not a fault:
 a daemon is always up, and a rule that runs a tool with nobody at the desk
 is what away mode exists to stop.
 
+Two other causes say so on the card. "Strict: a rule cannot answer this"
+is a secret resolution naming a strict secret (decision BP): `ladulas
+secrets strict` lists the marks, and lifting one is `ladulas secrets strict
+--off <mark>`, which a person has to approve. "the tool rules were changed
+outside ladulasd" is the rules not being intact — see the next entries.
+
 ### Every tool request is denied with "a tool rule is broken"
 
 Either a rule has a glob that does not compile, or a deny rule's row no
@@ -1423,6 +1429,12 @@ call. A token only exported in a shell profile is not seen.
   (which would seal the store), and `ladulas child start sync` starts it,
   including after it was blocked
   ([decision BO](architecture.md#3-system-overview)).
+* **Make a secret need a person every time.** `ladulas secrets strict
+  prod/` (a folder, everything below it) or `ladulas secrets strict
+  db/root`; no argument lists the marks. It takes effect at once. `--off`
+  asks a person to lift a mark and waits for the answer — on a headless
+  box that is the phone
+  ([decision BP](architecture.md#10-keys-and-key-storage)).
 * **Read what happened.** `ladulas audit -n 50`. The metrics say a decision
   was made; this says which and to whom. It reads `audit.db` directly, so it
   works while sealed and while the daemon is down; `ladulas audit --verify`

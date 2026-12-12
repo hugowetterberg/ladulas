@@ -110,6 +110,12 @@ func RenderPrompt(req *ladulasv1.ApprovalRequest) Prompt {
 		if req.GetRuleProtect() != nil {
 			renderRuleProtect(&p, req)
 		}
+	case ladulasv1.RequestKind_REQUEST_KIND_STRICT_LIFT:
+		p.Title = "Lift strict from a secret"
+
+		if req.GetStrictLift() != nil {
+			renderStrictLift(&p, req)
+		}
 	case ladulasv1.RequestKind_REQUEST_KIND_UNSPECIFIED:
 		p.Title = "Unclassified request"
 	}

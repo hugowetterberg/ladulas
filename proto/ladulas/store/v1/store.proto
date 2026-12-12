@@ -514,6 +514,13 @@ message StoreDocument {
   // The trusted machine pinned to execute for this one (decision BE), by
   // fingerprint. Empty lets presence choose.
   string executing_holder = 26;
+  // The strict marks on the local:// secrets (decision BP): folders, each
+  // ending in "/" and covering every secret below it at any depth, and single
+  // secrets by name. A resolution that names a strict secret goes to a person
+  // whatever an allow rule says. A mark outlives the secret it names, so a
+  // secret deleted and stored again is strict again.
+  repeated string strict_folders = 27;
+  repeated string strict_names = 28;
 
   // 8 and 14 were project publishing (§6): the projects this instance
   // published to its approvers, and whether one was published automatically

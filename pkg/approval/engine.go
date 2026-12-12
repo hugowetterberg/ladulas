@@ -592,6 +592,11 @@ func (e *Engine) decide(
 		return e.decideRuleProtect(ctx, req, policy)
 	}
 
+	// And lifting strict from a secret (decision BP).
+	if msg.GetKind() == ladulasv1.RequestKind_REQUEST_KIND_STRICT_LIFT {
+		return e.decideStrictLift(ctx, req, policy)
+	}
+
 	// A request whose context describes a different commit from the one it would
 	// sign is the compromised-requester attack of §15, caught here rather than
 	// left for a human to spot in a prompt that is lying to them. It runs on a
@@ -797,9 +802,11 @@ func grantable(kind ladulasv1.RequestKind) bool {
 		ladulasv1.RequestKind_REQUEST_KIND_SECRET_RESOLUTION:
 		return false
 	// A git hold applies one update and is never remembered (decision BJ),
-	// and a protection is a person's act each time (decision BM).
+	// and a protection and a strict lift are a person's act each time
+	// (decisions BM and BP).
 	case ladulasv1.RequestKind_REQUEST_KIND_GIT_HOLD,
-		ladulasv1.RequestKind_REQUEST_KIND_RULE_PROTECT:
+		ladulasv1.RequestKind_REQUEST_KIND_RULE_PROTECT,
+		ladulasv1.RequestKind_REQUEST_KIND_STRICT_LIFT:
 		return false
 	case ladulasv1.RequestKind_REQUEST_KIND_UNSPECIFIED,
 		ladulasv1.RequestKind_REQUEST_KIND_SSH_AUTH,

@@ -137,6 +137,10 @@ func (a *App) resolveEnv(
 		}
 	}
 
+	// This machine's own word on which of them are strict, for the card
+	// (decision BP).
+	op.StrictRefs = a.StrictReferences(op.Refs)
+
 	msg := &ladulasv1.ApprovalRequest{
 		RequestId: identity.NewRequestID(),
 		CreatedAt: timestamppb.Now(),

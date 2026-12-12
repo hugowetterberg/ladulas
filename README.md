@@ -618,6 +618,9 @@ ladulas secrets set db/password       # read from the terminal, or one line of s
 ladulas secrets ls [prefix]
 ladulas secrets get db/password       # decided like a resolution
 ladulas secrets rm db/password
+ladulas secrets strict prod/              # a person decides every resolution under prod/
+ladulas secrets strict db/root            # or of one secret; no argument lists the marks
+ladulas secrets strict --off prod/        # asks a person to lift it, and waits
 ladulas secrets configure default-vault-addr https://vault.example
 ladulas secrets configure --profile stage cache true
 ladulas secrets profile set stage vault_prefix stage
@@ -625,8 +628,14 @@ ladulas secrets profile api-endpoint stage repository http://localhost:1080
 ladulas secrets direnv [envfile]      # export lines; `direnv hook` prints use_ttrun
 ```
 
-The secrets are in the store, so a sealed instance resolves nothing. The
-configuration and profiles are `~/.config/ladulas/secrets/config.json` and
+The secrets are in the store, so a sealed instance resolves nothing. A
+**strict** secret, or every secret under a strict folder at any depth, is one
+no allow rule hands over: a resolution that names it goes to a person every
+time, the card says "Strict: a rule cannot answer this", and deny rules still
+answer. Marking is immediate; lifting a mark is a request a person approves
+— on the desktop, in `ladulas tui` or on the phone — so that a process
+running as you cannot clear the mark and then use a rule (decision BP). Only
+`local://` secrets can be strict. The configuration and profiles are `~/.config/ladulas/secrets/config.json` and
 `profiles.yaml`, in ttrun's format.
 
 At the first unlock that finds them, ttrun's secrets, configuration and

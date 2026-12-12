@@ -100,6 +100,7 @@ type Store struct {
 	intact     bool
 	failClosed []string
 	onChange   func()
+	strict     func(refs []string) []string
 }
 
 // OnChange sets what is called after the rules in force change: a save, a
@@ -482,6 +483,16 @@ func (s *Store) write(
 	return s.loadLocked()
 }
 
+// SetStrictness tells the store which of a request's secret references a
+// person must decide whatever a rule says (decision BP): the strict local://
+// secrets. Nil is none.
+func (s *Store) SetStrictness(fn func(refs []string) []string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.strict = fn
+}
+
 // Withheld is what a card says when a rule would have allowed a request and
 // the rules are not intact.
 const Withheld = "the tool rules were changed outside ladulasd, so no rule " +
@@ -497,7 +508,7 @@ func (s *Store) Evaluate(
 	}
 
 	s.mu.Lock()
-	set, readOnly, intact := s.set, s.readOnly, s.intact
+	set, readOnly, intact, strict := s.set, s.readOnly, s.intact, s.strict
 	failClosed := append([]string(nil), s.failClosed...)
 	s.mu.Unlock()
 
@@ -552,6 +563,14 @@ func (s *Store) Evaluate(
 	// still deny, and nothing allows until a person has looked.
 	if !intact {
 		verdict.Withheld = Withheld
+	}
+
+	// A strict secret is a person's to hand over, every time; deny rules
+	// still answer, since refusing needs nobody (decision BP).
+	if strict != nil {
+		if named := strict(req.Refs); len(named) > 0 {
+			verdict.Withheld = approval.StrictWarning(named)
+		}
 	}
 
 	return verdict, nil

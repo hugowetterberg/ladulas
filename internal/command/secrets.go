@@ -16,6 +16,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/urfave/cli/v3"
 	"golang.org/x/term"
+	"google.golang.org/protobuf/types/known/durationpb"
 
 	"github.com/hugowetterberg/ladulas/internal/resolve"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
@@ -246,6 +247,21 @@ func secretsCommand() *cli.Command {
 				Usage:     "remove a secret",
 				ArgsUsage: "<name>",
 				Action:    runSecretRemove,
+			},
+			{
+				Name: "strict",
+				Usage: "list the strict marks, mark a secret or a folder (ending in /) strict, " +
+					"or with --off ask a person to lift a mark",
+				Description: "A strict secret is handed over only when a person says so: no " +
+					"rule answers a request that names it, and deny rules still do. A " +
+					"folder covers every secret below it. Marking takes effect at once; " +
+					"--off is a request a person approves, and this waits for the answer.",
+				ArgsUsage: "[<name> | <folder>/]",
+				Flags: []cli.Flag{
+					&cli.BoolFlag{Name: "off", Usage: "ask for the mark to be lifted"},
+					&cli.DurationFlag{Name: "timeout", Usage: "how long to wait for the answer to --off (default: the signing budget)"},
+				},
+				Action: runSecretStrict,
 			},
 			{
 				Name:      "configure",
@@ -639,4 +655,68 @@ func runSecretsImports(ctx context.Context, cmd *cli.Command) error {
 	}
 
 	return nil
+}
+
+// runSecretStrict lists, sets or asks to lift a strict mark (decision BP).
+func runSecretStrict(ctx context.Context, cmd *cli.Command) error {
+	control := controlClient(cmd).Control()
+	target := cmd.Args().First()
+
+	if target == "" {
+		if cmd.Bool("off") {
+			return errors.New("say which mark to lift: ladulas secrets strict --off <name|folder/>")
+		}
+
+		resp, err := control.StrictSecrets(ctx, connect.NewRequest(&ladulasv1.StrictSecretsRequest{}))
+		if err != nil {
+			return fmt.Errorf("list the strict marks: %w", err)
+		}
+
+		printStrictMarks(resp.Msg)
+
+		return nil
+	}
+
+	req := &ladulasv1.SetSecretStrictRequest{Target: target, Strict: !cmd.Bool("off")}
+	if d := cmd.Duration("timeout"); d > 0 {
+		req.Timeout = durationpb.New(d)
+	}
+
+	if !req.GetStrict() {
+		fmt.Fprintf(os.Stderr, "Asking for strict to be lifted from %s; a person decides.\n", target)
+	}
+
+	resp, err := control.SetSecretStrict(ctx, connect.NewRequest(req))
+	if err != nil {
+		return fmt.Errorf("strict %s: %w", target, err)
+	}
+
+	if resp.Msg.GetDecision() != ladulasv1.Decision_DECISION_APPROVE {
+		reason := resp.Msg.GetReason()
+		if reason == "" {
+			reason = "refused"
+		}
+
+		return cli.Exit(fmt.Sprintf("%s stays strict: %s", target, reason), 1)
+	}
+
+	printStrictMarks(resp.Msg.GetMarks())
+
+	return nil
+}
+
+func printStrictMarks(marks *ladulasv1.StrictSecretsResponse) {
+	if len(marks.GetFolders()) == 0 && len(marks.GetNames()) == 0 {
+		fmt.Println("Nothing is strict.")
+
+		return
+	}
+
+	for _, folder := range marks.GetFolders() {
+		fmt.Printf("%s\t(folder: everything below it)\n", folder)
+	}
+
+	for _, name := range marks.GetNames() {
+		fmt.Println(name)
+	}
 }

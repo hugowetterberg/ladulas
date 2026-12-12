@@ -49,6 +49,12 @@ enum RequestKind {
   // person's (decision BM): the CLI there is the agent, so a person here
   // says yes. No rule, grant or away mode answers it.
   REQUEST_KIND_RULE_PROTECT = 10;
+  // A program on this machine asks for a secret or a folder of secrets to stop
+  // being strict (decision BP). Marking one strict takes effect at once;
+  // lifting it is a person's, every time, so that a process running as the
+  // user cannot clear the mark and then use a rule. No rule, grant or away
+  // mode answers it.
+  REQUEST_KIND_STRICT_LIFT = 11;
 }
 
 // KeyRef identifies an SSH key by its public half. The fingerprint is the
@@ -515,6 +521,21 @@ message RuleProtectRequest {
   string pattern = 8;
 }
 
+// StrictLiftRequest is lifting strict from a local:// secret or a folder of
+// them (decision BP). While strict, a person decides every resolution that
+// names one, and no allow rule answers it.
+message StrictLiftRequest {
+  // The mark, as it was set: a secret's name, or a folder ending in "/".
+  string target = 1;
+  bool folder = 2;
+  // The secrets the mark covers today, by name, so the card can say what
+  // rules would be able to hand over again. Never a value.
+  repeated string covered = 3;
+  // Marks that still cover some of those after this one is lifted: a folder
+  // above, or the secrets' own marks.
+  repeated string still_covered_by = 4;
+}
+
 // GitConfigChange is one key a .git/config update adds, changes or removes.
 message GitConfigChange {
   // The key as git spells it, section and subsection included:
@@ -584,6 +605,11 @@ message SecretResolutionRequest {
   string cwd = 7;
   string matched_rule = 8;
   string matched_rule_origin = 9;
+  // The references that name a strict local:// secret (decision BP), set by
+  // the daemon from its own marks and never taken from the caller. It is
+  // there so every surface can say that no rule can answer this; the engine
+  // decides from the marks themselves.
+  repeated string strict_refs = 10;
 }
 
 // KeyListRequest is a peer asking which keys it may use. M3.
@@ -673,6 +699,7 @@ message ApprovalRequest {
     SecretResolutionRequest secret_resolution = 26;
     GitHoldRequest git_hold = 27;
     RuleProtectRequest rule_protect = 28;
+    StrictLiftRequest strict_lift = 29;
   }
 }
 

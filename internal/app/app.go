@@ -517,6 +517,11 @@ func build(cfg Config) (*App, error) {
 	// whichever one is current rather than holding one.
 	tools.OnChange(instance.toolRulesChanged)
 
+	// A resolution naming a strict secret is a person's, whatever a rule
+	// says (decision BP). The marks are in the store, so a sealed instance
+	// has none — and no rules or engine to ask about them.
+	tools.SetStrictness(instance.StrictReferences)
+
 	// A sealed instance parks nothing: seal means the machine holds nothing
 	// usable, and a key accepted into a sealed daemon would make that false.
 	// Every change to the set is an audit entry, because "what did this

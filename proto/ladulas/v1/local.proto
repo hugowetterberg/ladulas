@@ -498,6 +498,15 @@ service ControlService {
   // saved from a card is, in one transaction, and like every rule write it
   // is on the socket and never on the peer channel.
   rpc ImportToolRules(ImportToolRulesRequest) returns (ToolRulesResponse);
+  // StrictSecrets lists the strict marks on the local:// secrets. Names
+  // only, as ListSecrets.
+  rpc StrictSecrets(StrictSecretsRequest) returns (StrictSecretsResponse);
+  // SetSecretStrict marks a secret or a folder ("prod/") strict, at once, or
+  // with strict false asks for the mark to be lifted: a STRICT_LIFT request
+  // a person decides, and the call waits for the answer. Tightening needs
+  // nobody; loosening needs a person, so that a process at this socket
+  // cannot clear a mark and then let a rule hand the secret over.
+  rpc SetSecretStrict(SetSecretStrictRequest) returns (SetSecretStrictResponse);
 }
 
 message ChildControlRequest {
@@ -753,6 +762,34 @@ message DeleteToolRuleRequest {
 
 message SetReadOnlyAutoApproveRequest {
   bool enabled = 1;
+}
+
+message StrictSecretsRequest {}
+
+message StrictSecretsResponse {
+  // Folders, each ending in "/".
+  repeated string folders = 1;
+  repeated string names = 2;
+}
+
+message SetSecretStrictRequest {
+  // A secret's name, or a folder ending in "/".
+  string target = 1;
+  bool strict = 2;
+  // How long to wait for a person to answer a lift; zero is the signing
+  // budget.
+  google.protobuf.Duration timeout = 3;
+}
+
+message SetSecretStrictResponse {
+  // For a lift, what was decided and by whom; a mark needs no decision and
+  // answers DECISION_APPROVE.
+  Decision decision = 1;
+  DecisionSource source = 2;
+  string reason = 3;
+  string request_id = 4;
+  // The marks as they are after the call.
+  StrictSecretsResponse marks = 5;
 }
 
 message ImportToolRulesRequest {

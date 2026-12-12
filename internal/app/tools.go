@@ -57,6 +57,11 @@ func (s *controlService) RequestDecision(
 		msg.Kind = ladulasv1.RequestKind_REQUEST_KIND_TOOL_USE
 		msg.Operation = &ladulasv1.ApprovalRequest_ToolUse{ToolUse: op.ToolUse}
 	case *ladulasv1.RequestDecisionRequest_SecretResolution:
+		// Which references are strict is this machine's to say, never the
+		// caller's (decision BP).
+		if op.SecretResolution != nil {
+			op.SecretResolution.StrictRefs = s.app.StrictReferences(op.SecretResolution.GetRefs())
+		}
 		msg.Kind = ladulasv1.RequestKind_REQUEST_KIND_SECRET_RESOLUTION
 		msg.Operation = &ladulasv1.ApprovalRequest_SecretResolution{
 			SecretResolution: op.SecretResolution,

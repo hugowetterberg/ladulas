@@ -1333,6 +1333,8 @@ func kindName(kind ladulasv1.RequestKind) string {
 		return "git-hold"
 	case ladulasv1.RequestKind_REQUEST_KIND_RULE_PROTECT:
 		return "rule-protect"
+	case ladulasv1.RequestKind_REQUEST_KIND_STRICT_LIFT:
+		return "strict-lift"
 	case ladulasv1.RequestKind_REQUEST_KIND_UNSPECIFIED:
 		return "unknown"
 	default:
