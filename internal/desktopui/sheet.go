@@ -25,11 +25,15 @@ import (
 // (docs/architecture.md §12, "Where a page keeps its buttons").
 
 // The size a sheet asks for. A dialog sizes itself to its content's minimum,
-// which for a scrolling sheet is nothing; this is the viewer's sheet, a
-// little narrower than the pane.
+// which for a scrolling sheet is nothing, so the sheet says: the viewer's
+// width, a little narrower than the pane, and as tall as what it holds
+// (fit.go), at least sheetMinHeight and at most sheetHeight, past which the
+// body scrolls under the footer. A picker keeps the whole height, since its
+// list scrolls on its own and has no height of its own to fit.
 const (
-	sheetWidth  = 600
-	sheetHeight = 620
+	sheetWidth     = 600
+	sheetHeight    = 620
+	sheetMinHeight = 200
 )
 
 // sheet is one open sheet. It is used on the UI goroutine.
@@ -57,6 +61,9 @@ type sheet struct {
 	// as a new secret's Save.
 	primary *kit.Button
 
+	// bodyMin is the scrolling body, watched for its height.
+	bodyMin *fyne.Container
+
 	closed  bool
 	onClose []func()
 }
@@ -77,15 +84,20 @@ func (u *UI) openSheet(title string, build func(s *sheet) []fyne.CanvasObject) *
 		s.setFooter()
 	}
 
-	s.content = container.NewBorder(nil, s.foot, nil, nil,
-		container.NewVScroll(kit.Pad(4, 8, sheetSide, sheetSide+sheetScrollbar, s.body)))
+	s.bodyMin = newWatched(kit.Pad(4, 8, sheetSide, sheetSide+sheetScrollbar, s.body), func() {
+		// Seen while the canvas lays out; the sheet is resized after.
+		u.Go(func() {
+			u.do(s.fit)
+		})
+	})
+	s.content = container.NewBorder(nil, s.foot, nil, nil, container.NewVScroll(s.bodyMin))
 
 	// Without the dialog's own buttons, which it centres under the
 	// content: the sheet's are in its footer, where every page keeps
 	// them.
 	s.dlg = dialog.NewCustomWithoutButtons(title, s.content, u.Window)
 	s.dlg.SetOnClosed(s.closing)
-	s.dlg.Resize(fyne.NewSize(sheetWidth, sheetHeight))
+	s.fit()
 
 	u.sheet = s
 
@@ -101,6 +113,25 @@ func (u *UI) openSheet(title string, build func(s *sheet) []fyne.CanvasObject) *
 	s.dlg.Show()
 
 	return s
+}
+
+// fit makes the sheet as tall as its body and footer, within the sheet's
+// limits. Call it on the UI goroutine.
+func (s *sheet) fit() {
+	if s.closed || s.dlg == nil {
+		return
+	}
+
+	h := float32(sheetHeight)
+
+	if !s.picker {
+		// What the dialog adds around its content: its title and padding.
+		chrome := s.dlg.MinSize().Height - s.content.MinSize().Height
+		natural := chrome + s.bodyMin.MinSize().Height + s.foot.MinSize().Height
+		h = fitHeight(natural, sheetMinHeight, sheetHeight)
+	}
+
+	s.dlg.Resize(fyne.NewSize(sheetWidth, h))
 }
 
 // The room at a sheet's sides: its body is inset this far, with room for
@@ -140,6 +171,7 @@ func (s *sheet) setFooter(items ...kit.FooterItem) *kit.Footer {
 	// Once the sheet is up, what holds the footer lays out again for it.
 	if s.content != nil {
 		s.content.Refresh()
+		s.fit()
 	}
 
 	return s.footer

@@ -20,11 +20,13 @@ import (
 // with the rest queued by desktop.Queue, and the answer pinned to the foot
 // of the card so that refusing never means reading to the end first.
 
-// A popup's size. It is a dialog's shape, tall enough for the four lead
-// facts, a verdict and the footer without scrolling.
+// A popup's size. The width is fixed; the height is what the card and its
+// footer take (fit.go), at least popupMinHeight and at most popupHeight,
+// past which the card scrolls under the footer.
 const (
-	popupWidth  = 720
-	popupHeight = 744
+	popupWidth     = 720
+	popupHeight    = 744
+	popupMinHeight = 240
 )
 
 // answeredElsewhere is what is said when an answer lost the race to another
@@ -67,6 +69,9 @@ type popup struct {
 	// before it goes; the request leaving the queue meanwhile does not cut
 	// it short.
 	lingering bool
+	// placed says the window has been centred at the size of its card,
+	// which happens once: growing it later leaves it where it is.
+	placed bool
 }
 
 // answeredLinger is how long a popup says what was decided before it goes:
@@ -105,7 +110,7 @@ func (u *UI) openPopup(id, title string) {
 	}
 
 	w := u.newWindow(popupTitle(title))
-	w.Resize(fyne.NewSize(popupWidth, popupHeight))
+	w.Resize(fyne.NewSize(popupWidth, popupMinHeight))
 	// Best effort: a Wayland compositor places windows itself.
 	w.CenterOnScreen()
 
@@ -186,8 +191,15 @@ func (p *popup) draw(view bridge.RequestView, err error) {
 
 	p.view = newAnswerView(p.u, desktop.CardOf(view), p.dismiss, p.answered)
 	p.view.canvas = p.win.Canvas()
+	p.view.onFit = func() {
+		// Seen while the canvas lays out; the window is resized after.
+		p.u.Go(func() {
+			p.u.do(p.fit)
+		})
+	}
 
 	p.setContent(p.view.obj)
+	p.fit()
 	p.win.Canvas().Focus(p.view.focus)
 }
 
@@ -255,6 +267,40 @@ func (p *popup) dismiss() {
 func (p *popup) setContent(obj fyne.CanvasObject) {
 	p.content.Objects = []fyne.CanvasObject{obj}
 	p.content.Refresh()
+
+	if p.view == nil {
+		p.fit()
+	}
+}
+
+// fit makes the window as tall as what it shows, within the popup's
+// limits, and centres it the first time it has a card. Call it on the UI
+// goroutine.
+func (p *popup) fit() {
+	if p.closed {
+		return
+	}
+
+	natural := p.content.MinSize().Height
+	if p.view != nil {
+		natural = p.view.natural()
+	}
+
+	// A padded window keeps the theme's padding round its content.
+	if p.win.Padded() {
+		natural += 2 * theme.Padding()
+	}
+
+	h := fitHeight(natural, popupMinHeight, popupHeight)
+
+	if cur := p.win.Canvas().Size(); cur.Height < h-0.5 || cur.Height > h+0.5 {
+		p.win.Resize(fyne.NewSize(popupWidth, h))
+	}
+
+	if p.view != nil && !p.placed {
+		p.placed = true
+		p.win.CenterOnScreen()
+	}
 }
 
 // closeWindow takes the popup's window down: hidden now, destroyed a moment
@@ -333,6 +379,14 @@ type answerView struct {
 	// draw it.
 	arm   *desktop.Arm
 	armed []*answerButton
+
+	// bodyMin is what scrolls, watched for its height, and foot the footer
+	// under it: together they are how tall the answer wants to be.
+	// onFit is told when that changes, or when the rule writer takes the
+	// answer's place.
+	bodyMin *fyne.Container
+	foot    fyne.CanvasObject
+	onFit   func()
 
 	// focus is what has the keyboard: Approve, Deny when there is no
 	// Approve, or the tick on a card that waits for one.
@@ -457,10 +511,12 @@ func newAnswerView(u *UI, card desktop.Card, escape func(),
 		content = append(content, kit.Pad(8, 0, 0, 0, container.NewVBox(grant...)))
 	}
 
-	body := container.NewVScroll(kit.Pad(20, 16, kit.PageMargin-4, kit.PageMargin-4,
-		container.New(&gapVBox{gap: cardGap}, content...)))
+	v.bodyMin = newWatched(kit.Pad(20, 16, kit.PageMargin-4, kit.PageMargin-4,
+		container.New(&gapVBox{gap: cardGap}, content...)), v.refit)
+	body := container.NewVScroll(v.bodyMin)
 	foot := container.NewVBox(widget.NewSeparator(),
 		kit.Pad(6, 8, kit.PageMargin-12, kit.PageMargin-12, container.NewVBox(footer...)))
+	v.foot = foot
 
 	v.answer = container.NewBorder(nil, foot, nil, nil, body)
 	v.stack = container.NewStack(v.answer)
@@ -596,6 +652,7 @@ func (v *answerView) writeRule(id string) {
 		canvas.SetOnTypedKey(prev)
 		v.stack.Objects = []fyne.CanvasObject{v.answer}
 		v.stack.Refresh()
+		v.refit()
 		canvas.Focus(v.focus)
 	}
 
@@ -609,7 +666,25 @@ func (v *answerView) writeRule(id string) {
 	canvas.SetOnTypedKey(keys)
 	v.stack.Objects = []fyne.CanvasObject{obj}
 	v.stack.Refresh()
+	v.refit()
 	canvas.Unfocus()
+}
+
+// natural is how tall the answer wants to be: its card and footer, or the
+// popup's whole height while the rule writer is in its place.
+func (v *answerView) natural() float32 {
+	if len(v.stack.Objects) == 0 || v.stack.Objects[0] != v.answer {
+		return popupHeight
+	}
+
+	return v.bodyMin.MinSize().Height + v.foot.MinSize().Height
+}
+
+// refit tells whoever holds the answer that natural changed.
+func (v *answerView) refit() {
+	if v.onFit != nil {
+		v.onFit()
+	}
 }
 
 // send answers through the bridge (decision AK), off the UI goroutine.

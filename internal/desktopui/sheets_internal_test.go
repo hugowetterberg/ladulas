@@ -1002,3 +1002,23 @@ func TestEscapeClosesASheet(t *testing.T) {
 		t.Error("the window still listens for the closed sheet's Escape")
 	}
 }
+
+// TestSheetFitsItsBody: a short sheet is as tall as its body and footer,
+// not sheetHeight with the rest blank (fit.go).
+func TestSheetFitsItsBody(t *testing.T) {
+	u, _, onUI := newUI(t, bridge.Options{})
+
+	onUI(func() {
+		u.Window.Resize(fyne.NewSize(1120, 760))
+		u.openSignTimeoutSheet(bridge.SettingsView{})
+	})
+
+	eventually(t, "the sheet fits its body", func() bool {
+		return read(onUI, func() bool {
+			s := u.sheet
+
+			return s != nil && s.bodyMin.Size().Height >= s.bodyMin.MinSize().Height-0.5 &&
+				s.content.Size().Height < sheetHeight-100
+		})
+	})
+}

@@ -6377,6 +6377,22 @@ resolver tries to use; and splitting Add a machine into tabs so that each
 half could have a footer, which takes the two ways in off one screen to
 serve a layout rule.
 
+**A popup or a sheet is as tall as what it holds** (2026-12-12,
+`internal/desktopui/fit.go`). The size each used to be put up at, 720×744
+for a popup and 600×620 for a sheet, is now the most it takes: below that
+the window or the dialog is the height of its body and footer, no less than
+240 (popup) or 200 (sheet), and past it the body scrolls under the footer.
+What the body holds is watched, so a fold opened or a diff fetched grows it
+again up to the same limit; a popup is centred once, at the size of its
+card, and growing later leaves it where it is. A picker sheet keeps the
+whole height, since its list scrolls by itself and has no height to fit,
+and a popup with the rule writer in the card's place takes the whole height
+too. What it replaced: one size for everything, so an SSH login — a title,
+two facts and a footer — sat in a window sized for a commit with a diff,
+two thirds of it blank. Rejected: sizing once, when the card is drawn,
+which leaves a fold that opens with nowhere to go but a scroll in a window
+that has room to grow.
+
 ### The terminal is a third shell — **decision AK**
 
 `ladulas tui` is the desktop window's job done in a terminal: it attaches to

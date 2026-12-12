@@ -1095,3 +1095,49 @@ func TestWindowTitles(t *testing.T) {
 		t.Errorf("the popup is titled %q", title)
 	}
 }
+
+// TestPopupFitsItsCard: a popup is as tall as its card and footer, so a
+// short card leaves no blank half window, and opening a fold grows it up
+// to popupHeight, past which the card scrolls (fit.go).
+func TestPopupFitsItsCard(t *testing.T) {
+	u, h, onUI := newUI(t, bridge.Options{})
+
+	present(t, h, sshAuthRequest("short", false))
+	p := drawn(t, u, onUI, "short")
+
+	fits := func() bool {
+		return read(onUI, func() bool {
+			return p.view.bodyMin.Size().Height >= p.view.bodyMin.MinSize().Height-0.5
+		})
+	}
+
+	height := func() float32 {
+		return read(onUI, func() float32 { return p.win.Canvas().Size().Height })
+	}
+
+	eventually(t, "the SSH card is drawn whole", fits)
+
+	short := height()
+	if short >= popupHeight-1 || short < popupMinHeight {
+		t.Fatalf("an SSH login's popup is %v tall, want between %d and %d", short, popupMinHeight, popupHeight)
+	}
+
+	onUI(func() { p.view.card.info.setOpen(true) })
+
+	eventually(t, "the popup grows for the opened fold", func() bool {
+		// A GLFW frame asks every object its minimum size again, which is
+		// where the popup sees the card grow; the test driver's canvas
+		// does not, so the test asks the way a frame would.
+		onUI(func() { _ = p.view.bodyMin.MinSize() })
+
+		return height() > short
+	})
+
+	// The fold holds more than the limit leaves room for, so the popup
+	// stops there and the card scrolls.
+	eventually(t, "the popup stops at its limit", func() bool {
+		onUI(func() { _ = p.view.bodyMin.MinSize() })
+
+		return height() == popupHeight
+	})
+}
