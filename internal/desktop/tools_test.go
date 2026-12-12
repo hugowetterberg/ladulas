@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/hugowetterberg/ladulas/internal/desktop"
 	"github.com/hugowetterberg/ladulas/internal/frontend"
@@ -120,5 +121,52 @@ func TestFieldParsing(t *testing.T) {
 
 	if _, ok := desktop.RefName("Bearer {{local://a/b}}"); ok {
 		t.Error("a value with more than the reference in it is drawn as a secret")
+	}
+}
+
+func TestServerStatus(t *testing.T) {
+	local := frontend.MCPServer{Name: "grafana", Type: "stdio"}
+	remote := frontend.MCPServer{Name: "linear", Type: "http", SignedIn: true}
+	plain := frontend.MCPServer{Name: "sentry", Type: "http", PlainAuthorization: true}
+	two := []frontend.RunningSession{{Machine: "horatio"}, {Client: "claude-code"}, {Machine: "horatio"}}
+
+	for _, c := range []struct {
+		s        frontend.MCPServer
+		sessions []frontend.RunningSession
+		known    bool
+		want     string
+	}{
+		{local, nil, true, "Not running"},
+		{local, nil, false, ""},
+		{local, two, true, "Running for horatio +1"},
+		{local, []frontend.RunningSession{{}}, true, "Running for this machine"},
+		{remote, nil, true, "Signed in"},
+		{plain, two, true, "Action needed"},
+	} {
+		if got, _ := desktop.ServerStatus(c.s, c.sessions, c.known); got != c.want {
+			t.Errorf("%s with %d sessions: %q, want %q", c.s.Name, len(c.sessions), got, c.want)
+		}
+	}
+}
+
+func TestHandedOutLine(t *testing.T) {
+	now := time.Date(2026, 12, 12, 15, 0, 0, 0, time.Local)
+	handed := map[string]time.Time{
+		"local://today":     time.Date(2026, 12, 12, 9, 12, 0, 0, time.Local),
+		"local://this-year": time.Date(2026, 3, 4, 9, 0, 0, 0, time.Local),
+		"local://old":       time.Date(2025, 3, 4, 9, 0, 0, 0, time.Local),
+	}
+
+	for name, want := range map[string]string{
+		"today": "Handed out 09:12", "this-year": "Handed out Mar 4",
+		"old": "Handed out Mar 4, 2025", "unused": "Never",
+	} {
+		if got := desktop.HandedOutLine(handed, name, true, now); got != want {
+			t.Errorf("%s: %q, want %q", name, got, want)
+		}
+	}
+
+	if got := desktop.HandedOutLine(nil, "today", false, now); got != "" {
+		t.Errorf("an unread log says %q", got)
 	}
 }

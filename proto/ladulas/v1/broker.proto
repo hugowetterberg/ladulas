@@ -7,6 +7,7 @@ syntax = "proto3";
 package ladulas.v1;
 
 import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
 import "ladulas/v1/approval.proto";
 
 option go_package = "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1;ladulasv1";
@@ -27,6 +28,13 @@ service BrokerService {
   // on something is decided by ladulasd before it reaches the server, and a
   // refused one is answered with a JSON-RPC error instead.
   rpc MCPSession(stream MCPSessionRequest) returns (stream MCPSessionResponse);
+
+  // --- Tools pages follow-ups (decision BQ) ---
+  //
+  // MCPSessions lists the sessions of published servers running here now:
+  // which server, for which agent machine or client, since when. Names
+  // only; nothing a session carries.
+  rpc MCPSessions(MCPSessionsRequest) returns (MCPSessionsResponse);
 }
 
 message ExecRequest {
@@ -170,4 +178,23 @@ message MCPSessionOpened {
 message MCPSessionRefused {
   string by = 1;
   string reason = 2;
+}
+
+message MCPSessionsRequest {}
+
+message MCPSessionsResponse {
+  repeated RunningMCPSession sessions = 1;
+}
+
+// RunningMCPSession is one session of a published server, running here.
+message RunningMCPSession {
+  string server = 1;
+  // The shim's session id.
+  string session = 2;
+  // The agent machine it is for, when it was relayed from one, as the
+  // relaying ladulasd named it; empty for a client on this machine.
+  string machine = 3;
+  // The MCP client, from its initialize's clientInfo, when it said.
+  string client = 4;
+  google.protobuf.Timestamp started = 5;
 }

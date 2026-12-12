@@ -7,8 +7,10 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 	_ "modernc.org/sqlite"
 
 	"github.com/hugowetterberg/ladulas/internal/auditdb"
@@ -310,4 +312,67 @@ func TestAnOldLogThatDoesNotParseIsLeftAlone(t *testing.T) {
 
 func marshal(entry *ladulasv1.AuditEntry) ([]byte, error) {
 	return proto.MarshalOptions{Deterministic: true}.Marshal(entry)
+}
+
+// The last hand-out of each reference is read from approved decisions: a
+// resolution's references and a run's configured secrets, and nothing that
+// was denied.
+func TestHandedOutIsTheNewestApproval(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "audit.db")
+	log := openLog(t, path)
+
+	at := func(h int) *timestamppb.Timestamp {
+		return timestamppb.New(time.Date(2026, 12, 12, h, 0, 0, 0, time.UTC))
+	}
+
+	decision := func(h int, d ladulasv1.Decision, req *ladulasv1.ApprovalRequest) {
+		t.Helper()
+
+		if err := log.Append(&ladulasv1.AuditEntry{
+			Event:     ladulasv1.AuditEvent_AUDIT_EVENT_DECISION,
+			Timestamp: at(h),
+			Request:   req,
+			Response:  &ladulasv1.ApprovalResponse{Decision: d},
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	resolution := func(refs ...string) *ladulasv1.ApprovalRequest {
+		return &ladulasv1.ApprovalRequest{
+			Kind: ladulasv1.RequestKind_REQUEST_KIND_SECRET_RESOLUTION,
+			Operation: &ladulasv1.ApprovalRequest_SecretResolution{
+				SecretResolution: &ladulasv1.SecretResolutionRequest{Refs: refs},
+			},
+		}
+	}
+
+	run := &ladulasv1.ApprovalRequest{
+		Kind: ladulasv1.RequestKind_REQUEST_KIND_TOOL_USE,
+		Operation: &ladulasv1.ApprovalRequest_ToolUse{ToolUse: &ladulasv1.ToolUseRequest{
+			Command: "gh",
+			Secrets: []*ladulasv1.SecretVariable{{Name: "GH_TOKEN", Refs: []string{"local://github/token"}}},
+		}},
+	}
+
+	decision(8, ladulasv1.Decision_DECISION_APPROVE, resolution("local://a", "vault://x#y"))
+	decision(9, ladulasv1.Decision_DECISION_APPROVE, resolution("local://a"))
+	decision(10, ladulasv1.Decision_DECISION_DENY, resolution("local://a", "local://never"))
+	decision(11, ladulasv1.Decision_DECISION_APPROVE, run)
+
+	got, err := auditdb.HandedOut(path, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := map[string]int{"local://a": 9, "vault://x#y": 8, "local://github/token": 11}
+	if len(got) != len(want) {
+		t.Fatalf("handed out %v", got)
+	}
+
+	for ref, h := range want {
+		if !got[ref].Equal(at(h).AsTime()) {
+			t.Errorf("%s last handed out %v, want %d:00", ref, got[ref], h)
+		}
+	}
 }

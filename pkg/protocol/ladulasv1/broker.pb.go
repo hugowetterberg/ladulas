@@ -15,6 +15,7 @@ import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	durationpb "google.golang.org/protobuf/types/known/durationpb"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -1092,12 +1093,173 @@ func (x *MCPSessionRefused) GetReason() string {
 	return ""
 }
 
+type MCPSessionsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MCPSessionsRequest) Reset() {
+	*x = MCPSessionsRequest{}
+	mi := &file_ladulas_v1_broker_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MCPSessionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MCPSessionsRequest) ProtoMessage() {}
+
+func (x *MCPSessionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_v1_broker_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MCPSessionsRequest.ProtoReflect.Descriptor instead.
+func (*MCPSessionsRequest) Descriptor() ([]byte, []int) {
+	return file_ladulas_v1_broker_proto_rawDescGZIP(), []int{14}
+}
+
+type MCPSessionsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Sessions      []*RunningMCPSession   `protobuf:"bytes,1,rep,name=sessions,proto3" json:"sessions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MCPSessionsResponse) Reset() {
+	*x = MCPSessionsResponse{}
+	mi := &file_ladulas_v1_broker_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MCPSessionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MCPSessionsResponse) ProtoMessage() {}
+
+func (x *MCPSessionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_v1_broker_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MCPSessionsResponse.ProtoReflect.Descriptor instead.
+func (*MCPSessionsResponse) Descriptor() ([]byte, []int) {
+	return file_ladulas_v1_broker_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *MCPSessionsResponse) GetSessions() []*RunningMCPSession {
+	if x != nil {
+		return x.Sessions
+	}
+	return nil
+}
+
+// RunningMCPSession is one session of a published server, running here.
+type RunningMCPSession struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Server string                 `protobuf:"bytes,1,opt,name=server,proto3" json:"server,omitempty"`
+	// The shim's session id.
+	Session string `protobuf:"bytes,2,opt,name=session,proto3" json:"session,omitempty"`
+	// The agent machine it is for, when it was relayed from one, as the
+	// relaying ladulasd named it; empty for a client on this machine.
+	Machine string `protobuf:"bytes,3,opt,name=machine,proto3" json:"machine,omitempty"`
+	// The MCP client, from its initialize's clientInfo, when it said.
+	Client        string                 `protobuf:"bytes,4,opt,name=client,proto3" json:"client,omitempty"`
+	Started       *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=started,proto3" json:"started,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RunningMCPSession) Reset() {
+	*x = RunningMCPSession{}
+	mi := &file_ladulas_v1_broker_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RunningMCPSession) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RunningMCPSession) ProtoMessage() {}
+
+func (x *RunningMCPSession) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_v1_broker_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RunningMCPSession.ProtoReflect.Descriptor instead.
+func (*RunningMCPSession) Descriptor() ([]byte, []int) {
+	return file_ladulas_v1_broker_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *RunningMCPSession) GetServer() string {
+	if x != nil {
+		return x.Server
+	}
+	return ""
+}
+
+func (x *RunningMCPSession) GetSession() string {
+	if x != nil {
+		return x.Session
+	}
+	return ""
+}
+
+func (x *RunningMCPSession) GetMachine() string {
+	if x != nil {
+		return x.Machine
+	}
+	return ""
+}
+
+func (x *RunningMCPSession) GetClient() string {
+	if x != nil {
+		return x.Client
+	}
+	return ""
+}
+
+func (x *RunningMCPSession) GetStarted() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Started
+	}
+	return nil
+}
+
 var File_ladulas_v1_broker_proto protoreflect.FileDescriptor
 
 const file_ladulas_v1_broker_proto_rawDesc = "" +
 	"\n" +
 	"\x17ladulas/v1/broker.proto\x12\n" +
-	"ladulas.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x19ladulas/v1/approval.proto\"\xa0\x02\n" +
+	"ladulas.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19ladulas/v1/approval.proto\"\xa0\x02\n" +
 	"\vExecRequest\x12\x18\n" +
 	"\acommand\x18\x01 \x01(\tR\acommand\x12\x12\n" +
 	"\x04argv\x18\x02 \x03(\tR\x04argv\x12\x10\n" +
@@ -1166,12 +1328,22 @@ const file_ladulas_v1_broker_proto_rawDesc = "" +
 	"\bexecutor\x18\x01 \x01(\tR\bexecutor\";\n" +
 	"\x11MCPSessionRefused\x12\x0e\n" +
 	"\x02by\x18\x01 \x01(\tR\x02by\x12\x16\n" +
-	"\x06reason\x18\x02 \x01(\tR\x06reason2\xff\x01\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\"\x14\n" +
+	"\x12MCPSessionsRequest\"P\n" +
+	"\x13MCPSessionsResponse\x129\n" +
+	"\bsessions\x18\x01 \x03(\v2\x1d.ladulas.v1.RunningMCPSessionR\bsessions\"\xad\x01\n" +
+	"\x11RunningMCPSession\x12\x16\n" +
+	"\x06server\x18\x01 \x01(\tR\x06server\x12\x18\n" +
+	"\asession\x18\x02 \x01(\tR\asession\x12\x18\n" +
+	"\amachine\x18\x03 \x01(\tR\amachine\x12\x16\n" +
+	"\x06client\x18\x04 \x01(\tR\x06client\x124\n" +
+	"\astarted\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\astarted2\xcf\x02\n" +
 	"\rBrokerService\x12;\n" +
 	"\x04Exec\x12\x17.ladulas.v1.ExecRequest\x1a\x18.ladulas.v1.ExecResponse0\x01\x12`\n" +
 	"\x11PublishedCommands\x12$.ladulas.v1.PublishedCommandsRequest\x1a%.ladulas.v1.PublishedCommandsResponse\x12O\n" +
 	"\n" +
-	"MCPSession\x12\x1d.ladulas.v1.MCPSessionRequest\x1a\x1e.ladulas.v1.MCPSessionResponse(\x010\x01BDZBgithub.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1;ladulasv1b\x06proto3"
+	"MCPSession\x12\x1d.ladulas.v1.MCPSessionRequest\x1a\x1e.ladulas.v1.MCPSessionResponse(\x010\x01\x12N\n" +
+	"\vMCPSessions\x12\x1e.ladulas.v1.MCPSessionsRequest\x1a\x1f.ladulas.v1.MCPSessionsResponseBDZBgithub.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1;ladulasv1b\x06proto3"
 
 var (
 	file_ladulas_v1_broker_proto_rawDescOnce sync.Once
@@ -1186,7 +1358,7 @@ func file_ladulas_v1_broker_proto_rawDescGZIP() []byte {
 }
 
 var file_ladulas_v1_broker_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_ladulas_v1_broker_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_ladulas_v1_broker_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_ladulas_v1_broker_proto_goTypes = []any{
 	(ExecOutput_Stream)(0),            // 0: ladulas.v1.ExecOutput.Stream
 	(*ExecRequest)(nil),               // 1: ladulas.v1.ExecRequest
@@ -1203,39 +1375,47 @@ var file_ladulas_v1_broker_proto_goTypes = []any{
 	(*MCPSessionResponse)(nil),        // 12: ladulas.v1.MCPSessionResponse
 	(*MCPSessionOpened)(nil),          // 13: ladulas.v1.MCPSessionOpened
 	(*MCPSessionRefused)(nil),         // 14: ladulas.v1.MCPSessionRefused
-	(*AgentContext)(nil),              // 15: ladulas.v1.AgentContext
-	(*durationpb.Duration)(nil),       // 16: google.protobuf.Duration
-	(*SyncedProject)(nil),             // 17: ladulas.v1.SyncedProject
-	(Decision)(0),                     // 18: ladulas.v1.Decision
-	(DecisionSource)(0),               // 19: ladulas.v1.DecisionSource
+	(*MCPSessionsRequest)(nil),        // 15: ladulas.v1.MCPSessionsRequest
+	(*MCPSessionsResponse)(nil),       // 16: ladulas.v1.MCPSessionsResponse
+	(*RunningMCPSession)(nil),         // 17: ladulas.v1.RunningMCPSession
+	(*AgentContext)(nil),              // 18: ladulas.v1.AgentContext
+	(*durationpb.Duration)(nil),       // 19: google.protobuf.Duration
+	(*SyncedProject)(nil),             // 20: ladulas.v1.SyncedProject
+	(Decision)(0),                     // 21: ladulas.v1.Decision
+	(DecisionSource)(0),               // 22: ladulas.v1.DecisionSource
+	(*timestamppb.Timestamp)(nil),     // 23: google.protobuf.Timestamp
 }
 var file_ladulas_v1_broker_proto_depIdxs = []int32{
-	15, // 0: ladulas.v1.ExecRequest.agent:type_name -> ladulas.v1.AgentContext
-	16, // 1: ladulas.v1.ExecRequest.timeout:type_name -> google.protobuf.Duration
-	17, // 2: ladulas.v1.ExecRequest.project:type_name -> ladulas.v1.SyncedProject
+	18, // 0: ladulas.v1.ExecRequest.agent:type_name -> ladulas.v1.AgentContext
+	19, // 1: ladulas.v1.ExecRequest.timeout:type_name -> google.protobuf.Duration
+	20, // 2: ladulas.v1.ExecRequest.project:type_name -> ladulas.v1.SyncedProject
 	3,  // 3: ladulas.v1.ExecResponse.decision:type_name -> ladulas.v1.ExecDecision
 	4,  // 4: ladulas.v1.ExecResponse.output:type_name -> ladulas.v1.ExecOutput
 	5,  // 5: ladulas.v1.ExecResponse.exit:type_name -> ladulas.v1.ExecExit
-	18, // 6: ladulas.v1.ExecDecision.decision:type_name -> ladulas.v1.Decision
-	19, // 7: ladulas.v1.ExecDecision.source:type_name -> ladulas.v1.DecisionSource
+	21, // 6: ladulas.v1.ExecDecision.decision:type_name -> ladulas.v1.Decision
+	22, // 7: ladulas.v1.ExecDecision.source:type_name -> ladulas.v1.DecisionSource
 	0,  // 8: ladulas.v1.ExecOutput.stream:type_name -> ladulas.v1.ExecOutput.Stream
 	7,  // 9: ladulas.v1.PublishedCommandsResponse.commands:type_name -> ladulas.v1.PublishedCommand
 	9,  // 10: ladulas.v1.PublishedCommandsResponse.servers:type_name -> ladulas.v1.PublishedServer
 	11, // 11: ladulas.v1.MCPSessionRequest.open:type_name -> ladulas.v1.MCPSessionOpen
-	15, // 12: ladulas.v1.MCPSessionOpen.agent:type_name -> ladulas.v1.AgentContext
+	18, // 12: ladulas.v1.MCPSessionOpen.agent:type_name -> ladulas.v1.AgentContext
 	13, // 13: ladulas.v1.MCPSessionResponse.opened:type_name -> ladulas.v1.MCPSessionOpened
 	14, // 14: ladulas.v1.MCPSessionResponse.refused:type_name -> ladulas.v1.MCPSessionRefused
-	1,  // 15: ladulas.v1.BrokerService.Exec:input_type -> ladulas.v1.ExecRequest
-	6,  // 16: ladulas.v1.BrokerService.PublishedCommands:input_type -> ladulas.v1.PublishedCommandsRequest
-	10, // 17: ladulas.v1.BrokerService.MCPSession:input_type -> ladulas.v1.MCPSessionRequest
-	2,  // 18: ladulas.v1.BrokerService.Exec:output_type -> ladulas.v1.ExecResponse
-	8,  // 19: ladulas.v1.BrokerService.PublishedCommands:output_type -> ladulas.v1.PublishedCommandsResponse
-	12, // 20: ladulas.v1.BrokerService.MCPSession:output_type -> ladulas.v1.MCPSessionResponse
-	18, // [18:21] is the sub-list for method output_type
-	15, // [15:18] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	17, // 15: ladulas.v1.MCPSessionsResponse.sessions:type_name -> ladulas.v1.RunningMCPSession
+	23, // 16: ladulas.v1.RunningMCPSession.started:type_name -> google.protobuf.Timestamp
+	1,  // 17: ladulas.v1.BrokerService.Exec:input_type -> ladulas.v1.ExecRequest
+	6,  // 18: ladulas.v1.BrokerService.PublishedCommands:input_type -> ladulas.v1.PublishedCommandsRequest
+	10, // 19: ladulas.v1.BrokerService.MCPSession:input_type -> ladulas.v1.MCPSessionRequest
+	15, // 20: ladulas.v1.BrokerService.MCPSessions:input_type -> ladulas.v1.MCPSessionsRequest
+	2,  // 21: ladulas.v1.BrokerService.Exec:output_type -> ladulas.v1.ExecResponse
+	8,  // 22: ladulas.v1.BrokerService.PublishedCommands:output_type -> ladulas.v1.PublishedCommandsResponse
+	12, // 23: ladulas.v1.BrokerService.MCPSession:output_type -> ladulas.v1.MCPSessionResponse
+	16, // 24: ladulas.v1.BrokerService.MCPSessions:output_type -> ladulas.v1.MCPSessionsResponse
+	21, // [21:25] is the sub-list for method output_type
+	17, // [17:21] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_ladulas_v1_broker_proto_init() }
@@ -1264,7 +1444,7 @@ func file_ladulas_v1_broker_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ladulas_v1_broker_proto_rawDesc), len(file_ladulas_v1_broker_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   14,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

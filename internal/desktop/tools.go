@@ -63,6 +63,7 @@ type Tools interface {
 	SaveSecretsProfile(previous string, p frontend.SecretsProfile) (frontend.SecretsConfig, error)
 	DeleteSecretsProfile(name string) (frontend.SecretsConfig, error)
 	VaultHealth() (frontend.VaultHealth, error)
+	ToolsStatus() (frontend.ToolsStatus, error)
 }
 
 var _ Tools = (*frontend.Frontend)(nil)
@@ -638,5 +639,78 @@ func VaultPill(h frontend.VaultHealth) (string, string) {
 		return "Not set", ToneNeutral
 	default:
 		return "Unreachable", ToneBad
+	}
+}
+
+// ServerStatus is a server's status pill on the MCP list: what is wrong
+// with it first, then what it is doing. known is false when the broker
+// could not say which sessions run, and then a server is never called not
+// running.
+func ServerStatus(s frontend.MCPServer, sessions []frontend.RunningSession, known bool) (string, string) {
+	switch {
+	case s.PlainAuthorization:
+		return "Action needed", ToneWarn
+	case len(sessions) > 0:
+		return RunningFor(sessions), ToneGood
+	case s.Remote() && s.SignedIn:
+		return "Signed in", ToneGood
+	case !known:
+		return "", ToneNeutral
+	default:
+		return "Not running", ToneNeutral
+	}
+}
+
+// RunningFor says whom a server's sessions are running for: the agent
+// machine, or the client on this one, and how many more.
+func RunningFor(sessions []frontend.RunningSession) string {
+	var whom []string
+
+	for _, s := range sessions {
+		w := s.Machine
+		if w == "" {
+			w = s.Client
+		}
+
+		if w == "" {
+			w = "this machine"
+		}
+
+		if !slices.Contains(whom, w) {
+			whom = append(whom, w)
+		}
+	}
+
+	out := "Running for " + whom[0]
+	if len(whom) > 1 {
+		out += " +" + strconv.Itoa(len(whom)-1)
+	}
+
+	return out
+}
+
+// HandedOutLine is a secret row's last hand-out: the time today, the date
+// otherwise, or Never. known is false when the audit log could not be
+// read, and then it says nothing.
+func HandedOutLine(handed map[string]time.Time, name string, known bool, now time.Time) string {
+	if !known {
+		return ""
+	}
+
+	at, ok := handed["local://"+name]
+	if !ok {
+		return "Never"
+	}
+
+	at = at.Local()
+	now = now.Local()
+
+	switch {
+	case at.Year() == now.Year() && at.YearDay() == now.YearDay():
+		return "Handed out " + at.Format("15:04")
+	case at.Year() == now.Year():
+		return "Handed out " + at.Format("Jan 2")
+	default:
+		return "Handed out " + at.Format("Jan 2, 2006")
 	}
 }

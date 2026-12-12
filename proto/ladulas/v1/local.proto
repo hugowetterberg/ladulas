@@ -572,6 +572,13 @@ service ControlService {
   // whether the Vault there is sealed. It makes no credentialed call and
   // reaches no address but the configured one.
   rpc VaultHealth(VaultHealthRequest) returns (VaultHealthResponse);
+  // ToolsStatus is what the Tools pages draw beside the configuration:
+  // the sessions of each published MCP server running now, asked of the
+  // broker, and when each secret reference was last handed out, from the
+  // audit log's approved resolutions and openings and runs that carried
+  // configured secrets. Computed here so that a window does not scan the
+  // log.
+  rpc ToolsStatus(ToolsStatusRequest) returns (ToolsStatusResponse);
 }
 
 // ConfigVariable is an environment variable or header of a published MCP
@@ -681,6 +688,28 @@ message SaveSecretsProfileRequest {
 
 message DeleteSecretsProfileRequest {
   string name = 1;
+}
+
+message ToolsStatusRequest {}
+
+message ToolsStatusResponse {
+  repeated RunningMCPSession sessions = 1;
+  // Why the broker could not say, when it could not: the sessions are then
+  // unknown rather than none.
+  string sessions_error = 2;
+  repeated SecretHandout handed_out = 3;
+  // Why the audit log could not be read, when it could not.
+  string handed_out_error = 4;
+  // How many of the newest approvals were looked through: a reference last
+  // handed out before them reads as never.
+  int32 handed_out_window = 5;
+}
+
+// SecretHandout is the last time a reference was handed out.
+message SecretHandout {
+  // As a resolution names it: local://name, vault://path#field.
+  string ref = 1;
+  google.protobuf.Timestamp at = 2;
 }
 
 message VaultHealthRequest {}

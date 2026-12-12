@@ -118,3 +118,19 @@ func TestSecretsProfilesAreWrittenThroughLadulasd(t *testing.T) {
 		t.Fatalf("after the delete: %v, %v", resp, err)
 	}
 }
+
+// ToolsStatus answers without a broker, saying the sessions are unknown
+// rather than none.
+func TestToolsStatusWithoutABroker(t *testing.T) {
+	inst := start(t)
+
+	resp, err := inst.client.Control().ToolsStatus(context.Background(),
+		connect.NewRequest(&ladulasv1.ToolsStatusRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if resp.Msg.GetSessionsError() == "" || resp.Msg.GetHandedOutError() != "" {
+		t.Errorf("status %v", resp.Msg)
+	}
+}

@@ -1,6 +1,9 @@
 package desktopui
 
 import (
+	"maps"
+	"time"
+
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/theme"
@@ -46,6 +49,12 @@ func (u *UI) secretsBody(d toolsData, folder string) fyne.CanvasObject {
 	}
 
 	used := desktop.UsedBy(d.cfg)
+
+	u.handedOut = nil
+	if d.handedOutKnown() {
+		u.handedOut = map[string]time.Time{}
+		maps.Copy(u.handedOut, d.status.HandedOut)
+	}
 
 	search := widget.NewEntry()
 	search.SetPlaceHolder(searchLabel)
@@ -162,6 +171,12 @@ func (u *UI) secretRow(s desktop.SecretRow, used map[string][]desktop.SecretUse,
 		quiet := kit.Muted(desktop.NotUsed)
 		quiet.SizeName = theme.SizeNameCaptionText
 		uses = append(uses, container.NewCenter(quiet))
+	}
+
+	if line := desktop.HandedOutLine(u.handedOut, s.Name, u.handedOut != nil, time.Now()); line != "" {
+		last := kit.Muted(line)
+		last.SizeName = theme.SizeNameCaptionText
+		uses = append(uses, container.NewCenter(last))
 	}
 
 	replace := widget.NewButton(replaceLabel, func() {

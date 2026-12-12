@@ -45,6 +45,9 @@ const (
 	// BrokerServiceMCPSessionProcedure is the fully-qualified name of the BrokerService's MCPSession
 	// RPC.
 	BrokerServiceMCPSessionProcedure = "/ladulas.v1.BrokerService/MCPSession"
+	// BrokerServiceMCPSessionsProcedure is the fully-qualified name of the BrokerService's MCPSessions
+	// RPC.
+	BrokerServiceMCPSessionsProcedure = "/ladulas.v1.BrokerService/MCPSessions"
 )
 
 // BrokerServiceClient is a client for the ladulas.v1.BrokerService service.
@@ -63,6 +66,12 @@ type BrokerServiceClient interface {
 	// on something is decided by ladulasd before it reaches the server, and a
 	// refused one is answered with a JSON-RPC error instead.
 	MCPSession(context.Context) *connect.BidiStreamForClient[ladulasv1.MCPSessionRequest, ladulasv1.MCPSessionResponse]
+	// --- Tools pages follow-ups (decision BQ) ---
+	//
+	// MCPSessions lists the sessions of published servers running here now:
+	// which server, for which agent machine or client, since when. Names
+	// only; nothing a session carries.
+	MCPSessions(context.Context, *connect.Request[ladulasv1.MCPSessionsRequest]) (*connect.Response[ladulasv1.MCPSessionsResponse], error)
 }
 
 // NewBrokerServiceClient constructs a client for the ladulas.v1.BrokerService service. By default,
@@ -94,6 +103,12 @@ func NewBrokerServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(brokerServiceMethods.ByName("MCPSession")),
 			connect.WithClientOptions(opts...),
 		),
+		mCPSessions: connect.NewClient[ladulasv1.MCPSessionsRequest, ladulasv1.MCPSessionsResponse](
+			httpClient,
+			baseURL+BrokerServiceMCPSessionsProcedure,
+			connect.WithSchema(brokerServiceMethods.ByName("MCPSessions")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -102,6 +117,7 @@ type brokerServiceClient struct {
 	exec              *connect.Client[ladulasv1.ExecRequest, ladulasv1.ExecResponse]
 	publishedCommands *connect.Client[ladulasv1.PublishedCommandsRequest, ladulasv1.PublishedCommandsResponse]
 	mCPSession        *connect.Client[ladulasv1.MCPSessionRequest, ladulasv1.MCPSessionResponse]
+	mCPSessions       *connect.Client[ladulasv1.MCPSessionsRequest, ladulasv1.MCPSessionsResponse]
 }
 
 // Exec calls ladulas.v1.BrokerService.Exec.
@@ -117,6 +133,11 @@ func (c *brokerServiceClient) PublishedCommands(ctx context.Context, req *connec
 // MCPSession calls ladulas.v1.BrokerService.MCPSession.
 func (c *brokerServiceClient) MCPSession(ctx context.Context) *connect.BidiStreamForClient[ladulasv1.MCPSessionRequest, ladulasv1.MCPSessionResponse] {
 	return c.mCPSession.CallBidiStream(ctx)
+}
+
+// MCPSessions calls ladulas.v1.BrokerService.MCPSessions.
+func (c *brokerServiceClient) MCPSessions(ctx context.Context, req *connect.Request[ladulasv1.MCPSessionsRequest]) (*connect.Response[ladulasv1.MCPSessionsResponse], error) {
+	return c.mCPSessions.CallUnary(ctx, req)
 }
 
 // BrokerServiceHandler is an implementation of the ladulas.v1.BrokerService service.
@@ -135,6 +156,12 @@ type BrokerServiceHandler interface {
 	// on something is decided by ladulasd before it reaches the server, and a
 	// refused one is answered with a JSON-RPC error instead.
 	MCPSession(context.Context, *connect.BidiStream[ladulasv1.MCPSessionRequest, ladulasv1.MCPSessionResponse]) error
+	// --- Tools pages follow-ups (decision BQ) ---
+	//
+	// MCPSessions lists the sessions of published servers running here now:
+	// which server, for which agent machine or client, since when. Names
+	// only; nothing a session carries.
+	MCPSessions(context.Context, *connect.Request[ladulasv1.MCPSessionsRequest]) (*connect.Response[ladulasv1.MCPSessionsResponse], error)
 }
 
 // NewBrokerServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -162,6 +189,12 @@ func NewBrokerServiceHandler(svc BrokerServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(brokerServiceMethods.ByName("MCPSession")),
 		connect.WithHandlerOptions(opts...),
 	)
+	brokerServiceMCPSessionsHandler := connect.NewUnaryHandler(
+		BrokerServiceMCPSessionsProcedure,
+		svc.MCPSessions,
+		connect.WithSchema(brokerServiceMethods.ByName("MCPSessions")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/ladulas.v1.BrokerService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case BrokerServiceExecProcedure:
@@ -170,6 +203,8 @@ func NewBrokerServiceHandler(svc BrokerServiceHandler, opts ...connect.HandlerOp
 			brokerServicePublishedCommandsHandler.ServeHTTP(w, r)
 		case BrokerServiceMCPSessionProcedure:
 			brokerServiceMCPSessionHandler.ServeHTTP(w, r)
+		case BrokerServiceMCPSessionsProcedure:
+			brokerServiceMCPSessionsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -189,4 +224,8 @@ func (UnimplementedBrokerServiceHandler) PublishedCommands(context.Context, *con
 
 func (UnimplementedBrokerServiceHandler) MCPSession(context.Context, *connect.BidiStream[ladulasv1.MCPSessionRequest, ladulasv1.MCPSessionResponse]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.BrokerService.MCPSession is not implemented"))
+}
+
+func (UnimplementedBrokerServiceHandler) MCPSessions(context.Context, *connect.Request[ladulasv1.MCPSessionsRequest]) (*connect.Response[ladulasv1.MCPSessionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.BrokerService.MCPSessions is not implemented"))
 }

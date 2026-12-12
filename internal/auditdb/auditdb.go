@@ -26,6 +26,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
+	"time"
 
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
@@ -569,6 +570,91 @@ func Verify(path string) (Verification, error) {
 
 	if err := rows.Err(); err != nil {
 		return out, fmt.Errorf("read the audit log: %w", err)
+	}
+
+	return out, nil
+}
+
+// HandedOut is, for each secret reference an approved decision handed out,
+// when the newest such decision was made: a secret resolution's references,
+// and the configured secrets of an approved run or MCP session opening
+// (decision BQ). It looks through the newest window approvals of those two
+// kinds, so a reference last handed out before them is not in the map. A
+// log that does not exist yet is empty.
+//
+// An approval is what is recorded: a resolution that failed after it, for a
+// secret that was not there, still counts. It opens the database read-only.
+func HandedOut(path string, window int) (map[string]time.Time, error) {
+	out := map[string]time.Time{}
+
+	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+		return out, nil
+	}
+
+	db, err := open(path, true)
+	if err != nil {
+		return nil, err
+	}
+
+	defer func() {
+		_ = db.Close()
+	}()
+
+	rows, err := db.Query(`SELECT at, entry FROM audit
+		WHERE event = ? AND outcome = ? AND kind IN (?, ?)
+		ORDER BY seq DESC LIMIT ?`,
+		int32(ladulasv1.AuditEvent_AUDIT_EVENT_DECISION),
+		int32(ladulasv1.Decision_DECISION_APPROVE),
+		int32(ladulasv1.RequestKind_REQUEST_KIND_SECRET_RESOLUTION),
+		int32(ladulasv1.RequestKind_REQUEST_KIND_TOOL_USE),
+		window)
+	if err != nil {
+		return nil, fmt.Errorf("read the audit log: %w", err)
+	}
+
+	defer func() {
+		_ = rows.Close()
+	}()
+
+	for rows.Next() {
+		var (
+			at   int64
+			body []byte
+		)
+
+		if err := rows.Scan(&at, &body); err != nil {
+			return nil, fmt.Errorf("read the audit log: %w", err)
+		}
+
+		entry := &ladulasv1.AuditEntry{}
+		if err := readOptions.Unmarshal(body, entry); err != nil {
+			continue
+		}
+
+		when := time.Unix(0, at)
+
+		note := func(refs []string) {
+			for _, ref := range refs {
+				if _, seen := out[ref]; !seen {
+					out[ref] = when
+				}
+			}
+		}
+
+		req := entry.GetRequest()
+		note(req.GetSecretResolution().GetRefs())
+
+		for _, v := range req.GetToolUse().GetSecrets() {
+			note(v.GetRefs())
+		}
+
+		for _, v := range req.GetToolUse().GetSecretHeaders() {
+			note(v.GetRefs())
+		}
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read the audit log: %w", err)
 	}
 
 	return out, nil

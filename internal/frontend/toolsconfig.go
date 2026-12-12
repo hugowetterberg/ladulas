@@ -354,6 +354,64 @@ func (f *Frontend) VaultHealth() (VaultHealth, error) {
 	return out, nil
 }
 
+// RunningSession is one session of a published MCP server running now.
+type RunningSession struct {
+	Server  string
+	Session string
+	// Machine is the agent machine it is for, empty for a client here.
+	Machine string
+	// Client is the MCP client's own name, when it said.
+	Client  string
+	Started time.Time
+}
+
+// ToolsStatus is what the Tools pages draw beside the configuration.
+type ToolsStatus struct {
+	// Sessions are the running sessions by server. SessionsError says why
+	// the broker could not say, and then they are unknown, not none.
+	Sessions      map[string][]RunningSession
+	SessionsError string
+	// HandedOut is when each reference (local://name) was last handed out.
+	// HandedOutError says why the audit log could not be read.
+	HandedOut      map[string]time.Time
+	HandedOutError string
+}
+
+// ToolsStatus reads the running sessions and the last hand-outs, which the
+// daemon computes.
+func (f *Frontend) ToolsStatus() (ToolsStatus, error) {
+	ctx, cancel := call()
+	defer cancel()
+
+	resp, err := f.client.ToolsStatus(ctx, connect.NewRequest(&ladulasv1.ToolsStatusRequest{}))
+	if err != nil {
+		return ToolsStatus{}, fmt.Errorf("read what is running: %w", err)
+	}
+
+	out := ToolsStatus{
+		Sessions:       map[string][]RunningSession{},
+		SessionsError:  resp.Msg.GetSessionsError(),
+		HandedOut:      map[string]time.Time{},
+		HandedOutError: resp.Msg.GetHandedOutError(),
+	}
+
+	for _, s := range resp.Msg.GetSessions() {
+		out.Sessions[s.GetServer()] = append(out.Sessions[s.GetServer()], RunningSession{
+			Server:  s.GetServer(),
+			Session: s.GetSession(),
+			Machine: s.GetMachine(),
+			Client:  s.GetClient(),
+			Started: s.GetStarted().AsTime(),
+		})
+	}
+
+	for _, h := range resp.Msg.GetHandedOut() {
+		out.HandedOut[h.GetRef()] = h.GetAt().AsTime()
+	}
+
+	return out, nil
+}
+
 func toolsConfigOf(msg *ladulasv1.ToolsConfigResponse) ToolsConfig {
 	out := ToolsConfig{
 		ServersPath:   msg.GetServersPath(),

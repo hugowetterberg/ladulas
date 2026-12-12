@@ -37,6 +37,20 @@ type toolsData struct {
 	seenErr error
 	// rulesRead says rules is a reading, rather than none for want of one.
 	rulesRead bool
+	// status is what is running and what was last handed out; statusErr
+	// says the daemon could not be asked.
+	status    frontend.ToolsStatus
+	statusErr error
+}
+
+// sessionsKnown says the broker said which sessions run.
+func (d toolsData) sessionsKnown() bool {
+	return d.statusErr == nil && d.status.SessionsError == ""
+}
+
+// handedOutKnown says the audit log said what was handed out.
+func (d toolsData) handedOutKnown() bool {
+	return d.statusErr == nil && d.status.HandedOutError == ""
 }
 
 // loadTools reads the published configuration, the rules and the secrets'
@@ -57,6 +71,8 @@ func (u *UI) loadTools(holder *fyne.Container, draw func(toolsData) fyne.CanvasO
 		// marks, which is the safe direction.
 		d.strict, _ = tools.StrictMarks()
 		d.seen, d.seenErr = tools.SeenVaultPaths()
+
+		d.status, d.statusErr = tools.ToolsStatus()
 
 		if rules != nil {
 			// A rule count that cannot be read is drawn as none: the

@@ -1160,6 +1160,16 @@ reads as Unreachable. `curl -s $ADDR/v1/sys/health` from the same box
 says the same thing. It says nothing about the operator's token, which a
 resolution needs as well.
 
+### The MCP list shows no status, or a secret says Never when it was used
+
+A server row with no status pill means the broker did not answer
+`MCPSessions` within two seconds — `ladulas child` says whether it is
+running — and the page will not call a server not running when it cannot
+tell. A secret's *Handed out* comes from the audit log's approved
+decisions, the newest 5000 resolutions and runs: one last used before
+them reads *Never*, and so does one handed out by a run approved before
+the 2026-12-11 build, whose audit entries carry no configured secrets.
+
 ### Saving from a Tools page says a file "does not parse"
 
 `mcp.json`, `commands.json` or the secrets directory's `profiles.yaml` was

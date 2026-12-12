@@ -275,6 +275,9 @@ const (
 	// ControlServiceVaultHealthProcedure is the fully-qualified name of the ControlService's
 	// VaultHealth RPC.
 	ControlServiceVaultHealthProcedure = "/ladulas.v1.ControlService/VaultHealth"
+	// ControlServiceToolsStatusProcedure is the fully-qualified name of the ControlService's
+	// ToolsStatus RPC.
+	ControlServiceToolsStatusProcedure = "/ladulas.v1.ControlService/ToolsStatus"
 )
 
 // SigningServiceClient is a client for the ladulas.v1.SigningService service.
@@ -782,6 +785,13 @@ type ControlServiceClient interface {
 	// whether the Vault there is sealed. It makes no credentialed call and
 	// reaches no address but the configured one.
 	VaultHealth(context.Context, *connect.Request[ladulasv1.VaultHealthRequest]) (*connect.Response[ladulasv1.VaultHealthResponse], error)
+	// ToolsStatus is what the Tools pages draw beside the configuration:
+	// the sessions of each published MCP server running now, asked of the
+	// broker, and when each secret reference was last handed out, from the
+	// audit log's approved resolutions and openings and runs that carried
+	// configured secrets. Computed here so that a window does not scan the
+	// log.
+	ToolsStatus(context.Context, *connect.Request[ladulasv1.ToolsStatusRequest]) (*connect.Response[ladulasv1.ToolsStatusResponse], error)
 }
 
 // NewControlServiceClient constructs a client for the ladulas.v1.ControlService service. By
@@ -1275,6 +1285,12 @@ func NewControlServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(controlServiceMethods.ByName("VaultHealth")),
 			connect.WithClientOptions(opts...),
 		),
+		toolsStatus: connect.NewClient[ladulasv1.ToolsStatusRequest, ladulasv1.ToolsStatusResponse](
+			httpClient,
+			baseURL+ControlServiceToolsStatusProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("ToolsStatus")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -1360,6 +1376,7 @@ type controlServiceClient struct {
 	saveSecretsProfile     *connect.Client[ladulasv1.SaveSecretsProfileRequest, ladulasv1.SecretsConfigResponse]
 	deleteSecretsProfile   *connect.Client[ladulasv1.DeleteSecretsProfileRequest, ladulasv1.SecretsConfigResponse]
 	vaultHealth            *connect.Client[ladulasv1.VaultHealthRequest, ladulasv1.VaultHealthResponse]
+	toolsStatus            *connect.Client[ladulasv1.ToolsStatusRequest, ladulasv1.ToolsStatusResponse]
 }
 
 // Status calls ladulas.v1.ControlService.Status.
@@ -1760,6 +1777,11 @@ func (c *controlServiceClient) DeleteSecretsProfile(ctx context.Context, req *co
 // VaultHealth calls ladulas.v1.ControlService.VaultHealth.
 func (c *controlServiceClient) VaultHealth(ctx context.Context, req *connect.Request[ladulasv1.VaultHealthRequest]) (*connect.Response[ladulasv1.VaultHealthResponse], error) {
 	return c.vaultHealth.CallUnary(ctx, req)
+}
+
+// ToolsStatus calls ladulas.v1.ControlService.ToolsStatus.
+func (c *controlServiceClient) ToolsStatus(ctx context.Context, req *connect.Request[ladulasv1.ToolsStatusRequest]) (*connect.Response[ladulasv1.ToolsStatusResponse], error) {
+	return c.toolsStatus.CallUnary(ctx, req)
 }
 
 // ControlServiceHandler is an implementation of the ladulas.v1.ControlService service.
@@ -2181,6 +2203,13 @@ type ControlServiceHandler interface {
 	// whether the Vault there is sealed. It makes no credentialed call and
 	// reaches no address but the configured one.
 	VaultHealth(context.Context, *connect.Request[ladulasv1.VaultHealthRequest]) (*connect.Response[ladulasv1.VaultHealthResponse], error)
+	// ToolsStatus is what the Tools pages draw beside the configuration:
+	// the sessions of each published MCP server running now, asked of the
+	// broker, and when each secret reference was last handed out, from the
+	// audit log's approved resolutions and openings and runs that carried
+	// configured secrets. Computed here so that a window does not scan the
+	// log.
+	ToolsStatus(context.Context, *connect.Request[ladulasv1.ToolsStatusRequest]) (*connect.Response[ladulasv1.ToolsStatusResponse], error)
 }
 
 // NewControlServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -2670,6 +2699,12 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 		connect.WithSchema(controlServiceMethods.ByName("VaultHealth")),
 		connect.WithHandlerOptions(opts...),
 	)
+	controlServiceToolsStatusHandler := connect.NewUnaryHandler(
+		ControlServiceToolsStatusProcedure,
+		svc.ToolsStatus,
+		connect.WithSchema(controlServiceMethods.ByName("ToolsStatus")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/ladulas.v1.ControlService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ControlServiceStatusProcedure:
@@ -2832,6 +2867,8 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 			controlServiceDeleteSecretsProfileHandler.ServeHTTP(w, r)
 		case ControlServiceVaultHealthProcedure:
 			controlServiceVaultHealthHandler.ServeHTTP(w, r)
+		case ControlServiceToolsStatusProcedure:
+			controlServiceToolsStatusHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -3159,4 +3196,8 @@ func (UnimplementedControlServiceHandler) DeleteSecretsProfile(context.Context, 
 
 func (UnimplementedControlServiceHandler) VaultHealth(context.Context, *connect.Request[ladulasv1.VaultHealthRequest]) (*connect.Response[ladulasv1.VaultHealthResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.VaultHealth is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) ToolsStatus(context.Context, *connect.Request[ladulasv1.ToolsStatusRequest]) (*connect.Response[ladulasv1.ToolsStatusResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.ToolsStatus is not implemented"))
 }

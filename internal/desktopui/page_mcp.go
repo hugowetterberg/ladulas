@@ -54,7 +54,9 @@ func (u *UI) mcpListBody(d toolsData) fyne.CanvasObject {
 		route := desktop.Route{Name: desktop.RouteMCP, ID: s.Name}
 		n := len(desktop.RulesFor(desktop.ServerRuleKey(s.Name), d.rules.Rules))
 
-		rows = append(rows, newTapRow(serverRow(s, n), func() {
+		status, tone := desktop.ServerStatus(s, d.status.Sessions[s.Name], d.sessionsKnown())
+
+		rows = append(rows, newTapRow(serverRow(s, n, status, tone), func() {
 			u.navigate(route)
 		}))
 	}
@@ -71,7 +73,7 @@ func (u *UI) mcpListBody(d toolsData) fyne.CanvasObject {
 
 // serverRow is a server's row: what it is, its command line or URL, its
 // secrets and its rules.
-func serverRow(s frontend.MCPServer, rules int) fyne.CanvasObject {
+func serverRow(s frontend.MCPServer, rules int, status, tone string) fyne.CanvasObject {
 	icon := kit.IconServer
 	if s.Remote() {
 		icon = kit.IconGlobe
@@ -95,9 +97,13 @@ func serverRow(s frontend.MCPServer, rules int) fyne.CanvasObject {
 		secrets.Importance = widget.WarningImportance
 	}
 
+	state := kit.NewPill(status)
+	state.SetTone(pillTone(tone))
+
 	right := container.NewHBox(
 		container.NewCenter(secrets),
 		container.NewCenter(kit.Muted(desktop.RulesCount(rules))),
+		container.NewCenter(state),
 		container.NewCenter(widget.NewIcon(theme.NavigateNextIcon())),
 	)
 
@@ -239,8 +245,10 @@ func (u *UI) mcpEditor(d toolsData, id string) *serverEditor {
 		serve.Importance = widget.LowImportance
 		head = append(head, serve)
 
-		if server.Remote() && server.SignedIn {
-			head = append(head, container.NewHBox(kit.NewPill("Signed in")))
+		if status, tone := desktop.ServerStatus(server, d.status.Sessions[server.Name], d.sessionsKnown()); status != "" {
+			state := kit.NewPill(status)
+			state.SetTone(pillTone(tone))
+			head = append(head, container.NewHBox(state))
 		}
 	}
 

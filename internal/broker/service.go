@@ -54,6 +54,8 @@ type Service struct {
 
 	httpOnce sync.Once
 	http     *httpServers
+	// running is the sessions of published servers open now.
+	running runningSessions
 	// Home is what a leading ~ means in a working directory.
 	Home string
 	// Name is this machine's instance name, which the decision reports as the

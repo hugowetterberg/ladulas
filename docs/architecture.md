@@ -3863,6 +3863,31 @@ It asks for every state to answer 200 and reads the body, so that a proxy's
 503 is not taken for a sealed Vault. Whether the operator's token is still
 good is not checked: that would be a credentialed call made for a screen.
 
+*Extended 2026-12-12.* **What runs and what was handed out.** Each server
+on the MCP list carries a status: *Action needed* for a plain
+`Authorization` header, *Running for* the agent machine (or the client on
+this machine, from its `initialize`'s `clientInfo`) while a session is
+open, *Signed in* for a remote server with an OAuth token, and *Not
+running* otherwise. Each secret's row says when it was last *Handed out*,
+or *Never*. Both come from one control call, `ToolsStatus`, computed in
+`ladulasd`: the sessions are the broker's to say, and it says them over
+its channel (`BrokerService.MCPSessions`, which lists server, session id,
+agent machine, client and start, and nothing a session carries); the
+hand-outs are the newest approved `DECISION` entries of the audit log —
+a secret resolution's references, and the configured secrets on an
+approved run or opening — looked through to the 5000 newest such
+approvals, so a reference handed out only before them reads as never.
+The window could read the log itself, read-only, as the Activity page
+does; it does not, so that a page drawing does not scan a database that
+can run to hundreds of megabytes, and so that what counts as a hand-out is
+decided in one place. An approval is what is counted: a resolution that
+failed after it still reads as handed out. A broker that does not answer
+within two seconds leaves the sessions unknown, and the list then calls
+no server *Not running*. `MCPSessions` is served on the broker's socket as
+well as its channel, like the rest of `BrokerService`: the names it gives
+are no more than a process running as the operator could learn from
+`ps`.
+
 ### Agent machines' git configuration waits for a person — **decision BJ** (2026-12-10)
 
 An agent machine syncs projects with the trusted machines, and sync

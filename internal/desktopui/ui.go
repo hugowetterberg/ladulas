@@ -19,6 +19,7 @@ import (
 	"log/slog"
 	"sync"
 	"sync/atomic"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -166,6 +167,9 @@ type UI struct {
 	req   *requestPage
 	// serverEdit is an MCP server's page, while the pane shows one.
 	serverEdit *serverEditor
+	// handedOut is when each secret was last handed out, as the Secrets
+	// page on screen read it, for its rows; nil when it could not be read.
+	handedOut map[string]time.Time
 	// pair is Add a machine, while the pane shows it.
 	pair *pairPage
 	// sheet is the sheet up over the window, if one is (decision AF).

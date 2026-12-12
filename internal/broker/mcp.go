@@ -247,12 +247,16 @@ func (s *Service) MCPSession(ctx context.Context, stream *mcpStream) error {
 		return err
 	}
 
+	tracked, untrack := s.running.track(open, time.Now())
+	defer untrack()
+
 	p := &proxied{
 		service:  s,
 		stream:   stream,
 		session:  session,
 		open:     open,
 		readOnly: entry.ReadOnly(),
+		tracked:  tracked,
 	}
 
 	return p.run(ctx)
@@ -403,6 +407,8 @@ type proxied struct {
 	session  *mcpSession
 	open     *ladulasv1.MCPSessionOpen
 	readOnly bool
+	// tracked is the session in the broker's list of running ones.
+	tracked *runningSession
 
 	sendMu sync.Mutex
 }
@@ -523,6 +529,10 @@ func (p *proxied) readClient(ctx context.Context) error {
 		// the lists, ping, notifications), which mcpproxy names one by one;
 		// anything else, an unknown method included, goes to decide.
 		if !call.NeedsApproval() {
+			if call.Method == methodInitialize {
+				p.tracked.sawInitialize(call.Params)
+			}
+
 			if err := p.session.Send(call.Raw); err != nil {
 				return fmt.Errorf("write to the %s server: %w", p.open.GetServer(), err)
 			}

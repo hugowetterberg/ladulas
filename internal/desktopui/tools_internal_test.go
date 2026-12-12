@@ -35,6 +35,8 @@ type fakeTools struct {
 	lift bool
 	// vault is what sys/health says.
 	vault frontend.VaultHealth
+	// status is what runs and what was handed out.
+	status frontend.ToolsStatus
 }
 
 func (f *fakeTools) SeenVaultPaths() ([]frontend.SeenVaultPath, error) {
@@ -240,6 +242,13 @@ func (f *fakeTools) VaultHealth() (frontend.VaultHealth, error) {
 	}
 
 	return f.vault, nil
+}
+
+func (f *fakeTools) ToolsStatus() (frontend.ToolsStatus, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return f.status, nil
 }
 
 func (f *fakeTools) lastSaved() []string {
@@ -860,4 +869,39 @@ func TestSecretsVaultCardSaysWhetherVaultAnswers(t *testing.T) {
 	eventually(t, "the Vault card says it is sealed", func() bool {
 		return strings.Contains(read(onUI, func() string { return allTexts(u.page) }), "Sealed")
 	})
+}
+
+// The MCP list says which servers run and for whom, and a secret's row when
+// it was last handed out.
+func TestToolsPagesSayWhatRunsAndWhatWasHandedOut(t *testing.T) {
+	u, h, onUI := newUI(t, bridge.Options{})
+
+	tools := sampleTools()
+	tools.status = frontend.ToolsStatus{
+		Sessions: map[string][]frontend.RunningSession{
+			"grafana": {{Server: "grafana", Machine: "horatio"}},
+		},
+		HandedOut: map[string]time.Time{"local://grafana/token": time.Now()},
+	}
+	h.tools = tools
+
+	poll(u)
+
+	openTools(t, u, onUI, desktop.Route{Name: desktop.RouteMCP}, "grafana")
+
+	page := read(onUI, func() string { return allTexts(u.page) })
+	for _, want := range []string{"Running for horatio", "Action needed"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the MCP list does not say %q:\n%s", want, page)
+		}
+	}
+
+	openTools(t, u, onUI, desktop.Route{Name: desktop.RouteSecrets, ID: "grafana"}, "loki-token")
+
+	page = read(onUI, func() string { return allTexts(u.page) })
+	for _, want := range []string{"Handed out " + time.Now().Format("15:04"), "Never"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the Secrets page does not say %q:\n%s", want, page)
+		}
+	}
 }
