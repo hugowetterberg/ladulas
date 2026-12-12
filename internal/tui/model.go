@@ -51,6 +51,8 @@ type (
 	troubleMsg  struct{ text string }
 	announceMsg struct{ activity bridge.ActivityView }
 	tickMsg     time.Time
+	// armTickMsg redraws the arming bar while the card in front arms.
+	armTickMsg struct{}
 )
 
 // mode is what the bottom of the screen is asking.
@@ -94,6 +96,12 @@ type card struct {
 	width int
 
 	answering bool
+	// arm is the card's arming (decision BT): from when it came to the
+	// front, and again when the terminal gets the focus back. early is the
+	// last approving key it ignored, which is what tells a key held down
+	// from one pressed again.
+	arm   *desktop.Arm
+	early time.Time
 	// proposed is the rule `A` would save, once it has been shown: the
 	// second press saves it (decision BC).
 	proposed *frontend.ToolRule
@@ -182,6 +190,16 @@ type model struct {
 
 	now   time.Time
 	ticks int
+
+	// clock is the time arming is measured by: time.Now, unless a test
+	// stands it still. front is the card arming was last started for, and
+	// armTicking says a redraw of its bar is on its way.
+	clock      func() time.Time
+	front      string
+	armTicking bool
+	// repeat says the key being handled is an auto-repeat, where the
+	// terminal says so.
+	repeat bool
 }
 
 func newModel(api *frontend.API, socket string) *model {
@@ -235,8 +253,36 @@ func (m *model) stateCmd() tea.Cmd {
 // window — and four seconds is what the desktop's own pane settles for.
 const statePoll = 4
 
+// Update is every message, and after it the arming of whatever card is in
+// front: started when a card comes to the front, and redrawn while it fills.
 func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	model, cmd := m.update(msg)
+
+	m.armFront()
+
+	if tick := m.armTick(); tick != nil {
+		cmd = tea.Batch(cmd, tick)
+	}
+
+	return model, cmd
+}
+
+func (m *model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
+	case armTickMsg:
+		m.armTicking = false
+
+		return m, nil
+
+	case tea.FocusMsg:
+		// Coming back from another window is what arming is for: a key
+		// meant for the window that just lost the focus (decision BT).
+		if item := m.current(); item != nil && item.arm != nil {
+			item.arm.Rearm(m.clockNow())
+		}
+
+		return m, nil
+
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
@@ -350,6 +396,8 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case tea.KeyPressMsg:
+		m.repeat = msg.IsRepeat
+
 		return m.key(msg)
 
 	case tea.PasteMsg:
@@ -422,6 +470,7 @@ func (m *model) present(msg presentMsg) {
 	}
 
 	m.liftCardArrived(msg.id, msg.view.Kind)
+	m.armFront()
 }
 
 // waitingSince is when the request started waiting, and not when this screen
@@ -894,6 +943,10 @@ func (m *model) itemKey(item *card, key string) (tea.Model, tea.Cmd) {
 	// means this only here — on the screen whose whole content is the four facts
 	// a decision rests on. In the change itself it closes the change.
 	case "enter", "a":
+		if !m.mayApprove(item, key) {
+			return m, nil
+		}
+
 		return m, m.answer(item, bridge.AnswerBody{Decision: "approve"})
 	case "d":
 		return m, m.answer(item, bridge.AnswerBody{Decision: "deny"})
@@ -904,6 +957,116 @@ func (m *model) itemKey(item *card, key string) (tea.Model, tea.Cmd) {
 	}
 
 	return m, nil
+}
+
+// Arming (decision BT), as a terminal can have it.
+//
+// The window's rule is that Enter answers only on a key going down after the
+// default has armed, so that a key held from before the card appeared never
+// counts. A terminal has no key going up: Bubble Tea is told of presses, and
+// an auto-repeat looks like a press unless the terminal speaks the kitty
+// keyboard protocol and flags it. So here an approving key is ignored while
+// the card arms, a key the terminal flags as a repeat is ignored always, and
+// an approving key that comes within heldGap of one that was ignored is taken
+// for the same key still held down and ignored too. The cost is that a second,
+// deliberate press made within heldGap of an early one is ignored as well;
+// the bar and the status line say why, and the next press works.
+//
+// `a` is held to the same rule as enter: a stray letter typed into the wrong
+// window approves as surely as a stray enter. A pairing is never approved by
+// enter at all.
+
+// heldGap is how close an approving key may follow an ignored one and still
+// be taken for the same key held down: longer than a keyboard's repeat delay,
+// which is 500 to 660 ms on the common defaults.
+const heldGap = 700 * time.Millisecond
+
+// armFrame is how often the arming bar is redrawn while it fills.
+const armFrame = 90 * time.Millisecond
+
+// armCells is how many cells the arming bar has.
+const armCells = 5
+
+// clockNow is the time by the arming clock.
+func (m *model) clockNow() time.Time {
+	if m.clock != nil {
+		return m.clock()
+	}
+
+	return time.Now()
+}
+
+// armFront starts arming the card in front, if it came to the front since
+// arming last started.
+func (m *model) armFront() {
+	item := m.current()
+	if item == nil {
+		m.front = ""
+
+		return
+	}
+
+	if item.arm != nil && m.front == item.id {
+		return
+	}
+
+	item.arm = desktop.NewArm(desktop.ArmTimeOf(item.view), m.clockNow())
+	m.front = item.id
+}
+
+// armTick is the next redraw of the arming bar, while the card in front is
+// still arming and none is on its way.
+func (m *model) armTick() tea.Cmd {
+	item := m.current()
+	if item == nil || item.arm == nil || item.arm.Armed(m.clockNow()) || m.armTicking {
+		return nil
+	}
+
+	m.armTicking = true
+
+	return tea.Tick(armFrame, func(time.Time) tea.Msg {
+		return armTickMsg{}
+	})
+}
+
+// mayApprove says an approving key may answer the card now, and says why
+// not when it may not.
+func (m *model) mayApprove(item *card, key string) bool {
+	if key == "enter" && item.view.Kind == "pairing" {
+		item.note = "Pairing takes a, never enter."
+		item.noteErr = false
+
+		return false
+	}
+
+	now := m.clockNow()
+
+	if item.arm == nil {
+		m.armFront()
+	}
+
+	held := !item.early.IsZero() && now.Sub(item.early) < heldGap
+
+	if item.arm == nil || !item.arm.Armed(now) || m.repeat || held {
+		item.early = now
+		item.note = "Approving works once the bar fills."
+		item.noteErr = false
+
+		if item.arm != nil && item.arm.Span() >= desktop.ArmTimeWarned {
+			item.note = "With a warning, approving waits longer."
+		}
+
+		return false
+	}
+
+	return true
+}
+
+// armBar is the arming bar at a progress: "▰▰▰▱▱".
+func armBar(progress float64) string {
+	filled := min(int(progress*armCells), armCells)
+
+	return strings.Repeat("▰", filled) + strings.Repeat("▱", armCells-filled)
 }
 
 // ruleWriter is what the terminal needs of the tool rules; the front end is

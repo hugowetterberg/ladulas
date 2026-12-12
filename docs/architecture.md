@@ -6405,9 +6405,10 @@ show up in a terminal. A card whose length depends on the shape of the change
 pushes the four facts a decision rests on off the screen on any commit worth
 reading — the very thing the pinned answer line exists to prevent. And a
 screen somebody is *in* is what makes `enter` usable for the answer given
-most often: on the card it approves, and while somebody is reading a change
-it closes the change, because a signature is not a thing to approve by
-reflex. The letters still answer from inside a change, being deliberate.
+most often: on the card it approves, once the card has armed (decision BT),
+and while somebody is reading a change it closes the change, because a
+signature is not a thing to approve by reflex. The letters still answer from
+inside a change, being deliberate.
 
 It went the other way first, and briefly: the hunks were folded into the card
 behind disclosures with a cursor beside the files, `enter` toggling the one
@@ -6607,9 +6608,24 @@ the kit's widgets and Fyne's disagree.
 for 900 ms before it goes, and the request leaving the queue meanwhile does
 not cut that short. The words are `desktop.AnsweredLine`'s.
 
+**In the terminal.** `ladulas tui` arms the card in front the same way and
+for the same times: while it arms, the approval in the footer is a bar
+filling in place of its key, `[▰▰▰▱▱ approve once]`, and `enter` and `a`
+answer nothing — `a` too, since a stray letter typed into the wrong window
+approves as surely as a stray `enter`. The card arms when it comes to the
+front, and again when the terminal reports the focus coming back. What the
+terminal cannot have is the key going down: Bubble Tea is told of presses,
+and an auto-repeat looks like one unless the terminal speaks the kitty
+keyboard protocol and flags it. So an approving key that arrives within
+700 ms of one that was ignored is taken for the same key still held down and
+is ignored too; a flagged repeat never counts. The cost is that a deliberate
+second press within that time of an early one is ignored, and the status
+line says why. `enter` never agrees to a pairing; `a` does, once armed.
+
 **What must not come back:** Enter or Space answering on `TypedKey`; an
-approving key with no arming in front of it; a pairing agreed to by a key.
-The phone has no keyboard and keeps only a touch guard.
+approving key with no arming in front of it; a pairing agreed to by a key in
+the window, or by `enter` in the terminal. The phone has no keyboard and
+keeps only a touch guard.
 
 ### Decision B — mobile (**resolved: B1**)
 
@@ -7576,7 +7592,7 @@ Added 2026-12-12:
 | # | Decision | Resolution |
 |---|----------|------------|
 | BS | How a card on another machine marks a requester's secrets strict | **It asks the requester, by label, and the requester marks only what its own copy of the request offers.** `ApprovalService.MakeStrict` carries a request id and the labels the card showed; the requester works the offers out again from the request it has out to that approver, at its own Vault address, and refuses the whole call over one that is not on offer. Only a paired approver the request is out to may ask; it only tightens, a lift staying a `STRICT_LIFT` request; it answers nothing. The phones' cards use it through `POST /api/v1/requests/{id}/strict`; the desktop's card still marks only its own instance's requests. Rationale in §10 |
-| BT | When Enter may answer a card | **Once the default button has filled, and only with a key that went down after that.** 900 ms, 1600 ms on a warned card, 400 ms again when the application gets the focus back; clicks held back for 300 ms; Escape and Deny never delayed; a pairing waits for its fingerprints to be ticked as matching and takes a click, never Enter. Rationale in §12 |
+| BT | When Enter may answer a card | **Once the default button has filled, and only with a key that went down after that.** 900 ms, 1600 ms on a warned card, 400 ms again when the application gets the focus back; clicks held back for 300 ms; Escape and Deny never delayed; a pairing waits for its fingerprints to be ticked as matching and takes a click, never Enter. The terminal arms `enter` and `a` the same way, with a bar for the fill, and takes a key close behind an ignored one for the same key held. Rationale in §12 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the

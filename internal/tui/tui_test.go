@@ -10,6 +10,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/hugowetterberg/ladulas/internal/desktop"
 	"github.com/hugowetterberg/ladulas/internal/frontend"
 	"github.com/hugowetterberg/ladulas/pkg/bridge"
 )
@@ -229,6 +230,10 @@ func fixture(t *testing.T) (*model, *stub) {
 		view:  host.view,
 	})
 
+	// Read for a minute, so that the card has armed (decision BT).
+	later := time.Now().Add(time.Minute)
+	m.clock = func() time.Time { return later }
+
 	return m, host
 }
 
@@ -271,10 +276,18 @@ func keystroke(name string) tea.KeyPressMsg {
 
 // press feeds a key and runs whatever command came back, so that a test sees
 // what the program does rather than what it intends to do.
+//
+// A person reading the card is slower than arming (decision BT), so each key
+// is pressed a minute after the card came up: a test about something else
+// is not a test of arming. The arming tests press keys with Update and a
+// clock of their own.
 func press(t *testing.T, m *model, keys ...string) {
 	t.Helper()
 
 	for _, key := range keys {
+		later := time.Now().Add(time.Minute)
+		m.clock = func() time.Time { return later }
+
 		_, cmd := m.Update(keystroke(key))
 
 		run(m, cmd)
@@ -287,6 +300,12 @@ func run(m *model, cmd tea.Cmd) {
 	for cmd != nil {
 		msg := cmd()
 		if msg == nil {
+			return
+		}
+
+		// The arming bar's redraw is a timer that, on a clock standing
+		// still, would never stop; there is nothing in it to run.
+		if _, ok := msg.(armTickMsg); ok {
 			return
 		}
 
@@ -1052,5 +1071,153 @@ func TestAllowAlwaysIsNotOfferedForASignature(t *testing.T) {
 
 	if len(rules.saved) != 0 || len(host.sent()) != 0 {
 		t.Fatal("a signing request was answered by a rule key")
+	}
+}
+
+// stillClock is a clock that moves only when a test moves it.
+type stillClock struct{ at time.Time }
+
+func (c *stillClock) now() time.Time { return c.at }
+
+func (c *stillClock) advance(d time.Duration) { c.at = c.at.Add(d) }
+
+// armingFixture is a card that has just come to the front, on a clock that
+// stands still.
+func armingFixture(t *testing.T, view bridge.RequestView) (*model, *stub, *stillClock) {
+	t.Helper()
+
+	host := &stub{view: view}
+	m := newModel(frontend.NewAPI(host.handler()), "sock")
+	m.width, m.height, m.attached = 100, 40, true
+
+	clock := &stillClock{at: time.Unix(1_800_000_000, 0)}
+	m.clock = clock.now
+
+	m.present(presentMsg{id: "req-1", since: clock.at, view: view})
+
+	return m, host, clock
+}
+
+// key presses one key now, by the model's own clock.
+func key(m *model, name string) {
+	_, cmd := m.Update(keystroke(name))
+	run(m, cmd)
+}
+
+// TestApprovingWaitsForTheBar: enter and a are ignored while the card arms,
+// the footer draws the bar filling in place of the key, and once it has
+// filled a fresh press approves.
+func TestApprovingWaitsForTheBar(t *testing.T) {
+	m, host, clock := armingFixture(t, gitView())
+
+	if footer := m.footer(); !strings.Contains(footer, "[▱▱▱▱▱ approve once]") {
+		t.Errorf("a card that has just come up does not show the bar:\n%s", footer)
+	}
+
+	clock.advance(desktop.ArmTime * 3 / 5)
+
+	if footer := m.footer(); !strings.Contains(footer, "[▰▰▰▱▱ approve once]") {
+		t.Errorf("three fifths in, the footer says:\n%s", footer)
+	}
+
+	key(m, "enter")
+	key(m, "a")
+
+	if sent := host.sent(); len(sent) != 0 {
+		t.Fatalf("a key before the bar filled sent %+v", sent)
+	}
+
+	if !strings.Contains(m.current().note, "once the bar fills") {
+		t.Errorf("an early key says %q", m.current().note)
+	}
+
+	// Filled, and long enough after the early press that this is not the
+	// same key still held down.
+	clock.advance(desktop.ArmTime + heldGap)
+
+	if footer := m.footer(); strings.Contains(footer, "▱") {
+		t.Errorf("an armed card still draws the bar:\n%s", footer)
+	}
+
+	key(m, "enter")
+
+	if sent := host.sent(); len(sent) != 1 || sent[0].Decision != "approve" {
+		t.Fatalf("enter once armed sent %+v", sent)
+	}
+}
+
+// TestAHeldKeyNeverApproves: with no key-up to go by, a key that keeps
+// arriving close behind an ignored one is taken for the same key held down,
+// and a key the terminal says is a repeat never counts.
+func TestAHeldKeyNeverApproves(t *testing.T) {
+	m, host, clock := armingFixture(t, gitView())
+
+	// Held from before the card came up: a press every repeat interval,
+	// well past the arming.
+	for range 60 {
+		key(m, "enter")
+		clock.advance(40 * time.Millisecond)
+	}
+
+	_, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter, IsRepeat: true})
+	run(m, cmd)
+
+	if sent := host.sent(); len(sent) != 0 {
+		t.Fatalf("a held enter sent %+v", sent)
+	}
+
+	clock.advance(heldGap)
+	key(m, "enter")
+
+	if sent := host.sent(); len(sent) != 1 {
+		t.Fatalf("a fresh enter after letting go sent %+v", sent)
+	}
+}
+
+// TestTheFocusComingBackArmsAgain: a terminal that reports focus arms the
+// card again when it gets it back.
+func TestTheFocusComingBackArmsAgain(t *testing.T) {
+	m, host, clock := armingFixture(t, gitView())
+
+	clock.advance(time.Minute)
+	_, _ = m.Update(tea.FocusMsg{})
+
+	key(m, "enter")
+
+	if sent := host.sent(); len(sent) != 0 {
+		t.Fatalf("enter just after the focus came back sent %+v", sent)
+	}
+
+	clock.advance(desktop.RearmTime + heldGap)
+	key(m, "enter")
+
+	if sent := host.sent(); len(sent) != 1 {
+		t.Fatalf("enter once armed again sent %+v", sent)
+	}
+}
+
+// TestEnterNeverPairs: a pairing is agreed to with a, never enter, however
+// long it has been up.
+func TestEnterNeverPairs(t *testing.T) {
+	view := bridge.RequestView{
+		ID: "req-1", Kind: "pairing", Title: "Pairing request", Subject: "builder",
+		Pairing: &bridge.PairingView{Name: "builder", Fingerprint: "SHA256:thepeer",
+			LocalName: "workstation", LocalFingerprint: "SHA256:ourselves"},
+	}
+
+	m, host, clock := armingFixture(t, view)
+
+	clock.advance(time.Minute)
+	key(m, "enter")
+
+	if sent := host.sent(); len(sent) != 0 {
+		t.Fatalf("enter paired: %+v", sent)
+	}
+
+	clock.advance(time.Minute)
+	key(m, "a")
+
+	if sent := host.sent(); len(sent) != 1 || sent[0].Decision != "approve" {
+		t.Fatalf("a on a pairing sent %+v", sent)
 	}
 }

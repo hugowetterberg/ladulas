@@ -27,6 +27,8 @@ import (
 func (m *model) View() tea.View {
 	view := tea.NewView(m.render())
 	view.AltScreen = true
+	// The focus coming back arms the card in front again (decision BT).
+	view.ReportFocus = true
 
 	return view
 }
@@ -508,8 +510,15 @@ func (m *model) keys() string {
 	// produces an error.
 	var parts []string
 
+	// While the card arms, the approval is a bar filling in place of its
+	// key, and neither enter nor `a` gives it (decision BT).
 	if !item.view.GrantOnly {
-		parts = append(parts, m.st.key.Render("a")+" approve once")
+		switch now := m.clockNow(); {
+		case item.arm != nil && !item.arm.Armed(now):
+			parts = append(parts, m.st.dim.Render("["+armBar(item.arm.Progress(now))+" approve once]"))
+		default:
+			parts = append(parts, m.st.key.Render("a")+" approve once")
+		}
 	}
 
 	if item.view.Grant != nil {
@@ -679,7 +688,9 @@ func (m *model) help() string {
 func (m *model) helpRows() []string {
 	rows := [][2]string{
 		{"enter, a", "approve this request, once — on the card, not while"},
-		{"", "reading a change, where enter closes the change"},
+		{"", "reading a change, where enter closes the change; while"},
+		{"", "the bar beside it fills, neither enter nor a answers"},
+		{"", "(and enter never agrees to a pairing)"},
 		{"w", "approve for a while: a promise with a reach and a length"},
 		{"d", "deny it"},
 		{"A", "a tool request: show the rule that would allow requests like"},
