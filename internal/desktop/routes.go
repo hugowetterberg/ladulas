@@ -79,11 +79,17 @@ const (
 	SlideBack = -1
 )
 
-// SlideOf is how a move from one route to another is drawn. Only the Rules
-// pages slide today: from the list of groups into one group and back,
-// which is a hierarchy a reader walks down and up. The sidebar's screens
-// are siblings, and replace each other in place.
+// SlideOf is how a move from one route to another is drawn. The Rules
+// pages slide, from the list of groups into one group and back, and so do
+// the Tools pages (decision BQ): a list into one server or command, and one
+// Secrets folder into a deeper one. Those are hierarchies a reader walks
+// down and up. The sidebar's screens are siblings, and replace each other
+// in place.
 func SlideOf(from, to Route) int {
+	if IsToolsRoute(to.Name) {
+		return toolsSlide(from, to)
+	}
+
 	if from.Name != RouteRules || to.Name != RouteRules {
 		return SlideNone
 	}

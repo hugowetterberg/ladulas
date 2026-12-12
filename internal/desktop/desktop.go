@@ -126,6 +126,11 @@ func (d *Desktop) Rules() Rules {
 	return d.front
 }
 
+// Tools is what the Tools pages edit (decision BQ).
+func (d *Desktop) Tools() Tools {
+	return d.front
+}
+
 // Queue is the popup queue the screen reports closed popups to.
 func (d *Desktop) Queue() *Queue {
 	return d.queue

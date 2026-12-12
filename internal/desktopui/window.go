@@ -158,6 +158,13 @@ func (u *UI) apply(snap desktop.Snapshot) {
 
 	u.nav.set(snap.Instance)
 	u.paint(false)
+
+	// The Tools counts are not in the instance view, so the sidebar reads
+	// them once the store is open, and the Tools pages keep them current.
+	if !u.toolsCounted && u.host != nil && u.host.Tools() != nil && !desktop.Gated(lockOf(snap.Instance)) {
+		u.toolsCounted = true
+		u.Go(u.refreshToolCounts)
+	}
 }
 
 // navigate moves the pane to a route. Nothing navigates on its own: a route
@@ -289,6 +296,8 @@ func (u *UI) pageFor(route desktop.Route, in bridge.InstanceView) fyne.CanvasObj
 		return u.req.obj
 	case desktop.RouteSync:
 		return u.syncPage(route)
+	case desktop.RouteMCP, desktop.RouteCommands, desktop.RouteSecrets:
+		return u.toolsPage(route)
 	default:
 		return u.homePage(in)
 	}

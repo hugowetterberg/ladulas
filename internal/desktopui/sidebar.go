@@ -21,8 +21,9 @@ import (
 
 // sidebar is the window's navigation, as the viewer's shell drew it: who
 // this is and what its store is doing, Home with what is waiting, Keys,
-// Activity, Rules and Sync, the paired machines and adding one, sync's parent
-// folders and adding one, and Settings at the foot.
+// Activity, Rules and Sync, the Tools group (MCP servers, Commands and
+// Secrets), the paired machines and adding one, sync's parent folders and
+// adding one, and Settings at the foot.
 // It has no text field in it, so the poll may redraw it freely. It is used
 // on the UI goroutine.
 type sidebar struct {
@@ -34,6 +35,11 @@ type sidebar struct {
 	state  *widget.Label
 
 	home, keys, activity, rules, sync, add, addFolder, settings *kit.NavItem
+
+	// The Tools group (decision BQ): what this machine publishes, and its
+	// secrets, each with how many there are.
+	toolsLabel             *widget.Label
+	mcp, commands, secrets *kit.NavItem
 
 	// top is the column the entries are in, laid out again when the
 	// machines or the folders change: a container refreshed on its own
@@ -86,6 +92,10 @@ func newSidebar(u *UI) *sidebar {
 	n.activity = kit.NewNavItem(kit.IconHistory, "Activity", goTo(desktop.RouteActivity))
 	n.rules = kit.NewNavItem(kit.IconCheck, desktop.RulesTitle, goTo(desktop.RouteRules))
 	n.sync = kit.NewNavItem(kit.IconSync, "Sync", goTo(desktop.RouteSync))
+	n.toolsLabel = kit.SectionLabel(desktop.ToolsHeading)
+	n.mcp = kit.NewNavItem(kit.IconServer, desktop.MCPTitle, goTo(desktop.RouteMCP))
+	n.commands = kit.NewNavItem(kit.IconTerminal, desktop.CommandsTitle, goTo(desktop.RouteCommands))
+	n.secrets = kit.NewNavItem(kit.IconLock, desktop.SecretsTitle, goTo(desktop.RouteSecrets))
 	n.add = kit.NewNavItem(kit.IconPlus, "Add a machine", goTo(desktop.RoutePair))
 	n.addFolder = kit.NewNavItem(kit.IconPlus, "Add a folder", func() {
 		u.navigate(desktop.Route{Name: desktop.RouteSync, ID: appui.PageFolders})
@@ -108,6 +118,10 @@ func newSidebar(u *UI) *sidebar {
 		n.activity,
 		n.rules,
 		n.sync,
+		kit.Pad(12, 0, 0, 0, n.toolsLabel),
+		n.mcp,
+		n.commands,
+		n.secrets,
 		kit.Pad(12, 0, 0, 0, n.machinesLabel),
 		n.machines,
 		n.add,
@@ -188,6 +202,14 @@ func (n *sidebar) setPeers(peers []bridge.PeerView) {
 	n.top.Refresh()
 }
 
+// setTools draws how many servers, commands and secrets there are. A
+// negative count is one that could not be read, and shows nothing.
+func (n *sidebar) setTools(servers, commands, secrets int) {
+	n.mcp.SetCount(count(servers))
+	n.commands.SetCount(count(commands))
+	n.secrets.SetCount(count(secrets))
+}
+
 // setFolders draws sync's parent folders, each opening its folder's page.
 // The section is there only while the window watches ladulas-sync, and its
 // label only while there are folders.
@@ -240,6 +262,9 @@ func (n *sidebar) highlight(route desktop.Route) {
 	n.activity.SetSelected(route.Name == desktop.RouteActivity)
 	n.rules.SetSelected(route.Name == desktop.RouteRules)
 	n.sync.SetSelected(onSync && !inFolder && !addingFolder)
+	n.mcp.SetSelected(route.Name == desktop.RouteMCP)
+	n.commands.SetSelected(route.Name == desktop.RouteCommands)
+	n.secrets.SetSelected(route.Name == desktop.RouteSecrets)
 	n.add.SetSelected(route.Name == desktop.RoutePair)
 	n.addFolder.SetSelected(addingFolder)
 	n.settings.SetSelected(route.Name == desktop.RouteSettings)
@@ -267,7 +292,7 @@ func stateWords(lock bridge.LockView) string {
 
 // count is a count pill's text, empty for none.
 func count(n int) string {
-	if n == 0 {
+	if n <= 0 {
 		return ""
 	}
 

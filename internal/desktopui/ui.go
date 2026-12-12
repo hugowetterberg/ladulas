@@ -45,6 +45,9 @@ type Host interface {
 	API() *frontend.API
 	// Rules is the tool rules (decision BC).
 	Rules() desktop.Rules
+	// Tools is what the Tools pages edit: the published MCP servers and
+	// commands, and the secrets (decision BQ).
+	Tools() desktop.Tools
 	// Queue is the popup queue (decision AA).
 	Queue() *desktop.Queue
 	// Tray is what the tray shows now.
@@ -161,6 +164,8 @@ type UI struct {
 	// request page in the pane, when the window is on one.
 	popup *popup
 	req   *requestPage
+	// serverEdit is an MCP server's page, while the pane shows one.
+	serverEdit *serverEditor
 	// pair is Add a machine, while the pane shows it.
 	pair *pairPage
 	// sheet is the sheet up over the window, if one is (decision AF).
@@ -172,6 +177,9 @@ type UI struct {
 	syncSocket string
 	syncUI     *appui.UI
 	drawnSync  drawnSync
+	// toolsCounted says the sidebar's Tools counts have been read since
+	// the window first saw an open store.
+	toolsCounted bool
 	// syncOpened is the route the sync pages were last opened at, or
 	// moved to by a link of their own; nil after a navigation to Sync,
 	// which opens them again whatever they show.

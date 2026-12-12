@@ -724,7 +724,9 @@ remote one. An `env` value or a header may reference secrets,
 broker never sees the store, so opening a session of such a server is
 asked about first (`Open grafana` on a card, `ladulas/open` to a rule),
 and the daemon resolves the references for that session once it is
-approved (decision BQ).
+approved (decision BQ). A plain `Authorization` header on a remote server
+is the one plain value the window warns about. Fields it does not know are
+kept when an entry is saved from the window.
 
 `"docat": {"readOnly": true}` on a server makes its calls read-only, which
 read-only auto-approval answers. A `"type": "http"` server is a remote
@@ -1012,7 +1014,8 @@ viewer.
 **One application window**, opened by clicking the tray icon or its `Open
 Ladulås` item, and reused: asking for it again brings back the one that is open.
 It is the phone's app in a window — a sidebar with Home, Keys, Activity,
-Rules and Sync, one entry per paired machine below them, one per sync parent
+Rules and Sync, a Tools group with MCP servers, Commands and Secrets, one
+entry per paired machine below them, one per sync parent
 folder below those, and Settings at the bottom where the phone has "This
 phone". Home is what is waiting for an answer, the machines and the promises
 still running; Sync is whether everything is in sync, with links to sync's
@@ -1117,8 +1120,18 @@ words. The tray is a StatusNotifierItem: GNOME needs the AppIndicator
 extension, and a bar whose tray is XEmbed shows nothing (ops.md has the
 warning it logs). Prompts are windows and work without it.
 
+**The Tools pages** edit what this machine publishes to agents (decision
+BQ): `mcp.json`'s servers and `commands.json`'s commands, a row opening
+the entry's page, and the store's `local://` secrets one folder at a time,
+with what references each. A variable's lock picks a secret or writes a
+new one into it. A remote server whose `Authorization` header is plain
+text is flagged on the list, with *Move to secrets*, which stores the value
+and writes the reference in its place. The Vault address and cache and the
+api:// template are on the Secrets page too.
+
 **Every form is in a sheet** over the window rather than on a page, so the
-four-second poll never empties a field, and everything that cannot be undone —
+four-second poll never empties a field — except the Tools pages' editors,
+which the poll never repaints — and everything that cannot be undone —
 handing a key over, removing one, ending a pairing, taking a promise back —
 asks twice, the first press turning the button into the sentence it would
 carry out.

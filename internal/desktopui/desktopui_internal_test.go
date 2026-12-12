@@ -87,6 +87,7 @@ func (l *fakeLock) calls() []bool {
 type fakeHost struct {
 	api     *frontend.API
 	rules   desktop.Rules
+	tools   desktop.Tools
 	queue   *desktop.Queue
 	session *bridge.Session
 
@@ -158,6 +159,10 @@ func (h *fakeHost) API() *frontend.API {
 
 func (h *fakeHost) Rules() desktop.Rules {
 	return h.rules
+}
+
+func (h *fakeHost) Tools() desktop.Tools {
+	return h.tools
 }
 
 func (h *fakeHost) Queue() *desktop.Queue {

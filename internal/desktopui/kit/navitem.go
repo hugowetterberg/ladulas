@@ -21,9 +21,12 @@ import (
 type NavItem struct {
 	widget.BaseWidget
 
-	icon     string
-	text     string
-	badge    string
+	icon  string
+	text  string
+	badge string
+	// quiet draws the badge as a plain count rather than as something
+	// waiting: the Tools entries' sizes (SetCount).
+	quiet    bool
 	selected bool
 	hovered  bool
 	onTapped func()
@@ -70,8 +73,19 @@ func (n *NavItem) Text() string {
 
 // SetBadge sets the count pill; empty hides it.
 func (n *NavItem) SetBadge(text string) {
-	if n.badge != text {
+	if n.badge != text || n.quiet {
 		n.badge = text
+		n.quiet = false
+		n.Refresh()
+	}
+}
+
+// SetCount sets a quiet count, which says how many there are rather than
+// that something wants a person; empty hides it.
+func (n *NavItem) SetCount(text string) {
+	if n.badge != text || !n.quiet {
+		n.badge = text
+		n.quiet = true
 		n.Refresh()
 	}
 }
@@ -162,6 +176,13 @@ func (r *navRenderer) Refresh() {
 	r.icon.Set(r.n.icon, theme.ColorNameForeground)
 	r.icon.Refresh()
 	r.pill.Set(r.n.badge)
+
+	if r.n.quiet {
+		r.pill.SetTone(ToneNeutral)
+	} else {
+		r.pill.SetTone(ToneAuto)
+	}
+
 	r.bg.Refresh()
 	// The pill's size follows its text: lay the row out again.
 	r.content.Refresh()

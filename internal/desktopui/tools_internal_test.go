@@ -1,0 +1,478 @@
+package desktopui
+
+import (
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/test"
+	"fyne.io/fyne/v2/widget"
+
+	"github.com/hugowetterberg/ladulas/internal/desktop"
+	"github.com/hugowetterberg/ladulas/internal/desktopui/kit"
+	"github.com/hugowetterberg/ladulas/internal/frontend"
+	"github.com/hugowetterberg/ladulas/pkg/bridge"
+)
+
+// fakeTools is what the daemon publishes and keeps, as a front end would
+// hand it over.
+type fakeTools struct {
+	mu      sync.Mutex
+	cfg     frontend.ToolsConfig
+	names   []string
+	values  map[string]string
+	moved   []string
+	deleted []string
+	saved   []string
+	secrets frontend.SecretsConfig
+}
+
+func (f *fakeTools) ToolsConfig() (frontend.ToolsConfig, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return f.cfg, nil
+}
+
+func (f *fakeTools) SaveMCPServer(previous string, server frontend.MCPServer) (frontend.ToolsConfig, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	f.saved = append(f.saved, previous+">"+server.Name)
+
+	f.cfg.Servers = slices.DeleteFunc(f.cfg.Servers, func(s frontend.MCPServer) bool { return s.Name == previous })
+	f.cfg.Servers = append(f.cfg.Servers, server)
+
+	return f.cfg, nil
+}
+
+func (f *fakeTools) DeleteMCPServer(name string) (frontend.ToolsConfig, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	f.deleted = append(f.deleted, name)
+
+	return f.cfg, nil
+}
+
+func (f *fakeTools) SaveCommand(previous string, cmd frontend.PublishedCommand) (frontend.ToolsConfig, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	f.saved = append(f.saved, previous+">"+cmd.Name)
+
+	f.cfg.Commands = slices.DeleteFunc(f.cfg.Commands, func(c frontend.PublishedCommand) bool { return c.Name == previous })
+	f.cfg.Commands = append(f.cfg.Commands, cmd)
+
+	return f.cfg, nil
+}
+
+func (f *fakeTools) DeleteCommand(name string) (frontend.ToolsConfig, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	f.deleted = append(f.deleted, name)
+
+	return f.cfg, nil
+}
+
+func (f *fakeTools) MoveHeaderToSecret(server, header, secret string) (frontend.ToolsConfig, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	f.moved = append(f.moved, server+" "+header+" "+secret)
+
+	return f.cfg, nil
+}
+
+func (f *fakeTools) SecretNames() ([]string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return slices.Clone(f.names), nil
+}
+
+func (f *fakeTools) SetSecret(name, value string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if f.values == nil {
+		f.values = map[string]string{}
+	}
+
+	f.values[name] = value
+
+	if !slices.Contains(f.names, name) {
+		f.names = append(f.names, name)
+	}
+
+	return nil
+}
+
+func (f *fakeTools) DeleteSecret(name string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	f.deleted = append(f.deleted, name)
+
+	return nil
+}
+
+func (f *fakeTools) SecretsConfig() (frontend.SecretsConfig, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return f.secrets, nil
+}
+
+func (f *fakeTools) SetSecretsConfig(vaultAddr string, cache bool, apiTemplate string) (frontend.SecretsConfig, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	f.secrets.VaultAddr, f.secrets.Cache, f.secrets.APITemplate = vaultAddr, cache, apiTemplate
+
+	return f.secrets, nil
+}
+
+func (f *fakeTools) lastSaved() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return slices.Clone(f.saved)
+}
+
+func (f *fakeTools) server(name string) (frontend.MCPServer, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	for _, s := range f.cfg.Servers {
+		if s.Name == name {
+			return s, true
+		}
+	}
+
+	return frontend.MCPServer{}, false
+}
+
+func sampleTools() *fakeTools {
+	return &fakeTools{
+		cfg: frontend.ToolsConfig{
+			Servers: []frontend.MCPServer{
+				{
+					Name: "grafana", Type: "stdio", Command: "mcp-grafana", Args: []string{"-t", "stdio"},
+					Env: []frontend.ConfigVar{
+						{Name: "GRAFANA_URL", Value: "https://grafana.example"},
+						{
+							Name: "GRAFANA_TOKEN", Value: "{{local://grafana/token}}",
+							Refs: []string{"local://grafana/token"},
+						},
+					},
+				},
+				{
+					Name: "sentry", Type: "http", URL: "https://mcp.sentry.dev/mcp",
+					Headers:            []frontend.ConfigVar{{Name: "Authorization", Value: "Bearer x"}},
+					PlainAuthorization: true,
+				},
+			},
+			Commands: []frontend.PublishedCommand{{
+				Name: "gh", Description: "GitHub", CwdAllow: []string{"project:ladulas"},
+				Timeout: 2 * time.Minute,
+			}},
+		},
+		names: []string{"grafana/token", "grafana/loki-token", "tt/elephant/stage/relay", "tt/elephant/key", "top"},
+	}
+}
+
+// allTexts is texts with what the Tools pages draw beside labels: pills,
+// buttons, links and what is typed in the fields.
+func allTexts(o fyne.CanvasObject) string {
+	out := []string{texts(o)}
+
+	walk(o, func(o fyne.CanvasObject) {
+		switch w := o.(type) {
+		case *kit.Pill:
+			out = append(out, w.Text())
+		case *widget.Button:
+			out = append(out, w.Text)
+		case *widget.Hyperlink:
+			out = append(out, w.Text)
+		case *widget.Entry:
+			if !w.Password {
+				out = append(out, w.Text)
+			}
+		}
+	})
+
+	return strings.Join(out, "\n")
+}
+
+// openTools puts the window on a Tools route and waits for it to be read.
+func openTools(t *testing.T, u *UI, onUI func(func()), route desktop.Route, want string) {
+	t.Helper()
+
+	onUI(func() {
+		u.navigate(route)
+	})
+
+	eventually(t, "the page says "+want, func() bool {
+		return strings.Contains(read(onUI, func() string { return allTexts(u.page) }), want)
+	})
+}
+
+func TestToolsSidebarCountsAndList(t *testing.T) {
+	u, h, onUI := newUI(t, bridge.Options{})
+
+	tools := sampleTools()
+	h.tools = tools
+
+	poll(u)
+
+	eventually(t, "the sidebar counts what is published", func() bool {
+		return read(onUI, func() bool {
+			return u.nav.mcp.Badge() == "2" && u.nav.commands.Badge() == "1" && u.nav.secrets.Badge() == "5"
+		})
+	})
+
+	openTools(t, u, onUI, desktop.Route{Name: desktop.RouteMCP}, "grafana")
+
+	page := read(onUI, func() string { return allTexts(u.page) })
+
+	for _, want := range []string{
+		"mcp-grafana -t stdio", "1 secret", "Local program", "Remote",
+		"Plain Authorization header", "sentry sends an Authorization header",
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the MCP list does not say %q:\n%s", want, page)
+		}
+	}
+
+	if !read(onUI, func() bool { return u.nav.mcp.Selected() }) {
+		t.Error("the sidebar does not highlight MCP servers")
+	}
+
+	// Move to secrets asks the daemon to move the header, value unseen.
+	tap(t, u, onUI, read(onUI, func() *widget.Button { return button(u.page, moveToSecretLabel) }))
+
+	eventually(t, "the header is moved", func() bool {
+		tools.mu.Lock()
+		defer tools.mu.Unlock()
+
+		return slices.Equal(tools.moved, []string{"sentry Authorization sentry/authorization"})
+	})
+}
+
+func TestMCPEditorPicksASecretAndSaves(t *testing.T) {
+	u, h, onUI := newUI(t, bridge.Options{})
+
+	tools := sampleTools()
+	h.tools = tools
+
+	poll(u)
+
+	openTools(t, u, onUI, desktop.Route{Name: desktop.RouteMCP, ID: "grafana"}, "Environment")
+
+	if desktop.SlideOf(desktop.Route{Name: desktop.RouteMCP}, desktop.Route{Name: desktop.RouteMCP, ID: "grafana"}) != desktop.SlideIn {
+		t.Error("opening a server does not slide in")
+	}
+
+	page := read(onUI, func() string { return allTexts(u.page) })
+
+	// The reference is drawn as the secret it names, not as its text.
+	drawn := read(onUI, func() string {
+		row := u.serverEdit.env.vars[1]
+		if row.value.Visible() || !row.secret.Visible() {
+			return ""
+		}
+
+		return row.secret.Text
+	})
+
+	if drawn != "grafana/token" {
+		t.Errorf("the referenced variable is drawn as %q:\n%s", drawn, page)
+	}
+
+	// A new variable, its secret picked from the list.
+	tap(t, u, onUI, read(onUI, func() *widget.Button { return button(u.page, "Add variable") }))
+
+	onUI(func() {
+		editor := u.serverEdit.env
+		last := editor.vars[len(editor.vars)-1]
+		last.name.SetText("LOKI_TOKEN")
+		u.openSecretPicker("grafana", "the MCP server grafana", "LOKI_TOKEN", last.setValue)
+	})
+
+	eventually(t, "the picker lists the folder's secrets", func() bool {
+		return strings.Contains(read(onUI, func() string { return texts(u.sheet.body) }), "grafana/token")
+	})
+
+	onUI(func() {
+		var row *tapRow
+
+		walk(u.sheet.body, func(o fyne.CanvasObject) {
+			if r, ok := o.(*tapRow); ok && row == nil {
+				if strings.Contains(texts(r), "grafana/loki-token") {
+					row = r
+				}
+			}
+		})
+
+		test.Tap(row)
+	})
+
+	tap(t, u, onUI, read(onUI, func() *widget.Button { return button(u.page, "Save") }))
+
+	eventually(t, "the server is saved", func() bool {
+		return slices.Contains(tools.lastSaved(), "grafana>grafana")
+	})
+
+	saved, _ := tools.server("grafana")
+
+	var loki string
+
+	for _, v := range saved.Env {
+		if v.Name == "LOKI_TOKEN" {
+			loki = v.Value
+		}
+	}
+
+	if loki != "{{local://grafana/loki-token}}" {
+		t.Errorf("LOKI_TOKEN was saved as %q", loki)
+	}
+
+	if !slices.Equal(saved.Args, []string{"-t", "stdio"}) {
+		t.Errorf("args were saved as %q", saved.Args)
+	}
+
+	if got := read(onUI, func() desktop.Route { return u.route }); got != (desktop.Route{Name: desktop.RouteMCP}) {
+		t.Errorf("after saving the route is %+v", got)
+	}
+}
+
+func TestNewSecretFromAVariable(t *testing.T) {
+	u, h, onUI := newUI(t, bridge.Options{})
+
+	tools := sampleTools()
+	h.tools = tools
+
+	poll(u)
+
+	var got string
+
+	onUI(func() {
+		u.openSecretPicker("grafana", "the MCP server grafana", "LOKI_TOKEN", func(v string) { got = v })
+	})
+
+	eventually(t, "the picker lists the folder's secrets", func() bool {
+		return strings.Contains(read(onUI, func() string { return texts(u.sheet.body) }), "grafana/token")
+	})
+
+	onUI(func() {
+		var row *tapRow
+
+		walk(u.sheet.body, func(o fyne.CanvasObject) {
+			if r, ok := o.(*tapRow); ok && strings.HasPrefix(texts(r), "New secret") {
+				row = r
+			}
+		})
+
+		test.Tap(row)
+	})
+
+	sheetText := read(onUI, func() string { return texts(u.sheet.body) })
+	if !strings.Contains(sheetText, "For LOKI_TOKEN on the MCP server grafana.") ||
+		!strings.Contains(sheetText, "{{local://grafana/loki-token}}") {
+		t.Errorf("the new secret sheet:\n%s", sheetText)
+	}
+
+	onUI(func() {
+		walk(u.sheet.body, func(o fyne.CanvasObject) {
+			if e, ok := o.(*widget.Entry); ok && e.Password {
+				e.SetText("s3cret")
+			}
+		})
+	})
+
+	tap(t, u, onUI, read(onUI, func() *widget.Button { return u.sheet.primary }))
+
+	eventually(t, "the reference is handed back", func() bool {
+		return read(onUI, func() string { return got }) == "{{local://grafana/loki-token}}"
+	})
+
+	tools.mu.Lock()
+	value := tools.values["grafana/loki-token"]
+	tools.mu.Unlock()
+
+	if value != "s3cret" {
+		t.Errorf("the secret was stored as %q", value)
+	}
+}
+
+func TestCommandEditorSaves(t *testing.T) {
+	u, h, onUI := newUI(t, bridge.Options{})
+
+	tools := sampleTools()
+	h.tools = tools
+
+	poll(u)
+
+	openTools(t, u, onUI, desktop.Route{Name: desktop.RouteCommands}, "project:ladulas")
+	openTools(t, u, onUI, desktop.Route{Name: desktop.RouteCommands, ID: "gh"}, descriptionLabel)
+
+	onUI(func() {
+		walk(u.page, func(o fyne.CanvasObject) {
+			if e, ok := o.(*widget.Entry); ok && e.Text == "2m" {
+				e.SetText("5m")
+			}
+		})
+	})
+
+	tap(t, u, onUI, read(onUI, func() *widget.Button { return button(u.page, "Save") }))
+
+	eventually(t, "the command is saved", func() bool {
+		return slices.Contains(tools.lastSaved(), "gh>gh")
+	})
+
+	tools.mu.Lock()
+	saved := tools.cfg.Commands[len(tools.cfg.Commands)-1]
+	tools.mu.Unlock()
+
+	if saved.Timeout != 5*time.Minute || !slices.Equal(saved.CwdAllow, []string{"project:ladulas"}) {
+		t.Errorf("gh was saved as %+v", saved)
+	}
+}
+
+func TestSecretsBrowseOneFolderAtATime(t *testing.T) {
+	u, h, onUI := newUI(t, bridge.Options{})
+
+	tools := sampleTools()
+	h.tools = tools
+
+	poll(u)
+
+	openTools(t, u, onUI, desktop.Route{Name: desktop.RouteSecrets}, "tt")
+
+	page := read(onUI, func() string { return allTexts(u.page) })
+
+	for _, want := range []string{"grafana", "2 secrets", "top", desktop.NotUsed} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the top folder does not say %q:\n%s", want, page)
+		}
+	}
+
+	if strings.Contains(page, "relay") {
+		t.Errorf("the top folder shows a secret from deeper down:\n%s", page)
+	}
+
+	openTools(t, u, onUI, desktop.Route{Name: desktop.RouteSecrets, ID: "tt/elephant"}, "stage")
+
+	page = read(onUI, func() string { return allTexts(u.page) })
+	if !strings.Contains(page, "key") || !strings.Contains(page, "1 secret") {
+		t.Errorf("tt/elephant:\n%s", page)
+	}
+
+	// grafana/token is used by the grafana server.
+	openTools(t, u, onUI, desktop.Route{Name: desktop.RouteSecrets, ID: "grafana"}, "MCP grafana")
+}

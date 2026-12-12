@@ -3814,6 +3814,27 @@ does not parse is refused rather than replaced, as `tools.json` is
 `local://` secret and writes the reference in its place inside `ladulasd`,
 so the value never crosses the socket. None of these is on the broker's
 channel or on remote administration's list.
+**The Tools pages.** The desktop's sidebar has a Tools group under Rules —
+MCP servers, Commands and Secrets, each with how many there are — and
+the pages draw these calls. A server's or a command's row opens its page,
+which slides in as a Rules group does and edits the entry: how it runs,
+its environment (or a remote server's headers), where a command may run,
+its limits, and its rules, one link away. A variable whose value is one
+`local://` reference is drawn as the secret; the lock beside it picks
+one, starts a Vault reference, or writes a new secret, whose reference is
+put in the row when it is saved. **These editors are pages, not sheets**,
+which is a departure from decision AF's rule that every form is a sheet:
+AF's reason is the poll emptying a field, and the poll never repaints the
+Tools pages (`desktop.Live`), as it never repaints a Rules group. A
+secret's value is the exception, and is typed only in a sheet that hides
+it. Secrets are browsed one folder at a time — a name is its path, so the
+folders are the slashes in the names, at any depth — with a breadcrumb,
+folders first, and a search over every level; each secret says which
+published servers and commands reference it, computed from the two
+files. A value is never drawn: a secret is added, replaced or deleted.
+Beside them, the resolver's Vault address and cache, its api:// template
+and its profiles.
+
 ### Agent machines' git configuration waits for a person — **decision BJ** (2026-12-10)
 
 An agent machine syncs projects with the trusted machines, and sync

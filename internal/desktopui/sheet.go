@@ -43,6 +43,10 @@ type sheet struct {
 	// rule is a rule sheet's writer, whose Save is in the dialog's own
 	// button row rather than in body.
 	rule *ruleSheet
+	// primary is the footer's primary button on a sheet that sets its own
+	// footer, such as a new secret's Save: in the dialog's button row
+	// rather than in body.
+	primary *widget.Button
 
 	closed  bool
 	onClose []func()
