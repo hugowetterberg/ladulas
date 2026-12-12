@@ -1041,8 +1041,7 @@ func (n *Node) signOverLink(
 
 	// The holder is deciding this, so it may ask for the rest of the diff for
 	// as long as it is (§5).
-	defer n.track(outgoing.GetRequestId(), holder.Fingerprint(),
-		outgoing.GetSshsig().GetGitContext())()
+	defer n.track(outgoing, holder.Fingerprint())()
 
 	var lastErr error
 
@@ -1138,7 +1137,7 @@ func (n *Node) signThroughInbox(
 
 	// The holder is deciding this, so it may ask for the rest of the diff for as
 	// long as it is (§5) — the same permission a dialled holder gets.
-	defer n.track(entry.id, fingerprint, outgoing.GetSshsig().GetGitContext())()
+	defer n.track(outgoing, fingerprint)()
 
 	defer n.unpark(fingerprint, entry.id)
 

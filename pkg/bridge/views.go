@@ -336,6 +336,12 @@ type GitView struct {
 	Diff *DiffView `json:"diff,omitempty"`
 }
 
+// StrictMarkedView is what the requester marked from a card's offers, by
+// label, in the order they were asked for (decision BS).
+type StrictMarkedView struct {
+	Marked []string `json:"marked"`
+}
+
 // DiffView is the change, already parsed.
 type DiffView struct {
 	FilesChanged   int32          `json:"filesChanged"`

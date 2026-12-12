@@ -1161,7 +1161,10 @@ row's address, and a marked path or folder nobody has read yet is listed
 too, so that it can be lifted. A card for a secret resolution, a run or a
 session opening of this machine's has *Make strict…* beside the references,
 offering each secret or Vault path that is not strict yet and its folder;
-marking from there is immediate and leaves the request waiting.
+marking from there is immediate and leaves the request waiting. A phone's
+card offers the same for a request it approves, and asks the machine that
+made the request to set the mark (decision BS); a desktop card for another
+machine's request does not offer it yet.
 
 **Every form is in a sheet** over the window rather than on a page, so the
 four-second poll never empties a field — except the Tools pages' editors,

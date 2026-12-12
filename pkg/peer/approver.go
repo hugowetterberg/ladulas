@@ -55,9 +55,9 @@ func (a *RemoteApprover) Decide(
 	digest := identity.Digest(body)
 
 	// While the peer is looking at this, it may ask for the rest of the diff
-	// the caps cut short (§5). Only while, and only this peer.
-	defer a.link.node.track(msg.GetRequestId(), a.link.Fingerprint(),
-		msg.GetSshsig().GetGitContext())()
+	// the caps cut short (§5), and to mark strict what it hands over (decision
+	// BS). Only while, and only this peer.
+	defer a.link.node.track(msg, a.link.Fingerprint())()
 
 	targets := a.link.targets(ctx)
 	if len(targets) == 0 {

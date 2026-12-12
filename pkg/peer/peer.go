@@ -123,6 +123,11 @@ type Options struct {
 	// endorsement and asks about every borrowed signature, which is what every
 	// instance did before decision AG.
 	Endorsements Endorsements
+	// Strict marks strict what a paired approver looking at one of this
+	// instance's requests asks to, from the offers on its card (decision BS).
+	// Optional: without it the call is refused as unimplemented, which is
+	// what a phone, which raises no such request, answers.
+	Strict StrictMarker
 	// Listen is the bind specification (decision H); AllowPublic opts in to
 	// addresses reachable from outside the local network.
 	Listen      string
@@ -203,6 +208,7 @@ type Node struct {
 	sync         http.Handler
 	handovers    Handovers
 	endorsements Endorsements
+	strict       StrictMarker
 	server       *transport.Server
 	log          *slog.Logger
 	headless     bool
@@ -358,6 +364,7 @@ func New(opts Options) (*Node, error) {
 		sync:                opts.Sync,
 		handovers:           opts.Handovers,
 		endorsements:        opts.Endorsements,
+		strict:              opts.Strict,
 		log:                 log,
 		headless:            opts.Headless,
 		heartbeat:           orDuration(opts.Heartbeat, DefaultHeartbeat),

@@ -713,6 +713,7 @@ func (a *App) buildPeerNode(built *core) (*peer.Node, error) {
 		Handovers:    built.vault,
 		Endorsements: built.vault,
 		Credentials:  credentialsHandler{app: a, vault: built.vault},
+		Strict:       strictMarker{app: a, vault: built.vault},
 		Admin:        a.adminHandler(),
 		Sync:         a.syncProxy(),
 		Listen:       built.listen.spec,

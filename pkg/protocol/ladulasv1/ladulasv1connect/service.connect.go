@@ -50,6 +50,9 @@ const (
 	// ApprovalServiceFetchDiffProcedure is the fully-qualified name of the ApprovalService's FetchDiff
 	// RPC.
 	ApprovalServiceFetchDiffProcedure = "/ladulas.v1.ApprovalService/FetchDiff"
+	// ApprovalServiceMakeStrictProcedure is the fully-qualified name of the ApprovalService's
+	// MakeStrict RPC.
+	ApprovalServiceMakeStrictProcedure = "/ladulas.v1.ApprovalService/MakeStrict"
 	// InboxServiceFetchPendingProcedure is the fully-qualified name of the InboxService's FetchPending
 	// RPC.
 	InboxServiceFetchPendingProcedure = "/ladulas.v1.InboxService/FetchPending"
@@ -114,6 +117,24 @@ type ApprovalServiceClient interface {
 	// the requester, over a connection the requester has already agreed to, about
 	// a request the requester is at that moment waiting on.
 	FetchDiff(context.Context, *connect.Request[ladulasv1.FetchDiffRequest]) (*connect.Response[ladulasv1.FetchDiffResponse], error)
+	// MakeStrict asks the requester to mark strict some of what a request hands
+	// over (decision BS): a secret, a Vault path, or the folder one is in, as
+	// offered on the card. It is the desktop card's "Make strict…" for an
+	// approver on another machine, and it runs this way round because the marks
+	// live with the requester, which is the instance that resolves the
+	// references.
+	//
+	// It only ever tightens. There is no field that lifts a mark: lifting is a
+	// STRICT_LIFT request a person decides, on the requester's own terms. And it
+	// answers nothing: the request goes on waiting, now for a person whatever a
+	// rule says.
+	//
+	// Only a request this instance currently has out to the caller can be named,
+	// the rule FetchDiff has, and only marks the requester works out from its
+	// own copy of that request. The caller names them by label and the
+	// requester supplies the target and the Vault address; one that is not on
+	// offer refuses the whole call and marks nothing.
+	MakeStrict(context.Context, *connect.Request[ladulasv1.MakeStrictRequest]) (*connect.Response[ladulasv1.MakeStrictResponse], error)
 }
 
 // NewApprovalServiceClient constructs a client for the ladulas.v1.ApprovalService service. By
@@ -145,6 +166,12 @@ func NewApprovalServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(approvalServiceMethods.ByName("FetchDiff")),
 			connect.WithClientOptions(opts...),
 		),
+		makeStrict: connect.NewClient[ladulasv1.MakeStrictRequest, ladulasv1.MakeStrictResponse](
+			httpClient,
+			baseURL+ApprovalServiceMakeStrictProcedure,
+			connect.WithSchema(approvalServiceMethods.ByName("MakeStrict")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -153,6 +180,7 @@ type approvalServiceClient struct {
 	requestApproval *connect.Client[ladulasv1.RequestApprovalRequest, ladulasv1.ApprovalEvent]
 	cancelApproval  *connect.Client[ladulasv1.CancelApprovalRequest, ladulasv1.CancelApprovalResponse]
 	fetchDiff       *connect.Client[ladulasv1.FetchDiffRequest, ladulasv1.FetchDiffResponse]
+	makeStrict      *connect.Client[ladulasv1.MakeStrictRequest, ladulasv1.MakeStrictResponse]
 }
 
 // RequestApproval calls ladulas.v1.ApprovalService.RequestApproval.
@@ -168,6 +196,11 @@ func (c *approvalServiceClient) CancelApproval(ctx context.Context, req *connect
 // FetchDiff calls ladulas.v1.ApprovalService.FetchDiff.
 func (c *approvalServiceClient) FetchDiff(ctx context.Context, req *connect.Request[ladulasv1.FetchDiffRequest]) (*connect.Response[ladulasv1.FetchDiffResponse], error) {
 	return c.fetchDiff.CallUnary(ctx, req)
+}
+
+// MakeStrict calls ladulas.v1.ApprovalService.MakeStrict.
+func (c *approvalServiceClient) MakeStrict(ctx context.Context, req *connect.Request[ladulasv1.MakeStrictRequest]) (*connect.Response[ladulasv1.MakeStrictResponse], error) {
+	return c.makeStrict.CallUnary(ctx, req)
 }
 
 // ApprovalServiceHandler is an implementation of the ladulas.v1.ApprovalService service.
@@ -188,6 +221,24 @@ type ApprovalServiceHandler interface {
 	// the requester, over a connection the requester has already agreed to, about
 	// a request the requester is at that moment waiting on.
 	FetchDiff(context.Context, *connect.Request[ladulasv1.FetchDiffRequest]) (*connect.Response[ladulasv1.FetchDiffResponse], error)
+	// MakeStrict asks the requester to mark strict some of what a request hands
+	// over (decision BS): a secret, a Vault path, or the folder one is in, as
+	// offered on the card. It is the desktop card's "Make strict…" for an
+	// approver on another machine, and it runs this way round because the marks
+	// live with the requester, which is the instance that resolves the
+	// references.
+	//
+	// It only ever tightens. There is no field that lifts a mark: lifting is a
+	// STRICT_LIFT request a person decides, on the requester's own terms. And it
+	// answers nothing: the request goes on waiting, now for a person whatever a
+	// rule says.
+	//
+	// Only a request this instance currently has out to the caller can be named,
+	// the rule FetchDiff has, and only marks the requester works out from its
+	// own copy of that request. The caller names them by label and the
+	// requester supplies the target and the Vault address; one that is not on
+	// offer refuses the whole call and marks nothing.
+	MakeStrict(context.Context, *connect.Request[ladulasv1.MakeStrictRequest]) (*connect.Response[ladulasv1.MakeStrictResponse], error)
 }
 
 // NewApprovalServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -215,6 +266,12 @@ func NewApprovalServiceHandler(svc ApprovalServiceHandler, opts ...connect.Handl
 		connect.WithSchema(approvalServiceMethods.ByName("FetchDiff")),
 		connect.WithHandlerOptions(opts...),
 	)
+	approvalServiceMakeStrictHandler := connect.NewUnaryHandler(
+		ApprovalServiceMakeStrictProcedure,
+		svc.MakeStrict,
+		connect.WithSchema(approvalServiceMethods.ByName("MakeStrict")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/ladulas.v1.ApprovalService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ApprovalServiceRequestApprovalProcedure:
@@ -223,6 +280,8 @@ func NewApprovalServiceHandler(svc ApprovalServiceHandler, opts ...connect.Handl
 			approvalServiceCancelApprovalHandler.ServeHTTP(w, r)
 		case ApprovalServiceFetchDiffProcedure:
 			approvalServiceFetchDiffHandler.ServeHTTP(w, r)
+		case ApprovalServiceMakeStrictProcedure:
+			approvalServiceMakeStrictHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -242,6 +301,10 @@ func (UnimplementedApprovalServiceHandler) CancelApproval(context.Context, *conn
 
 func (UnimplementedApprovalServiceHandler) FetchDiff(context.Context, *connect.Request[ladulasv1.FetchDiffRequest]) (*connect.Response[ladulasv1.FetchDiffResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ApprovalService.FetchDiff is not implemented"))
+}
+
+func (UnimplementedApprovalServiceHandler) MakeStrict(context.Context, *connect.Request[ladulasv1.MakeStrictRequest]) (*connect.Response[ladulasv1.MakeStrictResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ApprovalService.MakeStrict is not implemented"))
 }
 
 // InboxServiceClient is a client for the ladulas.v1.InboxService service.

@@ -30,26 +30,40 @@ import (
 // machine been signing" is not something a paired peer gets to ask at leisure,
 // and a registration that outlived the request would make it exactly that.
 
-// outgoing is a request this instance currently has in front of a peer.
+// outgoing is a request this instance currently has in front of a peer: the
+// request as it was sent, which is this instance's own copy of what the peer
+// is looking at. A diff is fetched from its git context, and a strict mark is
+// checked against what it hands over (decision BS, strict.go).
 type outgoing struct {
 	peer string
-	git  *ladulasv1.GitContext
+	msg  *ladulasv1.ApprovalRequest
 }
 
 // track registers a request as being out to a peer, and returns the function
 // that takes it back off the list.
-func (n *Node) track(requestID, peer string, git *ladulasv1.GitContext) func() {
-	if requestID == "" || git == nil {
+//
+// It is keyed on the peer as well as the request, because the fan-out puts one
+// request in front of several approvers at once: keyed on the request alone,
+// the second approver replaced the first one's entry and the first to finish
+// took both away, so whoever was still looking could no longer ask about it.
+func (n *Node) track(msg *ladulasv1.ApprovalRequest, peer string) func() {
+	requestID := msg.GetRequestId()
+	if requestID == "" {
 		return func() {}
 	}
 
+	key := parkKey(peer, requestID)
+	entry := &outgoing{peer: peer, msg: proto.CloneOf(msg)}
+
 	n.mu.Lock()
-	n.inflight[requestID] = &outgoing{peer: peer, git: proto.CloneOf(git)}
+	n.inflight[key] = entry
 	n.mu.Unlock()
 
 	return func() {
 		n.mu.Lock()
-		delete(n.inflight, requestID)
+		if n.inflight[key] == entry {
+			delete(n.inflight, key)
+		}
 		n.mu.Unlock()
 	}
 }
@@ -58,12 +72,7 @@ func (n *Node) tracked(requestID, peer string) *outgoing {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 
-	request := n.inflight[requestID]
-	if request == nil || request.peer != peer {
-		return nil
-	}
-
-	return request
+	return n.inflight[parkKey(peer, requestID)]
 }
 
 // FetchDiff serves the rest of a diff to the approver that is looking at it.
@@ -82,17 +91,23 @@ func (s *peerService) FetchDiff(
 			errors.New("this instance is not waiting on that request from you"))
 	}
 
+	git := request.msg.GetSshsig().GetGitContext()
+	if git == nil {
+		return nil, connect.NewError(connect.CodeNotFound,
+			errors.New("that request carries no commit to diff"))
+	}
+
 	// The path is a string the asking side sent, and it names a file inside a
 	// repository. It is only ever handed to git after the separator that says
 	// "everything after this is a path", and only when the diff already names
 	// it — an approver expanding a file it was shown, rather than choosing one.
-	paths, err := requestedPaths(request.git, req.Msg.GetPath())
+	paths, err := requestedPaths(git, req.Msg.GetPath())
 	if err != nil {
 		return nil, err
 	}
 
-	diff := gitctx.CollectDiff(ctx, request.git.GetObject(), gitctx.Options{
-		Dir:   request.git.GetRepositoryPath(),
+	diff := gitctx.CollectDiff(ctx, git.GetObject(), gitctx.Options{
+		Dir:   git.GetRepositoryPath(),
 		Paths: paths,
 	})
 

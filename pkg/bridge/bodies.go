@@ -25,6 +25,13 @@ type DiffBody struct {
 	Path string `json:"path"`
 }
 
+// StrictBody names the marks to set from a card's strict offers, by their
+// labels (decision BS). It says nothing about lifting, because nothing from a
+// card may lift a mark.
+type StrictBody struct {
+	Marks []string `json:"marks"`
+}
+
 // SignTimeoutBody is the signing budget, in seconds.
 type SignTimeoutBody struct {
 	Seconds *int64 `json:"seconds"`

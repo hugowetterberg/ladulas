@@ -462,6 +462,14 @@ type Options struct {
 	FetchDiff func(
 		ctx context.Context, req *approval.Request, path string,
 	) (*ladulasv1.GitDiff, error)
+	// MakeStrict asks the instance that owns a request to mark strict some of
+	// what it hands over, by the labels its card offered (decision BS), and
+	// returns the labels it marked. Optional; a host without it is offered
+	// nothing to call, and the desktop, whose card marks its own requests
+	// through the control socket, leaves it unset.
+	MakeStrict func(
+		ctx context.Context, req *approval.Request, marks []string,
+	) ([]string, error)
 	// History is what this instance has decided, from a record that outlives
 	// the process — the audit log. Optional, and without it the activity list
 	// is only what happened since the app started, and has nothing to open.
@@ -1100,6 +1108,43 @@ func (s *Session) handleRequestDiff(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, diffView(diff))
+}
+
+// handleRequestStrict marks strict what a request hands over, on the word of
+// the person looking at its card (decision BS). It answers nothing: the
+// request goes on waiting, and the card stays where it is.
+func (s *Session) handleRequestStrict(w http.ResponseWriter, r *http.Request) {
+	if s.opts.MakeStrict == nil {
+		writeError(w, http.StatusNotImplemented,
+			"this host cannot mark a requester's secrets strict")
+
+		return
+	}
+
+	pending := s.lookup(r.PathValue("id"))
+	if pending == nil {
+		writeError(w, http.StatusNotFound, NotWaiting)
+
+		return
+	}
+
+	var body StrictBody
+
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&body); err != nil ||
+		len(body.Marks) == 0 {
+		writeError(w, http.StatusBadRequest, "name the marks to set")
+
+		return
+	}
+
+	marked, err := s.opts.MakeStrict(r.Context(), pending.Request, body.Marks)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+
+		return
+	}
+
+	writeJSON(w, http.StatusOK, StrictMarkedView{Marked: marked})
 }
 
 func (s *Session) handleAnswer(w http.ResponseWriter, r *http.Request) {

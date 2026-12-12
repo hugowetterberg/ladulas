@@ -2382,6 +2382,9 @@ The protocol (sketch — to be specified precisely in a follow-up):
   reconstruction and its engine are the same code either way.
 * `FetchDiff` — the rest of a diff the caps cut short, asked of the requester
   about a request it currently has out to the asking peer, and only then.
+* `MakeStrict` — the marks a card offers on what a request hands over,
+  asked of the requester under `FetchDiff`'s rule, by label; it only
+  tightens and answers nothing (decision BS, §10).
 * `FetchPending` / `AnswerPending` — the inbox (§3, M6): an approver that
   cannot be dialled asks a requester what is waiting for it, and posts its
   decision back. Both are authorized by the same half of a pairing as
@@ -5157,12 +5160,82 @@ that offers each secret or Vault path it hands over that is not strict yet,
 and the folder it is in; one tap marks, at the reference's address. It sits
 apart from the decision buttons because it decides nothing: marking needs
 nobody, and the request on the card goes on waiting, now for a person
-whatever a rule says. A peer's request is offered nothing, since its
-references are resolved, and so marked, on the peer. The bridge's
+whatever a rule says. A desktop card for a peer's request offers nothing
+yet, since its references are resolved, and so marked, on the peer; a
+phone's card asks the peer to mark (decision BS, below). The bridge's
 `AgentView` carries `refs`, `strictRefs` and `vaultAddr` for it, and the
 offers themselves as `strictOffers`, worked out by `keystore.StrictOffers`
 from what `approval.HandedRefs` reads off the request — one function, so
 that any instance reading the same request offers the same marks.
+
+### Strict marks from another machine's card — **decision BS** (2026-12-12)
+
+A card offers to mark strict what its request hands over (decision BP,
+step 5), and the marks are kept by the instance that resolves the
+references — the requester. A desktop card for its own instance's request
+marks there and then. **An approver on another machine asks the requester
+to mark**, with `ApprovalService.MakeStrict` over the peer channel, and
+the requester applies it to its own store; a phone is the case this exists
+for, since a phone never holds a request of its own of these kinds.
+
+**What travels is a request id and labels, and nothing else.** The labels
+are the ones the card showed — `local://prod/db`, `local://prod/`,
+`vault://secret/prod/db`, `vault://secret/prod/` — and the requester works
+the offers out again from its own copy of the request: the one it sent,
+kept beside the request for as long as it is out to that approver
+(`peer.Node.track`, keyed on the approver and the request). Its references,
+its strict ones and its Vault address all come from that copy, through
+`approval.HandedRefs` and `keystore.StrictOffers`, the same two functions
+that drew the card, so a label on the card is a label on offer. **The
+address and the target are never the approver's word**: an approver that
+could name them could mark a path the request never handed over, at an
+address of its choosing.
+
+**Who may ask** is `FetchDiff`'s rule: a paired peer that approves for
+this instance (`approverFor`), about a request this instance has out to
+that peer at that moment. Before this, tracking kept one entry per request
+id and only for a request with a diff, so two approvers looking at the
+same commit — which is what the fan-out is — shared one entry, and the
+first to finish took it away from the other. It is keyed on the pair now,
+and every request out to an approver is tracked.
+
+**It can only tighten.** The message has no field that lifts, and the
+requester hands an approved mark to the store's `MarkStrict` or
+`MarkVaultStrict` and to nothing else (`peer.StrictMarker`, which
+`internal/app` implements). Lifting stays a `STRICT_LIFT` request a person
+decides on the requester. **A label that is not on offer refuses the whole
+call, and nothing is marked**: a reference the request does not hand over,
+a mark already in force (strict references are not offered), a Vault path
+with no address on the request. A partly refused call is a card out of step
+with the request, and half-doing it would leave a person guessing which
+half.
+
+**It answers nothing.** The request goes on waiting for an answer from the
+approver that marked, or from any other, and is now a person's whatever a
+rule says: the mark is in the store before the call returns, and the
+requester reconsiders its waiting tool requests as it does after a local
+mark. The requester logs a lifecycle entry naming the approver
+("secrets marked strict from a card on phone: prod/").
+
+**On the approver**, the bridge serves `POST /api/v1/requests/{id}/strict`
+with `{"marks": [...]}` for a request on its screen, and the host's
+`bridge.Options.MakeStrict` makes the call; `peer.Node.MakeRemoteStrict`
+is the call. The phones set it. **The desktop does not, yet**: its card
+marks its own instance's requests through the control socket and offers
+nothing for a peer's, and reaching a peer from the window would need a
+control call to carry it to the daemon, which holds the peer channel.
+That is the one piece missing for a desktop approving for another machine.
+There is no web approver: the viewer bundle is the phones' diff pane and
+draws no cards (§12).
+
+Rejected: **sending the mark with the answer.** Marking is not an answer,
+and a mark that rode on one could only be set by the approver that
+answered, at the moment it answered — never by the person who wants the
+secret strict *and* wants to think about the request a moment longer. And
+**the approver sending the target and address**, with the requester
+checking only that the reference is one the request hands over: that is
+the same check made in two places, with two spellings of a Vault path to
+keep in agreement, and the requester already has everything it needs.
 
 ## 11. Wake-ups and push (all optional)
 
@@ -7246,6 +7319,12 @@ Added 2026-12-11:
 | BO | How ladulasd runs what it does not hold | **As its own children, started from its own executable and supervised over their standard input and output.** One unit; a yamux session on the pipe with Connect on top; restarted with backoff, never on a state a person has to fix. Rationale in §3 |
 | BP | Where the audit log and the tool rules are kept | **In SQLite, two files; the secrets stay in `store.age`.** `audit.db` is unencrypted, readable while sealed, and hash-chained; `audit.jsonl` is imported once and renamed `.imported`. `rules.db` holds one row per tool rule and the read-only setting, each HMAC'd under a key derived from the data key, and a signed list of the rules in force; rules load at the unlock and go with the seal, an unverifiable row is reported and never evaluated, an unverifiable deny row denies everything, and nothing allows while anything is reported. Hand-editing `tools.json` is replaced by `ladulas rules export`/`import`; rule writes are not decided. A `local://` secret or folder can be strict: no allow rule answers a resolution, a run or a session opening that hands one over; marking is immediate and lifting is a `STRICT_LIFT` request a person decides. **Extended 2026-12-12 (step 5) to Vault paths:** a mark on a `vault://` path or folder is scoped to a Vault address, matched against the address the resolution uses when the configuration names it and against every address when it does not; the paths on offer are the ones resolutions have read, kept sealed in the store, since nothing here may list Vault. A run's or a session opening's card marks its strict secrets from `ToolUseRequest.strict_refs`. Rationale in §10 |
 | BQ | How a published server or command gets its secrets | **`ladulasd` resolves the references in the entry an approved request names, and hands the values to the broker for that run or session alone.** An `mcp.json` value or header and a command's new `env` may be `{{local://…}}` or `{{vault://…}}`; the card names them; approving a run approves its command's secrets; opening a session whose entry references secrets is a decision of its own (`ladulas/open`), never read-only; a program on the control socket never receives a value. Rationale in §9 |
+
+Added 2026-12-12:
+
+| # | Decision | Resolution |
+|---|----------|------------|
+| BS | How a card on another machine marks a requester's secrets strict | **It asks the requester, by label, and the requester marks only what its own copy of the request offers.** `ApprovalService.MakeStrict` carries a request id and the labels the card showed; the requester works the offers out again from the request it has out to that approver, at its own Vault address, and refuses the whole call over one that is not on offer. Only a paired approver the request is out to may ask; it only tightens, a lift staying a `STRICT_LIFT` request; it answers nothing. The phones' cards use it through `POST /api/v1/requests/{id}/strict`; the desktop's card still marks only its own instance's requests. Rationale in §10 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the

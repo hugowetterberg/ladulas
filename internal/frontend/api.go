@@ -238,6 +238,20 @@ func (a *API) Diff(id string, body bridge.DiffBody) (bridge.DiffView, error) {
 	return view, nil
 }
 
+// MakeStrict asks the requester to mark strict what a request hands over, by
+// the labels its card offered (decision BS).
+func (a *API) MakeStrict(id string, body bridge.StrictBody) (bridge.StrictMarkedView, error) {
+	var view bridge.StrictMarkedView
+
+	err := a.call(http.MethodPost,
+		"/api/v1/requests/"+url.PathEscape(id)+"/strict", body, &view)
+	if err != nil {
+		return bridge.StrictMarkedView{}, err
+	}
+
+	return view, nil
+}
+
 // Activity is one past decision, opened again (§18).
 func (a *API) Activity(id string) (bridge.ActivityDetailView, error) {
 	var view bridge.ActivityDetailView

@@ -17,6 +17,7 @@ import (
 	"github.com/hugowetterberg/ladulas/internal/resolve"
 	"github.com/hugowetterberg/ladulas/pkg/identity"
 	"github.com/hugowetterberg/ladulas/pkg/keystore"
+	"github.com/hugowetterberg/ladulas/pkg/peer"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 )
 
@@ -359,4 +360,42 @@ func (s *controlService) setVaultPathStrict(
 	out.Marks = marksToWire(vault.StrictMarks())
 
 	return connect.NewResponse(out), nil
+}
+
+// strictMarker sets the marks a paired approver asks for from its card
+// (decision BS). The peer node has already checked that the mark is one the
+// approver's request offers, worked out from this instance's own copy of it,
+// with this instance's Vault address; what is left is the mark itself, which
+// is SetSecretStrict's tightening half and nothing else. There is no lift
+// here, and no way to reach one.
+type strictMarker struct {
+	app   *App
+	vault *keystore.Vault
+}
+
+var _ peer.StrictMarker = strictMarker{}
+
+func (m strictMarker) MarkStrict(offer keystore.StrictOffer, by string) error {
+	if offer.Addr != "" {
+		addr := keystore.NormalizeVaultAddr(offer.Addr)
+		path := keystore.NormalizeVaultPath(offer.Target)
+
+		if err := m.vault.MarkVaultStrict(addr, path); err != nil {
+			return fmt.Errorf("mark %s at %s: %w", offer.Label, addr, err)
+		}
+
+		m.app.lifecycle("Vault path marked strict from a card on " + by + ": " +
+			keystore.VaultScheme + path + " at " + addr)
+	} else {
+		if err := m.vault.MarkStrict(offer.Target); err != nil {
+			return fmt.Errorf("mark %s: %w", offer.Label, err)
+		}
+
+		m.app.lifecycle("secrets marked strict from a card on " + by + ": " + offer.Target)
+	}
+
+	// Waiting requests that name it are a person's now too.
+	m.app.toolRulesChanged()
+
+	return nil
 }

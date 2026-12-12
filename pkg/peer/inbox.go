@@ -152,10 +152,9 @@ func (a *InboxApprover) Decide(
 	}
 
 	// While the approver is looking at this it may ask for the rest of the diff
-	// the caps cut short (§5), exactly as a dialled one may. Only while, and
-	// only this peer.
-	defer a.node.track(entry.id, a.fingerprint,
-		msg.GetSshsig().GetGitContext())()
+	// the caps cut short (§5), and to mark strict what it hands over (decision
+	// BS), exactly as a dialled one may. Only while, and only this peer.
+	defer a.node.track(msg, a.fingerprint)()
 
 	defer a.node.unpark(a.fingerprint, entry.id)
 

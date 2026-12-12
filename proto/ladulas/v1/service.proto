@@ -36,6 +36,25 @@ service ApprovalService {
   // the requester, over a connection the requester has already agreed to, about
   // a request the requester is at that moment waiting on.
   rpc FetchDiff(FetchDiffRequest) returns (FetchDiffResponse);
+
+  // MakeStrict asks the requester to mark strict some of what a request hands
+  // over (decision BS): a secret, a Vault path, or the folder one is in, as
+  // offered on the card. It is the desktop card's "Make strict…" for an
+  // approver on another machine, and it runs this way round because the marks
+  // live with the requester, which is the instance that resolves the
+  // references.
+  //
+  // It only ever tightens. There is no field that lifts a mark: lifting is a
+  // STRICT_LIFT request a person decides, on the requester's own terms. And it
+  // answers nothing: the request goes on waiting, now for a person whatever a
+  // rule says.
+  //
+  // Only a request this instance currently has out to the caller can be named,
+  // the rule FetchDiff has, and only marks the requester works out from its
+  // own copy of that request. The caller names them by label and the
+  // requester supplies the target and the Vault address; one that is not on
+  // offer refuses the whole call and marks nothing.
+  rpc MakeStrict(MakeStrictRequest) returns (MakeStrictResponse);
 }
 
 message RequestApprovalRequest {
@@ -91,6 +110,19 @@ message FetchDiffRequest {
 
 message FetchDiffResponse {
   GitDiff diff = 1;
+}
+
+message MakeStrictRequest {
+  // The request whose references are to be marked.
+  string request_id = 1;
+  // The marks, by the label the card offered: "local://prod/db",
+  // "local://prod/", "vault://secret/prod/db", "vault://secret/prod/".
+  repeated string marks = 2;
+}
+
+message MakeStrictResponse {
+  // The labels marked, in the order they were asked for.
+  repeated string marked = 1;
 }
 
 // InboxService is how an approver that cannot be dialled collects the requests

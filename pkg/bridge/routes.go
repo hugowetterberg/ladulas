@@ -54,6 +54,7 @@ var routeTable = []routeEntry{
 	{Route{http.MethodGet, "/api/v1/requests/{id}"}, (*Session).handleRequest},
 	{Route{http.MethodPost, "/api/v1/requests/{id}/answer"}, (*Session).handleAnswer},
 	{Route{http.MethodPost, "/api/v1/requests/{id}/diff"}, (*Session).handleRequestDiff},
+	{Route{http.MethodPost, "/api/v1/requests/{id}/strict"}, (*Session).handleRequestStrict},
 	{Route{http.MethodGet, "/api/v1/activity/{id}"}, (*Session).handleActivity},
 	// The peer is named in the body rather than in the path: a fingerprint
 	// carries slashes, and a path segment that has to be escaped to hold one is

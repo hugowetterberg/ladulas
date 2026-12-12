@@ -91,6 +91,11 @@ var apiMethods = map[string]func(a *frontend.API) error{
 
 		return err
 	},
+	"POST /api/v1/requests/{id}/strict": func(a *frontend.API) error {
+		_, err := a.MakeStrict("req-1", bridge.StrictBody{Marks: []string{"local://prod/"}})
+
+		return err
+	},
 	"GET /api/v1/activity/{id}": func(a *frontend.API) error {
 		_, err := a.Activity("entry-1")
 
