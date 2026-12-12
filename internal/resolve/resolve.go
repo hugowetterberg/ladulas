@@ -245,7 +245,8 @@ func (e *Env) ResolveEntry(ctx context.Context, entry EnvEntry) (Entry, error) {
 // Pull fetches every vault path the entries refer to and stores all of
 // their fields in the vault cache, whether or not caching is enabled. It
 // reports the number of fields and paths cached; an env file without vault
-// references caches nothing and is not an error.
+// references caches nothing and is not an error. Each path read is reported
+// to [WithVaultSeen], as a resolution's are.
 func (e *Env) Pull(ctx context.Context) (fields, paths int, err error) {
 	refs := collectVaultRefs(e.Entries)
 	if len(refs) == 0 {
@@ -279,6 +280,11 @@ func (e *Env) Pull(ctx context.Context) (fields, paths int, err error) {
 		if err != nil {
 			return 0, 0, err
 		}
+
+		// A pull reads the path as a resolution does, so it is seen
+		// as one is (decision BP): what the Secrets page offers to
+		// mark is what has been read, by whichever route.
+		e.r.saw(addr, vaultRef{mount: pk.mount, path: pk.path})
 
 		err = e.r.cacheFields(addr, pk.mount, pk.path, got)
 		if err != nil {

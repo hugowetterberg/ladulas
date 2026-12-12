@@ -5126,7 +5126,8 @@ same way — braces, the scheme and the field (`#field`, or the resolver's
 and host lower case, no default port, no trailing slash). Ladulås cannot
 list Vault — no token here may, by design — so what it can offer to mark
 is **what it has seen**: every successful resolution of a `vault://`
-reference by ladulasd, an env file's or a published tool's, records the
+reference by ladulasd, an env file's or a published tool's, and every path
+an `Env.Pull` reads into the cache, records the
 address and the path in the store document (`seen_vault_paths`, beside
 `strict_vault_marks`), deduplicated, with a last-seen time moved on at most
 hourly so that a busy resolver does not rewrite the store on every read,
