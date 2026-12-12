@@ -495,27 +495,15 @@ func TestHomeLinksToPair(t *testing.T) {
 
 	poll(u)
 
-	var link *widget.Hyperlink
-
-	onUI(func() {
-		walk(u.page, func(o fyne.CanvasObject) {
-			if h, ok := o.(*widget.Hyperlink); ok && h.Text == "Add a machine" {
-				link = h
-			}
-		})
-	})
-
-	if link == nil {
+	add := read(onUI, func() *widget.Button { return button(u.page, "Add a machine") })
+	if add == nil {
 		t.Fatal("Home has no Add a machine")
 	}
 
-	// A hyperlink answers a tap only over its text, which the test
-	// driver has not laid out; what the tap would run is run instead.
-	onUI(link.OnTapped)
-	u.Wait()
+	tap(t, u, onUI, add)
 
 	if route := u.Route(); route.Name != desktop.RoutePair {
-		t.Errorf("Home's link opened %+v", route)
+		t.Errorf("Home's Add a machine opened %+v", route)
 	}
 
 	if read(onUI, func() *pairPage { return u.pair }) == nil {

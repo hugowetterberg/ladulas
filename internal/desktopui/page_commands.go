@@ -39,10 +39,9 @@ const (
 )
 
 func (u *UI) commandsListBody(d toolsData) fyne.CanvasObject {
-	add := widget.NewButtonWithIcon(addCommandLabel, kit.ThemedIcon(kit.IconPlus, theme.ColorNameForeground), func() {
+	add := addButton(addCommandLabel, func() {
 		u.navigate(desktop.Route{Name: desktop.RouteCommands, ID: desktop.NewEntry})
 	})
-	add.Importance = widget.HighImportance
 
 	parts := []fyne.CanvasObject{titleBar(desktop.CommandsTitle, add)}
 
@@ -166,10 +165,9 @@ func (u *UI) commandEditor(d toolsData, id string) *commandEditor {
 		e.addDir(dir)
 	}
 
-	addProject := widget.NewButtonWithIcon(addProjectLabel, kit.ThemedIcon(kit.IconPlus, theme.ColorNameForeground), func() {
+	addProject := rowAddButton(addProjectLabel, func() {
 		u.openProjectPicker(e.dirTexts(), e.addDir)
 	})
-	addProject.Importance = widget.LowImportance
 
 	addDir := widget.NewButtonWithIcon(addDirLabel, kit.ThemedIcon(kit.IconFolder, theme.ColorNameForeground), func() {
 		u.chooseDirectory(e.addDir)

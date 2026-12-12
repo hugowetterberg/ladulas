@@ -276,6 +276,7 @@ func SendKey(
 // Making a key, behind the + in the Keys screen's title bar (decision AF).
 const (
 	NewKeyTitle              = "Make a new key"
+	NewKeyAction             = "Add key"
 	NewKeyLabel              = "Name"
 	NewKeyLabelPlaceholder   = "work"
 	NewKeyComment            = "Comment"

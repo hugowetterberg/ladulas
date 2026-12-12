@@ -150,7 +150,6 @@ func (u *UI) forgetButton(d toolsData, addr, target string) fyne.CanvasObject {
 			})
 		})
 	})
-	b.Importance = widget.LowImportance
 
 	return b
 }

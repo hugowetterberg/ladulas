@@ -246,14 +246,13 @@ func (u *UI) newVarsEditorWith(owner, what, add string, plain bool, vars []front
 		e.add(v.Name, v.Value)
 	}
 
-	addButton := widget.NewButtonWithIcon(add, kit.ThemedIcon(kit.IconPlus, theme.ColorNameForeground), func() {
+	more := rowAddButton(add, func() {
 		e.add("", "")
 	})
-	addButton.Importance = widget.LowImportance
 
 	// The rows line up with the fields above them, which sit a little in
 	// from the card's edge.
-	e.obj = container.NewVBox(kit.Pad(0, 0, 8, 0, e.rows), container.NewHBox(addButton))
+	e.obj = container.NewVBox(kit.Pad(0, 0, 8, 0, e.rows), container.NewHBox(more))
 
 	return e
 }

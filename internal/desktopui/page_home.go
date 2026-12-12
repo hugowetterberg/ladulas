@@ -109,7 +109,7 @@ func (u *UI) pairingsSection(pairings []bridge.PairingSummaryView) fyne.CanvasOb
 			}))
 		}
 
-		right = append(right, u.callOffButton(item.Session))
+		right = append(right, kit.Danger(u.callOffButton(item.Session)))
 
 		rows = append(rows, container.New(kit.TightVBox{},
 			kit.Row([]fyne.CanvasObject{kit.Bold(name), kit.Muted(state)}, right...),
@@ -138,7 +138,6 @@ func (u *UI) callOffButton(session string) *widget.Button {
 			u.pollNow()
 		})
 	})
-	b.Importance = widget.DangerImportance
 
 	return b
 }
@@ -165,9 +164,9 @@ func (u *UI) peersSection(peers []bridge.PeerView, pairing bool) fyne.CanvasObje
 			kit.NewPill(peer.State)))
 	}
 
-	rows = append(rows, kit.Hyperlink("Add a machine", func() {
+	rows = append(rows, buttons(rowAddButton("Add a machine", func() {
 		u.navigate(desktop.Route{Name: desktop.RoutePair})
-	}))
+	})))
 
 	note := ""
 	if len(peers) == 0 && !pairing {
@@ -221,7 +220,7 @@ func (u *UI) grantRow(grant bridge.GrantSummaryView) fyne.CanvasObject {
 	} else {
 		right = append(right, widget.NewButton(desktop.ExtendButton, func() {
 			u.openExtendSheet(grant)
-		}), u.revokeButton(grant))
+		}), kit.Danger(u.revokeButton(grant)))
 	}
 
 	parts := []fyne.CanvasObject{
@@ -332,7 +331,6 @@ func (u *UI) revokeButton(grant bridge.GrantSummaryView) *widget.Button {
 			})
 		})
 	})
-	b.Importance = widget.DangerImportance
 
 	return b
 }

@@ -225,6 +225,29 @@ func titleBar(title string, actions ...fyne.CanvasObject) fyne.CanvasObject {
 		container.NewCenter(container.NewHBox(actions...)), heading)
 }
 
+// addButton is a list page's header action: what makes a new entry, filled
+// and with a +, at the right of the title bar. Every list page that can add
+// to itself has exactly this one, worded "Add …"; a list page keeps no
+// footer, since nothing on it is pending.
+func addButton(label string, tapped func()) *widget.Button {
+	// TODO(delight): the pressable button, once the kit has one.
+	b := widget.NewButtonWithIcon(label, kit.ThemedIcon(kit.IconPlus, theme.ColorNameForeground), tapped)
+	b.Importance = widget.HighImportance
+
+	return b
+}
+
+// rowAddButton adds a row to a list inside a card — a variable, an
+// endpoint, a profile, a machine — quiet, with a +, at the foot of the list
+// it grows. It is not a page's header action (addButton): the list it adds
+// to is one part of the page, not what the page is.
+func rowAddButton(label string, tapped func()) *widget.Button {
+	b := widget.NewButtonWithIcon(label, kit.ThemedIcon(kit.IconPlus, theme.ColorNameForeground), tapped)
+	b.Importance = widget.LowImportance
+
+	return b
+}
+
 // iconButton is an icon in a title bar or on a row: the + that makes a key,
 // the cog on a key or a machine, the (i) on a parked key.
 func iconButton(name string, tapped func()) *widget.Button {
@@ -429,9 +452,14 @@ func newPressButton(press desktop.PressTwice, act func()) *pressButton {
 	p := pressButton{press: press, act: act, said: newSaid()}
 
 	p.button = widget.NewButton(press.Label(), p.tapped)
-	p.button.Importance = widget.DangerImportance
 
 	return &p
+}
+
+// obj is the button drawn as the destructive button it is (kit.Danger), for
+// a card; a footer draws it so itself.
+func (p *pressButton) obj() fyne.CanvasObject {
+	return kit.Danger(p.button)
 }
 
 func (p *pressButton) tapped() {

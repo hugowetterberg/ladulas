@@ -118,11 +118,11 @@ func (u *UI) rulesBody(in bridge.InstanceView, list frontend.ToolRules, err erro
 			"or start one here."))
 	}
 
-	add := widget.NewButton(desktop.NewRuleLabel, func() {
+	add := addButton(desktop.NewRuleLabel, func() {
 		u.openRuleSheet("", nil)
 	})
 
-	parts := []fyne.CanvasObject{kit.Heading(desktop.RulesTitle)}
+	parts := []fyne.CanvasObject{titleBar(desktop.RulesTitle, add)}
 
 	if len(list.Problems) > 0 {
 		parts = append(parts, u.ruleProblemsBanner(list.Problems))
@@ -135,8 +135,6 @@ func (u *UI) rulesBody(in bridge.InstanceView, list frontend.ToolRules, err erro
 	return page(append(parts,
 		kit.Wrapped(desktop.RulesNote),
 		kit.Section(titled("Rules", len(list.Rules)), list.Path, rows...),
-		// On the page rather than on a card: lined up with the cards' edges.
-		container.NewHBox(add),
 		kit.Section("Who answers", presence,
 			container.New(kit.HeadBody{}, kit.InsetLeading(readOnly), note(desktop.ReadOnlyNote))),
 		u.executionSection(),
@@ -186,7 +184,7 @@ func (u *UI) ruleProblemsBanner(problems []frontend.RuleProblem) fyne.CanvasObje
 				})
 			})
 		})
-		rows = append(rows, container.NewBorder(nil, nil, nil, container.NewCenter(kit.Secondary(remove)), line))
+		rows = append(rows, container.NewBorder(nil, nil, nil, container.NewCenter(kit.Danger(remove)), line))
 	}
 
 	if unrowed {
@@ -287,7 +285,6 @@ func (u *UI) ruleView(rule frontend.ToolRule, key string, now time.Time) fyne.Ca
 	edit := widget.NewButton("Edit", func() {
 		u.openRuleSheet("", &rule)
 	})
-	edit.Importance = widget.LowImportance
 
 	remove := widget.NewButton("Delete", func() {
 		u.Confirm("Delete this rule?",
@@ -307,7 +304,6 @@ func (u *UI) ruleView(rule frontend.ToolRule, key string, now time.Time) fyne.Ca
 				})
 			})
 	})
-	remove.Importance = widget.DangerImportance
 
 	// A rule's id is the daemon's bookkeeping, and the chips under the
 	// pill say what the rule is better than any name could.
@@ -315,7 +311,7 @@ func (u *UI) ruleView(rule frontend.ToolRule, key string, now time.Time) fyne.Ca
 
 	head := container.NewBorder(nil, nil,
 		kit.InsetLeading(container.NewCenter(pill(word, tone))),
-		kit.InsetTrailing(container.NewHBox(edit, remove)), nil)
+		kit.InsetTrailing(container.NewHBox(edit, kit.Danger(remove))), nil)
 
 	parts := []fyne.CanvasObject{head}
 

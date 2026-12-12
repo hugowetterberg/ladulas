@@ -44,7 +44,7 @@ const (
 	RulesTitle     = "Rules"
 	RuleSheetTitle = "A rule for tool requests"
 	WriteRuleLabel = "Write a rule for requests like this…"
-	NewRuleLabel   = "New rule…"
+	NewRuleLabel   = "Add rule"
 	ReadOnlyLabel  = "Approve read-only requests without asking"
 	ReadOnlyNote   = "A rule is what calls a request read-only."
 

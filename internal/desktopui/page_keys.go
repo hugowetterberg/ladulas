@@ -20,7 +20,7 @@ import (
 // that key's cog. Call it on the UI goroutine.
 func (u *UI) keysPage(in bridge.InstanceView) fyne.CanvasObject {
 	sections := []fyne.CanvasObject{
-		titleBar(desktop.KeysTitle, iconButton(kit.IconPlus, u.openNewKeySheet)),
+		titleBar(desktop.KeysTitle, addButton(desktop.NewKeyAction, u.openNewKeySheet)),
 	}
 
 	// A key handed over is the only thing here that is a question rather
@@ -249,7 +249,7 @@ func (u *UI) endorsementRow(item bridge.EndorsementSummaryView) fyne.CanvasObjec
 		})
 	})
 
-	parts = append(parts, buttons(retract.button), retract.said)
+	parts = append(parts, buttons(retract.obj()), retract.said)
 
 	return container.New(kit.TightVBox{}, parts...)
 }
@@ -683,7 +683,7 @@ func (u *UI) newSendKeyCard(s *sheet, key bridge.KeyView, peers []bridge.PeerVie
 		note(desktop.SendNote),
 		field(desktop.SendMachineLabel, c.machine),
 		field(desktop.SendPassphraseLabel, c.passphrase),
-		buttons(c.send.button),
+		buttons(c.send.obj()),
 		c.send.said,
 	))
 

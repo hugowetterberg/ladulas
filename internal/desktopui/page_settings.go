@@ -147,8 +147,7 @@ func (u *UI) storeSection(lock bridge.LockView) fyne.CanvasObject {
 		seal := widget.NewButton("Seal", func() {
 			u.lockStore(true)
 		})
-		seal.Importance = widget.DangerImportance
-		buttons.Add(seal)
+		buttons.Add(kit.Danger(seal))
 	}
 
 	if actions.Unlock {

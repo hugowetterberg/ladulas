@@ -41,7 +41,7 @@ const (
 )
 
 func (u *UI) secretsBody(d toolsData, folder string) fyne.CanvasObject {
-	add := widget.NewButtonWithIcon(addSecretLabel, kit.ThemedIcon(kit.IconPlus, theme.ColorNameForeground), func() {
+	add := addButton(addSecretLabel, func() {
 		name := ""
 		if folder != "" {
 			name = folder + "/"
@@ -49,7 +49,6 @@ func (u *UI) secretsBody(d toolsData, folder string) fyne.CanvasObject {
 
 		u.openSecretSheet(secretSheetFor{name: name, saved: u.repaintSecrets})
 	})
-	add.Importance = widget.HighImportance
 
 	title := titleBar(desktop.SecretsTitle, add)
 
@@ -192,7 +191,6 @@ func (u *UI) secretRow(s desktop.SecretRow, used map[string][]desktop.SecretUse,
 	replace := widget.NewButton(replaceLabel, func() {
 		u.openSecretSheet(secretSheetFor{name: s.Name, replace: true, saved: u.repaintSecrets})
 	})
-	replace.Importance = widget.LowImportance
 
 	remove := widget.NewButton("Delete", func() {
 		u.Confirm("Delete "+s.Name+"?", "Anything that references it stops resolving.", "Delete", func() {
@@ -206,12 +204,11 @@ func (u *UI) secretRow(s desktop.SecretRow, used map[string][]desktop.SecretUse,
 			})
 		})
 	})
-	remove.Importance = widget.DangerImportance
 
 	strict := desktop.SecretStrict(marks, s.Name)
 
 	return listRow(strictLock(strict), rowName(kit.Mono(s.Leaf)), rowNotes(strict, notes...),
-		u.strictToggle(strict), container.NewHBox(replace, remove), false)
+		u.strictToggle(strict), container.NewHBox(replace, kit.Danger(remove)), false)
 }
 
 // The right-hand columns of the Secrets page's rows and the Vault view's:
@@ -453,10 +450,9 @@ func (u *UI) secretsConfigCards() ([]fyne.CanvasObject, *kit.Footer) {
 		})
 	}
 
-	addProfile := widget.NewButtonWithIcon(addProfileLabel, kit.ThemedIcon(kit.IconPlus, theme.ColorNameForeground), func() {
+	addProfile := rowAddButton(addProfileLabel, func() {
 		u.navigate(desktop.Route{Name: desktop.RouteProfile, ID: desktop.NewEntry})
 	})
-	addProfile.Importance = widget.LowImportance
 
 	holder := u.page
 

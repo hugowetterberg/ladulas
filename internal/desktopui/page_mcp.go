@@ -27,10 +27,9 @@ const (
 )
 
 func (u *UI) mcpListBody(d toolsData) fyne.CanvasObject {
-	add := widget.NewButtonWithIcon(addServerLabel, kit.ThemedIcon(kit.IconPlus, theme.ColorNameForeground), func() {
+	add := addButton(addServerLabel, func() {
 		u.navigate(desktop.Route{Name: desktop.RouteMCP, ID: desktop.NewEntry})
 	})
-	add.Importance = widget.HighImportance
 
 	parts := []fyne.CanvasObject{titleBar(desktop.MCPTitle, add)}
 
