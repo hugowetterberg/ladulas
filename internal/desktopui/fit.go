@@ -13,7 +13,10 @@ import (
 // sized for a commit with its diff, mostly blank. Now the size it was is
 // the most it takes: below that it is as tall as what it holds, and past it
 // the body scrolls under a footer that stays put. A fold opened or a diff
-// fetched grows it again, up to the same limit.
+// fetched grows a sheet again, up to the same limit. A popup is a window of
+// its own and is sized once, before it is shown, since a compositor may
+// keep a window at the size it mapped it (popup.go, show): what grows in
+// it afterwards scrolls.
 
 // watchMin holds one object and says when its minimum size changes. The
 // canvas lays out again whatever's minimum changed, and a scroll stops that

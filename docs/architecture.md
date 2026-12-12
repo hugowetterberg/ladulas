@@ -6382,12 +6382,12 @@ serve a layout rule.
 for a popup and 600×620 for a sheet, is now the most it takes: below that
 the window or the dialog is the height of its body and footer, no less than
 240 (popup) or 200 (sheet), and past it the body scrolls under the footer.
-What the body holds is watched, so a fold opened or a diff fetched grows it
-again up to the same limit; a popup is centred once, at the size of its
-card, and growing later leaves it where it is. A picker sheet keeps the
-whole height, since its list scrolls by itself and has no height to fit,
-and a popup with the rule writer in the card's place takes the whole height
-too. What it replaced: one size for everything, so an SSH login — a title,
+What a sheet's body holds is watched, so a fold opened or a diff fetched
+grows the sheet again up to the same limit. A popup is sized once, before it
+is shown, and centred at that size; what opens in it afterwards scrolls
+under the footer, the rule writer in the card's place included. A picker
+sheet keeps the whole height, since its list scrolls by itself and has no
+height to fit. What it replaced: one size for everything, so an SSH login — a title,
 two facts and a footer — sat in a window sized for a commit with a diff,
 two thirds of it blank. Rejected: sizing once, when the card is drawn,
 which leaves a fold that opens with nowhere to go but a scroll in a window
@@ -6403,9 +6403,19 @@ made to ask for its height again whenever it was laid out shorter than it
 had asked (65f7c65); the compositor refused the asking the same way, and a
 recording showed the squashed frame, which no scale change draws, so that
 was taken back out. A request the daemon is slow to read is shown anyway
-after two seconds, at whatever height that leaves. Growth after the window
-is up, a fold opened or a diff fetched, still asks the compositor, and on
-that desktop may be refused the same way.
+after two seconds, at whatever height that leaves.
+
+A popup used to grow when a fold opened or a diff arrived, up to the same
+limit, and the rule writer took the whole height. On the same desktop that
+was refused too (2026-12-12): Fyne laid the taller window out, the
+compositor kept the window where it was, and the footer, drawn at the
+bottom of a window that was not there, was gone until the window lost
+focus and the compositor said its real size. So a popup no longer grows
+once it is up, and what opens in it scrolls. Do not bring growth back for
+popups: there is no way to ask a compositor that keeps a mapped window's
+size, short of unmapping it, and the window flickers and loses its place
+and focus every time. A fold that opens with nowhere to go but a scroll,
+rejected above for a window with room to grow, is what a popup has.
 
 ### The terminal is a third shell — **decision AK**
 

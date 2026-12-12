@@ -1097,8 +1097,8 @@ func TestWindowTitles(t *testing.T) {
 }
 
 // TestPopupFitsItsCard: a popup is as tall as its card and footer, so a
-// short card leaves no blank half window, and opening a fold grows it up
-// to popupHeight, past which the card scrolls (fit.go).
+// short card leaves no blank half window, and stays that tall: a fold
+// opened later scrolls under the footer.
 func TestPopupFitsItsCard(t *testing.T) {
 	u, h, onUI := newUI(t, bridge.Options{})
 
@@ -1117,6 +1117,14 @@ func TestPopupFitsItsCard(t *testing.T) {
 
 	eventually(t, "the SSH card is drawn whole", fits)
 
+	// Whole with room to spare: what fit asks for covers every gap, and
+	// fitSlack is left over rather than spent on a gap it forgot.
+	if spare := read(onUI, func() float32 {
+		return p.view.bodyMin.Size().Height - p.view.bodyMin.MinSize().Height
+	}); spare < fitSlack-1 {
+		t.Fatalf("the SSH card's body has %v to spare, want at least %v", spare, fitSlack-1)
+	}
+
 	short := height()
 	if short >= popupHeight-1 || short < popupMinHeight {
 		t.Fatalf("an SSH login's popup is %v tall, want between %d and %d", short, popupMinHeight, popupHeight)
@@ -1124,22 +1132,30 @@ func TestPopupFitsItsCard(t *testing.T) {
 
 	onUI(func() { p.view.card.info.setOpen(true) })
 
-	eventually(t, "the popup grows for the opened fold", func() bool {
-		// A GLFW frame asks every object its minimum size again, which is
-		// where the popup sees the card grow; the test driver's canvas
-		// does not, so the test asks the way a frame would.
+	// The window is not grown for the opened fold: a compositor may keep a
+	// window at the size it mapped it, and grown that way on guppy the
+	// footer fell off the bottom (2026-12-12). The card scrolls instead,
+	// under a footer that stays where it was.
+	eventually(t, "the opened fold scrolls", func() bool {
 		onUI(func() { _ = p.view.bodyMin.MinSize() })
 
-		return height() > short
+		return read(onUI, func() bool {
+			return p.view.bodyMin.MinSize().Height > p.view.bodyMin.Size().Height
+		})
 	})
 
-	// The fold holds more than the limit leaves room for, so the popup
-	// stops there and the card scrolls.
-	eventually(t, "the popup stops at its limit", func() bool {
-		onUI(func() { _ = p.view.bodyMin.MinSize() })
+	time.Sleep(50 * time.Millisecond)
 
-		return height() == popupHeight
+	if h := height(); h != short {
+		t.Fatalf("the popup went from %v to %v tall for an opened fold, want it to stay", short, h)
+	}
+
+	footBottom := read(onUI, func() float32 {
+		return p.view.foot.Position().Y + p.view.foot.Size().Height
 	})
+	if footBottom > read(onUI, func() float32 { return p.view.answer.Size().Height })+0.5 {
+		t.Fatalf("the footer ends at %v, below the answer", footBottom)
+	}
 }
 
 // A popup is put on screen only once its card is drawn and the window fitted
