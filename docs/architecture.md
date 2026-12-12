@@ -5012,9 +5012,14 @@ learns of it from `SecretResolutionRequest.strict_refs`, which the daemon
 fills from its own marks on the way in — overwriting whatever a caller of
 `RequestDecision` sent — because every surface renders the card from the
 request and an engine-side warning does not cross the socket.
-`App.StrictReferences` is the one check, for what else hands configured
-secrets over: an MCP session or a command whose configuration names a
-strict secret is to ask it before letting a rule open it.
+`App.StrictReferences` is the one check, and it covers what else hands
+configured secrets over (decision BQ): a command run or an MCP session
+opening carries the references of its entry in `ToolUseRequest.secrets` and
+`secret_headers`, which the daemon fills from its own configuration, and the
+rules read them (`Request.Handed`, kept out of matching) so that a strict one
+among them withholds the rule as it does for a resolution. Those cards list
+the secrets but do not yet mark which are strict: a `ToolUseRequest` has no
+`strict_refs`.
 
 **Tightening is immediate and loosening is decided.** `SetSecretStrict`
 with `strict` marks at once; without it, it puts a
@@ -7104,7 +7109,7 @@ Added 2026-12-11:
 |---|----------|------------|
 | BN | What sync is called on disk and at runtime | **Ladulås's names; psync's only where psync's own state is read.** Journal identifier, reflog and keep messages, the remote-admin header (read and sent under psync's name too, for windows across an upgrade) and backups say `ladulas-sync`; nothing between machines changed. The per-folder directory is `.ladulas-sync`, `.psync` used in its place until `ladulasd sync migrate` (`ladulas-sync migrate` before decision BO) renames it, both names reserved for good. Rationale in §8 |
 | BO | How ladulasd runs what it does not hold | **As its own children, started from its own executable and supervised over their standard input and output.** One unit; a yamux session on the pipe with Connect on top; restarted with backoff, never on a state a person has to fix. Rationale in §3 |
-| BP | Where the audit log and the tool rules are kept | **In SQLite, two files; the secrets stay in `store.age`.** `audit.db` is unencrypted, readable while sealed, and hash-chained; `audit.jsonl` is imported once and renamed `.imported`. `rules.db` holds one row per tool rule and the read-only setting, each HMAC'd under a key derived from the data key, and a signed list of the rules in force; rules load at the unlock and go with the seal, an unverifiable row is reported and never evaluated, an unverifiable deny row denies everything, and nothing allows while anything is reported. Hand-editing `tools.json` is replaced by `ladulas rules export`/`import`; rule writes are not decided. A `local://` secret or folder can be strict: no allow rule answers a resolution that names one; marking is immediate and lifting is a `STRICT_LIFT` request a person decides. Rationale in §10 |
+| BP | Where the audit log and the tool rules are kept | **In SQLite, two files; the secrets stay in `store.age`.** `audit.db` is unencrypted, readable while sealed, and hash-chained; `audit.jsonl` is imported once and renamed `.imported`. `rules.db` holds one row per tool rule and the read-only setting, each HMAC'd under a key derived from the data key, and a signed list of the rules in force; rules load at the unlock and go with the seal, an unverifiable row is reported and never evaluated, an unverifiable deny row denies everything, and nothing allows while anything is reported. Hand-editing `tools.json` is replaced by `ladulas rules export`/`import`; rule writes are not decided. A `local://` secret or folder can be strict: no allow rule answers a resolution, a run or a session opening that hands one over; marking is immediate and lifting is a `STRICT_LIFT` request a person decides. Rationale in §10 |
 | BQ | How a published server or command gets its secrets | **`ladulasd` resolves the references in the entry an approved request names, and hands the values to the broker for that run or session alone.** An `mcp.json` value or header and a command's new `env` may be `{{local://…}}` or `{{vault://…}}`; the card names them; approving a run approves its command's secrets; opening a session whose entry references secrets is a decision of its own (`ladulas/open`), never read-only; a program on the control socket never receives a value. Rationale in §9 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K

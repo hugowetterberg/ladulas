@@ -560,3 +560,71 @@ func TestAStrictSecretIsWithheld(t *testing.T) {
 		t.Errorf("a resolution of a strict secret: %+v, %v", v, err)
 	}
 }
+
+// A run or a session opening hands over the secrets its configuration
+// references (decision BQ), so a strict one among them withholds the rule
+// just as it does for a resolution.
+func TestAStrictSecretInAToolUseIsWithheld(t *testing.T) {
+	s := openStore(t, t.TempDir(), testKey)
+	now := time.Now()
+
+	if err := s.Save(Rule{
+		ID: "gh", Effect: EffectAllow, Match: Match{Command: "gh"},
+	}, now); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.Save(Rule{
+		ID: "grafana", Effect: EffectAllow, Match: Match{Server: "grafana"},
+	}, now); err != nil {
+		t.Fatal(err)
+	}
+
+	s.SetStrictness(func(refs []string) []string {
+		var strict []string
+
+		for _, r := range refs {
+			if strings.HasPrefix(r, "local://prod/") {
+				strict = append(strict, r)
+			}
+		}
+
+		return strict
+	})
+
+	run := func(refs ...string) *ladulasv1.ApprovalRequest {
+		return &ladulasv1.ApprovalRequest{
+			Kind: ladulasv1.RequestKind_REQUEST_KIND_TOOL_USE,
+			Operation: &ladulasv1.ApprovalRequest_ToolUse{ToolUse: &ladulasv1.ToolUseRequest{
+				Command: "gh",
+				Argv:    []string{"pr", "list"},
+				Secrets: []*ladulasv1.SecretVariable{{Name: "GH_TOKEN", Refs: refs}},
+			}},
+		}
+	}
+
+	v, err := s.Evaluate(run("local://dev/gh"), now)
+	if err != nil || v.Effect != approval.ToolEffectAllow || v.Withheld != "" {
+		t.Errorf("a run handing over nothing strict: %+v, %v", v, err)
+	}
+
+	v, err = s.Evaluate(run("local://prod/gh"), now)
+	if err != nil || !strings.Contains(v.Withheld, "local://prod/gh") {
+		t.Errorf("a run handing over a strict secret: %+v, %v", v, err)
+	}
+
+	open := &ladulasv1.ApprovalRequest{
+		Kind: ladulasv1.RequestKind_REQUEST_KIND_TOOL_USE,
+		Operation: &ladulasv1.ApprovalRequest_ToolUse{ToolUse: &ladulasv1.ToolUseRequest{
+			Server:        "grafana",
+			Method:        "ladulas/open",
+			SessionOpen:   true,
+			SecretHeaders: []*ladulasv1.SecretVariable{{Name: "Authorization", Refs: []string{"local://prod/grafana"}}},
+		}},
+	}
+
+	v, err = s.Evaluate(open, now)
+	if err != nil || !strings.Contains(v.Withheld, "local://prod/grafana") {
+		t.Errorf("a session opening handing over a strict secret: %+v, %v", v, err)
+	}
+}

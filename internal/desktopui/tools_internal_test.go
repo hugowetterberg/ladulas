@@ -28,6 +28,35 @@ type fakeTools struct {
 	deleted []string
 	saved   []string
 	secrets frontend.SecretsConfig
+	strict  frontend.StrictMarks
+	// lift is the person's answer to a lift.
+	lift bool
+}
+
+func (f *fakeTools) StrictMarks() (frontend.StrictMarks, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return f.strict, nil
+}
+
+func (f *fakeTools) SetStrict(target string, strict bool) (frontend.StrictMarks, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	list := &f.strict.Names
+	if strings.HasSuffix(target, "/") {
+		list = &f.strict.Folders
+	}
+
+	switch {
+	case strict && !slices.Contains(*list, target):
+		*list = append(*list, target)
+	case !strict && f.lift:
+		*list = slices.DeleteFunc(*list, func(s string) bool { return s == target })
+	}
+
+	return f.strict, !strict && f.lift, nil
 }
 
 func (f *fakeTools) ToolsConfig() (frontend.ToolsConfig, error) {
@@ -475,4 +504,78 @@ func TestSecretsBrowseOneFolderAtATime(t *testing.T) {
 
 	// grafana/token is used by the grafana server.
 	openTools(t, u, onUI, desktop.Route{Name: desktop.RouteSecrets, ID: "grafana"}, "MCP grafana")
+}
+
+// checks are the Strict checks on the page, in the order drawn.
+func checks(o fyne.CanvasObject) []*widget.Check {
+	var out []*widget.Check
+
+	walk(o, func(o fyne.CanvasObject) {
+		if c, ok := o.(*widget.Check); ok && c.Text == desktop.StrictLabel {
+			out = append(out, c)
+		}
+	})
+
+	return out
+}
+
+func TestSecretsStrictMarksAndAsksToLift(t *testing.T) {
+	u, h, onUI := newUI(t, bridge.Options{})
+
+	tools := sampleTools()
+	h.tools = tools
+
+	poll(u)
+
+	openTools(t, u, onUI, desktop.Route{Name: desktop.RouteSecrets}, "tt")
+
+	// The top folder: grafana, tt, then the secret top.
+	boxes := read(onUI, func() []*widget.Check { return checks(u.page) })
+	if len(boxes) != 3 {
+		t.Fatalf("want three Strict checks at the top, got %d", len(boxes))
+	}
+
+	onUI(func() { test.Tap(boxes[1]) })
+	u.Wait()
+
+	eventually(t, "tt/ is marked", func() bool {
+		m, _ := tools.StrictMarks()
+		return slices.Contains(m.Folders, "tt/")
+	})
+
+	// Below a strict folder a row says where its strictness comes from.
+	openTools(t, u, onUI, desktop.Route{Name: desktop.RouteSecrets, ID: "tt/elephant"}, "Strict (tt/)")
+
+	// A lift nobody approves leaves the mark.
+	openTools(t, u, onUI, desktop.Route{Name: desktop.RouteSecrets}, "tt")
+
+	eventually(t, "the tt check is drawn checked", func() bool {
+		b := read(onUI, func() []*widget.Check { return checks(u.page) })
+		return len(b) == 3 && read(onUI, func() bool { return b[1].Checked })
+	})
+
+	boxes = read(onUI, func() []*widget.Check { return checks(u.page) })
+	onUI(func() { test.Tap(boxes[1]) })
+	u.Wait()
+
+	if m, _ := tools.StrictMarks(); !slices.Contains(m.Folders, "tt/") {
+		t.Errorf("a refused lift cleared the mark: %+v", m)
+	}
+
+	tools.mu.Lock()
+	tools.lift = true
+	tools.mu.Unlock()
+
+	eventually(t, "the tt check is drawn checked again", func() bool {
+		b := read(onUI, func() []*widget.Check { return checks(u.page) })
+		return len(b) == 3 && read(onUI, func() bool { return b[1].Checked })
+	})
+
+	boxes = read(onUI, func() []*widget.Check { return checks(u.page) })
+	onUI(func() { test.Tap(boxes[1]) })
+	u.Wait()
+
+	if m, _ := tools.StrictMarks(); slices.Contains(m.Folders, "tt/") {
+		t.Errorf("an approved lift left the mark: %+v", m)
+	}
 }

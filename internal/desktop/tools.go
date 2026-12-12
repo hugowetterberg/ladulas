@@ -53,6 +53,8 @@ type Tools interface {
 	DeleteSecret(name string) error
 	SecretsConfig() (frontend.SecretsConfig, error)
 	SetSecretsConfig(vaultAddr string, cache bool, apiTemplate string) (frontend.SecretsConfig, error)
+	StrictMarks() (frontend.StrictMarks, error)
+	SetStrict(target string, strict bool) (marks frontend.StrictMarks, lifted bool, err error)
 }
 
 var _ Tools = (*frontend.Frontend)(nil)

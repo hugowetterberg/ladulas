@@ -1127,7 +1127,9 @@ with what references each. A variable's lock picks a secret or writes a
 new one into it. A remote server whose `Authorization` header is plain
 text is flagged on the list, with *Move to secrets*, which stores the value
 and writes the reference in its place. The Vault address and cache and the
-api:// template are on the Secrets page too.
+api:// template are on the Secrets page too, and so is each folder's and
+secret's *Strict* check (decision BP): ticking it marks at once, clearing
+it asks a person.
 
 **Every form is in a sheet** over the window rather than on a page, so the
 four-second poll never empties a field — except the Tools pages' editors,

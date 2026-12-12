@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"sync"
 	"time"
 
@@ -573,9 +574,11 @@ func (s *Store) Evaluate(
 	}
 
 	// A strict secret is a person's to hand over, every time; deny rules
-	// still answer, since refusing needs nobody (decision BP).
+	// still answer, since refusing needs nobody (decision BP). That holds
+	// for the secrets a run or a session opening hands over too.
 	if strict != nil {
-		if named := strict(req.Refs); len(named) > 0 {
+		refs := append(slices.Clone(req.Refs), req.Handed...)
+		if named := strict(refs); len(named) > 0 {
 			verdict.Withheld = approval.StrictWarning(named)
 		}
 	}

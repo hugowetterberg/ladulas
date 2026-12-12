@@ -30,6 +30,7 @@ type toolsData struct {
 	rules   frontend.ToolRules
 	names   []string
 	nameErr error
+	strict  frontend.StrictMarks
 }
 
 // loadTools reads the published configuration, the rules and the secrets'
@@ -45,6 +46,10 @@ func (u *UI) loadTools(holder *fyne.Container, draw func(toolsData) fyne.CanvasO
 
 		d.cfg, d.cfgErr = tools.ToolsConfig()
 		d.names, d.nameErr = tools.SecretNames()
+
+		// Marks that cannot be read are drawn as none; a toggle then
+		// marks, which is the safe direction.
+		d.strict, _ = tools.StrictMarks()
 
 		if rules != nil {
 			// A rule count that cannot be read is drawn as none: the

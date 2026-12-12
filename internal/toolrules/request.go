@@ -46,6 +46,14 @@ type Request struct {
 	EnvFile string      `json:"envfile,omitempty"`
 	Refs    []string    `json:"refs,omitempty"`
 	Vars    []SecretVar `json:"vars,omitempty"`
+
+	// Handed are the secret references a tool use's approval hands over:
+	// those in the published command's env, or in the MCP server's env and
+	// headers for a session opening (decision BQ). ladulasd fills them from
+	// its own configuration. They take no part in matching; they are read
+	// only to keep a strict secret from being handed over by a rule
+	// (decision BP).
+	Handed []string `json:"handed,omitempty"`
 }
 
 // SecretVar is one variable of an env file: its name and the references its
@@ -87,6 +95,10 @@ func FromApproval(msg *ladulasv1.ApprovalRequest) (Request, bool) {
 		// argument.
 		if args := tool.GetArgumentsJson(); args != "" && json.Valid([]byte(args)) {
 			req.Arguments = json.RawMessage(args)
+		}
+
+		for _, v := range append(tool.GetSecrets(), tool.GetSecretHeaders()...) {
+			req.Handed = append(req.Handed, v.GetRefs()...)
 		}
 
 		return req, true

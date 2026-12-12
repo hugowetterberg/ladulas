@@ -51,7 +51,7 @@ func (u *UI) secretsBody(d toolsData, folder string) fyne.CanvasObject {
 	search.SetPlaceHolder(searchLabel)
 	search.ActionItem = widget.NewIcon(kit.ThemedIcon(kit.IconSearch, theme.ColorNamePlaceHolder))
 
-	browse := u.secretsFolder(d.names, folder, used)
+	browse := u.secretsFolder(d.names, folder, used, d.strict)
 	found := container.NewVBox()
 	found.Hide()
 
@@ -65,7 +65,7 @@ func (u *UI) secretsBody(d toolsData, folder string) fyne.CanvasObject {
 
 		rows := []fyne.CanvasObject{}
 		for _, row := range desktop.SearchSecrets(d.names, q) {
-			rows = append(rows, u.secretRow(row, used))
+			rows = append(rows, u.secretRow(row, used, d.strict))
 		}
 
 		if len(rows) == 0 {
@@ -95,7 +95,9 @@ func (u *UI) repaintSecrets() {
 
 // secretsFolder is one folder: the way back up, its folders, then its
 // secrets.
-func (u *UI) secretsFolder(names []string, folder string, used map[string][]desktop.SecretUse) fyne.CanvasObject {
+func (u *UI) secretsFolder(
+	names []string, folder string, used map[string][]desktop.SecretUse, marks frontend.StrictMarks,
+) fyne.CanvasObject {
 	crumbs := []fyne.CanvasObject{}
 
 	for i, c := range desktop.Breadcrumb(folder) {
@@ -121,12 +123,11 @@ func (u *UI) secretsFolder(names []string, folder string, used map[string][]desk
 	for _, f := range folders {
 		route := desktop.Route{Name: desktop.RouteSecrets, ID: f.Path}
 
-		// A Strict toggle for the folder (sqlite-state step 3) goes on
-		// this row, beside the count.
 		row := container.NewBorder(nil, nil,
 			kit.InsetLeading(container.NewCenter(kit.NewIconView(kit.IconFolder, theme.ColorNamePrimary, 18))),
 			kit.InsetTrailing(container.NewHBox(
 				container.NewCenter(kit.Muted(f.Summary())),
+				container.NewCenter(u.strictToggle(desktop.FolderStrict(marks, f.Path))),
 				container.NewCenter(widget.NewIcon(theme.NavigateNextIcon())))),
 			kit.Bold(f.Name))
 
@@ -136,7 +137,7 @@ func (u *UI) secretsFolder(names []string, folder string, used map[string][]desk
 	}
 
 	for _, s := range secrets {
-		rows = append(rows, u.secretRow(s, used))
+		rows = append(rows, u.secretRow(s, used, marks))
 	}
 
 	if len(rows) == 0 {
@@ -148,7 +149,7 @@ func (u *UI) secretsFolder(names []string, folder string, used map[string][]desk
 
 // secretRow is one secret: its name, where it is configured, and what can
 // be done to it.
-func (u *UI) secretRow(s desktop.SecretRow, used map[string][]desktop.SecretUse) fyne.CanvasObject {
+func (u *UI) secretRow(s desktop.SecretRow, used map[string][]desktop.SecretUse, marks frontend.StrictMarks) fyne.CanvasObject {
 	name := kit.Mono(s.Leaf)
 	name.Truncation = fyne.TextTruncateEllipsis
 
@@ -182,12 +183,18 @@ func (u *UI) secretRow(s desktop.SecretRow, used map[string][]desktop.SecretUse)
 	})
 	remove.Importance = widget.DangerImportance
 
-	// A Strict toggle for the secret (sqlite-state step 3) goes with
-	// these actions.
-	actions := container.NewHBox(replace, remove)
+	strict := desktop.SecretStrict(marks, s.Name)
+	actions := container.NewHBox(container.NewCenter(u.strictToggle(strict)), replace, remove)
+
+	// A strict secret's lock is drawn in the warning colour: a person
+	// hands it over every time.
+	lock := theme.ColorNamePlaceHolder
+	if strict.Strict() {
+		lock = theme.ColorNameWarning
+	}
 
 	return container.NewBorder(nil, nil,
-		kit.InsetLeading(container.NewCenter(kit.NewIconView(kit.IconLock, theme.ColorNamePlaceHolder, 16))),
+		kit.InsetLeading(container.NewCenter(kit.NewIconView(kit.IconLock, lock, 16))),
 		kit.InsetTrailing(container.NewHBox(container.NewHBox(uses...), actions)),
 		name)
 }
@@ -289,4 +296,62 @@ func (u *UI) secretsConfigCards() []fyne.CanvasObject {
 		said,
 		kit.Section("Profiles", "", profiles),
 	}
+}
+
+// strictToggle is a row's Strict check (decision BP). Marking takes effect
+// at once. Clearing it asks a person, and the check stays as it was until
+// the page is drawn again after the answer. A row made strict by a folder
+// above it says so instead, since its own toggle would change nothing.
+func (u *UI) strictToggle(st desktop.StrictState) fyne.CanvasObject {
+	if st.Via != "" && !st.Own {
+		via := kit.Muted(desktop.StrictLabel + " (" + st.Via + ")")
+		via.SizeName = theme.SizeNameCaptionText
+
+		return via
+	}
+
+	check := widget.NewCheck(desktop.StrictLabel, nil)
+	check.SetChecked(st.Own)
+
+	tools := u.host.Tools()
+
+	check.OnChanged = func(on bool) {
+		if on == st.Own {
+			return
+		}
+
+		if on {
+			u.act("Marked "+st.Target+" strict.", func() error {
+				_, _, err := tools.SetStrict(st.Target, true)
+				u.do(u.repaintSecrets)
+
+				return err
+			})
+
+			return
+		}
+
+		// The answer can take as long as a signing request; keep the
+		// check where it was until it comes.
+		check.SetChecked(true)
+
+		u.Go(func() {
+			u.toast(desktop.StrictLiftAsked)
+
+			_, lifted, err := tools.SetStrict(st.Target, false)
+
+			switch {
+			case err != nil:
+				u.toast(sentence(err.Error()))
+			case !lifted:
+				u.toast(desktop.StrictLiftRefused)
+			default:
+				u.toast("Lifted the strict mark on " + st.Target + ".")
+			}
+
+			u.do(u.repaintSecrets)
+		})
+	}
+
+	return check
 }

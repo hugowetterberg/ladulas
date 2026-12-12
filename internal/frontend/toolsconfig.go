@@ -1,6 +1,7 @@
 package frontend
 
 import (
+	"context"
 	"fmt"
 	"math"
 	"time"
@@ -8,6 +9,8 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/durationpb"
 
+	"github.com/hugowetterberg/ladulas/pkg/approval"
+	"github.com/hugowetterberg/ladulas/pkg/keystore"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 )
 
@@ -354,4 +357,46 @@ func varsToWire(vars []ConfigVar) []*ladulasv1.ConfigVariable {
 	}
 
 	return out
+}
+
+// StrictMarks are the strict marks on the local:// secrets (decision BP):
+// folders, each ending in "/", and single names.
+type StrictMarks = keystore.StrictMarks
+
+// strictLiftTimeout bounds the wait for a person to answer a lift: the
+// signing budget, which is what the daemon waits when it is given none.
+const strictLiftTimeout = approval.DefaultSignTimeout
+
+// StrictMarks reads the strict marks.
+func (f *Frontend) StrictMarks() (StrictMarks, error) {
+	ctx, cancel := call()
+	defer cancel()
+
+	resp, err := f.client.StrictSecrets(ctx, connect.NewRequest(&ladulasv1.StrictSecretsRequest{}))
+	if err != nil {
+		return StrictMarks{}, fmt.Errorf("read the strict marks: %w", err)
+	}
+
+	return StrictMarks{Folders: resp.Msg.GetFolders(), Names: resp.Msg.GetNames()}, nil
+}
+
+// SetStrict marks a secret or a folder ("prod/") strict, which takes effect
+// at once, or asks for the mark to be lifted, which waits for a person to
+// decide. lifted is false when the lift was not approved.
+func (f *Frontend) SetStrict(target string, strict bool) (marks StrictMarks, lifted bool, err error) {
+	ctx, cancel := context.WithTimeout(context.Background(), strictLiftTimeout+time.Minute)
+	defer cancel()
+
+	resp, err := f.client.SetSecretStrict(ctx, connect.NewRequest(&ladulasv1.SetSecretStrictRequest{
+		Target: target,
+		Strict: strict,
+	}))
+	if err != nil {
+		return StrictMarks{}, false, fmt.Errorf("change the strict mark: %w", err)
+	}
+
+	m := resp.Msg.GetMarks()
+	marks = StrictMarks{Folders: m.GetFolders(), Names: m.GetNames()}
+
+	return marks, resp.Msg.GetDecision() == ladulasv1.Decision_DECISION_APPROVE, nil
 }
