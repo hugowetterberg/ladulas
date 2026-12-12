@@ -348,6 +348,52 @@ func (v *Vault) SeeVaultPaths(addr string, paths []string, now time.Time) error 
 	return v.save()
 }
 
+// ForgetVaultPaths drops what has been seen at addr: the path itself, or,
+// for a folder ("secret/prod/"), every path below it, or, for an empty
+// path, everything seen at the address. It reports how many went. A path
+// forgotten comes back the next time a resolution reads it.
+//
+// Forgetting leaves the marks alone. A mark covers a path whether or not
+// it has been seen, so a forgotten path under one is as strict as it was;
+// it is only no longer listed. Lifting a mark stays a decision a person
+// makes (decision BP).
+func (v *Vault) ForgetVaultPaths(addr, path string) (int, error) {
+	addr = NormalizeVaultAddr(addr)
+	if addr == "" {
+		return 0, errors.New("forgetting a seen Vault path needs its address")
+	}
+
+	path = NormalizeVaultPath(path)
+
+	v.mu.Lock()
+	defer v.mu.Unlock()
+
+	if v.doc == nil {
+		return 0, ErrSealedVault
+	}
+
+	before := len(v.doc.GetSeenVaultPaths())
+
+	v.doc.SeenVaultPaths = slices.DeleteFunc(v.doc.SeenVaultPaths, func(s *storepb.SeenVaultPath) bool {
+		if s.GetVaultAddr() != addr {
+			return false
+		}
+
+		if path == "" || strings.HasSuffix(path, "/") {
+			return strings.HasPrefix(s.GetPath(), path)
+		}
+
+		return s.GetPath() == path
+	})
+
+	gone := before - len(v.doc.SeenVaultPaths)
+	if gone == 0 {
+		return 0, nil
+	}
+
+	return gone, v.save()
+}
+
 // SeenVaultPaths is every path a resolution here has read, by address then
 // path. Nothing while sealed.
 func (v *Vault) SeenVaultPaths() []SeenVaultPath {

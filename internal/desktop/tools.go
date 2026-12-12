@@ -60,6 +60,7 @@ type Tools interface {
 	SetStrict(target string, strict bool) (marks frontend.StrictMarks, lifted bool, err error)
 	SetVaultStrict(addr, path string, strict bool) (marks frontend.StrictMarks, lifted bool, err error)
 	SeenVaultPaths() ([]frontend.SeenVaultPath, error)
+	ForgetSeenVaultPaths(addr, path string) (int, error)
 	SaveSecretsProfile(previous string, p frontend.SecretsProfile) (frontend.SecretsConfig, error)
 	DeleteSecretsProfile(name string) (frontend.SecretsConfig, error)
 	VaultHealth() (frontend.VaultHealth, error)

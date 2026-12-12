@@ -242,6 +242,66 @@ func StrictOffersFor(refs, strict []string, vaultAddr string) []StrictOffer {
 	return keystore.StrictOffers(refs, strict, vaultAddr)
 }
 
+// ForgetLabel is the action on a Vault view row that drops what has been
+// seen there from the list.
+const ForgetLabel = "Forget"
+
+// VaultSeenUnder is how many seen paths at addr a Forget on target would
+// drop: target itself, every path below a folder ("secret/prod/"), or, for
+// an empty target, everything seen at the address.
+func VaultSeenUnder(seen []frontend.SeenVaultPath, addr, target string) int {
+	n := 0
+
+	for _, s := range seen {
+		if s.Addr != addr {
+			continue
+		}
+
+		if target == "" || (keystore.IsFolderMark(target) && strings.HasPrefix(s.Path, target)) || s.Path == target {
+			n++
+		}
+	}
+
+	return n
+}
+
+// VaultForgetQuestion is what a Forget asks before it drops the paths seen
+// at target (as VaultSeenUnder's). Forgetting leaves the marks alone, so
+// when a mark covers what goes, or one is set below a folder that goes, it
+// says that the paths stay strict and only leave the list: the one thing a
+// person might fear the button does.
+func VaultForgetQuestion(
+	seen []frontend.SeenVaultPath, marks frontend.StrictMarks, addr, target string,
+) (title, body string) {
+	n := VaultSeenUnder(seen, addr, target)
+	whole := target == "" || keystore.IsFolderMark(target)
+
+	title = "Forget " + keystore.VaultScheme + target + "?"
+	if target == "" {
+		title = "Forget everything read at " + addr + "?"
+	}
+
+	switch {
+	case !whole:
+		body = "It leaves this list until a resolution reads it again."
+	case n == 1:
+		body = "1 path leaves this list until a resolution reads it again."
+	default:
+		body = plural(n, "path", "paths") + " leave this list until a resolution reads them again."
+	}
+
+	marked := slices.ContainsFunc(marks.Vault, func(m keystore.VaultMark) bool {
+		return m.Addr == addr && (m.Covers(addr, target) || (whole && strings.HasPrefix(m.Path, target)))
+	})
+
+	if marked {
+		body += " Strict marks are not touched: what a mark covers stays strict, read or not, " +
+			"and lifting one is still a decision."
+	}
+
+	return title, body
+}
+
 // StrictThrough is the note on a row made strict by a folder mark above
 // it, whose own check is then shown ticked and cannot be changed.
 func StrictThrough(via string) string {

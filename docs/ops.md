@@ -1491,8 +1491,9 @@ call. A token only exported in a shell profile is not seen.
   asks a person to lift a mark and waits for the answer — on a headless
   box that is the phone. A Vault path is `ladulas secrets strict
   vault://secret/prod/` at the configured address, or with
-  `--vault-addr`; `--seen` lists the paths that have been read
-  ([decision BP](architecture.md#10-keys-and-key-storage)).
+  `--vault-addr`; `--seen` lists the paths that have been read, and
+  `--forget vault://…` drops stale ones from that list without touching a
+  mark ([decision BP](architecture.md#10-keys-and-key-storage)).
 * **Read what happened.** `ladulas audit -n 50`. The metrics say a decision
   was made; this says which and to whom. It reads `audit.db` directly, so it
   works while sealed and while the daemon is down; `ladulas audit --verify`

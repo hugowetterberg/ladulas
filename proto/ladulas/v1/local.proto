@@ -549,6 +549,13 @@ service ControlService {
   // offer to mark strict, since nothing here may list Vault. Marking and
   // lifting are SetSecretStrict's, with a vault:// target.
   rpc SeenVaultPaths(SeenVaultPathsRequest) returns (SeenVaultPathsResponse);
+  // ForgetSeenVaultPaths drops seen paths at an address: one path, every
+  // path below a folder, or everything seen there. It leaves the marks
+  // alone — a forgotten path under a mark is as strict as before, only no
+  // longer listed — so it loosens nothing and is not a decision. A path
+  // forgotten comes back the next time a resolution reads it.
+  rpc ForgetSeenVaultPaths(ForgetSeenVaultPathsRequest)
+      returns (ForgetSeenVaultPathsResponse);
 
   // --- Tools pages follow-ups (decision BQ) ---
   //
@@ -1068,6 +1075,22 @@ message SeenVaultPath {
   // As VaultPathMark's path, never a folder.
   string path = 2;
   google.protobuf.Timestamp last_seen = 3;
+}
+
+message ForgetSeenVaultPathsRequest {
+  // The address the paths were seen at; empty is the configuration's
+  // default address, as for SetSecretStrict.
+  string vault_addr = 1;
+  // A path, a folder ending in "/", or empty for everything seen at the
+  // address; spelled as VaultPathMark's path, with or without vault://.
+  string path = 2;
+}
+
+message ForgetSeenVaultPathsResponse {
+  // How many seen paths went.
+  int32 forgotten = 1;
+  // What is still seen, everywhere, as SeenVaultPaths lists it.
+  repeated SeenVaultPath paths = 2;
 }
 
 message SetSecretStrictResponse {

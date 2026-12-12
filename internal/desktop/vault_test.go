@@ -2,6 +2,7 @@ package desktop_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -173,8 +174,37 @@ func TestCardOffersMarksForItsOwnRequestsOnly(t *testing.T) {
 	}
 }
 
-func TestVaultReadLine(t *testing.T) {
-	seen, _ := vaultSample()
+func TestVaultForget(t *testing.T) {
+	seen, marks := vaultSample()
+
+	for _, c := range []struct {
+		addr, target string
+		n            int
+		marked       bool
+	}{
+		{vaultA, "", 4, true},
+		{vaultB, "", 1, false},
+		{vaultA, "secret/prod/", 2, true},
+		{vaultA, "secret/prod/db", 1, true},
+		{vaultA, "secret/dev/", 1, false},
+		{vaultA, "kv/", 1, true}, // kv/release/token is marked below it
+		{vaultA, "kv/ci", 1, false},
+		{vaultA, "secret/pro/", 0, false},
+	} {
+		if n := desktop.VaultSeenUnder(seen, c.addr, c.target); n != c.n {
+			t.Errorf("%s %q: %d seen, want %d", c.addr, c.target, n, c.n)
+		}
+
+		_, body := desktop.VaultForgetQuestion(seen, marks, c.addr, c.target)
+		if got := strings.Contains(body, "Strict marks are not touched"); got != c.marked {
+			t.Errorf("%s %q: %q", c.addr, c.target, body)
+		}
+	}
+
+	title, body := desktop.VaultForgetQuestion(seen, marks, vaultA, "secret/prod/")
+	if title != "Forget vault://secret/prod/?" || !strings.HasPrefix(body, "2 paths leave this list") {
+		t.Errorf("%q, %q", title, body)
+	}
 
 	if got := desktop.VaultReadLine(seen, vaultA, "kv/release/token", time.Now()); got != "Marked, not read here yet" {
 		t.Errorf("a marked path nobody read: %q", got)

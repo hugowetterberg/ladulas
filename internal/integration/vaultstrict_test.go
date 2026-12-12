@@ -129,6 +129,28 @@ func TestAStrictVaultPathIsAPersons(t *testing.T) {
 		t.Errorf("another configured address was decided by %v", got.GetSource())
 	}
 
+	// Forgetting the path under the mark hides it from the list and leaves
+	// it as strict as it was: the next read of it goes to a person, and is
+	// seen again once it is approved.
+	forgot, err := control.ForgetSeenVaultPaths(ctx, connect.NewRequest(&ladulasv1.ForgetSeenVaultPathsRequest{
+		VaultAddr: "https://vault.example", Path: "vault://secret/prod/",
+	}))
+	if err != nil || forgot.Msg.GetForgotten() != 1 || len(forgot.Msg.GetPaths()) != 1 ||
+		forgot.Msg.GetPaths()[0].GetVaultAddr() != "https://other.example" {
+		t.Fatalf("forget: %v, %v", forgot, err)
+	}
+
+	if marks, err := control.StrictSecrets(ctx, connect.NewRequest(&ladulasv1.StrictSecretsRequest{})); err != nil ||
+		len(marks.Msg.GetVault()) != 1 {
+		t.Fatalf("forgetting touched the marks: %v, %v", marks, err)
+	}
+
+	host.answer = &approval.Answer{Decision: ladulasv1.Decision_DECISION_APPROVE}
+
+	if got := resolveWith("", nil); got.GetSource() != ladulasv1.DecisionSource_DECISION_SOURCE_USER {
+		t.Fatalf("a forgotten strict path was decided by %v", got.GetSource())
+	}
+
 	// Lifting is a person's, and names the address.
 	host.answer = &approval.Answer{Decision: ladulasv1.Decision_DECISION_APPROVE}
 

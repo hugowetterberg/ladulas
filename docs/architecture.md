@@ -5263,6 +5263,24 @@ checking only that the reference is one the request hands over: that is
 the same check made in two places, with two spellings of a Vault path to
 keep in agreement, and the requester already has everything it needs.
 
+*Extended 2026-12-12.* **A seen path can be forgotten**:
+`ForgetSeenVaultPaths` drops one path, every path below a folder, or
+everything seen at an address (empty is the configured default, as for a
+mark), and it comes back the next time a resolution reads it. The Vault
+view has *Forget* on every address, folder and path with something seen
+under it, behind a question that, when a mark covers what goes or sits
+below it, says the marks are not touched; `ladulas secrets strict --forget
+vault://…` is the CLI, `vault://` alone being everything at the address.
+**Forgetting is not a decision and touches no mark**: a mark covers a path
+whether or not it has been seen, so a forgotten path under one is exactly
+as strict as before and is only no longer listed, and lifting stays a
+`STRICT_LIFT` a person answers. What it can narrow is a later lift card's
+`covered`, which lists seen paths only; the card still names the mark
+being lifted, which is the thing decided, and `covered` was never a list
+of everything the mark covers, since nothing here may list Vault. A path
+only a mark names has no *Forget*: there is nothing seen to drop, and the
+mark goes with its check.
+
 ## 11. Wake-ups and push (all optional)
 
 The baseline works with zero infrastructure: approvers with a live

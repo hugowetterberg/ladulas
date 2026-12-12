@@ -267,6 +267,7 @@ func secretsCommand() *cli.Command {
 					&cli.DurationFlag{Name: "timeout", Usage: "how long to wait for the answer to --off (default: the signing budget)"},
 					&cli.StringFlag{Name: "vault-addr", Usage: "the Vault address a vault:// mark is scoped to (default: the configured default-vault-addr)"},
 					&cli.BoolFlag{Name: "seen", Usage: "list the Vault paths resolutions here have read"},
+					&cli.BoolFlag{Name: "forget", Usage: "forget seen Vault paths: a path, a folder/, or vault:// for everything at the address; marks are kept"},
 				},
 				Action: runSecretStrict,
 			},
@@ -687,6 +688,10 @@ func runSecretStrict(ctx context.Context, cmd *cli.Command) error {
 		return nil
 	}
 
+	if cmd.Bool("forget") {
+		return forgetSeenVaultPaths(ctx, cmd, target)
+	}
+
 	if target == "" {
 		if cmd.Bool("off") {
 			return errors.New("say which mark to lift: ladulas secrets strict --off <name|folder/>")
@@ -728,6 +733,25 @@ func runSecretStrict(ctx context.Context, cmd *cli.Command) error {
 	}
 
 	printStrictMarks(resp.Msg.GetMarks())
+
+	return nil
+}
+
+// forgetSeenVaultPaths drops seen Vault paths from the list. The marks
+// stay, so nothing a mark covers becomes less strict.
+func forgetSeenVaultPaths(ctx context.Context, cmd *cli.Command, target string) error {
+	if !strings.HasPrefix(target, "vault://") {
+		return errors.New("say what to forget: ladulas secrets strict --forget vault://<path|folder/> " +
+			"[--vault-addr …], or vault:// for everything seen at the address")
+	}
+
+	resp, err := controlClient(cmd).Control().ForgetSeenVaultPaths(ctx, connect.NewRequest(
+		&ladulasv1.ForgetSeenVaultPathsRequest{VaultAddr: cmd.String("vault-addr"), Path: target}))
+	if err != nil {
+		return fmt.Errorf("forget %s: %w", target, err)
+	}
+
+	fmt.Printf("Forgot %d seen Vault path(s). Strict marks are unchanged.\n", resp.Msg.GetForgotten())
 
 	return nil
 }

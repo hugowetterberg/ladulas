@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"sync"
@@ -129,15 +130,63 @@ func (s *controlService) SeenVaultPaths(
 		return nil, err
 	}
 
-	out := &ladulasv1.SeenVaultPathsResponse{}
+	return connect.NewResponse(&ladulasv1.SeenVaultPathsResponse{Paths: seenToWire(vault)}), nil
+}
+
+func seenToWire(vault *keystore.Vault) []*ladulasv1.SeenVaultPath {
+	var out []*ladulasv1.SeenVaultPath
 
 	for _, p := range vault.SeenVaultPaths() {
-		out.Paths = append(out.Paths, &ladulasv1.SeenVaultPath{
+		out = append(out, &ladulasv1.SeenVaultPath{
 			VaultAddr: p.Addr, Path: p.Path, LastSeen: timestamppb.New(p.LastSeen),
 		})
 	}
 
-	return connect.NewResponse(out), nil
+	return out
+}
+
+// ForgetSeenVaultPaths drops seen paths at an address: a path, a folder's
+// paths, or everything seen there. It is not a decision, because it loosens
+// nothing: the marks are not touched, and a mark covers a path whether or
+// not it has been seen. What it can narrow is a lift card's list of the seen
+// paths the mark covers; the card still names the mark, which is what is
+// being decided (§10).
+func (s *controlService) ForgetSeenVaultPaths(
+	_ context.Context, req *connect.Request[ladulasv1.ForgetSeenVaultPathsRequest],
+) (*connect.Response[ladulasv1.ForgetSeenVaultPathsResponse], error) {
+	vault, err := s.vault()
+	if err != nil {
+		return nil, err
+	}
+
+	addr, path := req.Msg.GetVaultAddr(), req.Msg.GetPath()
+	if addr == "" {
+		addr = s.app.configuredVaultAddr()
+	}
+
+	n, err := vault.ForgetVaultPaths(addr, path)
+
+	switch {
+	case errors.Is(err, keystore.ErrSealedVault):
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+	case err != nil:
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+
+	if n > 0 {
+		what := "everything"
+		if p := keystore.NormalizeVaultPath(path); p != "" {
+			what = keystore.VaultScheme + p
+		}
+
+		s.app.lifecycle(fmt.Sprintf("forgot %d seen Vault path(s): %s at %s",
+			n, what, keystore.NormalizeVaultAddr(addr)))
+	}
+
+	return connect.NewResponse(&ladulasv1.ForgetSeenVaultPathsResponse{
+		Forgotten: int32(min(n, math.MaxInt32)),
+		Paths:     seenToWire(vault),
+	}), nil
 }
 
 // StrictSecrets lists the strict marks.

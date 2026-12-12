@@ -1,11 +1,13 @@
 package desktopui
 
 import (
+	"fmt"
 	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/theme"
+	"fyne.io/fyne/v2/widget"
 
 	"github.com/hugowetterberg/ladulas/internal/desktop"
 	"github.com/hugowetterberg/ladulas/internal/desktopui/kit"
@@ -69,7 +71,7 @@ func (u *UI) vaultBody(d toolsData, id string) fyne.CanvasObject {
 
 			row := listRow(kit.NewIconView(kit.IconFolder, theme.ColorNamePrimary, 18),
 				rowName(kit.Bold(a.Addr)), rowNotes(desktop.StrictState{}, kit.Muted(a.Summary())),
-				nil, nil, true)
+				nil, u.forgetButton(d, a.Addr, ""), true)
 
 			rows = append(rows, newTapRow(row, func() { u.navigate(route) }))
 		}
@@ -94,7 +96,7 @@ func (u *UI) vaultBody(d toolsData, id string) fyne.CanvasObject {
 
 		row := listRow(kit.NewIconView(kit.IconFolder, theme.ColorNamePrimary, 18),
 			rowName(kit.Bold(f.Name)), rowNotes(strict, notes...),
-			u.strictToggle(strict), nil, true)
+			u.strictToggle(strict), u.forgetButton(d, addr, f.Path+"/"), true)
 
 		rows = append(rows, newTapRow(row, func() { u.navigate(route) }))
 	}
@@ -106,7 +108,7 @@ func (u *UI) vaultBody(d toolsData, id string) fyne.CanvasObject {
 
 		rows = append(rows, listRow(strictLock(strict),
 			rowName(kit.Mono(p.Leaf)), rowNotes(strict, kit.Muted(desktop.VaultReadLine(d.Seen, addr, p.Name, now))),
-			u.strictToggle(strict), nil, false))
+			u.strictToggle(strict), u.forgetButton(d, addr, p.Name), false))
 	}
 
 	if len(rows) == 0 {
@@ -114,4 +116,41 @@ func (u *UI) vaultBody(d toolsData, id string) fyne.CanvasObject {
 	}
 
 	return page(title, container.NewVBox(container.NewHBox(crumbs...), kit.Card(nil, rows...)))
+}
+
+// forgetButton drops what has been seen at target — a path, a folder
+// ending in "/", or everything at the address for an empty one — from the
+// list, after asking. It is nil where nothing has been seen, as for a path
+// only a mark names: there is nothing to forget, and the mark is lifted
+// with its check. Forgetting never touches a mark (§10).
+func (u *UI) forgetButton(d toolsData, addr, target string) fyne.CanvasObject {
+	if desktop.VaultSeenUnder(d.Seen, addr, target) == 0 {
+		return nil
+	}
+
+	title, body := desktop.VaultForgetQuestion(d.Seen, d.Strict, addr, target)
+
+	b := widget.NewButton(desktop.ForgetLabel, func() {
+		u.Confirm(title, body, desktop.ForgetLabel, func() {
+			tools := u.host.Tools()
+
+			u.Go(func() {
+				n, err := tools.ForgetSeenVaultPaths(addr, target)
+
+				switch {
+				case err != nil:
+					u.toast(sentence(err.Error()))
+				case n == 1:
+					u.toast("Forgot 1 Vault path.")
+				default:
+					u.toast(fmt.Sprintf("Forgot %d Vault paths.", n))
+				}
+
+				u.do(u.repaintSecrets)
+			})
+		})
+	})
+	b.Importance = widget.LowImportance
+
+	return b
 }

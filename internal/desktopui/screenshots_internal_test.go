@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/hugowetterberg/ladulas/internal/desktop"
@@ -198,4 +199,25 @@ func TestScreenshots(t *testing.T) {
 		u.openSecretSheet(secretSheetFor{name: "grafana/"})
 	})
 	shot("13-new-secret-sheet")
+
+	// Last, since the question stays over whatever is drawn after it.
+	page(desktop.Route{Name: desktop.RouteVault, ID: desktop.VaultRouteID("https://vault.example", "secret")},
+		"prod", "09d-vault-mount")
+
+	// Forget on secret/prod/, which a mark covers, asks first and says
+	// the mark stays.
+	onUI(func() {
+		var forget []*widget.Button
+
+		walk(u.page, func(o fyne.CanvasObject) {
+			if b, ok := o.(*widget.Button); ok && b.Text == desktop.ForgetLabel {
+				forget = append(forget, b)
+			}
+		})
+
+		if len(forget) == 2 {
+			test.Tap(forget[1])
+		}
+	})
+	shot("09e-vault-forget-asks")
 }

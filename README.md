@@ -656,6 +656,7 @@ ladulas secrets strict --off prod/        # asks a person to lift it, and waits
 ladulas secrets strict vault://secret/prod/   # a Vault folder, at the configured address
 ladulas secrets strict --vault-addr https://vault.example vault://secret/ci/token
 ladulas secrets strict --seen             # the Vault paths resolutions here have read
+ladulas secrets strict --forget vault://secret/old/   # drop them from that list; marks stay
 ladulas secrets configure default-vault-addr https://vault.example
 ladulas secrets configure --profile stage cache true
 ladulas secrets profile set stage vault_prefix stage
@@ -675,7 +676,9 @@ A `vault://` path or folder can be strict as well, at one Vault address
 matched at the address it uses, and at every address when that address is
 one only the caller's `VAULT_ADDR` names. Nothing here may list Vault, so
 `--seen` lists the paths resolutions have read, which is what the Secrets
-page offers to mark too. The configuration and profiles are `~/.config/ladulas/secrets/config.json` and
+page offers to mark too; `--forget` drops a path, a folder's paths or
+(`vault://`) everything at an address from that list until they are read
+again, and leaves every mark as it was. The configuration and profiles are `~/.config/ladulas/secrets/config.json` and
 `profiles.yaml`, in ttrun's format.
 
 At the first unlock that finds them, ttrun's secrets, configuration and
@@ -1181,7 +1184,9 @@ it asks a person. Below the secrets, *Vault paths* leads to the Vault paths
 resolutions here have read, by address and then folder by folder from the
 mount down, with the same check on every folder and path; a mark is at the
 row's address, and a marked path or folder nobody has read yet is listed
-too, so that it can be lifted. A card for a secret resolution, a run or a
+too, so that it can be lifted. *Forget* on an address, folder or path
+drops what was read there from the list; a path under a mark stays strict.
+A card for a secret resolution, a run or a
 session opening of this machine's has *Make strict…* beside the references,
 offering each secret or Vault path that is not strict yet and its folder;
 marking from there is immediate and leaves the request waiting. A phone's

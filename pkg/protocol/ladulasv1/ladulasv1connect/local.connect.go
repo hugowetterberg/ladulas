@@ -263,6 +263,9 @@ const (
 	// ControlServiceSeenVaultPathsProcedure is the fully-qualified name of the ControlService's
 	// SeenVaultPaths RPC.
 	ControlServiceSeenVaultPathsProcedure = "/ladulas.v1.ControlService/SeenVaultPaths"
+	// ControlServiceForgetSeenVaultPathsProcedure is the fully-qualified name of the ControlService's
+	// ForgetSeenVaultPaths RPC.
+	ControlServiceForgetSeenVaultPathsProcedure = "/ladulas.v1.ControlService/ForgetSeenVaultPaths"
 	// ControlServiceSignToolRulesProcedure is the fully-qualified name of the ControlService's
 	// SignToolRules RPC.
 	ControlServiceSignToolRulesProcedure = "/ladulas.v1.ControlService/SignToolRules"
@@ -765,6 +768,12 @@ type ControlServiceClient interface {
 	// offer to mark strict, since nothing here may list Vault. Marking and
 	// lifting are SetSecretStrict's, with a vault:// target.
 	SeenVaultPaths(context.Context, *connect.Request[ladulasv1.SeenVaultPathsRequest]) (*connect.Response[ladulasv1.SeenVaultPathsResponse], error)
+	// ForgetSeenVaultPaths drops seen paths at an address: one path, every
+	// path below a folder, or everything seen there. It leaves the marks
+	// alone — a forgotten path under a mark is as strict as before, only no
+	// longer listed — so it loosens nothing and is not a decision. A path
+	// forgotten comes back the next time a resolution reads it.
+	ForgetSeenVaultPaths(context.Context, *connect.Request[ladulasv1.ForgetSeenVaultPathsRequest]) (*connect.Response[ladulasv1.ForgetSeenVaultPathsResponse], error)
 	// --- Tools pages follow-ups (decision BQ) ---
 	//
 	// SignToolRules writes the tool rules in force as they are, which signs
@@ -1261,6 +1270,12 @@ func NewControlServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(controlServiceMethods.ByName("SeenVaultPaths")),
 			connect.WithClientOptions(opts...),
 		),
+		forgetSeenVaultPaths: connect.NewClient[ladulasv1.ForgetSeenVaultPathsRequest, ladulasv1.ForgetSeenVaultPathsResponse](
+			httpClient,
+			baseURL+ControlServiceForgetSeenVaultPathsProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("ForgetSeenVaultPaths")),
+			connect.WithClientOptions(opts...),
+		),
 		signToolRules: connect.NewClient[ladulasv1.SignToolRulesRequest, ladulasv1.ToolRulesResponse](
 			httpClient,
 			baseURL+ControlServiceSignToolRulesProcedure,
@@ -1372,6 +1387,7 @@ type controlServiceClient struct {
 	secretsConfig          *connect.Client[ladulasv1.SecretsConfigRequest, ladulasv1.SecretsConfigResponse]
 	setSecretsConfig       *connect.Client[ladulasv1.SetSecretsConfigRequest, ladulasv1.SecretsConfigResponse]
 	seenVaultPaths         *connect.Client[ladulasv1.SeenVaultPathsRequest, ladulasv1.SeenVaultPathsResponse]
+	forgetSeenVaultPaths   *connect.Client[ladulasv1.ForgetSeenVaultPathsRequest, ladulasv1.ForgetSeenVaultPathsResponse]
 	signToolRules          *connect.Client[ladulasv1.SignToolRulesRequest, ladulasv1.ToolRulesResponse]
 	saveSecretsProfile     *connect.Client[ladulasv1.SaveSecretsProfileRequest, ladulasv1.SecretsConfigResponse]
 	deleteSecretsProfile   *connect.Client[ladulasv1.DeleteSecretsProfileRequest, ladulasv1.SecretsConfigResponse]
@@ -1757,6 +1773,11 @@ func (c *controlServiceClient) SetSecretsConfig(ctx context.Context, req *connec
 // SeenVaultPaths calls ladulas.v1.ControlService.SeenVaultPaths.
 func (c *controlServiceClient) SeenVaultPaths(ctx context.Context, req *connect.Request[ladulasv1.SeenVaultPathsRequest]) (*connect.Response[ladulasv1.SeenVaultPathsResponse], error) {
 	return c.seenVaultPaths.CallUnary(ctx, req)
+}
+
+// ForgetSeenVaultPaths calls ladulas.v1.ControlService.ForgetSeenVaultPaths.
+func (c *controlServiceClient) ForgetSeenVaultPaths(ctx context.Context, req *connect.Request[ladulasv1.ForgetSeenVaultPathsRequest]) (*connect.Response[ladulasv1.ForgetSeenVaultPathsResponse], error) {
+	return c.forgetSeenVaultPaths.CallUnary(ctx, req)
 }
 
 // SignToolRules calls ladulas.v1.ControlService.SignToolRules.
@@ -2183,6 +2204,12 @@ type ControlServiceHandler interface {
 	// offer to mark strict, since nothing here may list Vault. Marking and
 	// lifting are SetSecretStrict's, with a vault:// target.
 	SeenVaultPaths(context.Context, *connect.Request[ladulasv1.SeenVaultPathsRequest]) (*connect.Response[ladulasv1.SeenVaultPathsResponse], error)
+	// ForgetSeenVaultPaths drops seen paths at an address: one path, every
+	// path below a folder, or everything seen there. It leaves the marks
+	// alone — a forgotten path under a mark is as strict as before, only no
+	// longer listed — so it loosens nothing and is not a decision. A path
+	// forgotten comes back the next time a resolution reads it.
+	ForgetSeenVaultPaths(context.Context, *connect.Request[ladulasv1.ForgetSeenVaultPathsRequest]) (*connect.Response[ladulasv1.ForgetSeenVaultPathsResponse], error)
 	// --- Tools pages follow-ups (decision BQ) ---
 	//
 	// SignToolRules writes the tool rules in force as they are, which signs
@@ -2675,6 +2702,12 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 		connect.WithSchema(controlServiceMethods.ByName("SeenVaultPaths")),
 		connect.WithHandlerOptions(opts...),
 	)
+	controlServiceForgetSeenVaultPathsHandler := connect.NewUnaryHandler(
+		ControlServiceForgetSeenVaultPathsProcedure,
+		svc.ForgetSeenVaultPaths,
+		connect.WithSchema(controlServiceMethods.ByName("ForgetSeenVaultPaths")),
+		connect.WithHandlerOptions(opts...),
+	)
 	controlServiceSignToolRulesHandler := connect.NewUnaryHandler(
 		ControlServiceSignToolRulesProcedure,
 		svc.SignToolRules,
@@ -2859,6 +2892,8 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 			controlServiceSetSecretsConfigHandler.ServeHTTP(w, r)
 		case ControlServiceSeenVaultPathsProcedure:
 			controlServiceSeenVaultPathsHandler.ServeHTTP(w, r)
+		case ControlServiceForgetSeenVaultPathsProcedure:
+			controlServiceForgetSeenVaultPathsHandler.ServeHTTP(w, r)
 		case ControlServiceSignToolRulesProcedure:
 			controlServiceSignToolRulesHandler.ServeHTTP(w, r)
 		case ControlServiceSaveSecretsProfileProcedure:
@@ -3180,6 +3215,10 @@ func (UnimplementedControlServiceHandler) SetSecretsConfig(context.Context, *con
 
 func (UnimplementedControlServiceHandler) SeenVaultPaths(context.Context, *connect.Request[ladulasv1.SeenVaultPathsRequest]) (*connect.Response[ladulasv1.SeenVaultPathsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.SeenVaultPaths is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) ForgetSeenVaultPaths(context.Context, *connect.Request[ladulasv1.ForgetSeenVaultPathsRequest]) (*connect.Response[ladulasv1.ForgetSeenVaultPathsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.ForgetSeenVaultPaths is not implemented"))
 }
 
 func (UnimplementedControlServiceHandler) SignToolRules(context.Context, *connect.Request[ladulasv1.SignToolRulesRequest]) (*connect.Response[ladulasv1.ToolRulesResponse], error) {

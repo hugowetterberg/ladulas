@@ -262,6 +262,11 @@ func (d *toolsDaemon) SeenVaultPaths() ([]frontend.SeenVaultPath, error) {
 	return d.seen, nil
 }
 
+// ForgetSeenVaultPaths is not reached from the terminal's pages.
+func (d *toolsDaemon) ForgetSeenVaultPaths(_, _ string) (int, error) {
+	return 0, nil
+}
+
 func (d *toolsDaemon) SaveSecretsProfile(previous string, p frontend.SecretsProfile) (frontend.SecretsConfig, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()

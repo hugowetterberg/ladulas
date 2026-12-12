@@ -191,3 +191,91 @@ func TestSeenVaultPathsAreCapped(t *testing.T) {
 		t.Error("the oldest path was kept")
 	}
 }
+
+// Forgetting a path, a folder or an address drops what was seen there and
+// nothing else, and leaves every mark where it was.
+func TestForgetVaultPathsKeepsMarks(t *testing.T) {
+	opts := keystore.Options{
+		Dir:              t.TempDir(),
+		Keyring:          keystore.NoKeyring{},
+		Passphrase:       staticPassphrase(testPassphrase),
+		ScryptWorkFactor: 10,
+	}
+
+	v, err := keystore.Create(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const a, b = "https://vault.example", "https://other.example"
+
+	t0 := time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC)
+
+	for addr, paths := range map[string][]string{
+		a: {"secret/prod/db", "secret/prod/eu/kafka", "secret/production", "secret/dev/db"},
+		b: {"secret/prod/db"},
+	} {
+		if err := v.SeeVaultPaths(addr, paths, t0); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := v.MarkVaultStrict(a, "secret/prod/"); err != nil {
+		t.Fatal(err)
+	}
+
+	paths := func() []string {
+		var out []string
+		for _, s := range v.SeenVaultPaths() {
+			out = append(out, s.Addr+" "+s.Path)
+		}
+
+		return out
+	}
+
+	if n, err := v.ForgetVaultPaths(a+"/", "vault://secret/prod/"); err != nil || n != 2 {
+		t.Fatalf("forgot %d: %v", n, err)
+	}
+
+	want := []string{b + " secret/prod/db", a + " secret/dev/db", a + " secret/production"}
+	if got := paths(); !slices.Equal(got, want) {
+		t.Errorf("after the folder: %v, want %v", got, want)
+	}
+
+	if !slices.Equal(v.StrictMarks().Vault, []keystore.VaultMark{{Addr: a, Path: "secret/prod/"}}) {
+		t.Errorf("forgetting touched the marks: %+v", v.StrictMarks().Vault)
+	}
+
+	if got := v.StrictMarks().StrictReferencesAt(a, []string{"vault://secret/prod/db.password"}); len(got) != 1 {
+		t.Error("a forgotten path under a mark is no longer strict")
+	}
+
+	if n, err := v.ForgetVaultPaths(a, "secret/dev/db"); err != nil || n != 1 {
+		t.Fatalf("forgot %d: %v", n, err)
+	}
+
+	if n, err := v.ForgetVaultPaths(a, "secret/nothing"); err != nil || n != 0 {
+		t.Errorf("forgetting what was never seen: %d, %v", n, err)
+	}
+
+	if n, err := v.ForgetVaultPaths(b, ""); err != nil || n != 1 {
+		t.Fatalf("forgot %d at the address: %v", n, err)
+	}
+
+	if got := paths(); !slices.Equal(got, []string{a + " secret/production"}) {
+		t.Errorf("left %v", got)
+	}
+
+	if _, err := v.ForgetVaultPaths("", "secret/production"); err == nil {
+		t.Error("forgot without an address")
+	}
+
+	again, err := keystore.Open(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if seen := again.SeenVaultPaths(); len(seen) != 1 {
+		t.Errorf("what was forgotten came back: %+v", seen)
+	}
+}

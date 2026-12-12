@@ -580,3 +580,20 @@ func (f *Frontend) SeenVaultPaths() ([]SeenVaultPath, error) {
 
 	return out, nil
 }
+
+// ForgetSeenVaultPaths drops seen paths at addr: a path, a folder's
+// ("secret/prod/"), or, for an empty path, everything seen there. The strict
+// marks are not touched. It reports how many went.
+func (f *Frontend) ForgetSeenVaultPaths(addr, path string) (int, error) {
+	ctx, cancel := call()
+	defer cancel()
+
+	resp, err := f.client.ForgetSeenVaultPaths(ctx, connect.NewRequest(&ladulasv1.ForgetSeenVaultPathsRequest{
+		VaultAddr: addr, Path: path,
+	}))
+	if err != nil {
+		return 0, fmt.Errorf("forget the Vault paths: %w", err)
+	}
+
+	return int(resp.Msg.GetForgotten()), nil
+}

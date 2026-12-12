@@ -46,6 +46,26 @@ func (f *fakeTools) SeenVaultPaths() ([]frontend.SeenVaultPath, error) {
 	return slices.Clone(f.seen), nil
 }
 
+func (f *fakeTools) ForgetSeenVaultPaths(addr, path string) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	before := len(f.seen)
+	f.seen = slices.DeleteFunc(f.seen, func(s frontend.SeenVaultPath) bool {
+		if s.Addr != addr {
+			return false
+		}
+
+		if path == "" || strings.HasSuffix(path, "/") {
+			return strings.HasPrefix(s.Path, path)
+		}
+
+		return s.Path == path
+	})
+
+	return before - len(f.seen), nil
+}
+
 func (f *fakeTools) SetVaultStrict(addr, path string, strict bool) (frontend.StrictMarks, bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -956,6 +976,92 @@ func TestCommandEditorPicksAProject(t *testing.T) {
 
 	if !slices.Equal(saved.CwdAllow, []string{"project:ladulas", "project:elephant-repository"}) {
 		t.Errorf("gh may run in %v", saved.CwdAllow)
+	}
+}
+
+// Forget drops what was seen under a row after asking, says that the marks
+// stay when one covers it, and leaves the marks alone.
+func TestVaultForgetKeepsMarks(t *testing.T) {
+	u, h, onUI := newUI(t, bridge.Options{})
+
+	tools := sampleTools()
+	tools.seen = []frontend.SeenVaultPath{
+		{Addr: "https://vault.example", Path: "secret/prod/db"},
+		{Addr: "https://vault.example", Path: "secret/prod/kafka"},
+		{Addr: "https://vault.example", Path: "secret/dev/db"},
+	}
+	marks := []keystore.VaultMark{{Addr: "https://vault.example", Path: "secret/prod/"}}
+	tools.strict.Vault = slices.Clone(marks)
+	h.tools = tools
+
+	var asked []string
+
+	onUI(func() {
+		u.Confirm = func(title, message, _ string, yes func()) {
+			asked = append(asked, title+"\n"+message)
+			yes()
+		}
+	})
+
+	poll(u)
+
+	// secret/ holds dev, then prod: forget the prod folder, which is
+	// strict.
+	openTools(t, u, onUI, desktop.Route{
+		Name: desktop.RouteVault, ID: desktop.VaultRouteID("https://vault.example", "secret"),
+	}, "prod")
+
+	var forget []*widget.Button
+
+	onUI(func() {
+		walk(u.page, func(o fyne.CanvasObject) {
+			if b, ok := o.(*widget.Button); ok && b.Text == desktop.ForgetLabel {
+				forget = append(forget, b)
+			}
+		})
+	})
+
+	if len(forget) != 2 {
+		t.Fatalf("want a Forget on dev and prod, got %d", len(forget))
+	}
+
+	tap(t, u, onUI, forget[1])
+
+	eventually(t, "secret/prod/ is forgotten", func() bool {
+		seen, _ := tools.SeenVaultPaths()
+		return len(seen) == 1 && seen[0].Path == "secret/dev/db"
+	})
+
+	if len(asked) != 1 || !strings.Contains(asked[0], "vault://secret/prod/") ||
+		!strings.Contains(asked[0], "2 paths") || !strings.Contains(asked[0], "Strict marks are not touched") {
+		t.Errorf("asked %q", asked)
+	}
+
+	if m, _ := tools.StrictMarks(); !slices.Equal(m.Vault, marks) {
+		t.Errorf("forgetting changed the marks: %+v", m.Vault)
+	}
+
+	// The mark is still listed, to be found and lifted; nothing seen is
+	// under it, so it has no Forget.
+	eventually(t, "prod is drawn without a Forget", func() bool {
+		return read(onUI, func() bool {
+			n := 0
+
+			walk(u.page, func(o fyne.CanvasObject) {
+				if b, ok := o.(*widget.Button); ok && b.Text == desktop.ForgetLabel {
+					n++
+				}
+			})
+
+			return n == 1 && strings.Contains(allTexts(u.page), "prod")
+		})
+	})
+
+	// dev is not strict: its question does not talk about marks.
+	tap(t, u, onUI, read(onUI, func() *widget.Button { return button(u.page, desktop.ForgetLabel) }))
+
+	if len(asked) != 2 || strings.Contains(asked[1], "Strict marks") {
+		t.Errorf("asked %q", asked)
 	}
 }
 
