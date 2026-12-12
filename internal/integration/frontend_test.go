@@ -14,6 +14,7 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/durationpb"
 
+	"github.com/hugowetterberg/ladulas/internal/auditdb"
 	"github.com/hugowetterberg/ladulas/internal/frontend"
 	"github.com/hugowetterberg/ladulas/internal/localapi"
 	"github.com/hugowetterberg/ladulas/pkg/approval"
@@ -228,7 +229,7 @@ func TestAFrontEndAnswersOverTheControlSocket(t *testing.T) {
 		t.Errorf("the card was not taken off the screen: %v", gone)
 	}
 
-	entries, err := approval.ReadAuditLog(box.audit, 100)
+	entries, err := auditdb.Read(box.audit, 100)
 	if err != nil {
 		t.Fatalf("read the audit log: %v", err)
 	}
@@ -324,7 +325,7 @@ func TestTheOtherScreensLoseTheCardWhenOneAnswers(t *testing.T) {
 	}
 
 	// The answer is credited to whoever gave it, and once.
-	entries, err := approval.ReadAuditLog(box.audit, 100)
+	entries, err := auditdb.Read(box.audit, 100)
 	if err != nil {
 		t.Fatalf("read the audit log: %v", err)
 	}

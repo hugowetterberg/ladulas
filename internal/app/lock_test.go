@@ -12,6 +12,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/hugowetterberg/ladulas/internal/app"
+	"github.com/hugowetterberg/ladulas/internal/auditdb"
 	"github.com/hugowetterberg/ladulas/internal/localapi"
 	"github.com/hugowetterberg/ladulas/pkg/approval"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
@@ -358,7 +359,7 @@ func TestTransitionsAreAudited(t *testing.T) {
 		t.Fatalf("unlock: %v", err)
 	}
 
-	entries, err := approval.ReadAuditLog(inst.Config.AuditPath(), 0)
+	entries, err := auditdb.Read(inst.Config.AuditPath(), 0)
 	if err != nil {
 		t.Fatalf("read the audit log: %v", err)
 	}

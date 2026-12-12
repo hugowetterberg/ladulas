@@ -27,6 +27,7 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
+	"github.com/hugowetterberg/ladulas/internal/auditdb"
 	"github.com/hugowetterberg/ladulas/internal/credimport"
 	"github.com/hugowetterberg/ladulas/internal/discovery"
 	"github.com/hugowetterberg/ladulas/internal/localapi"
@@ -172,9 +173,15 @@ func (c Config) BrokerConfigDir() string {
 	return filepath.Join(c.ConfigDir, "broker")
 }
 
-// AuditPath is where the audit log lives.
+// AuditPath is where the audit log lives (decision BP).
 func (c Config) AuditPath() string {
-	return filepath.Join(c.DataDir, "audit.jsonl")
+	return filepath.Join(c.DataDir, auditdb.FileName)
+}
+
+// LegacyAuditPath is the JSONL log kept before decision BP, imported into
+// AuditPath once and renamed.
+func (c Config) LegacyAuditPath() string {
+	return filepath.Join(c.DataDir, auditdb.LegacyFileName)
 }
 
 // retiredDirs are the directories project publishing kept under the data
@@ -427,6 +434,29 @@ func (a *App) Initialise(name string, passphrase []byte) (string, error) {
 	return a.adopt(vault)
 }
 
+// openAudit opens the audit log and brings the JSONL log from before decision
+// BP into it, once. An import that fails is logged and left for the next
+// start: the file stays where it is, and the daemon does not refuse to come up
+// over its history.
+func openAudit(cfg Config) (*approval.AuditLog, error) {
+	store, err := auditdb.Open(cfg.AuditPath())
+	if err != nil {
+		return nil, err
+	}
+
+	n, err := store.ImportJSONL(cfg.LegacyAuditPath())
+	switch {
+	case err != nil:
+		cfg.Logger.Error("the old audit log could not be imported; it is left where it is",
+			"path", cfg.LegacyAuditPath(), "error", err.Error())
+	case n > 0:
+		cfg.Logger.Info("imported the old audit log",
+			"entries", n, "from", cfg.LegacyAuditPath(), "into", cfg.AuditPath())
+	}
+
+	return approval.NewAuditLog(store, cfg.AuditPath()), nil
+}
+
 func (c Config) keyring() keystore.Keyring {
 	if c.Keyring != nil {
 		return c.Keyring
@@ -448,7 +478,7 @@ func build(cfg Config) (*App, error) {
 		return nil, fmt.Errorf("create data directory: %w", err)
 	}
 
-	auditLog, err := approval.OpenAuditLog(cfg.AuditPath())
+	auditLog, err := openAudit(cfg)
 	if err != nil {
 		return nil, err
 	}

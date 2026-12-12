@@ -4,12 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/durationpb"
 
+	"github.com/hugowetterberg/ladulas/internal/auditdb"
 	"github.com/hugowetterberg/ladulas/pkg/approval"
 	"github.com/hugowetterberg/ladulas/pkg/bridge"
 	"github.com/hugowetterberg/ladulas/pkg/keystore"
@@ -480,19 +480,16 @@ func (f *Frontend) history(limit int) ([]*ladulasv1.AuditEntry, error) {
 		return nil, errors.New("the instance did not say where its audit log is")
 	}
 
-	// The log is only ever appended to, so a file that has the size and
-	// modification time it had last time holds the entries it held then. The
-	// window asks on every poll whether anything changed, and the answer is
-	// almost always no; the stat is what makes that answer cost nothing.
-	info, err := os.Stat(path)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
+	// The log is only ever appended to, so a log whose newest entry is the
+	// one it had last time holds the entries it held then. The window asks on
+	// every poll whether anything changed, and the answer is almost always no;
+	// asking for the head is what makes that answer cost next to nothing.
+	head, err := auditdb.Head(path)
+	if err != nil {
 		return nil, fmt.Errorf("look at the audit log: %w", err)
 	}
 
-	key := auditKey{path: path, limit: limit}
-	if info != nil {
-		key.size, key.modified = info.Size(), info.ModTime()
-	}
+	key := auditKey{path: path, limit: limit, head: head}
 
 	f.mu.Lock()
 	cached := f.audit
@@ -502,7 +499,7 @@ func (f *Frontend) history(limit int) ([]*ladulasv1.AuditEntry, error) {
 		return cached.entries, nil
 	}
 
-	entries, err := approval.ReadAuditLog(path, limit*auditEntriesPerDecision)
+	entries, err := auditdb.Read(path, limit*auditEntriesPerDecision)
 	if err != nil {
 		return nil, fmt.Errorf("read the audit log: %w", err)
 	}
@@ -515,16 +512,15 @@ func (f *Frontend) history(limit int) ([]*ladulasv1.AuditEntry, error) {
 }
 
 // auditKey is what an audit log read depends on: what was asked for, and the
-// file as it stood when it was read.
+// log's newest entry when it was read.
 type auditKey struct {
-	path     string
-	limit    int
-	size     int64
-	modified time.Time
+	path  string
+	limit int
+	head  int64
 }
 
-// auditRead is the last read of the audit log, kept for as long as the file
-// has not changed. The entries are shared with every caller handed them, and
+// auditRead is the last read of the audit log, kept for as long as nothing
+// has been written to it. The entries are shared with every caller handed them, and
 // are not to be changed.
 type auditRead struct {
 	key     auditKey

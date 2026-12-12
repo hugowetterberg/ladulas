@@ -16,6 +16,7 @@ import (
 	"google.golang.org/protobuf/types/known/durationpb"
 
 	"github.com/hugowetterberg/ladulas/internal/app"
+	"github.com/hugowetterberg/ladulas/internal/auditdb"
 	"github.com/hugowetterberg/ladulas/internal/child"
 	"github.com/hugowetterberg/ladulas/internal/version"
 	"github.com/hugowetterberg/ladulas/pkg/approval"
@@ -392,6 +393,25 @@ func RunAgent(ctx context.Context, instance *app.App) error {
 	return instance.Serve(ctx)
 }
 
+// verifyAudit walks the audit log's hash chain and says what it found. A
+// break is an exit status of 1, so a script can ask.
+func verifyAudit(path string) error {
+	found, err := auditdb.Verify(path)
+	if err != nil {
+		return err
+	}
+
+	if found.Broken != 0 {
+		return cli.Exit(fmt.Sprintf(
+			"%s: the chain breaks at entry %d: it, or one before it, was changed or removed "+
+				"after it was written", path, found.Broken), 1)
+	}
+
+	fmt.Printf("%s: %d entries, the chain is unbroken.\n", path, found.Entries)
+
+	return nil
+}
+
 func auditCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "audit",
@@ -403,11 +423,22 @@ func auditCommand() *cli.Command {
 				Value:   20,
 				Usage:   "how many entries to show, 0 for all",
 			},
+			&cli.BoolFlag{
+				Name:  "verify",
+				Usage: "walk the log's hash chain from its first entry instead of showing it",
+			},
 		},
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			cfg := ConfigFromFlags(cmd)
 
-			entries, err := approval.ReadAuditLog(cfg.AuditPath(), cmd.Int("lines"))
+			if cmd.Bool("verify") {
+				return verifyAudit(cfg.AuditPath())
+			}
+
+			// The database is opened read-only, beside the daemon writing
+			// it: the log is readable while sealed and while nothing is
+			// running, which is when it is most often wanted (decision BP).
+			entries, err := auditdb.Read(cfg.AuditPath(), cmd.Int("lines"))
 			if err != nil {
 				return err
 			}

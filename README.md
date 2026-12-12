@@ -72,6 +72,7 @@ pkg/              what a mobile core binds against, and so what is
 internal/         the desktop's and the daemon's own halves, which no phone
                   reaches and nothing outside this repository may import
   app/            the assembly: store, engine, sockets, lock states
+  auditdb/        the audit log in SQLite, hash-chained (decision BP)
   branding/       the app icon; icon-1024.png here is the master
   command/        the shared command tree of ladulas and ladulasd
   cpace/          the PIN exchange (CPace on ristretto255)
@@ -1381,11 +1382,6 @@ until a machine migrates, and the sync process refuses to start beside it.
 
 **Socket activation.** The unit starts the daemon directly, so the agent
 socket exists from start-up rather than on first connection.
-
-**Hash-chaining the audit log.** Tamper evidence today comes from the
-approver's signature over each decision, which cannot be forged without the
-identity key. Chaining the log itself is deferred, and will be an added
-field rather than a new format.
 
 **Nothing scrapes the metrics.** The daemon's port is off by default and
 the relay's is on loopback; there is no Prometheus, no dashboard and no

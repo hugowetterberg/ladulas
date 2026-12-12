@@ -112,3 +112,24 @@ func TestPkgCompilesForThePhones(t *testing.T) {
 		}
 	}
 }
+
+// The approval engine carries no database engine. The daemon keeps its audit
+// log in SQLite (decision BP), and it does that from internal/auditdb, behind
+// approval.AuditStore, so that a phone linking the engine does not link a
+// database it has no use for. SQLite does build for the phones — pkg/replica
+// uses it — which is why the forbidden list above cannot catch this.
+func TestTheEngineCarriesNoDatabase(t *testing.T) {
+	t.Parallel()
+
+	out, err := goCommand(t, "android", "arm64", "list",
+		"-f", `{{range .Deps}}{{.}} {{end}}`, "./pkg/approval").Output()
+	if err != nil {
+		t.Fatalf("go list: %v", err)
+	}
+
+	for _, dep := range strings.Fields(string(out)) {
+		if strings.HasPrefix(dep, "modernc.org/sqlite") {
+			t.Errorf("pkg/approval links %s", dep)
+		}
+	}
+}

@@ -223,7 +223,7 @@ rotation that works while the phone is in a drawer.
 | Store | Path | Authoritative for |
 |---|---|---|
 | The encrypted store | `~/.local/share/ladulas/store.age` | Keys, identity key, trust records, pending pairings, grants, wake-up routes, borrowed-key cache, and the tunnel setting, keys, persisted DERP region and each peer's tunnel offer, and the `local://` secrets env files resolve from (decision BD) |
-| The audit log | `~/.local/share/ladulas/audit.jsonl` | Every request, decision, signature and transfer. Outlives the store's key deliberately |
+| The audit log | `~/.local/share/ladulas/audit.db` (SQLite, WAL) | Every request, decision, signature and transfer, hash-chained (decision BP). Outlives the store's key deliberately. `audit.jsonl.imported` beside it is the JSONL log from before, kept after its one import |
 | The policy | `~/.config/ladulas/policy.json` | Auto-approve, deny and prompt rules for signing. Re-read on SIGHUP and on `Reload` |
 | The tool rules | `~/.config/ladulas/tools.json` | Rules for tool-use and secret-resolution requests, and read-only auto-approval (decision BC). Written by the daemon for the desktop and the terminal; re-read on `Reload` |
 | Env-file configuration | `~/.config/ladulas/secrets/config.json`, `profiles.yaml` | ttrun's Vault address, cache setting, `api://` template and profiles, in ttrun's format (decision BD). Read per resolution |
@@ -241,6 +241,15 @@ unlocked, saying so at info level.
 The store is a plain age file with scrypt passphrase recipients, so
 `age`/`rage` plus the passphrase opens a backup of it with no Ladulås
 involved. That is the recovery path of last resort and it is deliberate.
+
+**Backing up the databases.** `audit.db` is in WAL mode, so a copy of the
+file alone while the daemon runs can miss the newest entries, which are in
+`audit.db-wal` until a checkpoint. Copy the three files together, or take
+the copy with `sqlite3 audit.db ".backup audit-copy.db"`, which is
+consistent whatever the daemon is doing. A restored `audit.db` that is
+older than the one it replaces verifies: the hash chain catches an entry
+changed or removed in the middle, not rows missing from the end
+([decision BP](architecture.md#10-keys-and-key-storage)).
 
 ## Bootstrap order
 
@@ -1275,6 +1284,27 @@ login keychain under `se.tt.ttrun`, and an instance started with
 `--no-keyring`, or a keychain that is locked, cannot give it up. `ladulas
 secrets imports` shows what has been recorded.
 
+### `ladulas audit --verify` says the chain breaks
+
+An entry at or just before the one it names was changed or removed after
+the daemon wrote it: something other than `ladulasd` wrote to `audit.db`.
+Nothing stops working — the daemon goes on appending after the last row
+— and nothing repairs it, deliberately: a log that rewrote its own chain
+over an edit would be evidence of nothing. Read the entries around the
+break (`sqlite3 -readonly audit.db "select seq, entry_id, datetime(at/1e9,
+'unixepoch'), event from audit where seq between N-5 and N+5"`), compare
+with a backup if there is one, and treat it as the account having been
+used by something it should not have been.
+
+### "the old audit log could not be imported"
+
+Logged at error at start-up, with the line of `audit.jsonl` that does not
+parse. The file is left where it is and the import is tried again at every
+start; the daemon writes to `audit.db` meanwhile, and when the import
+succeeds the old entries go in ahead of those. Fix or remove the line and
+restart. Once imported, the file is `audit.jsonl.imported`, which nothing
+reads and which can be deleted after a look at `ladulas audit -n 0`.
+
 ### A resolution fails on a `vault://` reference that works in a shell
 
 The daemon runs `vault kv get` with its own environment, which is the
@@ -1362,7 +1392,9 @@ call. A token only exported in a shell profile is not seen.
   including after it was blocked
   ([decision BO](architecture.md#3-system-overview)).
 * **Read what happened.** `ladulas audit -n 50`. The metrics say a decision
-  was made; this says which and to whom.
+  was made; this says which and to whom. It reads `audit.db` directly, so it
+  works while sealed and while the daemon is down; `ladulas audit --verify`
+  walks the hash chain.
 * **Keep `main` compiling.** A consumer of `pkg/` builds against a
   pseudo-version of this branch and not against a release, so a change it
   needs is a change pushed to `main` (§21).

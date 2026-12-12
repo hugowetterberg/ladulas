@@ -9,9 +9,7 @@
 package integration_test
 
 import (
-	"bufio"
 	"context"
-	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -20,9 +18,9 @@ import (
 	"time"
 
 	"golang.org/x/crypto/ssh"
-	"google.golang.org/protobuf/encoding/protojson"
 
 	"github.com/hugowetterberg/ladulas/internal/app"
+	"github.com/hugowetterberg/ladulas/internal/auditdb"
 	"github.com/hugowetterberg/ladulas/internal/testutil"
 	"github.com/hugowetterberg/ladulas/pkg/approval"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
@@ -482,39 +480,17 @@ func contains(values []string, want string) bool {
 func lastDecision(t *testing.T, path string) *ladulasv1.AuditEntry {
 	t.Helper()
 
-	file, err := os.Open(path) //nolint:gosec // a path this test created
+	entries, err := auditdb.Read(path, 0)
 	if err != nil {
-		t.Fatalf("open the audit log: %v", err)
+		t.Fatalf("read the audit log: %v", err)
 	}
-
-	defer func() {
-		_ = file.Close()
-	}()
 
 	var last *ladulasv1.AuditEntry
 
-	scanner := bufio.NewScanner(file)
-	scanner.Buffer(make([]byte, 0, 64*1024), 8<<20)
-
-	for scanner.Scan() {
-		line := scanner.Bytes()
-		if !json.Valid(line) {
-			continue
-		}
-
-		var entry ladulasv1.AuditEntry
-
-		if err := protojson.Unmarshal(line, &entry); err != nil {
-			t.Fatalf("parse an audit entry: %v", err)
-		}
-
+	for _, entry := range entries {
 		if entry.GetEvent() == ladulasv1.AuditEvent_AUDIT_EVENT_DECISION {
-			last = &entry
+			last = entry
 		}
-	}
-
-	if err := scanner.Err(); err != nil {
-		t.Fatalf("read the audit log: %v", err)
 	}
 
 	if last == nil {

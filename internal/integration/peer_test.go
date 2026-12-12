@@ -20,6 +20,7 @@ import (
 	"golang.org/x/crypto/ssh"
 
 	"github.com/hugowetterberg/ladulas/internal/app"
+	"github.com/hugowetterberg/ladulas/internal/auditdb"
 	"github.com/hugowetterberg/ladulas/internal/testutil"
 	"github.com/hugowetterberg/ladulas/pkg/approval"
 	"github.com/hugowetterberg/ladulas/pkg/identity"
@@ -620,7 +621,7 @@ func TestUnreachableApproverStopsTheCommit(t *testing.T) {
 func requireApprovedDecision(t *testing.T, path string, remote bool, approver string) {
 	t.Helper()
 
-	entries, err := approval.ReadAuditLog(path, 0)
+	entries, err := auditdb.Read(path, 0)
 	if err != nil {
 		t.Fatalf("read %s: %v", path, err)
 	}
@@ -671,7 +672,7 @@ func requireApprovedDecision(t *testing.T, path string, remote bool, approver st
 func lastRemoteDecision(t *testing.T, path string) *ladulasv1.AuditEntry {
 	t.Helper()
 
-	entries, err := approval.ReadAuditLog(path, 0)
+	entries, err := auditdb.Read(path, 0)
 	if err != nil {
 		t.Fatalf("read %s: %v", path, err)
 	}

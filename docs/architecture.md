@@ -4772,6 +4772,59 @@ should refuse a parked key outright: signing a git commit with a
 Teleport certificate is not a thing anybody means to do, and today
 nothing stops it beyond the prompt.
 
+### The audit log and the tool rules in SQLite — **decision BP** (2026-12-11)
+
+Two things the daemon kept as files beside the store moved into SQLite
+databases, and the secrets did not. **They are two files, not one**,
+because they are protected differently and a shared file would have to
+take the weaker of the two protections: the audit log has to be readable
+while the store is sealed, and the tool rules are not needed then.
+
+**The audit log is `audit.db`**, in the data directory where
+`audit.jsonl` was, written by `internal/auditdb` and nothing else. One row
+per `AuditEntry`: the entry itself as a protobuf blob, and beside it the
+columns the Activity page and the CLI look things up by — when, the event,
+the request's kind, the request id, the requesting peer, the outcome. The
+blob is the record; the columns are an index derived from it. It is not
+encrypted, for the reason audit.jsonl was not (above): sealing is a
+transition worth recording. WAL, one writer, `synchronous(FULL)` because
+the JSONL file synced every line and an entry the engine has been told is
+written must not be taken back by a power cut. The CLI (`ladulas
+audit`) and the desktop application open it read-only, beside the daemon
+writing it and without one; the window's poll asks for the newest
+sequence number and rereads only when it moved.
+
+**The rows are hash-chained.** Each carries the previous row's hash, and
+its own is SHA-256 over a label, that hash and the entry's stored bytes.
+§19 deferred this in 2026-08 as "an added field rather than a new format";
+rewriting the format anyway made it free. What it proves is bounded and
+said so: an entry changed or removed in the middle breaks the chain at
+that row (`ladulas audit --verify` walks it, exit status 1 on a
+break), but rows cut off the end, or a file rebuilt from scratch, verify.
+The approver's signature over each decision remains the part that cannot
+be forged without the identity key.
+
+**`pkg/approval` writes through an interface** (`approval.AuditStore`),
+and the SQLite store is `internal/auditdb`. SQLite does build for the
+phones — `pkg/replica` uses `modernc.org/sqlite` — but a phone linking the
+engine has no use for a database engine under a log it may keep some other
+way, and `internal/phonebuild` checks that `pkg/approval` links none.
+`approval.OpenAuditLog` still writes the JSONL file, for whatever wants a
+log with no database under it.
+
+**What was there, and how it moves.** Until this decision the log was
+`audit.jsonl`: one protojson line per entry, appended and synced, read
+backwards from the end by the window because a log that keeps commit diffs
+reaches hundreds of megabytes. The daemon imports it at its next start,
+oldest first and ahead of anything the database already holds, in one
+transaction that also records the import inside the database, and then
+renames it `audit.jsonl.imported`; a crash between the commit and the
+rename finds the record and only renames. A line that does not parse
+leaves the database as it was and the file where it is, logged, to be
+tried again at the next start: the daemon does not refuse to come up over
+its history, and the history does not get a hole in it. Retention is none,
+as before; a setting can come when a file grows enough to need one.
+
 ## 11. Wake-ups and push (all optional)
 
 The baseline works with zero infrastructure: approvers with a live
@@ -6260,8 +6313,9 @@ rather than from inside the daemon, so four things joined the surface:
   only rules a screen writes, and only for those two kinds. `Status`
   grew `away`.
 
-The audit log stays a plain file read even from the front end, which is
-the same exception it has always been, made once for the same reason.
+The audit log stays a file read even from the front end — a database
+opened read-only since decision BP, a JSONL file before it — which is the
+same exception it has always been, made once for the same reason.
 
 **Authority model: possession of the unix account is the authority.**
 The uid check is the whole gate — no admin password, no second authz
@@ -6843,6 +6897,7 @@ Added 2026-12-11:
 |---|----------|------------|
 | BN | What sync is called on disk and at runtime | **Ladulås's names; psync's only where psync's own state is read.** Journal identifier, reflog and keep messages, the remote-admin header (read and sent under psync's name too, for windows across an upgrade) and backups say `ladulas-sync`; nothing between machines changed. The per-folder directory is `.ladulas-sync`, `.psync` used in its place until `ladulasd sync migrate` (`ladulas-sync migrate` before decision BO) renames it, both names reserved for good. Rationale in §8 |
 | BO | How ladulasd runs what it does not hold | **As its own children, started from its own executable and supervised over their standard input and output.** One unit; a yamux session on the pipe with Connect on top; restarted with backoff, never on a state a person has to fix. Rationale in §3 |
+| BP | Where the audit log and the tool rules are kept | **In SQLite, two files; the secrets stay in `store.age`.** `audit.db` is unencrypted, readable while sealed, and hash-chained; `audit.jsonl` is imported once and renamed `.imported`. Rationale in §10 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the
@@ -7287,6 +7342,10 @@ Open questions resolved 2026-08-08:
   standalone age/rage tooling and the passphrase.
 * **Audit log is append-only JSONL** with identity-key-signed approval
   responses stored on both ends; hash-chaining the log itself is deferred.
+  — **superseded 2026-12-11 by decision BP.** The log is a SQLite
+  database, append-only as before, and its rows are hash-chained: the
+  format was being rewritten anyway, which was the cost the deferral was
+  avoiding.
 * ~~**mDNS/Bonjour discovery lands with the mobile milestone** (Bonjour is
   native on iOS); until then pairing types `host:port`, and the pairing QR
   carries the address anyway.~~ — **superseded 2026-10-14 by decision AW.**

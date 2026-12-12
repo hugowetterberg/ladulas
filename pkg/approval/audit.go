@@ -15,18 +15,32 @@ import (
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 )
 
-// AuditLog is the append-only JSONL log (§18): one protojson AuditEntry per
-// line, flushed on every write.
+// AuditStore is where an AuditLog keeps its entries. The log fills in an
+// entry's identifier and timestamp and calls its observers; the store only
+// writes, and has written durably by the time Append returns.
 //
-// Tamper evidence today comes from the approver's signature over each decision,
-// which cannot be forged without the identity key. Hash-chaining the log itself
-// is deferred; when it lands it will be an added field rather than a new
-// format.
-type AuditLog struct {
-	path string
+// It is an interface so that the engine does not choose the format. The
+// daemon keeps its log in SQLite (internal/auditdb, decision BP), and a phone
+// linking this package is not to carry a database engine it does not use for
+// the sake of a log it may keep some other way, which OpenAuditLog's JSONL
+// file still is.
+type AuditStore interface {
+	// Append writes one entry, complete, and returns once it is on the disk.
+	Append(entry *ladulasv1.AuditEntry) error
+	// Close releases the store.
+	Close() error
+}
 
-	mu   sync.Mutex
-	file *os.File
+// AuditLog is the append-only audit log (§18): every request, decision,
+// signature, grant and key transfer, in the order they happened, written to
+// an AuditStore.
+//
+// Tamper evidence comes from the approver's signature over each decision,
+// which cannot be forged without the identity key, and — in the daemon's
+// SQLite store — from a hash chain over the entries (decision BP).
+type AuditLog struct {
+	path  string
+	store AuditStore
 
 	observers struct {
 		sync.RWMutex
@@ -34,7 +48,15 @@ type AuditLog struct {
 	}
 }
 
-// OpenAuditLog opens or creates the log.
+// NewAuditLog is a log over store. The path is what Path reports, for the
+// surfaces that say where the log is.
+func NewAuditLog(store AuditStore, path string) *AuditLog {
+	return &AuditLog{path: path, store: store}
+}
+
+// OpenAuditLog opens or creates a JSONL log: one protojson AuditEntry per
+// line, flushed on every write. It is what the daemon kept until decision BP,
+// and stays for whatever wants a log with no database under it.
 func OpenAuditLog(path string) (*AuditLog, error) {
 	file, err := os.OpenFile(path, //nolint:gosec // the path is configuration
 		os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
@@ -42,10 +64,10 @@ func OpenAuditLog(path string) (*AuditLog, error) {
 		return nil, fmt.Errorf("open audit log: %w", err)
 	}
 
-	return &AuditLog{path: path, file: file}, nil
+	return NewAuditLog(&jsonlStore{file: file}, path), nil
 }
 
-// Path returns the log file's path.
+// Path returns where the log is kept.
 func (l *AuditLog) Path() string {
 	return l.path
 }
@@ -98,13 +120,7 @@ func (l *AuditLog) Append(entry *ladulasv1.AuditEntry) error {
 		entry.Timestamp = timestamppb.Now()
 	}
 
-	// A single line per entry, so the log stays greppable and tailable.
-	body, err := protojson.MarshalOptions{Multiline: false}.Marshal(entry)
-	if err != nil {
-		return fmt.Errorf("marshal audit entry: %w", err)
-	}
-
-	if err := l.write(body); err != nil {
+	if err := l.store.Append(entry); err != nil {
 		return err
 	}
 
@@ -115,31 +131,47 @@ func (l *AuditLog) Append(entry *ladulasv1.AuditEntry) error {
 	return nil
 }
 
-func (l *AuditLog) write(body []byte) error {
-	l.mu.Lock()
-	defer l.mu.Unlock()
+// Close closes the store.
+func (l *AuditLog) Close() error {
+	if l == nil {
+		return nil
+	}
 
-	if _, err := l.file.Write(append(body, '\n')); err != nil {
+	return l.store.Close()
+}
+
+// jsonlStore is the JSONL file OpenAuditLog writes.
+type jsonlStore struct {
+	mu   sync.Mutex
+	file *os.File
+}
+
+func (s *jsonlStore) Append(entry *ladulasv1.AuditEntry) error {
+	// A single line per entry, so the log stays greppable and tailable.
+	body, err := protojson.MarshalOptions{Multiline: false}.Marshal(entry)
+	if err != nil {
+		return fmt.Errorf("marshal audit entry: %w", err)
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if _, err := s.file.Write(append(body, '\n')); err != nil {
 		return fmt.Errorf("write audit entry: %w", err)
 	}
 
-	if err := l.file.Sync(); err != nil {
+	if err := s.file.Sync(); err != nil {
 		return fmt.Errorf("sync audit log: %w", err)
 	}
 
 	return nil
 }
 
-// Close closes the log file.
-func (l *AuditLog) Close() error {
-	if l == nil {
-		return nil
-	}
+func (s *jsonlStore) Close() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 
-	l.mu.Lock()
-	defer l.mu.Unlock()
-
-	if err := l.file.Close(); err != nil {
+	if err := s.file.Close(); err != nil {
 		return fmt.Errorf("close audit log: %w", err)
 	}
 
@@ -154,8 +186,10 @@ var readOptions = protojson.UnmarshalOptions{DiscardUnknown: true}
 // generous enough.
 const maxAuditLine = 4 << 20
 
-// ReadAuditLog reads the last limit entries, newest last. A limit of zero reads
-// everything.
+// ReadAuditLog reads the last limit entries of a JSONL log, newest last. A
+// limit of zero reads everything. The daemon's log is SQLite since decision
+// BP and is read with internal/auditdb; this reads what OpenAuditLog writes,
+// and what the daemon wrote before.
 //
 // With a limit it reads from the end of the file backwards, so its cost is the
 // entries asked for and not the length of the log. The log is never trimmed and
