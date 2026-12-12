@@ -218,6 +218,26 @@ func (u *UI) secretsConfigCards() []fyne.CanvasObject {
 	save := widget.NewButton("Save", nil)
 	save.Disable()
 
+	vaultPill := kit.NewPill("")
+
+	checkVault := func() {
+		u.Go(func() {
+			h, err := tools.VaultHealth()
+
+			word, tone := desktop.VaultPill(h)
+			if err != nil {
+				word, tone = "", desktop.ToneNeutral
+			}
+
+			u.do(func() {
+				vaultPill.Set(word)
+				vaultPill.SetTone(pillTone(tone))
+			})
+		})
+	}
+
+	checkVault()
+
 	draw := func(cfg frontend.SecretsConfig) {
 		addr.SetText(cfg.VaultAddr)
 		cache.SetChecked(cfg.Cache)
@@ -264,6 +284,7 @@ func (u *UI) secretsConfigCards() []fyne.CanvasObject {
 				}
 
 				draw(cfg)
+				checkVault()
 			})
 
 			if err == nil {
@@ -297,8 +318,10 @@ func (u *UI) secretsConfigCards() []fyne.CanvasObject {
 		})
 	})
 
+	vaultHead := container.NewBorder(nil, nil, nil, container.NewCenter(vaultPill), kit.Subheading("Vault"))
+
 	return []fyne.CanvasObject{
-		kit.Section("Vault", "",
+		kit.Card(vaultHead,
 			field("Address", addr),
 			kit.InsetLeading(cache)),
 		kit.Section("API endpoints", "",
@@ -383,4 +406,18 @@ func (u *UI) strictToggle(st desktop.StrictState) fyne.CanvasObject {
 	}
 
 	return check
+}
+
+// pillTone is a desktop tone word as a pill's tone.
+func pillTone(tone string) kit.Tone {
+	switch tone {
+	case desktop.ToneGood:
+		return kit.ToneGood
+	case desktop.ToneBad:
+		return kit.ToneBad
+	case desktop.ToneWarn:
+		return kit.ToneWarn
+	default:
+		return kit.ToneNeutral
+	}
 }

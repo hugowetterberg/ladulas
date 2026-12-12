@@ -33,6 +33,8 @@ type fakeTools struct {
 	seen    []frontend.SeenVaultPath
 	// lift is the person's answer to a lift.
 	lift bool
+	// vault is what sys/health says.
+	vault frontend.VaultHealth
 }
 
 func (f *fakeTools) SeenVaultPaths() ([]frontend.SeenVaultPath, error) {
@@ -227,6 +229,17 @@ func (f *fakeTools) profile(name string) (frontend.SecretsProfile, bool) {
 	}
 
 	return frontend.SecretsProfile{}, false
+}
+
+func (f *fakeTools) VaultHealth() (frontend.VaultHealth, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if f.vault.State == "" {
+		return frontend.VaultHealth{State: frontend.VaultNotSet}, nil
+	}
+
+	return f.vault, nil
 }
 
 func (f *fakeTools) lastSaved() []string {
@@ -830,4 +843,21 @@ func TestProfileEditorSaves(t *testing.T) {
 	if got := tools.lastSaved(); !slices.Equal(got, []string{"profile stage>stage"}) {
 		t.Errorf("saved %v", got)
 	}
+}
+
+func TestSecretsVaultCardSaysWhetherVaultAnswers(t *testing.T) {
+	u, h, onUI := newUI(t, bridge.Options{})
+
+	tools := sampleTools()
+	tools.secrets.VaultAddr = "https://vault.example"
+	tools.vault = frontend.VaultHealth{Address: "https://vault.example", State: frontend.VaultSealed}
+	h.tools = tools
+
+	poll(u)
+
+	openTools(t, u, onUI, desktop.Route{Name: desktop.RouteSecrets}, "https://vault.example")
+
+	eventually(t, "the Vault card says it is sealed", func() bool {
+		return strings.Contains(read(onUI, func() string { return allTexts(u.page) }), "Sealed")
+	})
 }

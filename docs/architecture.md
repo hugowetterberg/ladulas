@@ -3851,6 +3851,18 @@ decided. It is a page rather than a sheet for the reason the server
 editor is, and because the lock's picker is a sheet, and a sheet opened
 over a sheet closes the first.
 
+*Extended 2026-12-12.* **The Vault card says whether Vault answers**:
+Reachable, Sealed, Unreachable or Not set, from `VaultHealth`, which asks
+the configured address's `sys/health` with no token and a three-second
+timeout, from `ladulasd`. It is an upstream call made while serving a
+caller, which this design treats as a privilege question first, and it is
+not one: it carries no credential of this machine's, `sys/health` is
+unauthenticated on every Vault, and the address is `config.json`'s rather
+than anything the caller sent, so it can reach nothing a caller chose.
+It asks for every state to answer 200 and reads the body, so that a proxy's
+503 is not taken for a sealed Vault. Whether the operator's token is still
+good is not checked: that would be a credentialed call made for a screen.
+
 ### Agent machines' git configuration waits for a person — **decision BJ** (2026-12-10)
 
 An agent machine syncs projects with the trusted machines, and sync

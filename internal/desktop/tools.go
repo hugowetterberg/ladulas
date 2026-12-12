@@ -62,6 +62,7 @@ type Tools interface {
 	SeenVaultPaths() ([]frontend.SeenVaultPath, error)
 	SaveSecretsProfile(previous string, p frontend.SecretsProfile) (frontend.SecretsConfig, error)
 	DeleteSecretsProfile(name string) (frontend.SecretsConfig, error)
+	VaultHealth() (frontend.VaultHealth, error)
 }
 
 var _ Tools = (*frontend.Frontend)(nil)
@@ -624,4 +625,18 @@ func ProfileSummary(p frontend.SecretsProfile) string {
 	}
 
 	return strings.Join(parts, ", ")
+}
+
+// VaultPill is the Vault card's pill: the word and its tone.
+func VaultPill(h frontend.VaultHealth) (string, string) {
+	switch h.State {
+	case frontend.VaultReachable:
+		return "Reachable", ToneGood
+	case frontend.VaultSealed:
+		return "Sealed", ToneBad
+	case frontend.VaultNotSet:
+		return "Not set", ToneNeutral
+	default:
+		return "Unreachable", ToneBad
+	}
 }

@@ -323,11 +323,14 @@ func PinnedLine(pinned int, argv []string) string {
 	}
 }
 
-// Effect tones, for a rule's pill.
+// Effect tones, for a rule's pill, and the Tools pages' states.
 const (
 	ToneGood    = "good"
 	ToneBad     = "bad"
 	ToneNeutral = "neutral"
+	// ToneWarn is something that wants a person: a server's plain
+	// Authorization header.
+	ToneWarn = "warn"
 )
 
 // RulePill is a rule's effect as a pill: its word and its tone.

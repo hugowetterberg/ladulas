@@ -272,6 +272,9 @@ const (
 	// ControlServiceDeleteSecretsProfileProcedure is the fully-qualified name of the ControlService's
 	// DeleteSecretsProfile RPC.
 	ControlServiceDeleteSecretsProfileProcedure = "/ladulas.v1.ControlService/DeleteSecretsProfile"
+	// ControlServiceVaultHealthProcedure is the fully-qualified name of the ControlService's
+	// VaultHealth RPC.
+	ControlServiceVaultHealthProcedure = "/ladulas.v1.ControlService/VaultHealth"
 )
 
 // SigningServiceClient is a client for the ladulas.v1.SigningService service.
@@ -774,6 +777,11 @@ type ControlServiceClient interface {
 	SaveSecretsProfile(context.Context, *connect.Request[ladulasv1.SaveSecretsProfileRequest]) (*connect.Response[ladulasv1.SecretsConfigResponse], error)
 	// DeleteSecretsProfile removes a profile from profiles.yaml.
 	DeleteSecretsProfile(context.Context, *connect.Request[ladulasv1.DeleteSecretsProfileRequest]) (*connect.Response[ladulasv1.SecretsConfigResponse], error)
+	// VaultHealth asks the configured Vault address's sys/health, without a
+	// token and with a short timeout: whether the address answers and
+	// whether the Vault there is sealed. It makes no credentialed call and
+	// reaches no address but the configured one.
+	VaultHealth(context.Context, *connect.Request[ladulasv1.VaultHealthRequest]) (*connect.Response[ladulasv1.VaultHealthResponse], error)
 }
 
 // NewControlServiceClient constructs a client for the ladulas.v1.ControlService service. By
@@ -1261,6 +1269,12 @@ func NewControlServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(controlServiceMethods.ByName("DeleteSecretsProfile")),
 			connect.WithClientOptions(opts...),
 		),
+		vaultHealth: connect.NewClient[ladulasv1.VaultHealthRequest, ladulasv1.VaultHealthResponse](
+			httpClient,
+			baseURL+ControlServiceVaultHealthProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("VaultHealth")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -1345,6 +1359,7 @@ type controlServiceClient struct {
 	signToolRules          *connect.Client[ladulasv1.SignToolRulesRequest, ladulasv1.ToolRulesResponse]
 	saveSecretsProfile     *connect.Client[ladulasv1.SaveSecretsProfileRequest, ladulasv1.SecretsConfigResponse]
 	deleteSecretsProfile   *connect.Client[ladulasv1.DeleteSecretsProfileRequest, ladulasv1.SecretsConfigResponse]
+	vaultHealth            *connect.Client[ladulasv1.VaultHealthRequest, ladulasv1.VaultHealthResponse]
 }
 
 // Status calls ladulas.v1.ControlService.Status.
@@ -1740,6 +1755,11 @@ func (c *controlServiceClient) SaveSecretsProfile(ctx context.Context, req *conn
 // DeleteSecretsProfile calls ladulas.v1.ControlService.DeleteSecretsProfile.
 func (c *controlServiceClient) DeleteSecretsProfile(ctx context.Context, req *connect.Request[ladulasv1.DeleteSecretsProfileRequest]) (*connect.Response[ladulasv1.SecretsConfigResponse], error) {
 	return c.deleteSecretsProfile.CallUnary(ctx, req)
+}
+
+// VaultHealth calls ladulas.v1.ControlService.VaultHealth.
+func (c *controlServiceClient) VaultHealth(ctx context.Context, req *connect.Request[ladulasv1.VaultHealthRequest]) (*connect.Response[ladulasv1.VaultHealthResponse], error) {
+	return c.vaultHealth.CallUnary(ctx, req)
 }
 
 // ControlServiceHandler is an implementation of the ladulas.v1.ControlService service.
@@ -2156,6 +2176,11 @@ type ControlServiceHandler interface {
 	SaveSecretsProfile(context.Context, *connect.Request[ladulasv1.SaveSecretsProfileRequest]) (*connect.Response[ladulasv1.SecretsConfigResponse], error)
 	// DeleteSecretsProfile removes a profile from profiles.yaml.
 	DeleteSecretsProfile(context.Context, *connect.Request[ladulasv1.DeleteSecretsProfileRequest]) (*connect.Response[ladulasv1.SecretsConfigResponse], error)
+	// VaultHealth asks the configured Vault address's sys/health, without a
+	// token and with a short timeout: whether the address answers and
+	// whether the Vault there is sealed. It makes no credentialed call and
+	// reaches no address but the configured one.
+	VaultHealth(context.Context, *connect.Request[ladulasv1.VaultHealthRequest]) (*connect.Response[ladulasv1.VaultHealthResponse], error)
 }
 
 // NewControlServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -2639,6 +2664,12 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 		connect.WithSchema(controlServiceMethods.ByName("DeleteSecretsProfile")),
 		connect.WithHandlerOptions(opts...),
 	)
+	controlServiceVaultHealthHandler := connect.NewUnaryHandler(
+		ControlServiceVaultHealthProcedure,
+		svc.VaultHealth,
+		connect.WithSchema(controlServiceMethods.ByName("VaultHealth")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/ladulas.v1.ControlService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ControlServiceStatusProcedure:
@@ -2799,6 +2830,8 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 			controlServiceSaveSecretsProfileHandler.ServeHTTP(w, r)
 		case ControlServiceDeleteSecretsProfileProcedure:
 			controlServiceDeleteSecretsProfileHandler.ServeHTTP(w, r)
+		case ControlServiceVaultHealthProcedure:
+			controlServiceVaultHealthHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -3122,4 +3155,8 @@ func (UnimplementedControlServiceHandler) SaveSecretsProfile(context.Context, *c
 
 func (UnimplementedControlServiceHandler) DeleteSecretsProfile(context.Context, *connect.Request[ladulasv1.DeleteSecretsProfileRequest]) (*connect.Response[ladulasv1.SecretsConfigResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.DeleteSecretsProfile is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) VaultHealth(context.Context, *connect.Request[ladulasv1.VaultHealthRequest]) (*connect.Response[ladulasv1.VaultHealthResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.VaultHealth is not implemented"))
 }

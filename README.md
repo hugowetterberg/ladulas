@@ -1139,7 +1139,9 @@ text is flagged on the list, with *Move to secrets*, which stores the value
 and writes the reference in its place. The Vault address and cache, the
 api:// template and ttrun's profiles are on the Secrets page too — a
 profile opens on a page of its own, which edits its variables and api://
-endpoints and keeps the rest of `profiles.yaml` as written — and so is each folder's and
+endpoints and keeps the rest of `profiles.yaml` as written — with a pill
+saying whether the Vault address answers (an unauthenticated `sys/health`),
+and so is each folder's and
 secret's *Strict* check (decision BP): ticking it marks at once, clearing
 it asks a person. Below the secrets, *Vault paths* leads to the Vault paths
 resolutions here have read, by address and then folder by folder from the

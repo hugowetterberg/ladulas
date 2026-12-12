@@ -311,6 +311,49 @@ func (f *Frontend) DeleteSecretsProfile(name string) (SecretsConfig, error) {
 	return secretsConfigOf(resp.Msg), nil
 }
 
+// VaultHealth is what the configured Vault address's sys/health said.
+type VaultHealth struct {
+	Address string
+	// State is one of the VaultNotSet… words.
+	State  string
+	Detail string
+}
+
+// The states of a VaultHealth.
+const (
+	VaultNotSet      = "not set"
+	VaultReachable   = "reachable"
+	VaultSealed      = "sealed"
+	VaultUnreachable = "unreachable"
+)
+
+// VaultHealth asks the daemon to check the configured Vault address. The
+// daemon makes the call, unauthenticated, with a short timeout.
+func (f *Frontend) VaultHealth() (VaultHealth, error) {
+	ctx, cancel := call()
+	defer cancel()
+
+	resp, err := f.client.VaultHealth(ctx, connect.NewRequest(&ladulasv1.VaultHealthRequest{}))
+	if err != nil {
+		return VaultHealth{}, fmt.Errorf("check Vault: %w", err)
+	}
+
+	out := VaultHealth{Address: resp.Msg.GetAddress(), Detail: resp.Msg.GetDetail()}
+
+	switch resp.Msg.GetState() {
+	case ladulasv1.VaultHealthResponse_STATE_NOT_SET:
+		out.State = VaultNotSet
+	case ladulasv1.VaultHealthResponse_STATE_REACHABLE:
+		out.State = VaultReachable
+	case ladulasv1.VaultHealthResponse_STATE_SEALED:
+		out.State = VaultSealed
+	default:
+		out.State = VaultUnreachable
+	}
+
+	return out, nil
+}
+
 func toolsConfigOf(msg *ladulasv1.ToolsConfigResponse) ToolsConfig {
 	out := ToolsConfig{
 		ServersPath:   msg.GetServersPath(),

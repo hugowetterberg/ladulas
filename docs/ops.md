@@ -1149,6 +1149,17 @@ An opening of such a server is asked about before the server starts, as
 being away (see above), and `ladulas/open` in a rule's `where` is how a
 rule answers openings and nothing else.
 
+### The Secrets page's Vault card says Unreachable or Sealed
+
+`ladulasd` asked `<address>/v1/sys/health` without a token and got no
+answer within three seconds, or not a Vault's (Unreachable), or a Vault
+that is sealed or not initialised (Sealed). The check runs from the
+daemon, so it uses the daemon's network and proxy environment, not the
+window's: a VPN the desktop session is on and the user service is not
+reads as Unreachable. `curl -s $ADDR/v1/sys/health` from the same box
+says the same thing. It says nothing about the operator's token, which a
+resolution needs as well.
+
 ### Saving from a Tools page says a file "does not parse"
 
 `mcp.json`, `commands.json` or the secrets directory's `profiles.yaml` was

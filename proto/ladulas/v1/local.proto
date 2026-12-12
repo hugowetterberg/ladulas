@@ -567,6 +567,11 @@ service ControlService {
   // DeleteSecretsProfile removes a profile from profiles.yaml.
   rpc DeleteSecretsProfile(DeleteSecretsProfileRequest)
       returns (SecretsConfigResponse);
+  // VaultHealth asks the configured Vault address's sys/health, without a
+  // token and with a short timeout: whether the address answers and
+  // whether the Vault there is sealed. It makes no credentialed call and
+  // reaches no address but the configured one.
+  rpc VaultHealth(VaultHealthRequest) returns (VaultHealthResponse);
 }
 
 // ConfigVariable is an environment variable or header of a published MCP
@@ -676,6 +681,28 @@ message SaveSecretsProfileRequest {
 
 message DeleteSecretsProfileRequest {
   string name = 1;
+}
+
+message VaultHealthRequest {}
+
+message VaultHealthResponse {
+  // The address asked, config.json's default_vault_addr.
+  string address = 1;
+  enum State {
+    STATE_UNSPECIFIED = 0;
+    // No address is configured.
+    STATE_NOT_SET = 1;
+    // sys/health answered for an initialised, unsealed Vault: active or
+    // a standby.
+    STATE_REACHABLE = 2;
+    // It answered, sealed or not initialised.
+    STATE_SEALED = 3;
+    // It did not answer in time, or not as a Vault.
+    STATE_UNREACHABLE = 4;
+  }
+  State state = 2;
+  // What was found, in words: the error, or the status code and version.
+  string detail = 3;
 }
 
 message SecretsConfigResponse {
