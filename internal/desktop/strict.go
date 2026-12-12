@@ -11,8 +11,15 @@ import (
 // spelled with a trailing slash, "tt/prod/", and covers every secret below
 // it; a secret's is its name.
 
-// StrictLabel is the word on a strict toggle.
-const StrictLabel = "Strict"
+// The words on a strict toggle, which is a lock (kit.StrictLock): strict,
+// not strict, and strict with a lift asked for and waiting for a person.
+// The waiting one is short because it sits in a row's column; the toast
+// that goes with it (StrictLiftAsked) says the rest.
+const (
+	StrictLabel        = "Strict"
+	NotStrictLabel     = "Not strict"
+	StrictLiftingLabel = "Waiting…"
+)
 
 // StrictState is how one row stands under the marks.
 type StrictState struct {

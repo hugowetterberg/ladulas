@@ -80,7 +80,7 @@ func (u *UI) rulesBody(in bridge.InstanceView, list frontend.ToolRules, err erro
 		presence = desktop.AwayNote
 	}
 
-	readOnly := widget.NewCheck(desktop.ReadOnlyLabel, nil)
+	readOnly := kit.NewCheck(desktop.ReadOnlyLabel, nil)
 	readOnly.SetChecked(list.ReadOnlyAutoApprove)
 	readOnly.OnChanged = func(on bool) {
 		readOnly.Disable()

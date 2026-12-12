@@ -414,6 +414,8 @@ func words(o fyne.CanvasObject) string {
 			out = append(out, w.Base().Text)
 		case *widget.Check:
 			out = append(out, w.Text)
+		case *kit.Check:
+			out = append(out, w.Text)
 		}
 	})
 
@@ -817,7 +819,7 @@ func TestPeerPageAndItsSheet(t *testing.T) {
 		selects[0].SetSelectedIndex(2)
 	})
 
-	checks := all[*widget.Check](s.body)
+	checks := all[*kit.Check](s.body)
 
 	onUI(func() {
 		checks[1].SetChecked(true)
@@ -920,7 +922,7 @@ func TestSettingsSheets(t *testing.T) {
 	}
 
 	addresses := all[*widget.Entry](s.body)[0]
-	public := all[*widget.Check](s.body)[0]
+	public := all[*kit.Check](s.body)[0]
 
 	onUI(func() {
 		test.Type(addresses, "7443")

@@ -196,7 +196,7 @@ type peerKeysCard struct {
 	title  *widget.Label
 	choice *widget.Select
 	list   *fyne.Container
-	ticks  map[string]*widget.Check
+	ticks  map[string]*kit.Check
 	apply  *kit.Button
 	said   *widget.Label
 }
@@ -215,7 +215,7 @@ func (c *peerKeysCard) draw(u *UI, peer bridge.PeerView, held []bridge.KeyView) 
 	c.form = desktop.NewPeerKeys(peer, held)
 	c.title = kit.Bold(desktop.AccessTitle(peer))
 	c.said = newSaid()
-	c.ticks = map[string]*widget.Check{}
+	c.ticks = map[string]*kit.Check{}
 
 	labels := make([]string, 0, len(desktop.AccessChoices))
 	for _, choice := range desktop.AccessChoices {
@@ -227,7 +227,7 @@ func (c *peerKeysCard) draw(u *UI, peer bridge.PeerView, held []bridge.KeyView) 
 	for _, tick := range c.form.Ticks {
 		fingerprint := tick.Fingerprint
 
-		check := widget.NewCheck(tick.Label, func(on bool) {
+		check := kit.NewCheck(tick.Label, func(on bool) {
 			c.form.Tick(fingerprint, on)
 		})
 		check.SetChecked(tick.Ticked)

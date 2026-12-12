@@ -212,13 +212,12 @@ func (u *UI) secretRow(s desktop.SecretRow, used map[string][]desktop.SecretUse,
 }
 
 // The right-hand columns of the Secrets page's rows and the Vault view's:
-// the Strict check, the actions, and the way into a folder. Fixed widths,
-// as the MCP list's, so that the checks and the buttons line up from a
+// the Strict lock, the actions, and the way into a folder. Fixed widths,
+// as the MCP list's, so that the locks and the buttons line up from a
 // folder row to a secret row whatever each row holds; a row with no action
 // or no way in leaves its column empty rather than letting the others
 // slide right into it.
 const (
-	strictColumn  = 64
 	actionsColumn = 136
 	navColumn     = 24
 )
@@ -246,7 +245,7 @@ func listRow(icon, name, notes, strict, actions fyne.CanvasObject, nav bool) fyn
 		}
 
 		columns.Objects = append([]fyne.CanvasObject{
-			kit.Column(strictColumn, strict), kit.Column(actionsColumn, actions),
+			kit.Column(strictWidth().Width, strict), kit.Column(actionsColumn, actions),
 		}, columns.Objects...)
 	}
 
@@ -326,7 +325,7 @@ func (u *UI) secretsConfigCards() ([]fyne.CanvasObject, *kit.Footer) {
 	addr := widget.NewEntry()
 	addr.SetPlaceHolder("https://vault.example")
 
-	cache := widget.NewCheck("Keep reads until locked", nil)
+	cache := kit.NewCheck("Keep reads until locked", nil)
 
 	template := widget.NewEntry()
 	template.SetPlaceHolder("https://{name}.api.example")
@@ -485,23 +484,60 @@ func (u *UI) secretsConfigCards() ([]fyne.CanvasObject, *kit.Footer) {
 	}, foot
 }
 
-// strictToggle is a row's Strict check (decision BP). Marking takes effect
-// at once. Clearing it asks a person, and the check stays as it was until
-// the page is drawn again after the answer. A row made strict by a folder
-// above it has its check ticked and disabled, since its own toggle would
-// change nothing; the note under its name (rowNotes) says which folder.
-// The check is the same width either way, so the column lines up.
-func (u *UI) strictToggle(st desktop.StrictState) fyne.CanvasObject {
-	check := widget.NewCheck(desktop.StrictLabel, nil)
+// strictLabels are the words on a row's lock.
+var strictLabels = map[kit.LockState]string{
+	kit.LockStrict:  desktop.StrictLabel,
+	kit.LockOpen:    desktop.NotStrictLabel,
+	kit.LockLifting: desktop.StrictLiftingLabel,
+}
 
-	if st.Via != "" && !st.Own {
-		check.SetChecked(true)
-		check.Disable()
+// newStrictLock is a row's lock in a state, with the rows' words.
+func newStrictLock(state kit.LockState, tapped func()) *kit.StrictLock {
+	l := kit.NewStrictLock(state, tapped)
+	l.Labels = strictLabels
 
-		return check
+	return l
+}
+
+// strictWidth is the Strict column's width: the widest the lock is in any
+// of its states, so that a row's lock does not change width as it closes
+// or lifts and every row's lines up with the next.
+func strictWidth() fyne.Size {
+	var out fyne.Size
+
+	for _, state := range []kit.LockState{kit.LockStrict, kit.LockOpen, kit.LockLifting} {
+		out = out.Max(newStrictLock(state, nil).MinSize())
 	}
 
-	check.SetChecked(st.Own)
+	return out
+}
+
+// strictToggle is a row's Strict mark as a lock (decision BP, and the touch
+// and feedback kit's kit.StrictLock). Marking snaps it shut and takes effect
+// at once. Clearing asks a person: the shackle lifts halfway and the lock
+// says it is waiting until the answer comes back and the page is drawn
+// again, shut if the lift was refused and open if it was approved. A row
+// made strict by a folder above it has its lock shut and disabled, since
+// its own toggle would change nothing; the note under its name (rowNotes)
+// says which folder. The lock is the column's width in every state, so the
+// column lines up.
+func (u *UI) strictToggle(st desktop.StrictState) fyne.CanvasObject {
+	size := strictWidth()
+	sized := func(l *kit.StrictLock) fyne.CanvasObject {
+		return container.NewGridWrap(size, l)
+	}
+
+	if st.Via != "" && !st.Own {
+		lock := newStrictLock(kit.LockStrict, nil)
+		lock.Disable()
+
+		return sized(lock)
+	}
+
+	state := kit.LockOpen
+	if st.Own {
+		state = kit.LockStrict
+	}
 
 	tools := u.host.Tools()
 
@@ -523,12 +559,16 @@ func (u *UI) strictToggle(st desktop.StrictState) fyne.CanvasObject {
 		return lifted, err
 	}
 
-	check.OnChanged = func(on bool) {
-		if on == st.Own {
-			return
-		}
+	var lock *kit.StrictLock
 
-		if on {
+	lock = newStrictLock(state, func() {
+		switch lock.State() {
+		case kit.LockLifting:
+			// A lift is already waiting for a person.
+			return
+		case kit.LockOpen:
+			lock.SetState(kit.LockStrict)
+
 			u.act("Marked "+label+" strict.", func() error {
 				_, err := set(true)
 				u.do(u.repaintSecrets)
@@ -537,11 +577,12 @@ func (u *UI) strictToggle(st desktop.StrictState) fyne.CanvasObject {
 			})
 
 			return
+		case kit.LockStrict:
 		}
 
-		// The answer can take as long as a signing request; keep the
-		// check where it was until it comes.
-		check.SetChecked(true)
+		// The answer can take as long as a signing request; the
+		// shackle stays half up until it comes.
+		lock.SetState(kit.LockLifting)
 
 		u.Go(func() {
 			u.toast(desktop.StrictLiftAsked)
@@ -559,9 +600,9 @@ func (u *UI) strictToggle(st desktop.StrictState) fyne.CanvasObject {
 
 			u.do(u.repaintSecrets)
 		})
-	}
+	})
 
-	return check
+	return sized(lock)
 }
 
 // pillTone is a desktop tone word as a pill's tone.

@@ -14,7 +14,7 @@ import (
 
 // The Vault view (decision BP, step 5): the Vault paths this instance has
 // read, by address and then folder by folder from the mount down, each
-// with the same Strict check as a local secret. Nothing here can list
+// with the same Strict lock as a local secret. Nothing here can list
 // Vault, so the paths are the ones resolutions have read and the ones a
 // mark names; desktop.VaultIn decides which.
 

@@ -613,13 +613,13 @@ func TestSecretsBrowseOneFolderAtATime(t *testing.T) {
 	openTools(t, u, onUI, desktop.Route{Name: desktop.RouteSecrets, ID: "grafana"}, "MCP grafana")
 }
 
-// checks are the Strict checks on the page, in the order drawn.
-func checks(o fyne.CanvasObject) []*widget.Check {
-	var out []*widget.Check
+// locks are the Strict locks on the page, in the order drawn.
+func locks(o fyne.CanvasObject) []*kit.StrictLock {
+	var out []*kit.StrictLock
 
 	walk(o, func(o fyne.CanvasObject) {
-		if c, ok := o.(*widget.Check); ok && c.Text == desktop.StrictLabel {
-			out = append(out, c)
+		if l, ok := o.(*kit.StrictLock); ok {
+			out = append(out, l)
 		}
 	})
 
@@ -637,9 +637,9 @@ func TestSecretsStrictMarksAndAsksToLift(t *testing.T) {
 	openTools(t, u, onUI, desktop.Route{Name: desktop.RouteSecrets}, "tt")
 
 	// The top folder: grafana, tt, then the secret top.
-	boxes := read(onUI, func() []*widget.Check { return checks(u.page) })
+	boxes := read(onUI, func() []*kit.StrictLock { return locks(u.page) })
 	if len(boxes) != 3 {
-		t.Fatalf("want three Strict checks at the top, got %d", len(boxes))
+		t.Fatalf("want three Strict locks at the top, got %d", len(boxes))
 	}
 
 	onUI(func() { test.Tap(boxes[1]) })
@@ -656,12 +656,12 @@ func TestSecretsStrictMarksAndAsksToLift(t *testing.T) {
 	// A lift nobody approves leaves the mark.
 	openTools(t, u, onUI, desktop.Route{Name: desktop.RouteSecrets}, "tt")
 
-	eventually(t, "the tt check is drawn checked", func() bool {
-		b := read(onUI, func() []*widget.Check { return checks(u.page) })
-		return len(b) == 3 && read(onUI, func() bool { return b[1].Checked })
+	eventually(t, "the tt lock is drawn shut", func() bool {
+		b := read(onUI, func() []*kit.StrictLock { return locks(u.page) })
+		return len(b) == 3 && read(onUI, func() bool { return b[1].State() == kit.LockStrict })
 	})
 
-	boxes = read(onUI, func() []*widget.Check { return checks(u.page) })
+	boxes = read(onUI, func() []*kit.StrictLock { return locks(u.page) })
 	onUI(func() { test.Tap(boxes[1]) })
 	u.Wait()
 
@@ -673,12 +673,12 @@ func TestSecretsStrictMarksAndAsksToLift(t *testing.T) {
 	tools.lift = true
 	tools.mu.Unlock()
 
-	eventually(t, "the tt check is drawn checked again", func() bool {
-		b := read(onUI, func() []*widget.Check { return checks(u.page) })
-		return len(b) == 3 && read(onUI, func() bool { return b[1].Checked })
+	eventually(t, "the tt lock is drawn shut again", func() bool {
+		b := read(onUI, func() []*kit.StrictLock { return locks(u.page) })
+		return len(b) == 3 && read(onUI, func() bool { return b[1].State() == kit.LockStrict })
 	})
 
-	boxes = read(onUI, func() []*widget.Check { return checks(u.page) })
+	boxes = read(onUI, func() []*kit.StrictLock { return locks(u.page) })
 	onUI(func() { test.Tap(boxes[1]) })
 	u.Wait()
 
@@ -688,7 +688,7 @@ func TestSecretsStrictMarksAndAsksToLift(t *testing.T) {
 }
 
 // The Vault view lists the addresses, then browses one folder at a time
-// from the mounts down, and its Strict check marks at the row's address.
+// from the mounts down, and its Strict lock marks at the row's address.
 func TestVaultPathsBrowseAndMark(t *testing.T) {
 	u, h, onUI := newUI(t, bridge.Options{})
 
@@ -723,9 +723,9 @@ func TestVaultPathsBrowseAndMark(t *testing.T) {
 	}
 
 	// dev, then prod.
-	boxes := read(onUI, func() []*widget.Check { return checks(u.page) })
+	boxes := read(onUI, func() []*kit.StrictLock { return locks(u.page) })
 	if len(boxes) != 2 {
-		t.Fatalf("want two Strict checks, got %d", len(boxes))
+		t.Fatalf("want two Strict locks, got %d", len(boxes))
 	}
 
 	onUI(func() { test.Tap(boxes[1]) })
@@ -1067,7 +1067,7 @@ func TestVaultForgetKeepsMarks(t *testing.T) {
 	}
 }
 
-// The Strict checks and the actions line up from a folder row to a secret
+// The Strict locks and the actions line up from a folder row to a secret
 // row, and the configuration sits beside the list at a desktop window's
 // width and goes under it only when the window is narrow.
 func TestSecretsColumnsAndAside(t *testing.T) {
@@ -1088,9 +1088,9 @@ func TestSecretsColumnsAndAside(t *testing.T) {
 		return fyne.CurrentApp().Driver().AbsolutePositionForObject(o)
 	}
 
-	eventually(t, "the Strict checks line up", func() bool {
+	eventually(t, "the Strict locks line up", func() bool {
 		return read(onUI, func() bool {
-			boxes := checks(u.page)
+			boxes := locks(u.page)
 			if len(boxes) < 3 {
 				return false
 			}
@@ -1109,7 +1109,7 @@ func TestSecretsColumnsAndAside(t *testing.T) {
 	// the edge of the secret's Delete, all end at one column's edge.
 	onUI(func() {
 		del := drawnButton(u.page, "Delete")
-		folder := checks(u.page)[0]
+		folder := locks(u.page)[0]
 
 		if right, strictRight := abs(del).X+del.Size().Width, abs(folder).X+folder.Size().Width; right <= strictRight {
 			t.Errorf("Delete ends at %v, left of the Strict column at %v", right, strictRight)
@@ -1131,7 +1131,7 @@ func TestSecretsColumnsAndAside(t *testing.T) {
 	beside := func() bool {
 		return read(onUI, func() bool {
 			l := vaultHeading()
-			b := checks(u.page)
+			b := locks(u.page)
 
 			return l != nil && len(b) > 0 && abs(l).X > abs(b[0]).X+b[0].Size().Width
 		})
@@ -1144,7 +1144,7 @@ func TestSecretsColumnsAndAside(t *testing.T) {
 	eventually(t, "the cards go under the list at 760 px", func() bool {
 		return !beside() && read(onUI, func() bool {
 			l := vaultHeading()
-			b := checks(u.page)
+			b := locks(u.page)
 
 			return l != nil && len(b) > 0 && abs(l).Y > abs(b[len(b)-1]).Y
 		})

@@ -3909,12 +3909,23 @@ control call should vouch for.
 row of the list, and of the Vault view, is drawn as the MCP list's is: its
 name over a line of quiet notes (a folder's count, the servers and
 commands that use a secret, when it was last handed out or read), then
-three fixed columns — the Strict check, the actions, the chevron of a row
-that opens — so that the checks and the buttons line up from a folder row
+three fixed columns — the Strict mark, the actions, the chevron of a row
+that opens — so that the marks and the buttons line up from a folder row
 to a secret row, and a row without an action leaves that column empty. A
-row made strict by a folder above it has its check ticked and disabled,
-the same width as any other, and the note under its name says *Strict
-through* the folder. The notes give way first when the row is short of
+row made strict by a folder above it has its mark shut and disabled, the
+same width as any other, and the note under its name says *Strict
+through* the folder.
+
+*Changed 2026-12-12.* **The Strict mark is a lock, not a check**
+(`kit.StrictLock`, from the touch and feedback kit). A tick reads as
+something set, which marking is and lifting is not: lifting asks a person
+(decision BP), and a box that stayed ticked after it was cleared, until an
+answer came back, looked like a click that had not taken. The lock says
+all three states in place — *Strict* with the shackle shut, *Not strict*
+with it open, and *Waiting…* with it half lifted while a lift waits for a
+person — and the toast still says the rest. The column is the lock's width
+in its widest state, so that a lock lifting or closing does not move; that
+is wider than the check was, and the names give up the room. The notes give way first when the row is short of
 room: the strict note is cut short rather than dropped, then the other
 words, then the pills. The configuration cards are an aside to the right
 of the list (`kit.NewAside`), tops level, asking for 260 px, and go under
@@ -5178,7 +5189,7 @@ as `covered`. `SeenVaultPaths` lists what has been seen, and
 `ladulas secrets strict vault://… [--vault-addr …]` and `--seen` are the
 CLI. The Secrets page has a Vault view beside the local secrets: the
 addresses, then each address's mounts and folders one at a time, with the
-Strict check on every row and the marks that name paths nobody has read
+Strict mark on every row and the marks that name paths nobody has read
 listed beside the seen ones, since a mark that cannot be found cannot be
 lifted. And a desktop card for one of this instance's own resolutions,
 runs or session openings has a *Make strict…* link beside its references
@@ -5279,7 +5290,7 @@ as strict as before and is only no longer listed, and lifting stays a
 being lifted, which is the thing decided, and `covered` was never a list
 of everything the mark covers, since nothing here may list Vault. A path
 only a mark names has no *Forget*: there is nothing seen to drop, and the
-mark goes with its check.
+mark goes with its lock.
 
 ## 11. Wake-ups and push (all optional)
 

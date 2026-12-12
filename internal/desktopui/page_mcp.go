@@ -163,7 +163,7 @@ type serverEditor struct {
 	url      *widget.Entry
 	env      *varsEditor
 	headers  *varsEditor
-	readOnly *widget.Check
+	readOnly *kit.Check
 	said     *widget.Label
 	save     *kit.Button
 }
@@ -235,7 +235,7 @@ func (u *UI) mcpEditor(d toolsData, id string) *serverEditor {
 		e.kind.SetSelected(localKindLabel)
 	}
 
-	e.readOnly = widget.NewCheck(readOnlyLabel, nil)
+	e.readOnly = kit.NewCheck(readOnlyLabel, nil)
 	e.readOnly.SetChecked(server.ReadOnly)
 
 	e.said = newSaid()

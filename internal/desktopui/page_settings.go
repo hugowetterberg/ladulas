@@ -317,7 +317,7 @@ func (u *UI) openListenSheet(view bridge.ListenView) {
 	u.openSheet(desktop.ListenSheetTitle, func(s *sheet) []fyne.CanvasObject {
 		addresses, addressesField := textField(desktop.ListenAddresses,
 			desktop.ListenPlaceholder, desktop.ListenTyped(view))
-		public := widget.NewCheck(desktop.ListenPublic, nil)
+		public := kit.NewCheck(desktop.ListenPublic, nil)
 		public.SetChecked(view.AllowPublic)
 
 		said := newSaid()
