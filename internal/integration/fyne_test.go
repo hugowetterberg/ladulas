@@ -8,9 +8,11 @@ import (
 	"time"
 
 	"fyne.io/fyne/v2"
+	fynedesktop "fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/test"
 	"google.golang.org/protobuf/types/known/durationpb"
 
+	"github.com/hugowetterberg/ladulas/internal/desktop"
 	"github.com/hugowetterberg/ladulas/internal/desktopui"
 	"github.com/hugowetterberg/ladulas/internal/localapi"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
@@ -124,8 +126,19 @@ func TestTheFynePopupApproves(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 
+	// Enter answers once the default has armed, and only as a key going
+	// down (decision BT): the driver sends KeyDown and then TypedKey for a
+	// press, and only TypedKey for a repeat.
+	time.Sleep(desktop.ArmTimeWarned)
+
 	onUI(func() {
-		popup.Canvas().Focused().TypedKey(&fyne.KeyEvent{Name: fyne.KeyReturn})
+		focused := popup.Canvas().Focused()
+
+		if keyable, ok := focused.(fynedesktop.Keyable); ok {
+			keyable.KeyDown(&fyne.KeyEvent{Name: fyne.KeyReturn})
+		}
+
+		focused.TypedKey(&fyne.KeyEvent{Name: fyne.KeyReturn})
 	})
 
 	select {

@@ -118,6 +118,9 @@ type UI struct {
 	// newWindow makes a popup's window: the app's NewWindow, unless a test
 	// hands in windows of its own.
 	newWindow func(title string) fyne.Window
+	// clock is the time an answer's arming is measured by (decision BT):
+	// time.Now, unless a test stands it still.
+	clock func() time.Time
 
 	// The rest is used on the UI goroutine.
 
@@ -383,6 +386,29 @@ func (u *UI) dialogConfirm(title, message, action string, yes func()) {
 // starting.
 func starting() fyne.CanvasObject {
 	return kit.Pad(24, 24, kit.PageMargin, kit.PageMargin, kit.Muted("Asking the daemon…"))
+}
+
+// now is the time by the window's clock.
+func (u *UI) now() time.Time {
+	if u.clock != nil {
+		return u.clock()
+	}
+
+	return time.Now()
+}
+
+// refocused is the application getting the focus back from another one:
+// whatever answer is on screen arms again (decision BT), since a key meant
+// for the window that just lost the focus is what arming is for. Call it
+// on the UI goroutine.
+func (u *UI) refocused() {
+	if u.popup != nil && u.popup.view != nil {
+		u.popup.view.rearm()
+	}
+
+	if u.req != nil && u.req.view != nil {
+		u.req.view.rearm()
+	}
 }
 
 // sentence capitalises the first letter of an error for a toast, which is

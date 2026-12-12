@@ -10,10 +10,12 @@ import (
 	"time"
 
 	"fyne.io/fyne/v2"
+	fynedesktop "fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/hugowetterberg/ladulas/internal/desktop"
+	"github.com/hugowetterberg/ladulas/internal/desktopui/kit"
 	"github.com/hugowetterberg/ladulas/pkg/approval"
 	"github.com/hugowetterberg/ladulas/pkg/bridge"
 	"github.com/hugowetterberg/ladulas/pkg/gitctx"
@@ -96,8 +98,9 @@ func drawn(t *testing.T, u *UI, onUI func(func()), id string) *popup {
 	return p
 }
 
-// focusedKey types a key at whatever has the popup's focus, which is where
-// the window sends it.
+// focusedKey presses a key at whatever has the popup's focus, which is where
+// the window sends it: the key going down, then the key typed, as GLFW's
+// driver does for a press.
 func focusedKey(onUI func(func()), p *popup, key fyne.KeyName) {
 	onUI(func() {
 		focused := p.win.Canvas().Focused()
@@ -107,8 +110,66 @@ func focusedKey(onUI func(func()), p *popup, key fyne.KeyName) {
 			return
 		}
 
+		if keyable, ok := focused.(fynedesktop.Keyable); ok {
+			keyable.KeyDown(&fyne.KeyEvent{Name: key})
+		}
+
 		focused.TypedKey(&fyne.KeyEvent{Name: key})
 	})
+}
+
+// repeatedKey is a key held down: the driver sends no key-down for an
+// auto-repeat, only the typed key again.
+func repeatedKey(onUI func(func()), p *popup, key fyne.KeyName) {
+	onUI(func() {
+		if focused := p.win.Canvas().Focused(); focused != nil {
+			focused.TypedKey(&fyne.KeyEvent{Name: key})
+		}
+	})
+}
+
+// testClock is a clock that moves only when a test moves it, for the
+// arming (decision BT).
+type testClock struct {
+	mu sync.Mutex
+	at time.Time
+}
+
+func (c *testClock) now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	return c.at
+}
+
+func (c *testClock) advance(d time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	c.at = c.at.Add(d)
+}
+
+// standStill gives the window a clock that moves only when the test moves
+// it. Call it before the card is drawn: a card arms from when it is.
+func standStill(onUI func(func()), u *UI) *testClock {
+	c := &testClock{at: time.Unix(1_800_000_000, 0)}
+
+	onUI(func() {
+		u.clock = c.now
+	})
+
+	return c
+}
+
+// undecided checks that nothing decided a request for a moment.
+func undecided(t *testing.T, ch <-chan decided, what string) {
+	t.Helper()
+
+	select {
+	case d := <-ch:
+		t.Fatalf("%s decided %+v", what, d.answer)
+	case <-time.After(150 * time.Millisecond):
+	}
 }
 
 func sshAuthRequest(id string, grantOnly bool) *approval.Request {
@@ -289,18 +350,233 @@ func TestEscapeDenies(t *testing.T) {
 }
 
 // TestEnterAnswersTheFocusedButton is decision AN's Enter as the popup had
-// it: Enter presses the button with the focus, which is Approve.
+// it, armed as decision BT has it: Enter presses the button with the focus,
+// which is Approve, once Approve has filled.
 func TestEnterAnswersTheFocusedButton(t *testing.T) {
 	u, h, onUI := newUI(t, bridge.Options{})
+	clock := standStill(onUI, u)
 
-	first := present(t, h, pairingRequest("enter-1"))
+	first := present(t, h, sshAuthRequest("enter-1", false))
 	p := drawn(t, u, onUI, "enter-1")
 
+	clock.advance(p.view.model.Arm)
 	focusedKey(onUI, p, fyne.KeyReturn)
 
 	if d := await(t, first); d.decision() != ladulasv1.Decision_DECISION_APPROVE {
 		t.Errorf("Enter decided %+v", d.answer)
 	}
+}
+
+// TestEarlyEnterNudges: an Enter before Approve has filled answers nothing;
+// the button shakes, the footer says why, and the fill goes on to arm.
+func TestEarlyEnterNudges(t *testing.T) {
+	u, h, onUI := newUI(t, bridge.Options{})
+	clock := standStill(onUI, u)
+
+	first := present(t, h, sshAuthRequest("early-1", false))
+	p := drawn(t, u, onUI, "early-1")
+
+	span := p.view.model.Arm
+
+	clock.advance(span - time.Millisecond)
+	focusedKey(onUI, p, fyne.KeyReturn)
+	undecided(t, first, "an Enter before arming")
+
+	hint := read(onUI, func() string {
+		if !p.view.hint.Visible() {
+			return ""
+		}
+
+		return p.view.hint.Text
+	})
+	if hint != desktop.EarlyEnterOf(span) {
+		t.Errorf("after an early Enter the footer says %q", hint)
+	}
+
+	// The sweep did not start again: a millisecond later it is armed.
+	clock.advance(time.Millisecond)
+	focusedKey(onUI, p, fyne.KeyReturn)
+
+	if d := await(t, first); d.decision() != ladulasv1.Decision_DECISION_APPROVE {
+		t.Errorf("an armed Enter decided %+v", d.answer)
+	}
+}
+
+// TestHeldEnterNeverAnswers: a key held down from before the card appeared
+// arrives as repeats with no key going down, and however long it is held it
+// answers nothing; Space is the same.
+func TestHeldEnterNeverAnswers(t *testing.T) {
+	u, h, onUI := newUI(t, bridge.Options{})
+	clock := standStill(onUI, u)
+
+	first := present(t, h, sshAuthRequest("held-1", false))
+	p := drawn(t, u, onUI, "held-1")
+
+	for range 3 {
+		repeatedKey(onUI, p, fyne.KeyReturn)
+		repeatedKey(onUI, p, fyne.KeySpace)
+		clock.advance(p.view.model.Arm)
+	}
+
+	undecided(t, first, "a held Enter")
+
+	// Let go and pressed again, it is a press.
+	focusedKey(onUI, p, fyne.KeySpace)
+
+	if d := await(t, first); d.decision() != ladulasv1.Decision_DECISION_APPROVE {
+		t.Errorf("a fresh press decided %+v", d.answer)
+	}
+}
+
+// TestClickGuard: a click on Approve in the first moment the card is up
+// answers nothing; a click after it does, armed or not.
+func TestClickGuard(t *testing.T) {
+	u, h, onUI := newUI(t, bridge.Options{})
+	clock := standStill(onUI, u)
+
+	first := present(t, h, sshAuthRequest("click-1", false))
+	p := drawn(t, u, onUI, "click-1")
+
+	approve := read(onUI, func() *widget.Button { return &p.view.approve.Button.Button })
+
+	clock.advance(desktop.ClickGuard - time.Millisecond)
+	tap(t, u, onUI, approve)
+	undecided(t, first, "a click inside the guard")
+
+	clock.advance(time.Millisecond)
+
+	if read(onUI, func() bool { return p.view.arm.Armed(u.now()) }) {
+		t.Fatal("the fixture is armed by the end of the click guard")
+	}
+
+	tap(t, u, onUI, approve)
+
+	if d := await(t, first); d.decision() != ladulasv1.Decision_DECISION_APPROVE {
+		t.Errorf("a click after the guard decided %+v", d.answer)
+	}
+}
+
+// TestRefocusRearms: the application coming back from another one arms the
+// answer again, so a key meant for the window it came from answers nothing.
+func TestRefocusRearms(t *testing.T) {
+	u, h, onUI := newUI(t, bridge.Options{})
+	clock := standStill(onUI, u)
+
+	first := present(t, h, sshAuthRequest("refocus-1", false))
+	p := drawn(t, u, onUI, "refocus-1")
+
+	clock.advance(time.Minute)
+	onUI(u.refocused)
+
+	focusedKey(onUI, p, fyne.KeyReturn)
+	undecided(t, first, "an Enter on coming back")
+
+	clock.advance(desktop.RearmTime)
+	focusedKey(onUI, p, fyne.KeyReturn)
+
+	if d := await(t, first); d.decision() != ladulasv1.Decision_DECISION_APPROVE {
+		t.Errorf("Enter after re-arming decided %+v", d.answer)
+	}
+}
+
+// TestWarnedCardArmsLonger: a card with a warning on it takes the longer
+// time to arm.
+func TestWarnedCardArmsLonger(t *testing.T) {
+	u, h, onUI := newUI(t, bridge.Options{})
+	clock := standStill(onUI, u)
+
+	req := sshAuthRequest("warned-1", false)
+	req.Prompt.Warnings = append(req.Prompt.Warnings, "the destination is unknown")
+
+	first := present(t, h, req)
+	p := drawn(t, u, onUI, "warned-1")
+
+	if p.view.model.Arm != desktop.ArmTimeWarned {
+		t.Fatalf("a warned card arms in %v", p.view.model.Arm)
+	}
+
+	clock.advance(desktop.ArmTime)
+	focusedKey(onUI, p, fyne.KeyReturn)
+	undecided(t, first, "an Enter at the ordinary arming time")
+
+	clock.advance(desktop.ArmTimeWarned - desktop.ArmTime)
+	focusedKey(onUI, p, fyne.KeyReturn)
+
+	if d := await(t, first); d.decision() != ladulasv1.Decision_DECISION_APPROVE {
+		t.Errorf("Enter after the longer arming decided %+v", d.answer)
+	}
+}
+
+// TestPairingNeedsTheTick: Pair is off until the fingerprints are said to
+// match, and Enter never pairs, however long it waits.
+func TestPairingNeedsTheTick(t *testing.T) {
+	u, h, onUI := newUI(t, bridge.Options{})
+	clock := standStill(onUI, u)
+
+	first := present(t, h, pairingRequest("pair-tick"))
+	p := drawn(t, u, onUI, "pair-tick")
+
+	if focused := read(onUI, p.win.Canvas().Focused); focused != p.view.confirm {
+		t.Errorf("the focus is on %T, not the tick", focused)
+	}
+
+	pair := read(onUI, func() *widget.Button { return &p.view.approve.Button.Button })
+	if !read(onUI, pair.Disabled) {
+		t.Fatal("Pair is on before the fingerprints were compared")
+	}
+
+	clock.advance(time.Minute)
+
+	// A stray Enter or Space on the tick answers nothing.
+	focusedKey(onUI, p, fyne.KeyReturn)
+	undecided(t, first, "Enter on the tick")
+
+	onUI(func() { test.Tap(p.view.confirm) })
+
+	if read(onUI, pair.Disabled) {
+		t.Fatal("ticking the tick did not turn Pair on")
+	}
+
+	onUI(func() {
+		p.win.Canvas().Focus(p.view.approve)
+	})
+
+	focusedKey(onUI, p, fyne.KeyReturn)
+	undecided(t, first, "Enter on Pair")
+
+	if hint := read(onUI, func() string { return p.view.hint.Text }); hint != desktop.PairByClick {
+		t.Errorf("the pairing's footer says %q", hint)
+	}
+
+	tap(t, u, onUI, pair)
+
+	if d := await(t, first); d.decision() != ladulasv1.Decision_DECISION_APPROVE {
+		t.Errorf("clicking Pair decided %+v", d.answer)
+	}
+}
+
+// TestAnsweredPopupSaysSo: an answered popup says what was decided before it
+// goes, and goes.
+func TestAnsweredPopupSaysSo(t *testing.T) {
+	u, h, onUI := newUI(t, bridge.Options{})
+	clock := standStill(onUI, u)
+
+	first := present(t, h, sshAuthRequest("done-1", false))
+	p := drawn(t, u, onUI, "done-1")
+
+	clock.advance(time.Minute)
+	focusedKey(onUI, p, fyne.KeyReturn)
+	await(t, first)
+
+	eventually(t, "the footer says it was approved", func() bool {
+		return read(onUI, func() bool {
+			return p.view.done.Visible() && strings.Contains(texts(p.view.done), "Approved once")
+		})
+	})
+
+	eventually(t, "the popup goes", func() bool {
+		return read(onUI, func() bool { return p.closed })
+	})
 }
 
 // TestPairingLabels: a pairing is answered with what it does.
@@ -336,6 +612,7 @@ func TestPairingLabels(t *testing.T) {
 // approves for that length (decision AO).
 func TestGrantOnly(t *testing.T) {
 	u, h, onUI := newUI(t, bridge.Options{})
+	clock := standStill(onUI, u)
 
 	first := present(t, h, sshAuthRequest("grant-1", true))
 	p := drawn(t, u, onUI, "grant-1")
@@ -359,8 +636,12 @@ func TestGrantOnly(t *testing.T) {
 		t.Fatal("the session's reach button is missing")
 	}
 
-	if reach.Importance != widget.HighImportance {
+	if b := read(onUI, func() *answerButton { return p.view.grant.reach[0] }); b.Style != kit.ButtonPrimary {
 		t.Error("a grant-only reach is not coloured as the approval")
+	}
+
+	if deny := p.view.deny; deny.Style != kit.ButtonDanger {
+		t.Error("Deny is not drawn as a refusal")
 	}
 
 	if read(onUI, func() bool { return p.view.grant.picker.Visible() }) {
@@ -373,11 +654,12 @@ func TestGrantOnly(t *testing.T) {
 		t.Fatal("choosing a reach did not open the length")
 	}
 
-	confirm := read(onUI, func() *widget.Button { return &p.view.grant.confirm.Button })
+	confirm := read(onUI, func() *widget.Button { return &p.view.grant.confirm.Button.Button })
 	if text := read(onUI, func() string { return confirm.Text }); text != "Approve for 1 hour" {
 		t.Errorf("the confirming button says %q", text)
 	}
 
+	clock.advance(time.Minute)
 	tap(t, u, onUI, confirm)
 
 	d := await(t, first)
@@ -666,6 +948,7 @@ func TestLargeFileIsPaged(t *testing.T) {
 // quietly with a toast, and on the request page says the request is gone.
 func TestAnsweredElsewhere(t *testing.T) {
 	u, h, onUI := newUI(t, bridge.Options{})
+	clock := standStill(onUI, u)
 
 	first := present(t, h, sshAuthRequest("race-1", false))
 	p := drawn(t, u, onUI, "race-1")
@@ -708,7 +991,9 @@ func TestAnsweredElsewhere(t *testing.T) {
 	h.session.Deny("race-2", "answered at the phone")
 	await(t, second)
 
-	tap(t, u, onUI, &req.view.approve.Button)
+	clock.advance(time.Minute)
+
+	tap(t, u, onUI, &req.view.approve.Button.Button)
 
 	if page := read(onUI, func() string { return texts(u.page) }); !strings.Contains(page, notWaiting) {
 		t.Errorf("the request page does not say it is gone:\n%s", page)

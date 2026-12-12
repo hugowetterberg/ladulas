@@ -1150,8 +1150,12 @@ is where a popup that was closed or never seen is answered from.
 The card leads with the four facts decision W names — what is asked, on what,
 by which program on which machine, with which key — and keeps the rest behind
 an (i). The answer is pinned to its foot, with Approve focused (Deny on a
-grant-only request), Enter pressing the focused button, and Escape or closing
-the window denying. "Approve for a while" picks a reach and a length bounded by
+grant-only request) and Escape or closing the window denying. Enter presses the
+focused button, but Approve takes it only once it has filled — 0.9 s, 1.6 s on
+a card with a warning, 0.4 s again when the window comes back from another
+application — so a key meant for another window cannot approve (decision BT).
+A pairing is never agreed to with Enter: Pair waits for the fingerprints to be
+ticked as matching, and takes a click. "Approve for a while" picks a reach and a length bounded by
 the offer. A diff lists its files shut, opens one at a time a few hundred lines
 at a go, fetches what the caps cut, and has a Copy button per file, since the
 diff text cannot be selected.

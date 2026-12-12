@@ -1,6 +1,7 @@
 package desktopui
 
 import (
+	"image/color"
 	"strconv"
 	"time"
 
@@ -10,6 +11,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/hugowetterberg/ladulas/internal/desktop"
+	"github.com/hugowetterberg/ladulas/internal/desktopui/kit"
 	"github.com/hugowetterberg/ladulas/pkg/bridge"
 )
 
@@ -62,13 +64,14 @@ func newGrantPicker(answer desktop.AnswerModel, send func(bridge.AnswerBody),
 	for _, reach := range model.Reaches {
 		scope := reach.Scope
 
-		b := newAnswerButton(reach.Label, func() {
+		b := newAnswerButton(reach.Label, kit.ButtonSecondary, func() {
 			g.choose(scope)
 		}, escape)
-		b.Icon = theme.HistoryIcon()
+		b.Icon = kit.ThemedIcon(kit.IconHistory, theme.ColorNameForeground)
 
 		if model.Prominent {
-			b.Importance = widget.HighImportance
+			b.Style = kit.ButtonPrimary
+			b.Icon = kit.LineIcon(kit.IconHistory, color.White, 2)
 		}
 
 		g.reach = append(g.reach, b)
@@ -104,8 +107,7 @@ func newGrantPicker(answer desktop.AnswerModel, send func(bridge.AnswerBody),
 		row = append(row, chip)
 	}
 
-	g.confirm = newAnswerButton("", g.approve, escape)
-	g.confirm.Importance = widget.HighImportance
+	g.confirm = newAnswerButton("", kit.ButtonPrimary, g.approve, escape)
 
 	g.picker = container.NewVBox(g.promise, container.NewHBox(row...),
 		container.NewHBox(g.confirm))
@@ -126,9 +128,13 @@ func (g *grantPicker) choose(scope string) {
 		// The chosen reach is marked as chosen; on a grant-only request
 		// every reach is an approval and stays coloured like one, and the
 		// promise over the length says which was picked.
-		b.Importance = widget.MediumImportance
-		if g.model.Prominent || g.model.Reaches[i].Scope == scope {
-			b.Importance = widget.HighImportance
+		b.Selected = g.model.Reaches[i].Scope == scope
+		b.Style = kit.ButtonSecondary
+		b.Icon = kit.ThemedIcon(kit.IconHistory, theme.ColorNameForeground)
+
+		if g.model.Prominent || b.Selected {
+			b.Style = kit.ButtonPrimary
+			b.Icon = kit.LineIcon(kit.IconHistory, color.White, 2)
 		}
 
 		b.Refresh()

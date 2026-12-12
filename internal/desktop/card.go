@@ -3,6 +3,7 @@ package desktop
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/hugowetterberg/ladulas/pkg/bridge"
 )
@@ -208,12 +209,28 @@ type AnswerModel struct {
 	// Focus is the button that has the keyboard, which is whichever one is
 	// actually there.
 	Focus string
+
+	// Arm is how long the default answer takes to arm (decision BT).
+	Arm time.Duration
+	// EnterAnswers says Enter may give the default answer once it is
+	// armed. It may not on a pairing, which is agreed to with a click.
+	EnterAnswers bool
+	// Confirm is a tick the approval waits for: on a pairing, that the
+	// other machine shows the same two fingerprints. Empty when there is
+	// none.
+	Confirm string
+	// Hint is said beside the answer buttons from the start, when there is
+	// something to say about them: that a pairing takes a click.
+	Hint string
 }
 
-// The answer buttons, for AnswerModel.Focus.
+// The answer buttons, for AnswerModel.Focus. FocusConfirm is the tick, on a
+// card whose approval waits for one: a stray Enter or Space landing there
+// answers nothing.
 const (
 	FocusApprove = "approve"
 	FocusDeny    = "deny"
+	FocusConfirm = "confirm"
 )
 
 // CardOf composes the card for a request.
@@ -344,13 +361,29 @@ func answerOf(view bridge.RequestView) AnswerModel {
 		GrantOnly: view.GrantOnly,
 		Grant:     view.Grant,
 		Focus:     FocusApprove,
+
+		Arm:          ArmTimeOf(view),
+		EnterAnswers: true,
 	}
 
 	// A pairing is answered once and for good, so it is worded as what it
-	// does rather than as an approval with a length left off.
+	// does rather than as an approval with a length left off. Comparing the
+	// fingerprints is the whole of what makes it trustworthy (§7), so the
+	// yes waits for a tick saying they were compared, and is a click:
+	// Enter never pairs (decision BT).
 	if view.Kind == "pairing" {
 		answer.Approve = "Pair"
 		answer.Deny = "Don’t pair"
+		answer.EnterAnswers = false
+		answer.Hint = PairByClick
+		answer.Focus = FocusConfirm
+
+		other := "The other machine"
+		if view.Pairing != nil && view.Pairing.Name != "" {
+			other = view.Pairing.Name
+		}
+
+		answer.Confirm = other + " shows the same two fingerprints"
 	}
 
 	// A grant request has an offer and nothing else: it carries no payload,

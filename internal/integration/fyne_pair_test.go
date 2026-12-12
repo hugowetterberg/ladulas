@@ -94,7 +94,8 @@ func TestTheFynePagePairsTwoDaemons(t *testing.T) {
 	answerPending(t, pairCtx, joiner, desk.app.Vault().Identity().Fingerprint())
 
 	// The confirmation arrives here as a popup, with the focus on the
-	// button that agrees.
+	// tick saying the fingerprints match: a pairing is agreed to by
+	// ticking it and clicking Pair, never by Enter (decision BT).
 	var popup fyne.Window
 
 	waitFor(t, "the pairing popup", func() bool {
@@ -110,8 +111,12 @@ func TestTheFynePagePairsTwoDaemons(t *testing.T) {
 	})
 
 	onUI(func() {
-		popup.Canvas().Focused().TypedKey(&fyne.KeyEvent{Name: fyne.KeyReturn})
+		popup.Canvas().Focused().TypedRune(' ')
 	})
+
+	// A click in the first moment the card is up is not taken.
+	time.Sleep(desktop.ClickGuard)
+	tapButton(t, onUI, popup, "Pair")
 
 	joined := joiner.app.Vault().Identity().Fingerprint()
 
@@ -175,6 +180,11 @@ func findButton(o fyne.CanvasObject, text string) *widget.Button {
 		}
 	case *container.Scroll:
 		return findButton(c.Content, text)
+	case interface{ Base() *widget.Button }:
+		// The kit's buttons, and the popup's, which embed one.
+		if b := c.Base(); b.Text == text && b.Visible() {
+			return b
+		}
 	}
 
 	return nil

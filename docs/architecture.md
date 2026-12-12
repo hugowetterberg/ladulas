@@ -6541,6 +6541,65 @@ chooser, since typing a path is how a terminal names a directory; and the
 card's *Make strict…* link, which belongs to the card rather than to these
 pages — from a terminal, `s` on the secret's row does it.
 
+### An answer arms before Enter can give it — **decision BT** (2026-12-12)
+
+**Enter answers a card only once its default button has visibly filled, and
+only with a key that went down after that.** The default button — Approve
+once, or the confirming button of "approve for a while" — starts pale and
+fills from the left over `desktop.ArmTime` (900 ms), or
+`desktop.ArmTimeWarned` (1600 ms) on a card the core put a warning or a
+danger on. A key-down before then answers nothing: the button shakes a few
+pixels and the footer says "Enter works once the button fills" ("With a
+warning, Enter waits longer" on the slower card), and the fill carries on
+rather than starting again. A click is held back for `desktop.ClickGuard`
+(300 ms) after the card is drawn and is an answer after that, armed or not,
+because a click has to be aimed. When the application gets the focus back
+from another one, the default arms again over `desktop.RearmTime` (400 ms),
+never sooner than the sweep in progress would have. Escape, Deny and
+closing the window are never delayed. A pairing is never agreed to with a
+key at all: Pair is off until "*‹peer›* shows the same two fingerprints" is
+ticked, the tick has the focus, and Pair takes a click.
+
+**Why.** Before this, Enter pressed the focused button at once, as a
+browser's `<button>` does — the Wails popup's behaviour, kept by the Fyne
+shell (decision AN's note in `answerButton`). The popup takes the focus the
+moment it appears, and a desktop that asks is a desktop somebody is typing
+into: an Enter meant for a shell landed on a card that had appeared a
+moment before it, and requests were approved by accident that way, more
+than once. Nothing about the card was wrong; there was no moment in which
+it could have been read. The times are the trade between that and never
+keeping a reader waiting: a keystroke already on its way when the card
+appears is within a few hundred milliseconds, and reading the four facts a
+card leads with (decision W) takes longer than 900. A warned card is the one
+whose words must be read, and its slower fill is the one place that says so
+without another sentence.
+
+**What counts as a press.** The key going down, through Fyne's
+`desktop.Keyable.KeyDown`, never `TypedKey`. GLFW's driver sends an
+auto-repeat to `TypedKey` alone, so an Enter held down from before the card
+appeared arrives as a stream of typed keys with no key-down, and the first
+one after arming would have answered. Space is the same: Fyne's button
+presses on a typed Space, and a stray Space is as likely as a stray Enter.
+Every approving button in the footer takes this rule; Deny takes key-downs
+too and answers them at once.
+
+**Reduced motion.** With Fyne's own setting (`FYNE_DISABLE_ANIMATIONS`, or
+`disable_animations` in Fyne's settings), nothing sweeps, shakes or sinks:
+the default changes colour once, when it arms, and the footer's line is what
+says an Enter was early. The arming times are the same — they are a safety
+rule, not motion. The desktop environment's own "reduce motion" key is not
+read; Fyne does not expose it, and a second source beside Fyne's would let
+the kit's widgets and Fyne's disagree.
+
+**After the answer.** A popup says what was decided in its footer —
+"Approved once", "Approved for 15 minutes", "Paired with builder", "Denied" —
+for 900 ms before it goes, and the request leaving the queue meanwhile does
+not cut that short. The words are `desktop.AnsweredLine`'s.
+
+**What must not come back:** Enter or Space answering on `TypedKey`; an
+approving key with no arming in front of it; a pairing agreed to by a key.
+The phone has no keyboard and keeps only a touch guard.
+
 ### Decision B — mobile (**resolved: B1**)
 
 **B1 — gomobile bind + native shells (recommended).** Go core compiled to
@@ -7506,6 +7565,7 @@ Added 2026-12-12:
 | # | Decision | Resolution |
 |---|----------|------------|
 | BS | How a card on another machine marks a requester's secrets strict | **It asks the requester, by label, and the requester marks only what its own copy of the request offers.** `ApprovalService.MakeStrict` carries a request id and the labels the card showed; the requester works the offers out again from the request it has out to that approver, at its own Vault address, and refuses the whole call over one that is not on offer. Only a paired approver the request is out to may ask; it only tightens, a lift staying a `STRICT_LIFT` request; it answers nothing. The phones' cards use it through `POST /api/v1/requests/{id}/strict`; the desktop's card still marks only its own instance's requests. Rationale in §10 |
+| BT | When Enter may answer a card | **Once the default button has filled, and only with a key that went down after that.** 900 ms, 1600 ms on a warned card, 400 ms again when the application gets the focus back; clicks held back for 300 ms; Escape and Deny never delayed; a pairing waits for its fingerprints to be ticked as matching and takes a click, never Enter. Rationale in §12 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the

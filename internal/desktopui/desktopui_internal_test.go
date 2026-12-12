@@ -401,6 +401,10 @@ func button(o fyne.CanvasObject, text string) *widget.Button {
 			}
 		case *answerButton:
 			if b.Text == text {
+				found = &b.Button.Button
+			}
+		case *kit.Button:
+			if b.Text == text {
 				found = &b.Button
 			}
 		}

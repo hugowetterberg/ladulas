@@ -43,6 +43,9 @@ type cardOptions struct {
 	// writeRule writes a rule over the request where the card is, and nil
 	// opens a sheet on the main window for it.
 	writeRule func(id string)
+	// confirm is the tick the approval waits for, drawn where what it
+	// confirms is: under a pairing's two fingerprints.
+	confirm fyne.CanvasObject
 }
 
 func newCardView(u *UI, card desktop.Card, opts cardOptions) *cardView {
@@ -82,7 +85,7 @@ func newCardView(u *UI, card desktop.Card, opts cardOptions) *cardView {
 	}
 
 	if card.Pairing != nil {
-		parts = append(parts, pairingParts(card.Pairing)...)
+		parts = append(parts, pairingParts(card.Pairing, opts.confirm)...)
 	}
 
 	if card.Diff != nil {
@@ -193,7 +196,7 @@ func verdictRow(verdict desktop.Verdict) fyne.CanvasObject {
 // pairingParts are the two sides of a pairing. Both fingerprints are on the
 // card, in full and selectable, because comparing them is the whole of what
 // makes trust on first use trustworthy (§7).
-func pairingParts(p *desktop.PairingFacts) []fyne.CanvasObject {
+func pairingParts(p *desktop.PairingFacts, confirm fyne.CanvasObject) []fyne.CanvasObject {
 	parts := []fyne.CanvasObject{kit.Wrapped(p.Intro)}
 
 	for _, side := range []desktop.PairingSide{p.Local, p.Remote} {
@@ -206,6 +209,10 @@ func pairingParts(p *desktop.PairingFacts) []fyne.CanvasObject {
 			kit.SectionLabel(side.Heading),
 			kit.Bold(name),
 			selectableText(side.Fingerprint, true))))
+	}
+
+	if confirm != nil {
+		parts = append(parts, container.NewHBox(confirm))
 	}
 
 	if p.Direction != "" {

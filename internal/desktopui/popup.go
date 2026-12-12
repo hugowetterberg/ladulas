@@ -7,6 +7,8 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	fynedesktop "fyne.io/fyne/v2/driver/desktop"
+	"fyne.io/fyne/v2/layout"
+	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/hugowetterberg/ladulas/internal/desktop"
@@ -61,7 +63,16 @@ type popup struct {
 	// before it is destroyed (see closeWindow). The test driver's windows
 	// close at once.
 	hideFirst bool
+	// lingering says the answer was taken and the window is saying so
+	// before it goes; the request leaving the queue meanwhile does not cut
+	// it short.
+	lingering bool
 }
+
+// answeredLinger is how long a popup says what was decided before it goes:
+// long enough to read "Approved once" with the eye already moving away, and
+// short enough that the next request is not kept waiting behind it.
+const answeredLinger = 900 * time.Millisecond
 
 // keyReleaseGrace is how long a closed popup stays hidden before its window
 // is destroyed. It only has to outlast the
@@ -135,7 +146,7 @@ func (u *UI) openPopup(id, title string) {
 // tells the queue. A popup that is already gone told it already.
 func (u *UI) ClosePopup(id string) {
 	u.do(func() {
-		if u.popup != nil && u.popup.id == id {
+		if u.popup != nil && u.popup.id == id && !u.popup.lingering {
 			u.popup.dismiss()
 		}
 	})
@@ -181,8 +192,25 @@ func (p *popup) draw(view bridge.RequestView, err error) {
 }
 
 // answered is the instance taking the answer, or refusing it because it
-// was settled elsewhere. Either way the popup has served its purpose.
-func (p *popup) answered(_ bridge.AnswerBody, err error) {
+// was settled elsewhere. Either way the popup has served its purpose: one
+// that was answered says what it decided for a moment first.
+func (p *popup) answered(body bridge.AnswerBody, err error) {
+	if err == nil {
+		p.lingering = true
+		p.view.showAnswered(body)
+
+		p.u.Go(func() {
+			select {
+			case <-time.After(answeredLinger):
+			case <-p.u.ctx.Done():
+			}
+
+			p.u.do(p.dismiss)
+		})
+
+		return
+	}
+
 	p.dismiss()
 
 	if !errors.Is(err, bridge.ErrNoSuchRequest) {
@@ -271,8 +299,10 @@ func (p *popup) closeWindow() {
 // answerView is a card with its answer pinned under it: the popup's
 // content, and the request page's. Use it on the UI goroutine.
 type answerView struct {
-	u  *UI
-	id string
+	u     *UI
+	id    string
+	model desktop.AnswerModel
+	cardM desktop.Card
 
 	obj  fyne.CanvasObject
 	card *cardView
@@ -288,10 +318,24 @@ type answerView struct {
 	approve *answerButton
 	deny    *answerButton
 	grant   *grantPicker
+	// confirm is the tick an approval waits for, on a pairing.
+	confirm *kit.Check
 	message *widget.Label
+	// hint is the line beside the buttons: what a pairing takes, or that
+	// Enter came before the default had armed.
+	hint *widget.Label
+	// row is the footer's buttons, and done what replaces them once the
+	// instance took the answer.
+	row  *fyne.Container
+	done *fyne.Container
 
-	// focus is the button that has the keyboard: Approve, or Deny when
-	// there is no Approve.
+	// arm is the card's arming (decision BT), and armed the buttons that
+	// draw it.
+	arm   *desktop.Arm
+	armed []*answerButton
+
+	// focus is what has the keyboard: Approve, Deny when there is no
+	// Approve, or the tick on a card that waits for one.
 	focus fyne.Focusable
 
 	answered func(bridge.AnswerBody, error)
@@ -305,20 +349,38 @@ type answerView struct {
 func newAnswerView(u *UI, card desktop.Card, escape func(),
 	answered func(bridge.AnswerBody, error),
 ) *answerView {
-	v := answerView{u: u, id: card.ID, answered: answered}
-
-	v.card = newCardView(u, card, cardOptions{fetch: true, writeRule: v.writeRule})
-
 	model := card.Answer
+	v := answerView{u: u, id: card.ID, model: model, cardM: card, answered: answered}
 
-	v.deny = newAnswerButton(model.Deny, func() {
+	// The card arms from the moment it is drawn, which is the moment it
+	// can first be seen.
+	v.arm = desktop.NewArm(model.Arm, u.now())
+
+	v.deny = newAnswerButton(model.Deny, kit.ButtonDanger, func() {
 		v.send(desktop.Deny)
 	}, escape)
-	v.deny.Importance = widget.DangerImportance
+	v.deny.Key = "Esc"
 
 	v.grant = newGrantPicker(model, v.send, escape)
+	if v.grant != nil {
+		v.grant.confirm.OnTapped = v.clicked(v.grant.approve)
+		v.grant.confirm.keyed = v.entered(v.grant.approve)
+		v.arming(v.grant.confirm)
+	}
 
-	var actions []fyne.CanvasObject
+	if model.Confirm != "" {
+		v.confirm = kit.NewCheck(model.Confirm, func(on bool) {
+			if v.approve != nil {
+				setDisabled(v.approve, !on)
+			}
+		})
+	}
+
+	v.card = newCardView(u, card, cardOptions{
+		fetch: true, writeRule: v.writeRule, confirm: v.confirm,
+	})
+
+	actions := []fyne.CanvasObject{}
 
 	// On a grant-only request the reach buttons are the approval, so they
 	// sit where Approve would, beside Deny and coloured like an approval.
@@ -340,27 +402,52 @@ func newAnswerView(u *UI, card desktop.Card, escape func(),
 		}
 	}
 
+	actions = append(actions, v.deny)
+
 	if model.Approve != "" {
-		v.approve = newAnswerButton(model.Approve, func() {
+		approve := func() {
 			v.send(desktop.ApproveOnce)
-		}, escape)
-		v.approve.Importance = widget.HighImportance
+		}
+
+		v.approve = newAnswerButton(model.Approve, kit.ButtonPrimary, v.clicked(approve), escape)
+		v.approve.keyed = v.entered(approve)
+
+		// Enter gives the default answer, so the default carries the key
+		// and the fill that says when it will. Pair carries neither:
+		// Enter never pairs.
+		if model.EnterAnswers {
+			v.approve.Key = "↵"
+			v.arming(v.approve)
+		}
+
+		if v.confirm != nil {
+			v.approve.Disable()
+		}
 
 		actions = append(actions, v.approve)
 	}
 
-	actions = append(actions, v.deny)
-
-	v.focus = v.deny
-	if model.Focus == desktop.FocusApprove && v.approve != nil {
+	switch {
+	case model.Focus == desktop.FocusConfirm && v.confirm != nil:
+		v.focus = v.confirm
+	case model.Focus == desktop.FocusApprove && v.approve != nil:
 		v.focus = v.approve
+	default:
+		v.focus = v.deny
 	}
 
 	v.message = kit.Wrapped("")
 	v.message.Importance = widget.DangerImportance
 	v.message.Hide()
 
-	footer := []fyne.CanvasObject{v.message, container.NewHBox(actions...)}
+	v.hint = kit.Muted(model.Hint)
+	kit.ShowIf(v.hint, model.Hint != "")
+
+	v.row = container.NewHBox(append([]fyne.CanvasObject{v.hint, layout.NewSpacer()}, actions...)...)
+	v.done = container.NewHBox()
+	v.done.Hide()
+
+	footer := []fyne.CanvasObject{v.message, container.NewStack(v.row, v.done)}
 
 	if v.grant != nil {
 		if !model.GrantOnly {
@@ -387,7 +474,111 @@ func newAnswerView(u *UI, card desktop.Card, escape func(),
 	v.stack = container.NewStack(v.answer)
 	v.obj = v.stack
 
+	for _, b := range v.armed {
+		b.Arm(model.Arm)
+	}
+
 	return &v
+}
+
+// arming makes a button that approves draw the card's arming.
+func (v *answerView) arming(b *answerButton) {
+	b.SetArm(func() float32 {
+		return float32(v.arm.Progress(v.u.now()))
+	}, v.armedNow)
+
+	v.armed = append(v.armed, b)
+}
+
+// armedNow is the default answer arming: the line about an early Enter
+// has nothing left to say.
+func (v *answerView) armedNow() {
+	if v.model.Hint == "" {
+		v.hint.Hide()
+	}
+}
+
+// clicked is an approval by the pointer: held back for the first moment
+// the card is up, when a click is more likely to have been aimed at
+// whatever was there before it.
+func (v *answerView) clicked(answer func()) func() {
+	return func() {
+		if !v.arm.Clickable(v.u.now()) {
+			v.early()
+
+			return
+		}
+
+		answer()
+	}
+}
+
+// entered is an approval by Enter or Space going down: given only once the
+// default has armed, and never on a card Enter does not answer.
+func (v *answerView) entered(answer func()) func() {
+	return func() {
+		if !v.model.EnterAnswers || !v.arm.Armed(v.u.now()) {
+			v.early()
+
+			return
+		}
+
+		answer()
+	}
+}
+
+// early is an approval that came too soon: the default shakes its head and
+// the line beside it says why. Nothing restarts — the fill keeps going.
+func (v *answerView) early() {
+	if v.approve != nil {
+		v.approve.Nudge()
+	} else if v.grant != nil && v.grant.confirm.Visible() {
+		v.grant.confirm.Nudge()
+	}
+
+	if v.model.Hint == "" {
+		v.hint.SetText(desktop.EarlyEnterOf(v.arm.Span()))
+		v.hint.Show()
+	}
+}
+
+// rearm is the window getting the focus back from another application: the
+// default arms again over desktop.RearmTime, since a key meant for the
+// window that just lost the focus is the very thing arming is for.
+func (v *answerView) rearm() {
+	now := v.u.now()
+	v.arm.Rearm(now)
+
+	for _, b := range v.armed {
+		b.Arm(v.arm.ArmedAt().Sub(now))
+	}
+}
+
+// showAnswered is the footer saying what was decided, for the moment before
+// the window goes.
+func (v *answerView) showAnswered(body bridge.AnswerBody) {
+	line := desktop.AnsweredLine(v.cardM, body)
+
+	icon := kit.IconCheck
+	colour := theme.ColorNameSuccess
+
+	if body.Decision != desktop.ApproveOnce.Decision {
+		icon, colour = kit.IconAlert, theme.ColorNameError
+	}
+
+	said := kit.Bold(line)
+	said.Importance = widget.SuccessImportance
+
+	if colour == theme.ColorNameError {
+		said.Importance = widget.DangerImportance
+	}
+
+	v.done.Objects = []fyne.CanvasObject{
+		container.NewCenter(kit.NewIconView(icon, colour, 20)), said,
+	}
+	v.row.Hide()
+	v.done.Show()
+	v.done.Refresh()
 }
 
 // writeRule puts the rule writer for the request in the card's place, in
