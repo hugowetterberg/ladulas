@@ -239,8 +239,6 @@ func (u *UI) commandEditor(d toolsData, id string) *commandEditor {
 			desktop.RulesFor(desktop.CommandRuleKey(cmd.Name), d.Rules.Rules)))
 	}
 
-	sections = append(sections, e.said)
-
 	var remove *widget.Button
 
 	if found {
@@ -269,7 +267,7 @@ func (u *UI) commandEditor(d toolsData, id string) *commandEditor {
 		u.saveCommand(e, list)
 	})
 
-	e.obj = editorPage(editorFooter(remove, cancel, e.save), sections...)
+	e.obj = editorPage(editorFooter(remove, cancel, e.save, e.said), sections...)
 
 	return e
 }

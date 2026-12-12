@@ -3,7 +3,6 @@ package desktopui
 import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
@@ -151,28 +150,28 @@ func (u *UI) backTo(label string, route desktop.Route) fyne.CanvasObject {
 	return container.NewHBox(back)
 }
 
-// editorFooter is an entry editor's foot, as the rule sheet's: the
-// destructive action at the left, Cancel and then Save at the right.
-// remove may be nil, for an entry not saved yet.
-func editorFooter(remove, cancel, save *widget.Button) fyne.CanvasObject {
-	objs := []fyne.CanvasObject{}
+// editorFooter is an entry editor's foot (kit.Footer): the destructive
+// action at the far left, Cancel and then Save at the right, and between
+// them said, the line that says why a save or a removal did not take. remove
+// may be nil, for an entry not saved yet. Nothing on an editor page answers
+// a key, so no button shows one.
+func editorFooter(remove, cancel, save *widget.Button, said *widget.Label) *kit.Footer {
+	items := []kit.FooterItem{kit.SecondaryAction(cancel, ""), kit.PrimaryAction(save, "")}
 
 	if remove != nil {
-		remove.Importance = widget.DangerImportance
-		objs = append(objs, remove)
+		items = append(items, kit.DangerAction(remove))
 	}
 
-	save.Importance = widget.HighImportance
-	objs = append(objs, layout.NewSpacer(), cancel, save)
+	foot := kit.NewFooter(items...)
+	foot.UseStatus(said)
 
-	return container.NewVBox(widget.NewSeparator(),
-		kit.Pad(8, 12, kit.PageMargin, kit.PageMargin, container.NewHBox(objs...)))
+	return foot
 }
 
 // editorPage is an editor: the fields scrolling, the footer pinned under
 // them.
-func editorPage(foot fyne.CanvasObject, sections ...fyne.CanvasObject) fyne.CanvasObject {
-	return container.NewBorder(nil, foot, nil, nil, page(sections...))
+func editorPage(foot *kit.Footer, sections ...fyne.CanvasObject) fyne.CanvasObject {
+	return kit.WithFooter(page(sections...), foot)
 }
 
 // rulesCard is an entry's rules, drawn as the Rules page draws them, with

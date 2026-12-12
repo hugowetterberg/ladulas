@@ -106,7 +106,6 @@ func (u *UI) profileEditor(cfg frontend.SecretsConfig, id string, back fyne.Canv
 		kit.Card(nil, head...),
 		kit.Section("Variables", profileVarsNote, vars.obj),
 		kit.Section("API endpoints", profileEndpointsNote, endpoints.obj),
-		said,
 	}
 
 	var remove *widget.Button
@@ -166,7 +165,7 @@ func (u *UI) profileEditor(cfg frontend.SecretsConfig, id string, back fyne.Canv
 		})
 	})
 
-	return editorPage(editorFooter(remove, cancel, save), sections...)
+	return editorPage(editorFooter(remove, cancel, save, said), sections...)
 }
 
 // profileKept is what else a profile sets, which this page draws and does

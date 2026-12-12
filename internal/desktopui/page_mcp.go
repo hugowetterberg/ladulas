@@ -276,8 +276,6 @@ func (u *UI) mcpEditor(d toolsData, id string) *serverEditor {
 			desktop.RulesFor(desktop.ServerRuleKey(server.Name), d.Rules.Rules)))
 	}
 
-	sections = append(sections, e.said)
-
 	var remove *widget.Button
 
 	if found {
@@ -306,7 +304,7 @@ func (u *UI) mcpEditor(d toolsData, id string) *serverEditor {
 		u.saveServer(e, list)
 	})
 
-	e.obj = editorPage(editorFooter(remove, cancel, e.save), sections...)
+	e.obj = editorPage(editorFooter(remove, cancel, e.save, e.said), sections...)
 
 	return e
 }
