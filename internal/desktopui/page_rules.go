@@ -4,9 +4,7 @@ import (
 	"time"
 
 	"fyne.io/fyne/v2"
-	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
-	fynedesktop "fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
@@ -108,7 +106,7 @@ func (u *UI) rulesBody(in bridge.InstanceView, list frontend.ToolRules, err erro
 	for _, g := range groups {
 		key := g.Key
 
-		rows = append(rows, newTapRow(ruleGroupRow(g), func() {
+		rows = append(rows, kit.NewListNavRow(ruleGroupRow(g), func() {
 			u.navigate(desktop.RuleGroupRoute(key))
 		}))
 	}
@@ -228,7 +226,7 @@ func ruleGroupRow(g desktop.RuleGroup) fyne.CanvasObject {
 	summary := kit.Muted(g.Summary())
 	summary.Truncation = fyne.TextTruncateEllipsis
 
-	chevron := widget.NewIcon(theme.NavigateNextIcon())
+	chevron := kit.NewNavChevron()
 
 	return container.NewBorder(nil, nil, nil, kit.InsetTrailing(container.NewCenter(chevron)),
 		container.New(kit.HeadBody{}, name, summary))
@@ -340,98 +338,6 @@ func (u *UI) ruleView(rule frontend.ToolRule, key string, now time.Time) fyne.Ca
 	}
 
 	return container.NewVBox(parts...)
-}
-
-// tapRow is a whole row that opens something, with the pointing cursor and
-// a wash under it while the pointer is over it. Use it on the UI goroutine.
-type tapRow struct {
-	widget.BaseWidget
-
-	content fyne.CanvasObject
-	tapped  func()
-	hovered bool
-}
-
-var (
-	_ fyne.Tappable          = (*tapRow)(nil)
-	_ fynedesktop.Cursorable = (*tapRow)(nil)
-	_ fynedesktop.Hoverable  = (*tapRow)(nil)
-)
-
-func newTapRow(content fyne.CanvasObject, tapped func()) *tapRow {
-	r := &tapRow{content: content, tapped: tapped}
-	r.ExtendBaseWidget(r)
-
-	return r
-}
-
-// Tapped implements fyne.Tappable.
-func (r *tapRow) Tapped(*fyne.PointEvent) {
-	if r.tapped != nil {
-		r.tapped()
-	}
-}
-
-// Cursor implements desktop.Cursorable.
-func (r *tapRow) Cursor() fynedesktop.Cursor {
-	return fynedesktop.PointerCursor
-}
-
-// MouseIn implements desktop.Hoverable.
-func (r *tapRow) MouseIn(*fynedesktop.MouseEvent) {
-	r.hovered = true
-	r.Refresh()
-}
-
-// MouseMoved implements desktop.Hoverable.
-func (r *tapRow) MouseMoved(*fynedesktop.MouseEvent) {
-	// Nothing changes as the pointer moves within the row.
-}
-
-// MouseOut implements desktop.Hoverable.
-func (r *tapRow) MouseOut() {
-	r.hovered = false
-	r.Refresh()
-}
-
-// CreateRenderer implements fyne.Widget.
-func (r *tapRow) CreateRenderer() fyne.WidgetRenderer {
-	bg := canvas.NewRectangle(theme.Color(theme.ColorNameHover))
-	bg.CornerRadius = 6
-	bg.Hide()
-
-	return &tapRowRenderer{r: r, bg: bg}
-}
-
-type tapRowRenderer struct {
-	r  *tapRow
-	bg *canvas.Rectangle
-}
-
-func (t *tapRowRenderer) Layout(size fyne.Size) {
-	// The wash reaches a little past the row, into the card's padding.
-	t.bg.Move(fyne.NewPos(-4, -2))
-	t.bg.Resize(size.AddWidthHeight(8, 4))
-	t.r.content.Resize(size)
-}
-
-func (t *tapRowRenderer) MinSize() fyne.Size {
-	return t.r.content.MinSize()
-}
-
-func (t *tapRowRenderer) Refresh() {
-	t.bg.FillColor = theme.Color(theme.ColorNameHover)
-	kit.ShowIf(t.bg, t.r.hovered)
-	t.bg.Refresh()
-	t.r.content.Refresh()
-}
-
-func (t *tapRowRenderer) Objects() []fyne.CanvasObject {
-	return []fyne.CanvasObject{t.bg, t.r.content}
-}
-
-func (t *tapRowRenderer) Destroy() {
-	// Nothing to release.
 }
 
 // executionSection is docat's take-over (decision BE), which is `T` in the

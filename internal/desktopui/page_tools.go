@@ -370,14 +370,14 @@ func (u *UI) openSecretPicker(owner, what, variable string, choose func(string))
 	s := u.openSheet("Pick a secret", func(s *sheet) []fyne.CanvasObject {
 		s.picker = true
 
-		vault := newTapRow(container.NewBorder(nil, nil, nil, kit.Muted("vault://mount/path.field"),
+		vault := kit.NewListNavRow(container.NewBorder(nil, nil, nil, kit.Muted("vault://mount/path.field"),
 			kit.Bold("From Vault…")), func() {
 			s.close()
 			choose("{{vault://}}")
 		})
 
 		suggested := desktop.SuggestSecretName(owner, variable)
-		fresh := newTapRow(kit.Bold("New secret “"+suggested+"”"), func() {
+		fresh := kit.NewListNavRow(kit.Bold("New secret “"+suggested+"”"), func() {
 			s.close()
 			u.openSecretSheet(secretSheetFor{name: suggested, variable: variable, what: what, then: choose})
 		})
@@ -395,7 +395,7 @@ func (u *UI) openSecretPicker(owner, what, variable string, choose func(string))
 
 			name := row.Name
 
-			rows = append(rows, newTapRow(kit.Mono(name), func() {
+			rows = append(rows, kit.NewListNavRow(kit.Mono(name), func() {
 				s.close()
 				choose(desktop.Ref(name))
 			}))
@@ -474,10 +474,9 @@ func (u *UI) openSecretSheet(f secretSheetFor) {
 	ref := kit.Mono(desktop.Ref(f.name))
 	ref.Truncation = fyne.TextTruncateEllipsis
 
-	copyRef := widget.NewButtonWithIcon("Copy", kit.ThemedIcon(kit.IconCopy, theme.ColorNameForeground), func() {
+	copyRef := u.copyButton(func() {
 		u.App.Clipboard().SetContent(desktop.Ref(name.Text))
 	})
-	copyRef.Importance = widget.LowImportance
 
 	name.OnChanged = func(text string) {
 		ref.SetText(desktop.Ref(text))

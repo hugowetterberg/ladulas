@@ -149,7 +149,7 @@ func (u *UI) secretsFolder(
 			rowName(kit.Bold(f.Name)), rowNotes(strict, kit.Muted(f.Summary())),
 			u.strictToggle(strict), nil, true)
 
-		rows = append(rows, newTapRow(row, func() {
+		rows = append(rows, kit.NewListNavRow(row, func() {
 			u.navigate(route)
 		}))
 	}
@@ -228,7 +228,7 @@ const (
 func listRow(icon, name, notes, strict, actions fyne.CanvasObject, nav bool) fyne.CanvasObject {
 	chevron := kit.Spacer()
 	if nav {
-		chevron = widget.NewIcon(theme.NavigateNextIcon())
+		chevron = kit.NewNavChevron()
 	}
 
 	columns := container.NewHBox(kit.Column(navColumn, chevron))
@@ -396,8 +396,8 @@ func (u *UI) secretsConfigCards() ([]fyne.CanvasObject, *kit.Footer) {
 			summary.Truncation = fyne.TextTruncateEllipsis
 			body := container.New(kit.HeadBody{}, rowName(kit.Bold(p.Name)), summary)
 
-			rows = append(rows, newTapRow(container.NewBorder(nil, nil, nil,
-				container.NewCenter(widget.NewIcon(theme.NavigateNextIcon())), body), func() {
+			rows = append(rows, kit.NewListNavRow(container.NewBorder(nil, nil, nil,
+				container.NewCenter(kit.NewNavChevron()), body), func() {
 				u.navigate(route)
 			}))
 		}

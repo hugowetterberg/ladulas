@@ -384,8 +384,8 @@ func walk(o fyne.CanvasObject, visit func(fyne.CanvasObject)) {
 		for _, child := range c.objs {
 			walk(child, visit)
 		}
-	case *tapRow:
-		walk(c.content, visit)
+	case *kit.NavRow:
+		walk(c.Content, visit)
 	case *clip:
 		walk(c.content, visit)
 	case *container.ThemeOverride:

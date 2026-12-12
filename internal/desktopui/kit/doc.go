@@ -36,7 +36,9 @@
 //   - [CopyButton]: says "Copied" with a green tick where it was clicked,
 //     for CopiedTime, instead of a toast.
 //   - [NavRow]: a row that goes somewhere; it tints under the pointer and
-//     its chevron leans towards where it goes.
+//     its chevron leans towards where it goes. [NewListNavRow] is the same
+//     over a list's row that lays out its own columns, leaning the
+//     [NavChevron] it keeps in one of them.
 //   - [NewTagHint]: a small amber tag beside a value saying whose word it
 //     is ("headless says"), with the whole of it in a tip.
 //   - [Toaster]: toasts rise ToastRise pixels and fade in, and go the same

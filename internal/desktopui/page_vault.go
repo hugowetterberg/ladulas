@@ -29,7 +29,7 @@ func (u *UI) vaultLink(d toolsData) fyne.CanvasObject {
 		rowName(kit.Bold(desktop.VaultTitle)), rowNotes(desktop.StrictState{}, kit.Muted(summary)),
 		nil, nil, true)
 
-	return kit.Card(nil, newTapRow(row, func() {
+	return kit.Card(nil, kit.NewListNavRow(row, func() {
 		u.navigate(desktop.Route{Name: desktop.RouteVault})
 	}))
 }
@@ -72,7 +72,7 @@ func (u *UI) vaultBody(d toolsData, id string) fyne.CanvasObject {
 				rowName(kit.Bold(a.Addr)), rowNotes(desktop.StrictState{}, kit.Muted(a.Summary())),
 				nil, u.forgetButton(d, a.Addr, ""), true)
 
-			rows = append(rows, newTapRow(row, func() { u.navigate(route) }))
+			rows = append(rows, kit.NewListNavRow(row, func() { u.navigate(route) }))
 		}
 
 		if len(rows) == 0 {
@@ -97,7 +97,7 @@ func (u *UI) vaultBody(d toolsData, id string) fyne.CanvasObject {
 			rowName(kit.Bold(f.Name)), rowNotes(strict, notes...),
 			u.strictToggle(strict), u.forgetButton(d, addr, f.Path+"/"), true)
 
-		rows = append(rows, newTapRow(row, func() { u.navigate(route) }))
+		rows = append(rows, kit.NewListNavRow(row, func() { u.navigate(route) }))
 	}
 
 	now := time.Now()

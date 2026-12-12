@@ -371,17 +371,23 @@ func fingerprintLine(text string) *widget.Label {
 // way into an authorized_keys file. The text is selectable either way, which
 // is what the button is a shortcut for.
 func (u *UI) copyable(text string) fyne.CanvasObject {
-	var copyButton *widget.Button
-
-	copyButton = widget.NewButtonWithIcon("Copy",
-		kit.ThemedIcon(kit.IconCopy, theme.ColorNameForeground), func() {
-			u.App.Clipboard().SetContent(text)
-			copyButton.SetText("Copied")
-		})
+	copyButton := u.copyButton(func() {
+		u.App.Clipboard().SetContent(text)
+	})
 
 	return container.NewBorder(nil, nil, nil,
 		kit.InsetTrailing(container.NewVBox(copyButton, layout.NewSpacer())),
 		fingerprintLine(text))
+}
+
+// copyButton is Copy (kit.CopyButton): it says "Copied" where it was
+// clicked rather than in a toast, and goes back to Copy on the UI's own
+// goroutine, as the toaster does.
+func (u *UI) copyButton(copy func()) *kit.CopyButton {
+	b := kit.NewCopyButton("", copy)
+	b.Do = u.runOnUI
+
+	return b
 }
 
 // toggleCard is a switch on a sheet or a page (desktop.Toggle): what it is

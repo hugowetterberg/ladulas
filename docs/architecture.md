@@ -6334,6 +6334,19 @@ and the danger colours of the two had already drifted apart; they are
 gone, and the popup's Deny is the one look. `kit.Secondary`, an outlined
 stock button, went the same way: the secondary is the kit's grey fill.
 
+The same goes for the two other things that are pressed. **A Copy says it
+copied where it was clicked** (`kit.CopyButton`): its icon becomes a green
+tick and its label *Copied* for a moment, then both come back. The full
+pairing code's Copy said so in a toast instead, at the foot of the window
+and away from the click, and the others changed their label to *Copied*
+for good. **A row that goes somewhere** — a folder, a server, a command, a
+rule group, a profile, a choice in a picker — is a `kit.NavRow`: it tints
+under the pointer, darkens when pressed, and its chevron leans towards
+where it goes. A list's row keeps its own columns and its chevron in its
+own column (`kit.NewListNavRow` and `kit.NavChevron`), so that a folder
+row still lines up with the secret rows beside it; the hand-built
+`tapRow` it replaces only washed under the pointer.
+
 **The Secrets page** is a list with an aside of settings, the Vault address
 and cache and the api:// template. Its footer appears only while what is
 typed there differs from what was read, saying so, with Revert and Save.

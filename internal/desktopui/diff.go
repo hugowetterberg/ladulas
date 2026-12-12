@@ -6,7 +6,6 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/hugowetterberg/ladulas/internal/desktop"
@@ -176,7 +175,7 @@ type diffFileView struct {
 	shown   int
 	more    *kit.Button
 	rest    *kit.Button
-	copy    *widget.Button
+	copy    *kit.CopyButton
 	message *widget.Label
 }
 
@@ -229,7 +228,7 @@ func (f *diffFileView) build() fyne.CanvasObject {
 	// TextGrid cannot select (Fyne v2.8.4 has no selection on it at all),
 	// so the way to get a file's change out is Copy.
 	if len(f.rows) > 0 {
-		f.copy = widget.NewButtonWithIcon("Copy", theme.ContentCopyIcon(), f.copyRows)
+		f.copy = f.v.u.copyButton(f.copyRows)
 		buttons = append(buttons, f.copy)
 	}
 
@@ -272,7 +271,6 @@ func (f *diffFileView) showMore() {
 // is drawn yet or not.
 func (f *diffFileView) copyRows() {
 	f.v.u.App.Clipboard().SetContent(desktop.DiffText(f.rows))
-	f.copy.SetText("Copied")
 }
 
 // fetchRest asks the machine that asked for the rest of this file.

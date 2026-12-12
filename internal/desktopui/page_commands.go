@@ -59,7 +59,7 @@ func (u *UI) commandsListBody(d toolsData) fyne.CanvasObject {
 		route := desktop.Route{Name: desktop.RouteCommands, ID: c.Name}
 		n := len(desktop.RulesFor(desktop.CommandRuleKey(c.Name), d.Rules.Rules))
 
-		rows = append(rows, newTapRow(commandRow(c, n), func() {
+		rows = append(rows, kit.NewListNavRow(commandRow(c, n), func() {
 			u.navigate(route)
 		}))
 	}
@@ -96,7 +96,7 @@ func commandRow(c frontend.PublishedCommand, rules int) fyne.CanvasObject {
 	right := container.NewHBox(
 		kit.Column(40, kit.Muted(desktop.CommandTimeout(c))),
 		kit.Column(70, kit.Muted(desktop.RulesCount(rules))),
-		container.NewCenter(widget.NewIcon(theme.NavigateNextIcon())),
+		container.NewCenter(kit.NewNavChevron()),
 	)
 
 	body := container.New(kit.HeadBody{}, container.NewHBox(head...), desc)
@@ -316,7 +316,7 @@ func (u *UI) openProjectPicker(have []string, add func(string)) {
 	s := u.openSheet("Add a project", func(s *sheet) []fyne.CanvasObject {
 		s.picker = true
 
-		other := newTapRow(kit.Bold(otherProjectLabel), func() {
+		other := kit.NewListNavRow(kit.Bold(otherProjectLabel), func() {
 			s.close()
 			add("project:")
 		})
@@ -347,7 +347,7 @@ func (u *UI) openProjectPicker(have []string, add func(string)) {
 						continue
 					}
 
-					rows = append(rows, newTapRow(kit.Mono(entry), func() {
+					rows = append(rows, kit.NewListNavRow(kit.Mono(entry), func() {
 						s.close()
 						add(entry)
 					}))

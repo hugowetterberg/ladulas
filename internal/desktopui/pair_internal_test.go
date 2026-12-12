@@ -245,7 +245,11 @@ func TestPairShowsAnInvitation(t *testing.T) {
 		}
 	}
 
-	tap(t, u, onUI, read(onUI, func() *widget.Button { return p.copy }))
+	tap(t, u, onUI, read(onUI, func() *kit.CopyButton { return p.copy }))
+
+	if !read(onUI, p.copy.Copied) {
+		t.Error("Copy does not say it copied")
+	}
 
 	if got := u.App.Clipboard().Content(); got != fullCode {
 		t.Errorf("Copy put %q on the clipboard", got)

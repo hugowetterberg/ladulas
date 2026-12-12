@@ -77,7 +77,7 @@ type pairPage struct {
 	// The invitation, rebuilt when what it shows changes.
 	qr       *canvas.Image
 	fullCode *readOnlyEntry
-	copy     *widget.Button
+	copy     *kit.CopyButton
 	stop     *kit.Button
 	again    *kit.Button
 }
@@ -557,13 +557,10 @@ func (p *pairPage) displayed(view bridge.InvitationView) fyne.CanvasObject {
 	full := view.FullCode
 
 	p.fullCode = newReadOnlyEntry(full)
-	p.copy = widget.NewButtonWithIcon("Copy",
-		kit.ThemedIcon(kit.IconCopy, theme.ColorNameForeground), func() {
-			p.u.App.Clipboard().SetContent(full)
-			p.u.Go(func() {
-				p.u.toast("Copied the full code.")
-			})
-		})
+	// It says it copied where it was clicked, not in a toast.
+	p.copy = p.u.copyButton(func() {
+		p.u.App.Clipboard().SetContent(full)
+	})
 
 	fullNote := kit.Wrapped(desktop.FullCodeNote)
 	fullNote.Importance = widget.LowImportance

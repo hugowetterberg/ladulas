@@ -55,7 +55,7 @@ func (u *UI) mcpListBody(d toolsData) fyne.CanvasObject {
 
 		status, tone := desktop.ServerStatus(s, d.Status.Sessions[s.Name], d.SessionsKnown())
 
-		rows = append(rows, newTapRow(serverRow(s, n, status, tone), func() {
+		rows = append(rows, kit.NewListNavRow(serverRow(s, n, status, tone), func() {
 			u.navigate(route)
 		}))
 	}
@@ -105,7 +105,7 @@ func serverRow(s frontend.MCPServer, rules int, status, tone string) fyne.Canvas
 		kit.Column(180, secrets),
 		kit.Column(70, kit.Muted(desktop.RulesCount(rules))),
 		kit.Column(150, state),
-		container.NewCenter(widget.NewIcon(theme.NavigateNextIcon())),
+		container.NewCenter(kit.NewNavChevron()),
 	)
 
 	return container.NewBorder(nil, nil,

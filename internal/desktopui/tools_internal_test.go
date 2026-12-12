@@ -445,10 +445,10 @@ func TestMCPEditorPicksASecretAndSaves(t *testing.T) {
 	})
 
 	onUI(func() {
-		var row *tapRow
+		var row *kit.NavRow
 
 		walk(u.sheet.body, func(o fyne.CanvasObject) {
-			if r, ok := o.(*tapRow); ok && row == nil {
+			if r, ok := o.(*kit.NavRow); ok && row == nil {
 				if strings.Contains(texts(r), "grafana/loki-token") {
 					row = r
 				}
@@ -506,10 +506,10 @@ func TestNewSecretFromAVariable(t *testing.T) {
 	})
 
 	onUI(func() {
-		var row *tapRow
+		var row *kit.NavRow
 
 		walk(u.sheet.body, func(o fyne.CanvasObject) {
-			if r, ok := o.(*tapRow); ok && strings.HasPrefix(texts(r), "New secret") {
+			if r, ok := o.(*kit.NavRow); ok && strings.HasPrefix(texts(r), "New secret") {
 				row = r
 			}
 		})
@@ -799,10 +799,10 @@ func TestProfileEditorSaves(t *testing.T) {
 	openTools(t, u, onUI, desktop.Route{Name: desktop.RouteSecrets}, "stage")
 
 	onUI(func() {
-		var row *tapRow
+		var row *kit.NavRow
 
 		walk(u.page, func(o fyne.CanvasObject) {
-			if r, ok := o.(*tapRow); ok && strings.Contains(allTexts(r.content), "stage") {
+			if r, ok := o.(*kit.NavRow); ok && strings.Contains(allTexts(r.Content), "stage") {
 				row = r
 			}
 		})
@@ -960,7 +960,7 @@ func TestCommandEditorPicksAProject(t *testing.T) {
 
 	onUI(func() {
 		walk(u.sheet.body, func(o fyne.CanvasObject) {
-			if r, ok := o.(*tapRow); ok && strings.Contains(allTexts(r.content), "project:elephant-repository") {
+			if r, ok := o.(*kit.NavRow); ok && strings.Contains(allTexts(r.Content), "project:elephant-repository") {
 				test.Tap(r)
 			}
 		})

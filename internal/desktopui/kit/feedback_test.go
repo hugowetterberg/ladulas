@@ -7,6 +7,7 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
+	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
@@ -275,5 +276,44 @@ func TestButtonSizesAndPlaces(t *testing.T) {
 
 	if iconAt < 0 || iconAt > 20 {
 		t.Errorf("a leading button's icon is at %v in 600 px", iconAt)
+	}
+}
+
+// TestListNavRowKeepsItsLayout: a list's row that goes somewhere lays its
+// content across the whole row, as its neighbours do, and leans the
+// chevron the content draws in its own column.
+func TestListNavRowKeepsItsLayout(t *testing.T) {
+	_ = test.NewTempApp(t)
+
+	chevron := kit.NewNavChevron()
+	content := container.NewBorder(nil, nil, nil, chevron, kit.Bold("grafana"))
+	tapped := 0
+	row := kit.NewListNavRow(content, func() { tapped++ })
+
+	w := test.NewWindow(row)
+	t.Cleanup(w.Close)
+
+	row.Resize(fyne.NewSize(400, 40))
+
+	if content.Position() != (fyne.Position{}) || content.Size() != row.Size() {
+		t.Errorf("the content is at %v, %v in a row of %v", content.Position(), content.Size(), row.Size())
+	}
+
+	if row.MinSize() != content.MinSize() {
+		t.Errorf("the row asks for %v, its content %v", row.MinSize(), content.MinSize())
+	}
+
+	rest := test.WidgetRenderer(chevron).Objects()[0].Position()
+
+	row.MouseIn(&desktop.MouseEvent{})
+
+	eventually(t, "the chevron leans", func() bool {
+		return test.WidgetRenderer(chevron).Objects()[0].Position().X > rest.X
+	})
+
+	test.Tap(row)
+
+	if tapped != 1 {
+		t.Errorf("tapped %d times", tapped)
 	}
 }

@@ -193,10 +193,10 @@ func TestRulesPageListsTheRules(t *testing.T) {
 
 	// The row opens the command's rules, drawn as chips.
 	onUI(func() {
-		var row *tapRow
+		var row *kit.NavRow
 
 		walk(u.page, func(o fyne.CanvasObject) {
-			if r, ok := o.(*tapRow); ok && row == nil {
+			if r, ok := o.(*kit.NavRow); ok && row == nil {
 				row = r
 			}
 		})
