@@ -380,6 +380,8 @@ func (s *controlService) secretsConfig() *ladulasv1.SecretsConfigResponse {
 			ApiEndpointTemplate: p.Config.APIEndpointTemplate,
 			Variables:           slices.Sorted(maps.Keys(p.Variables)),
 			ApiEndpoints:        slices.Sorted(maps.Keys(p.Config.APIEndpoints)),
+			VariableValues:      variablesToWire(p.Variables),
+			EndpointValues:      variablesToWire(p.Config.APIEndpoints),
 		})
 	}
 
@@ -412,6 +414,69 @@ func (s *controlService) SetSecretsConfig(
 	}
 
 	s.app.lifecycle("secrets configuration saved")
+
+	return connect.NewResponse(s.secretsConfig()), nil
+}
+
+// profileError is a refused profile edit as a Connect error.
+func profileError(err error) error {
+	switch {
+	case errors.Is(err, resolve.ErrProfilesUnreadable):
+		return connect.NewError(connect.CodeFailedPrecondition, err)
+	case errors.Is(err, resolve.ErrNoProfile):
+		return connect.NewError(connect.CodeNotFound, err)
+	case errors.Is(err, resolve.ErrProfileTaken):
+		return connect.NewError(connect.CodeAlreadyExists, err)
+	default:
+		return connect.NewError(connect.CodeInvalidArgument, err)
+	}
+}
+
+// SaveSecretsProfile writes one profile's variables and api:// endpoints,
+// keeping everything else profiles.yaml holds. What is written is the
+// values as the file holds them — references, for a secret — and nothing
+// is resolved: a profile is used by whatever resolves an env file naming
+// it, which asks for its own decision.
+func (s *controlService) SaveSecretsProfile(
+	_ context.Context, req *connect.Request[ladulasv1.SaveSecretsProfileRequest],
+) (*connect.Response[ladulasv1.SecretsConfigResponse], error) {
+	vars, err := variablesFromWire(req.Msg.GetVariables())
+	if err != nil {
+		return nil, profileError(err)
+	}
+
+	endpoints, err := variablesFromWire(req.Msg.GetApiEndpoints())
+	if err != nil {
+		return nil, profileError(err)
+	}
+
+	configMu.Lock()
+	err = resolve.PutProfile(s.app.Config.SecretsConfigDir(), req.Msg.GetPreviousName(), req.Msg.GetName(),
+		resolve.ProfileEdit{Variables: vars, APIEndpoints: endpoints})
+	configMu.Unlock()
+
+	if err != nil {
+		return nil, profileError(err)
+	}
+
+	s.app.lifecycle("secrets profile " + req.Msg.GetName() + " saved")
+
+	return connect.NewResponse(s.secretsConfig()), nil
+}
+
+// DeleteSecretsProfile removes a profile.
+func (s *controlService) DeleteSecretsProfile(
+	_ context.Context, req *connect.Request[ladulasv1.DeleteSecretsProfileRequest],
+) (*connect.Response[ladulasv1.SecretsConfigResponse], error) {
+	configMu.Lock()
+	err := resolve.DeleteProfile(s.app.Config.SecretsConfigDir(), req.Msg.GetName())
+	configMu.Unlock()
+
+	if err != nil {
+		return nil, profileError(err)
+	}
+
+	s.app.lifecycle("secrets profile " + req.Msg.GetName() + " removed")
 
 	return connect.NewResponse(s.secretsConfig()), nil
 }

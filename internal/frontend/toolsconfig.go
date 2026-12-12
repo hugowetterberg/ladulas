@@ -94,6 +94,10 @@ type SecretsProfile struct {
 	APITemplate  string
 	Variables    []string
 	APIEndpoints []string
+	// Vars and Endpoints are the same with their values, as the file
+	// holds them: references, for a secret. What a save writes.
+	Vars      []ConfigVar
+	Endpoints []ConfigVar
 }
 
 // ToolsConfig reads the published servers and commands.
@@ -273,6 +277,40 @@ func (f *Frontend) SetSecretsConfig(vaultAddr string, cache bool, apiTemplate st
 	return secretsConfigOf(resp.Msg), nil
 }
 
+// SaveSecretsProfile writes a profile's variables and api:// endpoints: a
+// new one with previous empty, or the one called previous, renamed if its
+// name changed. The rest of the file is kept.
+func (f *Frontend) SaveSecretsProfile(previous string, p SecretsProfile) (SecretsConfig, error) {
+	ctx, cancel := call()
+	defer cancel()
+
+	resp, err := f.client.SaveSecretsProfile(ctx, connect.NewRequest(&ladulasv1.SaveSecretsProfileRequest{
+		PreviousName: previous,
+		Name:         p.Name,
+		Variables:    varsToWire(p.Vars),
+		ApiEndpoints: varsToWire(p.Endpoints),
+	}))
+	if err != nil {
+		return SecretsConfig{}, fmt.Errorf("save the profile: %w", err)
+	}
+
+	return secretsConfigOf(resp.Msg), nil
+}
+
+// DeleteSecretsProfile removes a profile.
+func (f *Frontend) DeleteSecretsProfile(name string) (SecretsConfig, error) {
+	ctx, cancel := call()
+	defer cancel()
+
+	resp, err := f.client.DeleteSecretsProfile(ctx, connect.NewRequest(
+		&ladulasv1.DeleteSecretsProfileRequest{Name: name}))
+	if err != nil {
+		return SecretsConfig{}, fmt.Errorf("remove the profile: %w", err)
+	}
+
+	return secretsConfigOf(resp.Msg), nil
+}
+
 func toolsConfigOf(msg *ladulasv1.ToolsConfigResponse) ToolsConfig {
 	out := ToolsConfig{
 		ServersPath:   msg.GetServersPath(),
@@ -333,6 +371,8 @@ func secretsConfigOf(msg *ladulasv1.SecretsConfigResponse) SecretsConfig {
 			APITemplate:  p.GetApiEndpointTemplate(),
 			Variables:    p.GetVariables(),
 			APIEndpoints: p.GetApiEndpoints(),
+			Vars:         varsOf(p.GetVariableValues()),
+			Endpoints:    varsOf(p.GetEndpointValues()),
 		})
 	}
 

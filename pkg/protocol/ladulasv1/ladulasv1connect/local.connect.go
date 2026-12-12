@@ -266,6 +266,12 @@ const (
 	// ControlServiceSignToolRulesProcedure is the fully-qualified name of the ControlService's
 	// SignToolRules RPC.
 	ControlServiceSignToolRulesProcedure = "/ladulas.v1.ControlService/SignToolRules"
+	// ControlServiceSaveSecretsProfileProcedure is the fully-qualified name of the ControlService's
+	// SaveSecretsProfile RPC.
+	ControlServiceSaveSecretsProfileProcedure = "/ladulas.v1.ControlService/SaveSecretsProfile"
+	// ControlServiceDeleteSecretsProfileProcedure is the fully-qualified name of the ControlService's
+	// DeleteSecretsProfile RPC.
+	ControlServiceDeleteSecretsProfileProcedure = "/ladulas.v1.ControlService/DeleteSecretsProfile"
 )
 
 // SigningServiceClient is a client for the ladulas.v1.SigningService service.
@@ -761,6 +767,13 @@ type ControlServiceClient interface {
 	// believe stay reported until DeleteToolRule removes them. Not a
 	// decision, as no rule write from this socket is.
 	SignToolRules(context.Context, *connect.Request[ladulasv1.SignToolRulesRequest]) (*connect.Response[ladulasv1.ToolRulesResponse], error)
+	// SaveSecretsProfile writes one profile of profiles.yaml: its variables,
+	// as written (references, never what they resolve to), and its api://
+	// endpoints, keeping everything else in the file. A file that does not
+	// parse is refused rather than replaced. Not a decision.
+	SaveSecretsProfile(context.Context, *connect.Request[ladulasv1.SaveSecretsProfileRequest]) (*connect.Response[ladulasv1.SecretsConfigResponse], error)
+	// DeleteSecretsProfile removes a profile from profiles.yaml.
+	DeleteSecretsProfile(context.Context, *connect.Request[ladulasv1.DeleteSecretsProfileRequest]) (*connect.Response[ladulasv1.SecretsConfigResponse], error)
 }
 
 // NewControlServiceClient constructs a client for the ladulas.v1.ControlService service. By
@@ -1236,6 +1249,18 @@ func NewControlServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(controlServiceMethods.ByName("SignToolRules")),
 			connect.WithClientOptions(opts...),
 		),
+		saveSecretsProfile: connect.NewClient[ladulasv1.SaveSecretsProfileRequest, ladulasv1.SecretsConfigResponse](
+			httpClient,
+			baseURL+ControlServiceSaveSecretsProfileProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("SaveSecretsProfile")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteSecretsProfile: connect.NewClient[ladulasv1.DeleteSecretsProfileRequest, ladulasv1.SecretsConfigResponse](
+			httpClient,
+			baseURL+ControlServiceDeleteSecretsProfileProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("DeleteSecretsProfile")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -1318,6 +1343,8 @@ type controlServiceClient struct {
 	setSecretsConfig       *connect.Client[ladulasv1.SetSecretsConfigRequest, ladulasv1.SecretsConfigResponse]
 	seenVaultPaths         *connect.Client[ladulasv1.SeenVaultPathsRequest, ladulasv1.SeenVaultPathsResponse]
 	signToolRules          *connect.Client[ladulasv1.SignToolRulesRequest, ladulasv1.ToolRulesResponse]
+	saveSecretsProfile     *connect.Client[ladulasv1.SaveSecretsProfileRequest, ladulasv1.SecretsConfigResponse]
+	deleteSecretsProfile   *connect.Client[ladulasv1.DeleteSecretsProfileRequest, ladulasv1.SecretsConfigResponse]
 }
 
 // Status calls ladulas.v1.ControlService.Status.
@@ -1703,6 +1730,16 @@ func (c *controlServiceClient) SeenVaultPaths(ctx context.Context, req *connect.
 // SignToolRules calls ladulas.v1.ControlService.SignToolRules.
 func (c *controlServiceClient) SignToolRules(ctx context.Context, req *connect.Request[ladulasv1.SignToolRulesRequest]) (*connect.Response[ladulasv1.ToolRulesResponse], error) {
 	return c.signToolRules.CallUnary(ctx, req)
+}
+
+// SaveSecretsProfile calls ladulas.v1.ControlService.SaveSecretsProfile.
+func (c *controlServiceClient) SaveSecretsProfile(ctx context.Context, req *connect.Request[ladulasv1.SaveSecretsProfileRequest]) (*connect.Response[ladulasv1.SecretsConfigResponse], error) {
+	return c.saveSecretsProfile.CallUnary(ctx, req)
+}
+
+// DeleteSecretsProfile calls ladulas.v1.ControlService.DeleteSecretsProfile.
+func (c *controlServiceClient) DeleteSecretsProfile(ctx context.Context, req *connect.Request[ladulasv1.DeleteSecretsProfileRequest]) (*connect.Response[ladulasv1.SecretsConfigResponse], error) {
+	return c.deleteSecretsProfile.CallUnary(ctx, req)
 }
 
 // ControlServiceHandler is an implementation of the ladulas.v1.ControlService service.
@@ -2112,6 +2149,13 @@ type ControlServiceHandler interface {
 	// believe stay reported until DeleteToolRule removes them. Not a
 	// decision, as no rule write from this socket is.
 	SignToolRules(context.Context, *connect.Request[ladulasv1.SignToolRulesRequest]) (*connect.Response[ladulasv1.ToolRulesResponse], error)
+	// SaveSecretsProfile writes one profile of profiles.yaml: its variables,
+	// as written (references, never what they resolve to), and its api://
+	// endpoints, keeping everything else in the file. A file that does not
+	// parse is refused rather than replaced. Not a decision.
+	SaveSecretsProfile(context.Context, *connect.Request[ladulasv1.SaveSecretsProfileRequest]) (*connect.Response[ladulasv1.SecretsConfigResponse], error)
+	// DeleteSecretsProfile removes a profile from profiles.yaml.
+	DeleteSecretsProfile(context.Context, *connect.Request[ladulasv1.DeleteSecretsProfileRequest]) (*connect.Response[ladulasv1.SecretsConfigResponse], error)
 }
 
 // NewControlServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -2583,6 +2627,18 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 		connect.WithSchema(controlServiceMethods.ByName("SignToolRules")),
 		connect.WithHandlerOptions(opts...),
 	)
+	controlServiceSaveSecretsProfileHandler := connect.NewUnaryHandler(
+		ControlServiceSaveSecretsProfileProcedure,
+		svc.SaveSecretsProfile,
+		connect.WithSchema(controlServiceMethods.ByName("SaveSecretsProfile")),
+		connect.WithHandlerOptions(opts...),
+	)
+	controlServiceDeleteSecretsProfileHandler := connect.NewUnaryHandler(
+		ControlServiceDeleteSecretsProfileProcedure,
+		svc.DeleteSecretsProfile,
+		connect.WithSchema(controlServiceMethods.ByName("DeleteSecretsProfile")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/ladulas.v1.ControlService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ControlServiceStatusProcedure:
@@ -2739,6 +2795,10 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 			controlServiceSeenVaultPathsHandler.ServeHTTP(w, r)
 		case ControlServiceSignToolRulesProcedure:
 			controlServiceSignToolRulesHandler.ServeHTTP(w, r)
+		case ControlServiceSaveSecretsProfileProcedure:
+			controlServiceSaveSecretsProfileHandler.ServeHTTP(w, r)
+		case ControlServiceDeleteSecretsProfileProcedure:
+			controlServiceDeleteSecretsProfileHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -3054,4 +3114,12 @@ func (UnimplementedControlServiceHandler) SeenVaultPaths(context.Context, *conne
 
 func (UnimplementedControlServiceHandler) SignToolRules(context.Context, *connect.Request[ladulasv1.SignToolRulesRequest]) (*connect.Response[ladulasv1.ToolRulesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.SignToolRules is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) SaveSecretsProfile(context.Context, *connect.Request[ladulasv1.SaveSecretsProfileRequest]) (*connect.Response[ladulasv1.SecretsConfigResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.SaveSecretsProfile is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) DeleteSecretsProfile(context.Context, *connect.Request[ladulasv1.DeleteSecretsProfileRequest]) (*connect.Response[ladulasv1.SecretsConfigResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.DeleteSecretsProfile is not implemented"))
 }

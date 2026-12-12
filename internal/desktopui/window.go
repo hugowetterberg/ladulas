@@ -296,7 +296,7 @@ func (u *UI) pageFor(route desktop.Route, in bridge.InstanceView) fyne.CanvasObj
 		return u.req.obj
 	case desktop.RouteSync:
 		return u.syncPage(route)
-	case desktop.RouteMCP, desktop.RouteCommands, desktop.RouteSecrets, desktop.RouteVault:
+	case desktop.RouteMCP, desktop.RouteCommands, desktop.RouteSecrets, desktop.RouteVault, desktop.RouteProfile:
 		return u.toolsPage(route)
 	default:
 		return u.homePage(in)

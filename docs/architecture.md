@@ -3835,6 +3835,22 @@ files. A value is never drawn: a secret is added, replaced or deleted.
 Beside them, the resolver's Vault address and cache, its api:// template
 and its profiles.
 
+*Extended 2026-12-12.* **A profile is edited from the Secrets page**, on a
+page of its own slid in over it (`desktop.RouteProfile`): its variables,
+each with the lock a server's environment has, and its api:// endpoint
+overrides. `SaveSecretsProfile` and `DeleteSecretsProfile` write
+`profiles.yaml` the way the broker's files are written — from the file as
+it stands, changing one profile and within it only its `variables` and
+`config.api_endpoints`, carrying the rest through (other profiles, the
+profile's own `vault_addr` and `cache`, keys a newer ttrun knows, and the
+comments, since the file is YAML and edited by hand), through a temporary
+file and a rename, and refusing a file that does not parse. A value is
+written as it stands and nothing is resolved: a secret goes in as its
+reference, and a profile is used only by a resolution that is itself
+decided. It is a page rather than a sheet for the reason the server
+editor is, and because the lock's picker is a sheet, and a sheet opened
+over a sheet closes the first.
+
 ### Agent machines' git configuration waits for a person — **decision BJ** (2026-12-10)
 
 An agent machine syncs projects with the trusted machines, and sync

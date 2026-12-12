@@ -1136,8 +1136,10 @@ the entry's page, and the store's `local://` secrets one folder at a time,
 with what references each. A variable's lock picks a secret or writes a
 new one into it. A remote server whose `Authorization` header is plain
 text is flagged on the list, with *Move to secrets*, which stores the value
-and writes the reference in its place. The Vault address and cache and the
-api:// template are on the Secrets page too, and so is each folder's and
+and writes the reference in its place. The Vault address and cache, the
+api:// template and ttrun's profiles are on the Secrets page too — a
+profile opens on a page of its own, which edits its variables and api://
+endpoints and keeps the rest of `profiles.yaml` as written — and so is each folder's and
 secret's *Strict* check (decision BP): ticking it marks at once, clearing
 it asks a person. Below the secrets, *Vault paths* leads to the Vault paths
 resolutions here have read, by address and then folder by folder from the

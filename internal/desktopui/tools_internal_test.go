@@ -191,6 +191,44 @@ func (f *fakeTools) SetSecretsConfig(vaultAddr string, cache bool, apiTemplate s
 	return f.secrets, nil
 }
 
+func (f *fakeTools) SaveSecretsProfile(previous string, p frontend.SecretsProfile) (frontend.SecretsConfig, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	f.saved = append(f.saved, "profile "+previous+">"+p.Name)
+	f.secrets.Profiles = slices.DeleteFunc(f.secrets.Profiles, func(have frontend.SecretsProfile) bool {
+		return have.Name == previous
+	})
+	f.secrets.Profiles = append(f.secrets.Profiles, p)
+
+	return f.secrets, nil
+}
+
+func (f *fakeTools) DeleteSecretsProfile(name string) (frontend.SecretsConfig, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	f.deleted = append(f.deleted, "profile "+name)
+	f.secrets.Profiles = slices.DeleteFunc(f.secrets.Profiles, func(have frontend.SecretsProfile) bool {
+		return have.Name == name
+	})
+
+	return f.secrets, nil
+}
+
+func (f *fakeTools) profile(name string) (frontend.SecretsProfile, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	for _, p := range f.secrets.Profiles {
+		if p.Name == name {
+			return p, true
+		}
+	}
+
+	return frontend.SecretsProfile{}, false
+}
+
 func (f *fakeTools) lastSaved() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -695,5 +733,101 @@ func TestCardMakesAPathStrict(t *testing.T) {
 	if m, _ := tools.StrictMarks(); !slices.Contains(m.Vault,
 		keystore.VaultMark{Addr: "https://vault.example", Path: "secret/prod/"}) {
 		t.Errorf("the folder was not marked: %+v", m.Vault)
+	}
+}
+
+// A profile opens from the Secrets page as a page of its own, and saves its
+// variables and endpoints as written.
+func TestProfileEditorSaves(t *testing.T) {
+	u, h, onUI := newUI(t, bridge.Options{})
+
+	tools := sampleTools()
+	tools.secrets.Profiles = []frontend.SecretsProfile{{
+		Name: "stage", VaultAddr: "https://vault.stage.example",
+		Variables: []string{"PREFIX"},
+		Vars:      []frontend.ConfigVar{{Name: "PREFIX", Value: "tt/stage"}},
+		Endpoints: []frontend.ConfigVar{{Name: "repository", Value: "https://repo.stage.example"}},
+	}}
+	h.tools = tools
+
+	poll(u)
+
+	openTools(t, u, onUI, desktop.Route{Name: desktop.RouteSecrets}, "stage")
+
+	onUI(func() {
+		var row *tapRow
+
+		walk(u.page, func(o fyne.CanvasObject) {
+			if r, ok := o.(*tapRow); ok && strings.Contains(allTexts(r.content), "stage") {
+				row = r
+			}
+		})
+
+		if row == nil {
+			t.Fatal("no profile row")
+		}
+
+		test.Tap(row)
+	})
+
+	eventually(t, "the profile's page is drawn", func() bool {
+		return strings.Contains(read(onUI, func() string { return allTexts(u.page) }), "https://repo.stage.example")
+	})
+
+	page := read(onUI, func() string { return allTexts(u.page) })
+	for _, want := range []string{"tt/stage", "Vault at https://vault.stage.example", "Profile stage"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the profile page does not say %q:\n%s", want, page)
+		}
+	}
+
+	if !read(onUI, func() bool { return u.nav.secrets.Selected() }) {
+		t.Error("the sidebar does not highlight Secrets on a profile")
+	}
+
+	tap(t, u, onUI, read(onUI, func() *widget.Button { return button(u.page, "Add variable") }))
+
+	onUI(func() {
+		var entries []*widget.Entry
+
+		walk(u.page, func(o fyne.CanvasObject) {
+			if e, ok := o.(*widget.Entry); ok && e.Text == "" && e.PlaceHolder == "NAME" {
+				entries = append(entries, e)
+			}
+		})
+
+		if len(entries) != 1 {
+			t.Fatalf("%d empty variable rows", len(entries))
+		}
+
+		entries[0].SetText("TOKEN")
+	})
+
+	onUI(func() {
+		var values []*widget.Entry
+
+		walk(u.page, func(o fyne.CanvasObject) {
+			if e, ok := o.(*widget.Entry); ok && e.Text == "" && e.PlaceHolder == "Value, or pick a secret" {
+				values = append(values, e)
+			}
+		})
+
+		if len(values) != 1 {
+			t.Fatalf("%d empty values", len(values))
+		}
+
+		values[0].SetText("{{local://stage/token}}")
+	})
+
+	tap(t, u, onUI, read(onUI, func() *widget.Button { return button(u.page, "Save") }))
+
+	eventually(t, "the profile is saved", func() bool {
+		p, ok := tools.profile("stage")
+
+		return ok && len(p.Vars) == 2 && p.Vars[1].Value == "{{local://stage/token}}" && len(p.Endpoints) == 1 && p.Endpoints[0].Value == "https://repo.stage.example"
+	})
+
+	if got := tools.lastSaved(); !slices.Equal(got, []string{"profile stage>stage"}) {
+		t.Errorf("saved %v", got)
 	}
 }

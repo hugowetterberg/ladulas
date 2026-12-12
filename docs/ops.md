@@ -1149,6 +1149,16 @@ An opening of such a server is asked about before the server starts, as
 being away (see above), and `ladulas/open` in a rule's `where` is how a
 rule answers openings and nothing else.
 
+### Saving from a Tools page says a file "does not parse"
+
+`mcp.json`, `commands.json` or the secrets directory's `profiles.yaml` was
+edited by hand into something that does not parse, and a save from the
+desktop is refused rather than replacing it (decision BQ): writing the
+file back with one entry changed would drop everything else in it. Fix
+the file in an editor; the page reads it again when it is next opened. A
+save that goes through keeps what it does not edit — other entries,
+unknown keys, and in `profiles.yaml` the comments.
+
 ### `ladulas exec` says "no broker is listening"
 
 The broker is `ladulasd`'s child (decision BO): `ladulas child` says how

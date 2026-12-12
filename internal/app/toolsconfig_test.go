@@ -83,3 +83,38 @@ func TestToolsConfigWritesAndMovesAHeader(t *testing.T) {
 		t.Errorf("a new server over an existing name: %v", err)
 	}
 }
+
+// A profile is written from a screen through ladulasd, and read back with
+// its values as the file holds them.
+func TestSecretsProfilesAreWrittenThroughLadulasd(t *testing.T) {
+	inst := start(t)
+	ctx := context.Background()
+	control := inst.client.Control()
+
+	resp, err := control.SaveSecretsProfile(ctx, connect.NewRequest(&ladulasv1.SaveSecretsProfileRequest{
+		Name:         "stage",
+		Variables:    []*ladulasv1.ConfigVariable{{Name: "TOKEN", Value: "{{local://stage/token}}"}},
+		ApiEndpoints: []*ladulasv1.ConfigVariable{{Name: "repository", Value: "https://repo.stage.example"}},
+	}))
+	if err != nil {
+		t.Fatalf("save a profile: %v", err)
+	}
+
+	profiles := resp.Msg.GetProfiles()
+	if len(profiles) != 1 || profiles[0].GetName() != "stage" ||
+		profiles[0].GetVariableValues()[0].GetRefs()[0] != "local://stage/token" ||
+		profiles[0].GetEndpointValues()[0].GetValue() != "https://repo.stage.example" {
+		t.Fatalf("profiles = %v", profiles)
+	}
+
+	if _, err := control.SaveSecretsProfile(ctx, connect.NewRequest(&ladulasv1.SaveSecretsProfileRequest{
+		Name: "stage",
+	})); connect.CodeOf(err) != connect.CodeAlreadyExists {
+		t.Errorf("a second stage: %v", err)
+	}
+
+	resp, err = control.DeleteSecretsProfile(ctx, connect.NewRequest(&ladulasv1.DeleteSecretsProfileRequest{Name: "stage"}))
+	if err != nil || len(resp.Msg.GetProfiles()) != 0 {
+		t.Fatalf("after the delete: %v, %v", resp, err)
+	}
+}

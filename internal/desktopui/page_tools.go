@@ -134,6 +134,7 @@ func (u *UI) toolsPage(route desktop.Route) fyne.CanvasObject {
 		desktop.RouteCommands: desktop.CommandsTitle,
 		desktop.RouteSecrets:  desktop.SecretsTitle,
 		desktop.RouteVault:    desktop.VaultTitle,
+		desktop.RouteProfile:  desktop.ProfileTitle(route.ID),
 	}[route.Name]
 
 	if u.host.Tools() == nil {
@@ -160,6 +161,8 @@ func (u *UI) toolsPage(route desktop.Route) fyne.CanvasObject {
 			return u.commandEditor(d, route.ID).obj
 		case desktop.RouteVault:
 			return u.vaultBody(d, route.ID)
+		case desktop.RouteProfile:
+			return u.profilePage(route.ID)
 		default:
 			return u.secretsBody(d, route.ID)
 		}
@@ -243,6 +246,10 @@ type varsEditor struct {
 	// name starts; what says it in a sentence ("the MCP server grafana").
 	owner, what string
 
+	// plain leaves out the lock: values that are never a secret, such as a
+	// profile's api:// endpoints.
+	plain bool
+
 	rows *fyne.Container
 	vars []*varRow
 	obj  fyne.CanvasObject
@@ -260,7 +267,11 @@ type varRow struct {
 }
 
 func (u *UI) newVarsEditor(owner, what, add string, vars []frontend.ConfigVar) *varsEditor {
-	e := &varsEditor{u: u, owner: owner, what: what, rows: container.NewVBox()}
+	return u.newVarsEditorWith(owner, what, add, false, vars)
+}
+
+func (u *UI) newVarsEditorWith(owner, what, add string, plain bool, vars []frontend.ConfigVar) *varsEditor {
+	e := &varsEditor{u: u, owner: owner, what: what, plain: plain, rows: container.NewVBox()}
 
 	for _, v := range vars {
 		e.add(v.Name, v.Value)
@@ -285,6 +296,11 @@ func (e *varsEditor) add(name, value string) {
 	r.name.TextStyle.Monospace = true
 	r.value.SetPlaceHolder("Value, or pick a secret")
 
+	if e.plain {
+		r.name.SetPlaceHolder("name")
+		r.value.SetPlaceHolder("https://")
+	}
+
 	r.secret = widget.NewButtonWithIcon("", kit.ThemedIcon(kit.IconLock, theme.ColorNamePrimary), func() {
 		r.showText(r.value.Text)
 	})
@@ -303,8 +319,12 @@ func (e *varsEditor) add(name, value string) {
 	})
 	remove.Importance = widget.LowImportance
 
-	r.obj = container.NewBorder(nil, nil, nil, container.NewHBox(pick, remove),
-		container.NewGridWithColumns(2, r.name, r.slot))
+	tail := container.NewHBox(pick, remove)
+	if e.plain {
+		tail = container.NewHBox(remove)
+	}
+
+	r.obj = container.NewBorder(nil, nil, nil, tail, container.NewGridWithColumns(2, r.name, r.slot))
 
 	e.vars = append(e.vars, r)
 	e.rows.Add(r.obj)

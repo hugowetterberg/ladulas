@@ -558,6 +558,15 @@ service ControlService {
   // believe stay reported until DeleteToolRule removes them. Not a
   // decision, as no rule write from this socket is.
   rpc SignToolRules(SignToolRulesRequest) returns (ToolRulesResponse);
+  // SaveSecretsProfile writes one profile of profiles.yaml: its variables,
+  // as written (references, never what they resolve to), and its api://
+  // endpoints, keeping everything else in the file. A file that does not
+  // parse is refused rather than replaced. Not a decision.
+  rpc SaveSecretsProfile(SaveSecretsProfileRequest)
+      returns (SecretsConfigResponse);
+  // DeleteSecretsProfile removes a profile from profiles.yaml.
+  rpc DeleteSecretsProfile(DeleteSecretsProfileRequest)
+      returns (SecretsConfigResponse);
 }
 
 // ConfigVariable is an environment variable or header of a published MCP
@@ -651,6 +660,22 @@ message SecretsProfile {
   string api_endpoint_template = 3;
   repeated string variables = 4;
   repeated string api_endpoints = 5;
+  // The variables and the endpoints with their values, as the file holds
+  // them, for an editor.
+  repeated ConfigVariable variable_values = 6;
+  repeated ConfigVariable endpoint_values = 7;
+}
+
+message SaveSecretsProfileRequest {
+  // The profile's name before the edit; empty for a new one.
+  string previous_name = 1;
+  string name = 2;
+  repeated ConfigVariable variables = 3;
+  repeated ConfigVariable api_endpoints = 4;
+}
+
+message DeleteSecretsProfileRequest {
+  string name = 1;
 }
 
 message SecretsConfigResponse {

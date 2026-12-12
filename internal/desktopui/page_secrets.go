@@ -226,7 +226,13 @@ func (u *UI) secretsConfigCards() []fyne.CanvasObject {
 		rows := []fyne.CanvasObject{}
 
 		for _, p := range cfg.Profiles {
-			rows = append(rows, container.New(kit.HeadBody{}, kit.Bold(p.Name), kit.Muted(desktop.ProfileSummary(p))))
+			route := desktop.Route{Name: desktop.RouteProfile, ID: p.Name}
+			body := container.New(kit.HeadBody{}, kit.Bold(p.Name), kit.Muted(desktop.ProfileSummary(p)))
+
+			rows = append(rows, newTapRow(container.NewBorder(nil, nil, nil,
+				container.NewCenter(widget.NewIcon(theme.NavigateNextIcon())), body), func() {
+				u.navigate(route)
+			}))
 		}
 
 		if len(rows) == 0 {
@@ -266,6 +272,11 @@ func (u *UI) secretsConfigCards() []fyne.CanvasObject {
 		})
 	}
 
+	addProfile := widget.NewButtonWithIcon(addProfileLabel, kit.ThemedIcon(kit.IconPlus, theme.ColorNameForeground), func() {
+		u.navigate(desktop.Route{Name: desktop.RouteProfile, ID: desktop.NewEntry})
+	})
+	addProfile.Importance = widget.LowImportance
+
 	holder := u.page
 
 	u.Go(func() {
@@ -294,7 +305,7 @@ func (u *UI) secretsConfigCards() []fyne.CanvasObject {
 			field("Template for api://name", template)),
 		container.NewHBox(save),
 		said,
-		kit.Section("Profiles", "", profiles),
+		kit.Section("Profiles", "", profiles, buttons(addProfile)),
 	}
 }
 

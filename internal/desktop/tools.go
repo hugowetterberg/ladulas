@@ -25,6 +25,9 @@ const (
 	RouteMCP      = "mcp"
 	RouteCommands = "commands"
 	RouteSecrets  = "secrets"
+	// RouteProfile is one profile of profiles.yaml, slid in over the
+	// Secrets page; its ID is the profile's name, NewEntry for a new one.
+	RouteProfile = "secrets-profile"
 )
 
 // NewEntry is the route ID of a server or command not saved yet. A name
@@ -57,18 +60,28 @@ type Tools interface {
 	SetStrict(target string, strict bool) (marks frontend.StrictMarks, lifted bool, err error)
 	SetVaultStrict(addr, path string, strict bool) (marks frontend.StrictMarks, lifted bool, err error)
 	SeenVaultPaths() ([]frontend.SeenVaultPath, error)
+	SaveSecretsProfile(previous string, p frontend.SecretsProfile) (frontend.SecretsConfig, error)
+	DeleteSecretsProfile(name string) (frontend.SecretsConfig, error)
 }
 
 var _ Tools = (*frontend.Frontend)(nil)
 
 // IsToolsRoute says the route is one of the Tools pages.
 func IsToolsRoute(name string) bool {
-	return name == RouteMCP || name == RouteCommands || name == RouteSecrets || name == RouteVault
+	return name == RouteMCP || name == RouteCommands || name == RouteSecrets || name == RouteVault || name == RouteProfile
 }
 
 // toolsSlide is SlideOf for the Tools pages: a list into one entry and back
 // out, and one Secrets folder into a deeper one and back.
 func toolsSlide(from, to Route) int {
+	// A profile is a page over the Secrets page it was opened from.
+	switch {
+	case from.Name == RouteSecrets && to.Name == RouteProfile:
+		return SlideIn
+	case from.Name == RouteProfile && to.Name == RouteSecrets:
+		return SlideBack
+	}
+
 	if from.Name != to.Name {
 		return SlideNone
 	}
@@ -579,6 +592,15 @@ func ParseTimeout(text string) (time.Duration, error) {
 // SplitArgs reads it back.
 func QuoteArgs(args []string) string {
 	return approval.QuoteArgv(args)
+}
+
+// ProfileTitle is a profile's page heading.
+func ProfileTitle(name string) string {
+	if name == NewEntry || name == "" {
+		return "New profile"
+	}
+
+	return "Profile " + name
 }
 
 // ProfileSummary is the line under a profile's name.
