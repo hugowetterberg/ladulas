@@ -428,11 +428,6 @@ type keyChipRenderer struct {
 	text *canvas.Text
 }
 
-const (
-	chipHeight = 20
-	chipPad    = 5
-)
-
 func (r *keyChipRenderer) Layout(size fyne.Size) {
 	r.bg.Resize(size)
 
