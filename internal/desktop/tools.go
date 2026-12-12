@@ -184,7 +184,7 @@ func ServerSecrets(s frontend.MCPServer) (string, bool) {
 	}
 
 	if s.Remote() && s.SignedIn {
-		return "Signed in", false
+		return "Signed in (OAuth)", false
 	}
 
 	return "No secrets", false

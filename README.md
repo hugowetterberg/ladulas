@@ -144,6 +144,13 @@ is a heavier obligation here than it looks: a consumer builds against a
 pseudo-version of this branch rather than against a release, so a commit
 that does not compile is a commit nobody can build anything from.
 
+The desktop's pages can be looked at without a display: with
+`LADULAS_SCREENSHOTS` naming a directory, `go test -tags gui -run
+TestScreenshots ./internal/desktopui/` draws the Tools pages, their editors
+and the Rules page's problems with sample data at the window's size, in the
+light theme, and writes each as a PNG there. Without it the test is
+skipped.
+
 There is no phone target here. What a phone needs from `pkg/` — that it
 compiles for android and ios, and links nothing desktop-only unless it
 asks, as it does for `pkg/tunnel` — is checked by `internal/phonebuild` in

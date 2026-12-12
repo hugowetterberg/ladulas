@@ -476,3 +476,33 @@ func isGroupLabel(o fyne.CanvasObject) bool {
 
 	return ok
 }
+
+// Column holds o at the trailing edge of a column at least width wide, its
+// own size and centred on the row: a list's right-hand columns, which line
+// up from row to row only if each takes the same room whatever its words.
+func Column(width float32, o fyne.CanvasObject) *fyne.Container {
+	return container.New(&column{width: width}, o)
+}
+
+type column struct {
+	width float32
+}
+
+// Layout implements fyne.Layout.
+func (c *column) Layout(objs []fyne.CanvasObject, size fyne.Size) {
+	for _, o := range objs {
+		m := o.MinSize()
+		o.Resize(m)
+		o.Move(fyne.NewPos(size.Width-m.Width, (size.Height-m.Height)/2))
+	}
+}
+
+// MinSize implements fyne.Layout.
+func (c *column) MinSize(objs []fyne.CanvasObject) fyne.Size {
+	out := fyne.NewSize(c.width, 0)
+	for _, o := range objs {
+		out = out.Max(o.MinSize())
+	}
+
+	return out
+}

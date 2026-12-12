@@ -298,7 +298,9 @@ func (u *UI) newVarsEditorWith(owner, what, add string, plain bool, vars []front
 	})
 	addButton.Importance = widget.LowImportance
 
-	e.obj = container.NewVBox(e.rows, container.NewHBox(addButton))
+	// The rows line up with the fields above them, which sit a little in
+	// from the card's edge.
+	e.obj = container.NewVBox(kit.Pad(0, 0, 8, 0, e.rows), container.NewHBox(addButton))
 
 	return e
 }
@@ -451,7 +453,9 @@ func (u *UI) openSecretPicker(owner, what, variable string, choose func(string))
 		}
 
 		list.Objects = rows
-		list.Refresh()
+		// The sheet's column has to make room for what the list grew
+		// by, or the rows under it are drawn over.
+		s.body.Refresh()
 	}
 
 	query.OnChanged = func(string) { draw() }
@@ -466,7 +470,7 @@ func (u *UI) openSecretPicker(owner, what, variable string, choose func(string))
 
 			if err != nil {
 				list.Objects = []fyne.CanvasObject{note(sentence(err.Error()))}
-				list.Refresh()
+				s.body.Refresh()
 
 				return
 			}

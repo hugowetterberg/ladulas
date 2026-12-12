@@ -100,10 +100,12 @@ func serverRow(s frontend.MCPServer, rules int, status, tone string) fyne.Canvas
 	state := kit.NewPill(status)
 	state.SetTone(pillTone(tone))
 
+	// Fixed columns, as the mockup draws them, so that the counts and the
+	// pills line up from row to row.
 	right := container.NewHBox(
-		container.NewCenter(secrets),
-		container.NewCenter(kit.Muted(desktop.RulesCount(rules))),
-		container.NewCenter(state),
+		kit.Column(180, secrets),
+		kit.Column(70, kit.Muted(desktop.RulesCount(rules))),
+		kit.Column(150, state),
 		container.NewCenter(widget.NewIcon(theme.NavigateNextIcon())),
 	)
 
@@ -244,12 +246,6 @@ func (u *UI) mcpEditor(d toolsData, id string) *serverEditor {
 		serve := kit.Mono("ladulas mcp serve " + server.Name)
 		serve.Importance = widget.LowImportance
 		head = append(head, serve)
-
-		if status, tone := desktop.ServerStatus(server, d.status.Sessions[server.Name], d.sessionsKnown()); status != "" {
-			state := kit.NewPill(status)
-			state.SetTone(pillTone(tone))
-			head = append(head, container.NewHBox(state))
-		}
 	}
 
 	title := server.Name
@@ -257,9 +253,19 @@ func (u *UI) mcpEditor(d toolsData, id string) *serverEditor {
 		title = "New MCP server"
 	}
 
+	heading := fyne.CanvasObject(kit.Heading(title))
+
+	if found {
+		if status, tone := desktop.ServerStatus(server, d.status.Sessions[server.Name], d.sessionsKnown()); status != "" {
+			state := kit.NewPill(status)
+			state.SetTone(pillTone(tone))
+			heading = titleBar(title, state)
+		}
+	}
+
 	sections := []fyne.CanvasObject{
 		back,
-		kit.Heading(title),
+		heading,
 		kit.Card(nil, head...),
 		kit.Section("How it runs", "", kit.InsetLeading(e.kind), local, remote),
 		kit.Card(nil, kit.InsetLeading(e.readOnly)),

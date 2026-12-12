@@ -95,8 +95,8 @@ func commandRow(c frontend.PublishedCommand, rules int) fyne.CanvasObject {
 	}
 
 	right := container.NewHBox(
-		container.NewCenter(kit.Muted(desktop.CommandTimeout(c))),
-		container.NewCenter(kit.Muted(desktop.RulesCount(rules))),
+		kit.Column(40, kit.Muted(desktop.CommandTimeout(c))),
+		kit.Column(70, kit.Muted(desktop.RulesCount(rules))),
 		container.NewCenter(widget.NewIcon(theme.NavigateNextIcon())),
 	)
 
@@ -363,7 +363,9 @@ func (u *UI) openProjectPicker(have []string, add func(string)) {
 			}
 
 			list.Objects = rows
-			list.Refresh()
+			// The sheet's column has to make room for what the list
+			// grew by, or the rows below it are drawn over.
+			s.body.Refresh()
 		})
 	})
 }

@@ -186,9 +186,7 @@ func (u *UI) ruleProblemsBanner(problems []frontend.RuleProblem) fyne.CanvasObje
 				})
 			})
 		})
-		remove.Importance = widget.DangerImportance
-
-		rows = append(rows, container.NewBorder(nil, nil, nil, container.NewCenter(remove), line))
+		rows = append(rows, container.NewBorder(nil, nil, nil, container.NewCenter(kit.Secondary(remove)), line))
 	}
 
 	if unrowed {
