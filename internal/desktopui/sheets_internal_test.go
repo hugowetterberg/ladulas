@@ -330,6 +330,19 @@ func (r *rig) options() bridge.Options {
 func newRig(t *testing.T) (*UI, *rig, func(func())) {
 	t.Helper()
 
+	r := newRigState(t)
+
+	u, _, onUI := newUI(t, r.options())
+
+	poll(u)
+
+	return u, r, onUI
+}
+
+// newRigState is the rig's starting state, without a window.
+func newRigState(t *testing.T) *rig {
+	t.Helper()
+
 	pub, _, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatalf("generate a key: %v", err)
@@ -357,11 +370,7 @@ func newRig(t *testing.T) (*UI, *rig, func(func())) {
 		},
 	}
 
-	u, _, onUI := newUI(t, r.options())
-
-	poll(u)
-
-	return u, r, onUI
+	return r
 }
 
 // go navigates on the UI goroutine.
