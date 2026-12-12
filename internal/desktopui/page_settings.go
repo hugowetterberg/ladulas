@@ -138,22 +138,19 @@ func (u *UI) storeSection(lock bridge.LockView) fyne.CanvasObject {
 	buttons := container.NewHBox()
 
 	if actions.Lock {
-		buttons.Add(widget.NewButton("Lock", func() {
+		buttons.Add(kit.NewButton("Lock", kit.ButtonSecondary, func() {
 			u.lockStore(false)
 		}))
 	}
 
 	if actions.Seal {
-		seal := widget.NewButton("Seal", func() {
+		buttons.Add(kit.NewButton("Seal", kit.ButtonDanger, func() {
 			u.lockStore(true)
-		})
-		buttons.Add(kit.Danger(seal))
+		}))
 	}
 
 	if actions.Unlock {
-		unlock := widget.NewButton("Unlock…", u.startUnlock)
-		unlock.Importance = widget.HighImportance
-		buttons.Add(unlock)
+		buttons.Add(kit.NewButton("Unlock…", kit.ButtonPrimary, u.startUnlock))
 	}
 
 	if len(buttons.Objects) > 0 {
@@ -201,7 +198,7 @@ func locationsSection(locations []bridge.LocationView) fyne.CanvasObject {
 
 // daemonSection says whose the keys are, and re-reads them.
 func (u *UI) daemonSection() fyne.CanvasObject {
-	reload := widget.NewButton("Reload the store and the policy", u.reload)
+	reload := kit.NewButton("Reload the store and the policy", kit.ButtonSecondary, u.reload)
 
 	return kit.Section("The daemon", "This window draws what the daemon says "+
 		"and answers for it; the keys, the agent socket and the approval "+
@@ -304,7 +301,7 @@ func (u *UI) listenCard(view bridge.ListenView) fyne.CanvasObject {
 		}
 	}
 
-	change := widget.NewButton(desktop.ListenChange, func() {
+	change := kit.NewButton(desktop.ListenChange, kit.ButtonSecondary, func() {
 		u.openListenSheet(view)
 	})
 
@@ -325,12 +322,12 @@ func (u *UI) openListenSheet(view bridge.ListenView) {
 
 		said := newSaid()
 
-		auto := widget.NewButton(desktop.ListenAuto, nil)
-		off := widget.NewButton(desktop.ListenOff, nil)
-		set := widget.NewButton(desktop.ListenSet, nil)
-		clear := widget.NewButton(desktop.ListenClear, nil)
+		auto := kit.NewButton(desktop.ListenAuto, kit.ButtonSecondary, nil)
+		off := kit.NewButton(desktop.ListenOff, kit.ButtonSecondary, nil)
+		set := kit.NewButton(desktop.ListenSet, kit.ButtonPrimary, nil)
+		clear := kit.NewButton(desktop.ListenClear, kit.ButtonSecondary, nil)
 
-		all := []*widget.Button{auto, off, set, clear}
+		all := []*kit.Button{auto, off, set, clear}
 
 		apply := func(body bridge.ListenBody) {
 			for _, b := range all {
@@ -406,7 +403,7 @@ func (u *UI) openListenSheet(view bridge.ListenView) {
 func (u *UI) signTimeoutCard(settings bridge.SettingsView) fyne.CanvasObject {
 	title := kit.Bold(desktop.SignTimeoutTitle(settings))
 
-	change := widget.NewButton(desktop.SignTimeoutChange, func() {
+	change := kit.NewButton(desktop.SignTimeoutChange, kit.ButtonSecondary, func() {
 		u.openSignTimeoutSheet(settings)
 	})
 

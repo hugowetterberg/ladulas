@@ -53,7 +53,7 @@ type ruleSheet struct {
 	selector     *fyne.Container
 	selectorLine *chipFlow
 	pinnedNote   *widget.Label
-	fewer, more  *widget.Button
+	fewer, more  *kit.Button
 	command      string
 	argv         []string
 	pinned       int
@@ -64,7 +64,7 @@ type ruleSheet struct {
 
 	// save is the footer's primary button, and said the line above the
 	// footer that says why a save failed. The host places the footer.
-	save *widget.Button
+	save *kit.Button
 	said *widget.Label
 }
 
@@ -169,8 +169,7 @@ func (u *UI) newInlineRule(requestID string, leave func()) (fyne.CanvasObject, f
 	// Cancel goes back to the request, still waiting, and Escape does the
 	// same (keys); Save is the primary action, at the right, as it is on
 	// the card's own footer.
-	// TODO(delight): the pressable button, once the kit has one.
-	foot := kit.NewFooter(kit.SecondaryAction(widget.NewButton("Cancel", leave), "Esc"),
+	foot := kit.NewFooter(kit.SecondaryAction(kit.NewButton("Cancel", kit.ButtonSecondary, leave), "Esc"),
 		kit.PrimaryAction(r.save, ""))
 
 	obj := kit.WithFooter(body, foot)
@@ -244,8 +243,7 @@ func (r *ruleSheet) build(existing *frontend.ToolRule) []fyne.CanvasObject {
 		r.start()
 	}
 
-	save := widget.NewButton("Save", nil)
-	save.Importance = widget.HighImportance
+	save := kit.NewButton("Save", kit.ButtonPrimary, nil)
 	r.save = save
 	save.OnTapped = func() {
 		save.Disable()
@@ -297,12 +295,14 @@ func (r *ruleSheet) buildSelector() {
 	r.selectorLine = newChipFlow()
 	r.pinnedNote = note("")
 
-	r.fewer = widget.NewButtonWithIcon(desktop.FewerArgsLabel, theme.NavigateBackIcon(), func() {
+	r.fewer = kit.NewButton(desktop.FewerArgsLabel, kit.ButtonSecondary, func() {
 		r.move(-1)
 	})
-	r.more = widget.NewButtonWithIcon(desktop.MoreArgsLabel, theme.NavigateNextIcon(), func() {
+	r.fewer.Icon = theme.NavigateBackIcon()
+	r.more = kit.NewButton(desktop.MoreArgsLabel, kit.ButtonSecondary, func() {
 		r.move(1)
 	})
+	r.more.Icon = theme.NavigateNextIcon()
 	r.more.IconPlacement = widget.ButtonIconTrailingText
 
 	r.selector = container.NewVBox(
@@ -484,7 +484,7 @@ func (r *ruleSheet) recheck() {
 }
 
 // enable enables or disables a button.
-func enable(b *widget.Button, on bool) {
+func enable(b *kit.Button, on bool) {
 	if on {
 		b.Enable()
 	} else {

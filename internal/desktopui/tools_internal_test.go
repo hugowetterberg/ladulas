@@ -331,6 +331,8 @@ func allTexts(o fyne.CanvasObject) string {
 			out = append(out, w.Text())
 		case *widget.Button:
 			out = append(out, w.Text)
+		case interface{ Base() *widget.Button }:
+			out = append(out, w.Base().Text)
 		case *widget.Hyperlink:
 			out = append(out, w.Text)
 		case *widget.Entry:
@@ -529,7 +531,7 @@ func TestNewSecretFromAVariable(t *testing.T) {
 		})
 	})
 
-	tap(t, u, onUI, read(onUI, func() *widget.Button { return u.sheet.primary }))
+	tap(t, u, onUI, read(onUI, func() *kit.Button { return u.sheet.primary }))
 
 	eventually(t, "the reference is handed back", func() bool {
 		return read(onUI, func() string { return got }) == "{{local://grafana/loki-token}}"
@@ -1015,7 +1017,7 @@ func TestVaultForgetKeepsMarks(t *testing.T) {
 
 	onUI(func() {
 		walk(u.page, func(o fyne.CanvasObject) {
-			if b, ok := o.(*widget.Button); ok && b.Text == desktop.ForgetLabel {
+			if b, ok := asButton(o); ok && b.Text == desktop.ForgetLabel {
 				forget = append(forget, b)
 			}
 		})
@@ -1048,7 +1050,7 @@ func TestVaultForgetKeepsMarks(t *testing.T) {
 			n := 0
 
 			walk(u.page, func(o fyne.CanvasObject) {
-				if b, ok := o.(*widget.Button); ok && b.Text == desktop.ForgetLabel {
+				if b, ok := asButton(o); ok && b.Text == desktop.ForgetLabel {
 					n++
 				}
 			})
@@ -1106,7 +1108,7 @@ func TestSecretsColumnsAndAside(t *testing.T) {
 	// The chevrons of the folders and the way into the Vault view, and
 	// the edge of the secret's Delete, all end at one column's edge.
 	onUI(func() {
-		del := button(u.page, "Delete")
+		del := drawnButton(u.page, "Delete")
 		folder := checks(u.page)[0]
 
 		if right, strictRight := abs(del).X+del.Size().Width, abs(folder).X+folder.Size().Width; right <= strictRight {

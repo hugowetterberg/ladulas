@@ -410,6 +410,8 @@ func words(o fyne.CanvasObject) string {
 			out = append(out, w.Text())
 		case *widget.Button:
 			out = append(out, w.Text)
+		case interface{ Base() *widget.Button }:
+			out = append(out, w.Base().Text)
 		case *widget.Check:
 			out = append(out, w.Text)
 		}
@@ -940,11 +942,11 @@ func TestSettingsSheets(t *testing.T) {
 	changes := read(onUI, func() []*widget.Button {
 		var found []*widget.Button
 
-		for _, b := range all[*widget.Button](u.page) {
-			if b.Text == desktop.SignTimeoutChange {
+		walk(u.page, func(o fyne.CanvasObject) {
+			if b, ok := asButton(o); ok && b.Text == desktop.SignTimeoutChange {
 				found = append(found, b)
 			}
-		}
+		})
 
 		return found
 	})

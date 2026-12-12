@@ -270,30 +270,26 @@ func TextInset() float32 {
 
 // KeepsTextInset says whether an object keeps TextInset round what it draws
 // on its own, so that on a card's edge it lines up with the text without
-// help: a label of any kind, a hyperlink, and an unfilled button, whose icon
-// and text sit TextInset inside it.
+// help: a label of any kind, a hyperlink, and an unfilled button
+// (ButtonQuiet, ButtonPlain), whose icon and text sit TextInset inside it.
 func KeepsTextInset(o fyne.CanvasObject) bool {
 	switch w := o.(type) {
 	case *widget.Label, *TapLabel, *GroupLabel, *widget.Hyperlink:
 		return true
-	case *widget.Button:
-		return w.Importance == widget.LowImportance
+	case interface{ keepsInset() bool }:
+		return w.keepsInset()
 	}
 
 	return false
 }
 
 // edgeInset is how far an object on a card's edge is padded on that side to
-// line up with the text: nothing for one that keeps the inset itself, a
-// little for a check, which draws its box half an inner padding and a
-// border in from its edge, and TextInset for anything else drawn.
+// line up with the text: nothing for one that keeps the inset itself, and
+// TextInset for anything else drawn — a Check among them, whose box is at
+// its very edge.
 func edgeInset(o fyne.CanvasObject) float32 {
 	if KeepsTextInset(o) {
 		return 0
-	}
-
-	if _, ok := o.(*widget.Check); ok {
-		return TextInset() - theme.InnerPadding()/2 - theme.InputBorderSize()
 	}
 
 	return TextInset()
@@ -386,14 +382,6 @@ func (HeadBody) MinSize(objs []fyne.CanvasObject) fyne.Size {
 // right.
 func Pad(top, bottom, left, right float32, o fyne.CanvasObject) fyne.CanvasObject {
 	return container.New(layout.NewCustomPaddedLayout(top, bottom, left, right), o)
-}
-
-// Secondary draws a button as the design's secondary button: the page's
-// background with a one-pixel border.
-func Secondary(b *widget.Button) fyne.CanvasObject {
-	b.Importance = widget.LowImportance
-
-	return container.NewStack(NewSurface(theme.ColorNameBackground, theme.ColorNameInputBorder, 8), b)
 }
 
 // Gap is empty room of a height.

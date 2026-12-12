@@ -354,9 +354,8 @@ func (u *UI) dialogConfirm(title, message, action string, yes func()) {
 	canvas := u.Window.Canvas()
 	prev := canvas.OnTypedKey()
 
-	// TODO(delight): the pressable button, once the kit has one.
-	cancel := widget.NewButton("Cancel", func() { d.Hide() })
-	act := widget.NewButton(action, func() {
+	cancel := kit.NewButton("Cancel", kit.ButtonSecondary, func() { d.Hide() })
+	act := kit.NewButton(action, kit.ButtonPrimary, func() {
 		d.Hide()
 		yes()
 	})

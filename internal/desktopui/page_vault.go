@@ -7,7 +7,6 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/theme"
-	"fyne.io/fyne/v2/widget"
 
 	"github.com/hugowetterberg/ladulas/internal/desktop"
 	"github.com/hugowetterberg/ladulas/internal/desktopui/kit"
@@ -130,7 +129,7 @@ func (u *UI) forgetButton(d toolsData, addr, target string) fyne.CanvasObject {
 
 	title, body := desktop.VaultForgetQuestion(d.Seen, d.Strict, addr, target)
 
-	b := widget.NewButton(desktop.ForgetLabel, func() {
+	b := rowButton(desktop.ForgetLabel, kit.ButtonSecondary, func() {
 		u.Confirm(title, body, desktop.ForgetLabel, func() {
 			tools := u.host.Tools()
 

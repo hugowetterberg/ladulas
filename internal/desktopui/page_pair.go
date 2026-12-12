@@ -58,28 +58,28 @@ type pairPage struct {
 	// The question, with joining beside it, built once.
 	chooser fyne.CanvasObject
 	chosen  string
-	intents map[string]*widget.Button
-	start   *widget.Button
+	intents map[string]*kit.Button
+	start   *kit.Button
 
 	nearbyCard fyne.CanvasObject
 	nearbyList *fyne.Container
-	nearbyRows map[string]*widget.Button
+	nearbyRows map[string]*kit.Button
 	nearbyForm fyne.CanvasObject
 	nearbyPIN  *widget.Entry
-	nearbyJoin *widget.Button
+	nearbyJoin *kit.Button
 	nearbySaid *widget.Label
 
 	joinCode    *widget.Entry
 	joinAddress *widget.Entry
-	join        *widget.Button
+	join        *kit.Button
 	joinSaid    *widget.Label
 
 	// The invitation, rebuilt when what it shows changes.
 	qr       *canvas.Image
 	fullCode *readOnlyEntry
 	copy     *widget.Button
-	stop     *widget.Button
-	again    *widget.Button
+	stop     *kit.Button
+	again    *kit.Button
 }
 
 func (u *UI) newPairPage() *pairPage {
@@ -252,9 +252,9 @@ func (p *pairPage) question() fyne.CanvasObject {
 		return p.chooser
 	}
 
-	p.intents = map[string]*widget.Button{}
+	p.intents = map[string]*kit.Button{}
 
-	p.start = widget.NewButton("Show a PIN", p.invite)
+	p.start = kit.NewButton("Show a PIN", kit.ButtonPrimary, p.invite)
 	p.start.Disable()
 
 	rows := make([]fyne.CanvasObject, 0, len(desktop.Intents)+2)
@@ -262,7 +262,8 @@ func (p *pairPage) question() fyne.CanvasObject {
 	for _, intent := range desktop.Intents {
 		value := intent.Value
 
-		b := widget.NewButton(intent.Title, func() {
+		// One of a row of choices: outlined, and drawn chosen once it is.
+		b := kit.NewButton(intent.Title, kit.ButtonOption, func() {
 			p.choose(value)
 		})
 		b.Alignment = widget.ButtonAlignLeading
@@ -295,11 +296,7 @@ func (p *pairPage) choose(value string) {
 	p.chosen = value
 
 	for v, b := range p.intents {
-		b.Importance = widget.MediumImportance
-		if v == value {
-			b.Importance = widget.HighImportance
-		}
-
+		b.Selected = v == value
 		b.Refresh()
 	}
 
@@ -342,13 +339,12 @@ func (p *pairPage) invite() {
 // box never is.
 func (p *pairPage) nearbySection() fyne.CanvasObject {
 	p.nearbyList = container.NewVBox()
-	p.nearbyRows = map[string]*widget.Button{}
+	p.nearbyRows = map[string]*kit.Button{}
 
 	p.nearbyPIN = widget.NewEntry()
 	p.nearbyPIN.SetPlaceHolder("the six digits it is showing")
 
-	p.nearbyJoin = widget.NewButton("Join", p.joinNearby)
-	p.nearbyJoin.Importance = widget.HighImportance
+	p.nearbyJoin = kit.NewButton("Join", kit.ButtonPrimary, p.joinNearby)
 
 	p.nearbySaid = kit.Wrapped("")
 	p.nearbySaid.Hide()
@@ -379,7 +375,7 @@ func (p *pairPage) drawNearby(view desktop.PairingView) {
 
 	kit.ShowIf(p.nearbyForm, view.Picked != nil)
 
-	p.nearbyRows = map[string]*widget.Button{}
+	p.nearbyRows = map[string]*kit.Button{}
 
 	if len(view.Nearby) == 0 {
 		empty := kit.Wrapped(desktop.NearbyEmpty)
@@ -402,15 +398,12 @@ func (p *pairPage) drawNearby(view desktop.PairingView) {
 	for _, entry := range view.Nearby {
 		id := entry.ID
 
-		b := widget.NewButtonWithIcon(entry.Name,
-			kit.ThemedIcon(kit.IconMonitor, theme.ColorNameForeground), func() {
-				p.pick(id)
-			})
+		b := kit.NewButton(entry.Name, kit.ButtonOption, func() {
+			p.pick(id)
+		})
+		b.IconName = kit.IconMonitor
 		b.Alignment = widget.ButtonAlignLeading
-
-		if view.Picked != nil && view.Picked.ID == id {
-			b.Importance = widget.HighImportance
-		}
+		b.Selected = view.Picked != nil && view.Picked.ID == id
 
 		where := kit.Muted(desktop.Where(entry))
 		if entry.Duplicate {
@@ -467,8 +460,7 @@ func (p *pairPage) joinSection() fyne.CanvasObject {
 	p.joinAddress = widget.NewEntry()
 	p.joinAddress.SetPlaceHolder("host:port — not needed for a full code")
 
-	p.join = widget.NewButton("Join", p.joinTyped)
-	p.join.Importance = widget.HighImportance
+	p.join = kit.NewButton("Join", kit.ButtonPrimary, p.joinTyped)
 
 	p.joinSaid = kit.Wrapped("")
 	p.joinSaid.Hide()
@@ -505,7 +497,7 @@ func (p *pairPage) joinTyped() {
 
 // joinDone says how a join went. The card that follows is the confirmation
 // and arrives the way every request does; this only says to look for it.
-func (p *pairPage) joinDone(b *widget.Button, said *widget.Label, joined bridge.JoinView, err error) {
+func (p *pairPage) joinDone(b *kit.Button, said *widget.Label, joined bridge.JoinView, err error) {
 	text := desktop.JoinedSays(joined)
 
 	if err != nil {
@@ -607,7 +599,7 @@ func (p *pairPage) displayed(view bridge.InvitationView) fyne.CanvasObject {
 		sections = append(sections, kit.Section("This machine is reachable at", "", addresses...))
 	}
 
-	p.stop = widget.NewButton("Stop showing this PIN", p.stopShowing)
+	p.stop = kit.NewButton("Stop showing this PIN", kit.ButtonSecondary, p.stopShowing)
 
 	return container.NewVBox(sections...)
 }
@@ -668,7 +660,7 @@ func (p *pairPage) ended(view bridge.InvitationView) fyne.CanvasObject {
 		rows = append(rows, kit.Mono(desktop.AttemptLine(attempt, time.Local)))
 	}
 
-	p.again = widget.NewButton("Show a new PIN", func() {
+	p.again = kit.NewButton("Show a new PIN", kit.ButtonPrimary, func() {
 		p.again.Disable()
 
 		p.u.Go(func() {
@@ -691,7 +683,7 @@ func (p *pairPage) ended(view bridge.InvitationView) fyne.CanvasObject {
 			})
 		})
 	})
-	p.stop = widget.NewButton("Stop", func() {
+	p.stop = kit.NewButton("Stop", kit.ButtonSecondary, func() {
 		p.u.Go(func() {
 			err := p.state.Stop()
 			if err != nil {

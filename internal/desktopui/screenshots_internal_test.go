@@ -329,7 +329,7 @@ func drawScreenshots(t *testing.T, dir string, size fyne.Size) {
 		var forget []*widget.Button
 
 		walk(u.page, func(o fyne.CanvasObject) {
-			if b, ok := o.(*widget.Button); ok && b.Text == desktop.ForgetLabel {
+			if b, ok := asButton(o); ok && b.Text == desktop.ForgetLabel {
 				forget = append(forget, b)
 			}
 		})

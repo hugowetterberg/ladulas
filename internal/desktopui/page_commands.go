@@ -122,7 +122,7 @@ type commandEditor struct {
 	maxOutput   *widget.Entry
 	env         *varsEditor
 	said        *widget.Label
-	save        *widget.Button
+	save        *kit.Button
 }
 
 // commandEditor is the page of the command called id, or of a new one.
@@ -169,15 +169,14 @@ func (u *UI) commandEditor(d toolsData, id string) *commandEditor {
 		u.openProjectPicker(e.dirTexts(), e.addDir)
 	})
 
-	addDir := widget.NewButtonWithIcon(addDirLabel, kit.ThemedIcon(kit.IconFolder, theme.ColorNameForeground), func() {
+	addDir := kit.NewButton(addDirLabel, kit.ButtonPlain, func() {
 		u.chooseDirectory(e.addDir)
 	})
-	addDir.Importance = widget.LowImportance
+	addDir.IconName = kit.IconFolder
 
-	typePath := widget.NewButton(typePathLabel, func() {
+	typePath := kit.NewButton(typePathLabel, kit.ButtonPlain, func() {
 		e.addDir("~/")
 	})
-	typePath.Importance = widget.LowImportance
 
 	e.cwdDefault = widget.NewEntry()
 	e.cwdDefault.SetPlaceHolder("A scratch directory")
@@ -237,10 +236,10 @@ func (u *UI) commandEditor(d toolsData, id string) *commandEditor {
 			desktop.RulesFor(desktop.CommandRuleKey(cmd.Name), d.Rules.Rules)))
 	}
 
-	var remove *widget.Button
+	var remove *kit.Button
 
 	if found {
-		remove = widget.NewButton(unpublishLabel, func() {
+		remove = kit.NewButton(unpublishLabel, kit.ButtonDanger, func() {
 			u.Confirm("Stop publishing "+cmd.Name+"?", "Agents can no longer run it here.", "Stop publishing", func() {
 				u.Go(func() {
 					_, err := u.host.Tools().DeleteCommand(cmd.Name)
@@ -259,9 +258,9 @@ func (u *UI) commandEditor(d toolsData, id string) *commandEditor {
 		})
 	}
 
-	cancel := widget.NewButton("Cancel", func() { u.navigate(list) })
+	cancel := kit.NewButton("Cancel", kit.ButtonSecondary, func() { u.navigate(list) })
 
-	e.save = widget.NewButton("Save", func() {
+	e.save = kit.NewButton("Save", kit.ButtonPrimary, func() {
 		u.saveCommand(e, list)
 	})
 
@@ -278,7 +277,7 @@ func (e *commandEditor) addDir(dir string) {
 
 	var row fyne.CanvasObject
 
-	remove := widget.NewButtonWithIcon("", theme.ContentClearIcon(), func() {
+	remove := iconButton(kit.IconCross, func() {
 		for i, have := range e.dirEntries {
 			if have == entry {
 				e.dirEntries = append(e.dirEntries[:i], e.dirEntries[i+1:]...)
@@ -289,7 +288,6 @@ func (e *commandEditor) addDir(dir string) {
 
 		e.dirs.Remove(row)
 	})
-	remove.Importance = widget.LowImportance
 
 	row = container.NewBorder(nil, nil, nil, remove, entry)
 

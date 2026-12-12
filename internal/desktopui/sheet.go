@@ -55,7 +55,7 @@ type sheet struct {
 	rule *ruleSheet
 	// primary is the footer's primary button on a sheet that has one, such
 	// as a new secret's Save.
-	primary *widget.Button
+	primary *kit.Button
 
 	closed  bool
 	onClose []func()
@@ -128,8 +128,7 @@ func (s *sheet) setFooter(items ...kit.FooterItem) *kit.Footer {
 		}
 	}
 
-	// TODO(delight): the pressable button, once the kit has one.
-	out := widget.NewButton(leave, s.close)
+	out := kit.NewButton(leave, kit.ButtonSecondary, s.close)
 
 	all := append([]kit.FooterItem{kit.SecondaryAction(out, "Esc")}, items...)
 
@@ -229,38 +228,49 @@ func titleBar(title string, actions ...fyne.CanvasObject) fyne.CanvasObject {
 // and with a +, at the right of the title bar. Every list page that can add
 // to itself has exactly this one, worded "Add …"; a list page keeps no
 // footer, since nothing on it is pending.
-func addButton(label string, tapped func()) *widget.Button {
-	// TODO(delight): the pressable button, once the kit has one.
-	b := widget.NewButtonWithIcon(label, kit.ThemedIcon(kit.IconPlus, theme.ColorNameForeground), tapped)
-	b.Importance = widget.HighImportance
+func addButton(label string, tapped func()) *kit.Button {
+	b := kit.NewButton(label, kit.ButtonPrimary, tapped)
+	b.IconName = kit.IconPlus
 
 	return b
 }
 
 // rowAddButton adds a row to a list inside a card — a variable, an
-// endpoint, a profile, a machine — quiet, with a +, at the foot of the list
-// it grows. It is not a page's header action (addButton): the list it adds
-// to is one part of the page, not what the page is.
-func rowAddButton(label string, tapped func()) *widget.Button {
-	b := widget.NewButtonWithIcon(label, kit.ThemedIcon(kit.IconPlus, theme.ColorNameForeground), tapped)
-	b.Importance = widget.LowImportance
+// endpoint, a profile, a machine — unfilled, with a +, at the foot of the
+// list it grows (kit.ButtonPlain, whose words line up with the rows'). It is
+// not a page's header action (addButton): the list it adds to is one part
+// of the page, not what the page is.
+func rowAddButton(label string, tapped func()) *kit.Button {
+	b := kit.NewButton(label, kit.ButtonPlain, tapped)
+	b.IconName = kit.IconPlus
 
 	return b
 }
 
-// iconButton is an icon in a title bar or on a row: the + that makes a key,
-// the cog on a key or a machine, the (i) on a parked key.
-func iconButton(name string, tapped func()) *widget.Button {
-	b := widget.NewButtonWithIcon("", kit.ThemedIcon(name, theme.ColorNameForeground), tapped)
-	b.Importance = widget.LowImportance
+// rowButton is what acts on a row — Edit and Delete on a rule, Extend and
+// Revoke on a grant, Forget on a Vault path — at the size that sits in a
+// row of text (kit.Button.Small) without pushing its columns about.
+func rowButton(label string, style kit.ButtonStyle, tapped func()) *kit.Button {
+	b := kit.NewButton(label, style, tapped)
+	b.Small = true
+
+	return b
+}
+
+// iconButton is an icon in a title bar or on a row: the cog on a key or a
+// machine, the × on a row that can go. It is a quiet tool (kit.ButtonQuiet):
+// muted until the pointer is over it.
+func iconButton(name string, tapped func()) *kit.Button {
+	b := rowButton("", kit.ButtonQuiet, tapped)
+	b.IconName = name
 
 	return b
 }
 
 // infoButton is the (i).
-func infoButton(tapped func()) *widget.Button {
-	b := widget.NewButtonWithIcon("", theme.InfoIcon(), tapped)
-	b.Importance = widget.LowImportance
+func infoButton(tapped func()) *kit.Button {
+	b := rowButton("", kit.ButtonQuiet, tapped)
+	b.Icon = theme.InfoIcon()
 
 	return b
 }
@@ -384,7 +394,7 @@ type toggleCard struct {
 	note    *widget.Label
 	more    *widget.Label
 	warning *widget.Label
-	button  *widget.Button
+	button  *kit.Button
 	said    *widget.Label
 }
 
@@ -399,7 +409,7 @@ func newToggleCard(t desktop.Toggle, press func()) *toggleCard {
 
 	c.title.Wrapping = fyne.TextWrapWord
 	c.warning.Importance = widget.DangerImportance
-	c.button = widget.NewButton(t.Button, press)
+	c.button = kit.NewButton(t.Button, kit.ButtonSecondary, press)
 
 	c.set(t)
 
@@ -438,7 +448,7 @@ func (c *toggleCard) fail(err error) {
 // what the second press does said under it. Use it on the UI goroutine.
 type pressButton struct {
 	press  desktop.PressTwice
-	button *widget.Button
+	button *kit.Button
 	said   *widget.Label
 
 	// check refuses a press before it counts, with the reason, or says
@@ -451,15 +461,15 @@ type pressButton struct {
 func newPressButton(press desktop.PressTwice, act func()) *pressButton {
 	p := pressButton{press: press, act: act, said: newSaid()}
 
-	p.button = widget.NewButton(press.Label(), p.tapped)
+	p.button = kit.NewButton(press.Label(), kit.ButtonDanger, p.tapped)
 
 	return &p
 }
 
-// obj is the button drawn as the destructive button it is (kit.Danger), for
-// a card; a footer draws it so itself.
+// obj is the button, for a card. It is drawn as the destructive button it
+// is wherever it goes, which in a footer is that footer's to say too.
 func (p *pressButton) obj() fyne.CanvasObject {
-	return kit.Danger(p.button)
+	return p.button
 }
 
 func (p *pressButton) tapped() {

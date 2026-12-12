@@ -42,9 +42,10 @@ func position(root, o fyne.CanvasObject) (fyne.Position, bool) {
 func TestFooterArrangesItsActions(t *testing.T) {
 	test.NewTempApp(t)
 
-	save := widget.NewButton("Save", nil)
-	cancel := widget.NewButton("Cancel", nil)
-	remove := widget.NewButton("Remove", nil)
+	// Made in the wrong styles: the footer's place decides them.
+	save := kit.NewButton("Save", kit.ButtonSecondary, nil)
+	cancel := kit.NewButton("Cancel", kit.ButtonPrimary, nil)
+	remove := kit.NewButton("Remove", kit.ButtonSecondary, nil)
 
 	f := kit.NewFooter(kit.PrimaryAction(save, ""), kit.SecondaryAction(cancel, "Esc"),
 		kit.DangerAction(remove))
@@ -54,7 +55,7 @@ func TestFooterArrangesItsActions(t *testing.T) {
 
 	root := f.Object()
 
-	at := func(b *widget.Button) float32 {
+	at := func(b *kit.Button) float32 {
 		p, ok := position(root, b)
 		if !ok {
 			t.Fatalf("%s is not in the footer", b.Text)
@@ -68,31 +69,20 @@ func TestFooterArrangesItsActions(t *testing.T) {
 			at(remove), at(cancel), at(save))
 	}
 
-	if save.Importance != widget.HighImportance {
+	if save.Style != kit.ButtonPrimary {
 		t.Error("the primary is not filled")
 	}
 
-	if remove.Importance != widget.LowImportance {
+	if cancel.Style != kit.ButtonSecondary {
+		t.Error("the secondary is not drawn as one")
+	}
+
+	if remove.Style != kit.ButtonDanger {
 		t.Error("the destructive action is not drawn outlined")
 	}
 
-	var chip *kit.KeyChip
-
-	var find func(o fyne.CanvasObject)
-	find = func(o fyne.CanvasObject) {
-		switch c := o.(type) {
-		case *kit.KeyChip:
-			chip = c
-		case *fyne.Container:
-			for _, child := range c.Objects {
-				find(child)
-			}
-		}
-	}
-	find(root)
-
-	if chip == nil || chip.Key() != "Esc" {
-		t.Errorf("the secondary's key chip is %v", chip)
+	if cancel.Key != "Esc" || save.Key != "" {
+		t.Errorf("the keys are %q on Cancel and %q on Save; want Esc and none", cancel.Key, save.Key)
 	}
 
 	if f.Status().Visible() {
@@ -111,7 +101,7 @@ func TestFooterArrangesItsActions(t *testing.T) {
 func TestFooterComesAndGoes(t *testing.T) {
 	test.NewTempApp(t)
 
-	f := kit.NewFooter(kit.PrimaryAction(widget.NewButton("Save", nil), ""))
+	f := kit.NewFooter(kit.PrimaryAction(kit.NewButton("Save", kit.ButtonPrimary, nil), ""))
 	content := widget.NewLabel("page")
 
 	w := test.NewTempWindow(t, kit.WithFooter(content, f))

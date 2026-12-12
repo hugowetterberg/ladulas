@@ -131,7 +131,7 @@ func (s *escSelect) TypedKey(ev *fyne.KeyEvent) {
 // on the UI goroutine.
 type fold struct {
 	obj  *fyne.Container
-	head *widget.Button
+	head *kit.Button
 	body *fyne.Container
 
 	// icon is the head's fixed icon, or nil for a chevron that turns.
@@ -147,9 +147,8 @@ func newFold(title string, icon fyne.Resource, build func() fyne.CanvasObject,
 ) *fold {
 	f := &fold{icon: icon, build: build}
 
-	f.head = widget.NewButtonWithIcon(title, nil, f.toggle)
+	f.head = kit.NewButton(title, kit.ButtonPlain, f.toggle)
 	f.head.Alignment = widget.ButtonAlignLeading
-	f.head.Importance = widget.LowImportance
 
 	f.body = container.NewVBox()
 	f.body.Hide()

@@ -6301,10 +6301,27 @@ decided by what the button acts on, not by where there happened to be room:
   inside a card that it grows — Add variable, Add endpoint, Add profile,
   Add a machine.
 
-Destructive buttons are drawn one way wherever they are (`kit.Danger`):
-the page's background, the label in the danger colour, a border tinted
-with it. They were solid red, which made Revoke beside Extend, or Seal
-beside Lock, the loudest thing on the page.
+Destructive buttons are drawn one way wherever they are
+(`kit.ButtonDanger`): the page's background, the label in the danger
+colour, a border tinted with it. They were solid red, which made Revoke
+beside Extend, or Seal beside Lock, the loudest thing on the page.
+
+**Every button in the window is a `kit.Button`**, in whichever of the four
+places it is, so that every press answers the same way: it sinks and
+springs back (the touch and feedback kit, `kit/doc.go`). The style says
+what the button is for — primary, secondary, danger, plain words such as a
+way back or a fold's head, a quiet tool such as a row's cog, or one of a
+row of choices — and a row's actions are `Small`, the size of the stock
+button they replaced, so that a row's columns stay where they were. A
+footer takes kit.Buttons and gives each the style and the key chip its
+place calls for. There used to be a second destructive button and a
+second key chip beside the kit's: `kit.Danger`, the stock Fyne button
+under a theme override inside an outlined surface, and `kit.KeyChip`
+stacked over a stock button by `kit.WithKey`. They drew the same thing as
+`ButtonDanger` and `Button.Key` with a flash of colour instead of a press,
+and the danger colours of the two had already drifted apart; they are
+gone, and the popup's Deny is the one look. `kit.Secondary`, an outlined
+stock button, went the same way: the secondary is the kit's grey fill.
 
 **The Secrets page** is a list with an aside of settings, the Vault address
 and cache and the api:// template. Its footer appears only while what is

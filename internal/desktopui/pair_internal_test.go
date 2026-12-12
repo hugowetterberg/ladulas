@@ -14,6 +14,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/hugowetterberg/ladulas/internal/desktop"
+	"github.com/hugowetterberg/ladulas/internal/desktopui/kit"
 	"github.com/hugowetterberg/ladulas/pkg/bridge"
 	"github.com/hugowetterberg/ladulas/pkg/trust"
 )
@@ -184,7 +185,7 @@ func pinTexts(o fyne.CanvasObject) []string {
 func TestPairShowsAnInvitation(t *testing.T) {
 	u, inviter, _, onUI, p := pairUI(t)
 
-	start := read(onUI, func() *widget.Button { return p.start })
+	start := read(onUI, func() *kit.Button { return p.start })
 	if !read(onUI, start.Disabled) {
 		t.Error("Show a PIN is offered before the question is answered")
 	}
@@ -253,7 +254,7 @@ func TestPairShowsAnInvitation(t *testing.T) {
 	// Stop goes back to the question, which is the one built before.
 	chooser := read(onUI, func() fyne.CanvasObject { return p.chooser })
 
-	tap(t, u, onUI, read(onUI, func() *widget.Button { return p.stop }))
+	tap(t, u, onUI, read(onUI, func() *kit.Button { return p.stop }))
 
 	if stops, _ := inviter.counts(); stops != 1 {
 		t.Errorf("Stop reached the host %d times", stops)
@@ -304,7 +305,7 @@ func TestLeavingPairStops(t *testing.T) {
 	onUI(func() {
 		p.choose("this-agent")
 	})
-	tap(t, u, onUI, read(onUI, func() *widget.Button { return p.start }))
+	tap(t, u, onUI, read(onUI, func() *kit.Button { return p.start }))
 
 	if _, ok := inviter.Invitation(); !ok {
 		t.Fatal("no code went on display")
@@ -360,7 +361,7 @@ func TestNearbyMarksDuplicatesAndJoinsOnce(t *testing.T) {
 		t.Error("the PIN box is up before anything was picked")
 	}
 
-	tap(t, u, onUI, read(onUI, func() *widget.Button { return p.nearbyRows["b"] }))
+	tap(t, u, onUI, read(onUI, func() *kit.Button { return p.nearbyRows["b"] }))
 
 	if !read(onUI, func() bool { return p.nearbyForm.Visible() }) {
 		t.Fatal("picking a machine did not reveal the PIN box")
@@ -374,7 +375,7 @@ func TestNearbyMarksDuplicatesAndJoinsOnce(t *testing.T) {
 		test.Type(p.nearbyPIN, "654321")
 	})
 
-	join := read(onUI, func() *widget.Button { return p.nearbyJoin })
+	join := read(onUI, func() *kit.Button { return p.nearbyJoin })
 
 	tap(t, u, onUI, join)
 
@@ -404,7 +405,7 @@ func TestExhaustedOffersANewPIN(t *testing.T) {
 	onUI(func() {
 		p.choose("agent")
 	})
-	tap(t, u, onUI, read(onUI, func() *widget.Button { return p.start }))
+	tap(t, u, onUI, read(onUI, func() *kit.Button { return p.start }))
 
 	inviter.spend()
 	p.poll()
@@ -439,7 +440,7 @@ func TestHalfTypedPINSurvivesThePoll(t *testing.T) {
 	nearby.set(bridge.NearbyView{ID: "a", Name: "desk", Address: "192.168.1.20:7443"})
 	p.poll()
 
-	tap(t, u, onUI, read(onUI, func() *widget.Button { return p.nearbyRows["a"] }))
+	tap(t, u, onUI, read(onUI, func() *kit.Button { return p.nearbyRows["a"] }))
 
 	onUI(func() {
 		test.Type(p.nearbyPIN, "123")
@@ -480,7 +481,7 @@ func TestHalfTypedPINSurvivesThePoll(t *testing.T) {
 		t.Error("a field was replaced by a redraw")
 	}
 
-	if len(read(onUI, func() map[string]*widget.Button { return p.nearbyRows })) != 2 {
+	if len(read(onUI, func() map[string]*kit.Button { return p.nearbyRows })) != 2 {
 		t.Error("the list was not redrawn for the new machine")
 	}
 

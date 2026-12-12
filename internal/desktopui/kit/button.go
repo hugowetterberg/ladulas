@@ -31,10 +31,25 @@ const (
 	// ButtonOption is one of a row of choices: outlined, a label and a
 	// smaller line under it.
 	ButtonOption
+	// ButtonPlain is words that are a button where they stand — a fold's
+	// head, a way back: foreground letters, no fill until the pointer is
+	// over it. It is ButtonQuiet in the text's own colour.
+	ButtonPlain
 )
 
-// ControlHeight is a button's height unless it says otherwise.
-const ControlHeight = 36
+// unfilled says a style draws no fill at rest, and so keeps its label
+// TextInset from its edge, the way a label does: on a card's edge its words
+// line up with the text above and below without help.
+func (s ButtonStyle) unfilled() bool {
+	return s == ButtonQuiet || s == ButtonPlain
+}
+
+// ControlHeight is a button's height unless it says otherwise, and
+// SmallHeight a Small one's.
+const (
+	ControlHeight = 36
+	SmallHeight   = 32
+)
 
 // Button is a button that answers back (the touch and feedback kit): it
 // sinks a pixel with the Pressed colour when pressed and springs back when
@@ -43,7 +58,10 @@ const ControlHeight = 36
 // the fill is complete (decision BT).
 //
 // It is a widget.Button with its own renderer, so OnTapped, SetText,
-// Disable and the rest are Fyne's, and a test taps it as one. Fyne's own
+// Disable and the rest are Fyne's, and a test taps it as one. Of the
+// look-setting fields it keeps Icon, IconPlacement and Alignment (a leading
+// button lays its icon and label out from its left edge, as a row of
+// choices does); Importance is replaced by Style. Fyne's own
 // renderer is not used: its tap is a flash of colour across the button,
 // which reads as something happening to the button rather than the button
 // doing something, and it cannot move. Fyne has no transforms, so the sink
@@ -58,12 +76,23 @@ type Button struct {
 	// Key is the key that presses it, drawn in a chip at its end: "Esc",
 	// "↵". Empty for none.
 	Key string
+	// IconName is one of the kit's line icons (IconPlus and the rest),
+	// drawn in the label's colour — white on a primary, grey when
+	// disabled — and again whenever the theme changes. It is used in place
+	// of Icon, which is drawn as it is given.
+	IconName string
 	// Detail is a smaller line under the label, for ButtonOption and a
 	// primary button standing in for one.
 	Detail string
-	// Height is the button's height, ControlHeight when zero. A button
-	// with a Detail is as tall as its two lines need.
+	// Height is the button's height, ControlHeight when zero (SmallHeight
+	// for a Small or an unfilled one). A button with a Detail is as tall as
+	// its two lines need.
 	Height float32
+	// Small is a row's action — Edit and Delete on a rule, Extend and
+	// Revoke on a grant — sized to sit in a row of text without pushing
+	// its columns about: the body's letters, less room either side, and
+	// SmallHeight tall. It presses as any other.
+	Small bool
 	// Selected draws an option as the one chosen.
 	Selected bool
 
@@ -111,6 +140,12 @@ func NewButton(label string, style ButtonStyle, tapped func()) *Button {
 // A type that embeds a Button has it too.
 func (b *Button) Base() *widget.Button {
 	return &b.Button
+}
+
+// keepsInset is KeepsTextInset's question, asked of anything that embeds a
+// Button.
+func (b *Button) keepsInset() bool {
+	return b.Style.unfilled()
 }
 
 // MouseIn implements desktop.Hoverable.
@@ -323,10 +358,67 @@ const (
 	chipPad        = 5
 	optionPadX     = 12
 	optionPadY     = 10
+	iconGap        = 8
+	smallPad       = 8
 )
 
+// pads is the room either side of the content: TextInset on an unfilled
+// button, and less on the right where a key chip ends it.
+func (r *buttonRenderer) pads() (left, right float32) {
+	left, right = buttonPadLeft, buttonPadRight
+
+	switch {
+	case r.b.Style.unfilled():
+		left, right = TextInset(), TextInset()
+	case r.b.Small:
+		left, right = smallPad, smallPad
+	}
+
+	if r.chipWidth() > 0 {
+		right = min(right, buttonPadChip)
+	}
+
+	return left, right
+}
+
+func (r *buttonRenderer) hasIcon() bool {
+	return r.b.Icon != nil || r.b.IconName != ""
+}
+
+// contentWidth is the icon, the label and the chip side by side, with the
+// gaps between those that are there.
+func (r *buttonRenderer) contentWidth(label float32) float32 {
+	var w float32
+
+	parts := 0
+
+	if r.hasIcon() {
+		w += buttonIcon
+		parts++
+	}
+
+	if r.b.Text != "" {
+		if parts > 0 {
+			w += iconGap
+		}
+
+		w += label
+		parts++
+	}
+
+	if chip := r.chipWidth(); chip > 0 {
+		if parts > 0 {
+			w += buttonGap
+		}
+
+		w += chip
+	}
+
+	return w
+}
+
 func (r *buttonRenderer) textSize() float32 {
-	if r.b.Style == ButtonOption || r.b.Style == ButtonQuiet {
+	if r.b.Small || r.b.Style == ButtonOption || r.b.Style.unfilled() {
 		return theme.TextSize()
 	}
 
@@ -357,20 +449,23 @@ func (r *buttonRenderer) MinSize() fyne.Size {
 			label.Height+2+detail.Height+2*optionPadY)
 	}
 
-	w := label.Width + buttonPadLeft + buttonPadRight
-
-	if r.b.Icon != nil {
-		w += buttonIcon + 8
-	}
-
-	if chip := r.chipWidth(); chip > 0 {
-		w += buttonGap + chip - (buttonPadRight - buttonPadChip)
-	}
-
 	h := r.b.Height
-	if h == 0 {
+
+	switch {
+	case h > 0:
+	case r.b.Small, r.b.Style.unfilled():
+		h = SmallHeight
+	default:
 		h = ControlHeight
 	}
+
+	// An icon alone is a square.
+	if r.b.Text == "" && r.b.Key == "" && r.hasIcon() {
+		return fyne.NewSize(h, h)
+	}
+
+	left, right := r.pads()
+	w := left + r.contentWidth(label.Width) + right
 
 	return fyne.NewSize(w, h)
 }
@@ -421,36 +516,48 @@ func (r *buttonRenderer) Layout(size fyne.Size) {
 	}
 
 	chip := r.chipWidth()
-	padRight := float32(buttonPadRight)
-
-	if chip > 0 {
-		padRight = buttonPadChip
-	}
-
+	left, right := r.pads()
 	label := r.label.MinSize()
-	content := label.Width
+	content := r.contentWidth(label.Width)
 
-	if b.Icon != nil {
-		content += buttonIcon + 8
+	var x float32
+
+	switch {
+	case b.Text == "" && b.Key == "":
+		// An icon alone is centred, whatever the alignment.
+		x = (size.Width - content) / 2
+	case b.Alignment == widget.ButtonAlignLeading:
+		x = left
+	case b.Alignment == widget.ButtonAlignTrailing:
+		x = max(left, size.Width-right-content)
+	default:
+		// Centred when the button is wider than it needs to be, as a
+		// button in a grid is.
+		x = max(left, (size.Width-content-(left-right))/2)
 	}
 
-	if chip > 0 {
-		content += buttonGap + chip
-	}
-
-	// Centred when the button is wider than it needs to be, as a button in
-	// a grid is.
-	x := max(buttonPadLeft, (size.Width-content-(buttonPadLeft-padRight))/2)
-
-	if b.Icon != nil {
+	trailing := b.IconPlacement == widget.ButtonIconTrailingText && b.Text != ""
+	placeIcon := func() {
 		r.icon.Move(off.AddXY(x, (size.Height-buttonIcon)/2))
 		r.icon.Resize(fyne.NewSquareSize(buttonIcon))
-		x += buttonIcon + 8
+		x += buttonIcon + iconGap
+	}
+
+	if r.hasIcon() && !trailing {
+		placeIcon()
 	}
 
 	r.label.Move(off.AddXY(x, (size.Height-label.Height)/2))
 	r.label.Resize(label)
-	x += label.Width + buttonGap
+	x += label.Width
+
+	if r.hasIcon() && trailing {
+		x += iconGap
+		placeIcon()
+		x -= iconGap
+	}
+
+	x += buttonGap
 
 	if chip > 0 {
 		s := r.b.chipScale
@@ -514,6 +621,9 @@ func (r *buttonRenderer) look() buttonLook {
 			l.text = WithAlpha(white, 0.7)
 		}
 	case ButtonDanger:
+		// The page's background, the label in the danger colour and a
+		// border tinted with it, rather than a slab of red that outshouts
+		// the primary beside it.
 		l.bg, l.text = background, danger
 		l.border = Mix(c(theme.ColorNameError), background, 0.65)
 		l.chip, l.key = Mix(c(theme.ColorNameError), background, 0.9), danger
@@ -527,8 +637,10 @@ func (r *buttonRenderer) look() buttonLook {
 		if b.pressed || b.hovered {
 			l.bg = c(ColorNameTint)
 		}
-	case ButtonQuiet:
-		l.text = muted
+	case ButtonQuiet, ButtonPlain:
+		if b.Style == ButtonQuiet {
+			l.text = muted
+		}
 
 		if b.hovered || b.pressed {
 			l.bg, l.text = c(ColorNameSidebar), fg
@@ -595,7 +707,7 @@ func (r *buttonRenderer) Refresh() {
 		if b.hovered && !b.pressed && !b.Selected && !b.Disabled() {
 			r.veil.FillColor = theme.Color(theme.ColorNameHover)
 		}
-	case ButtonGhost, ButtonQuiet:
+	case ButtonGhost, ButtonQuiet, ButtonPlain:
 	}
 
 	// A focus outline, except on a button that arms: its fill and its key
@@ -618,7 +730,11 @@ func (r *buttonRenderer) Refresh() {
 	r.detail.TextSize = theme.CaptionTextSize() + 1
 
 	r.icon.Resource = b.Icon
-	r.icon.Hidden = b.Icon == nil
+	if b.IconName != "" {
+		r.icon.Resource = LineIcon(b.IconName, l.text, 2)
+	}
+
+	r.icon.Hidden = !r.hasIcon()
 
 	r.chip.FillColor = l.chip
 	r.chip.Hidden = b.Key == ""

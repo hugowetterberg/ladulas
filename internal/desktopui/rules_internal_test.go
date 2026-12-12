@@ -12,6 +12,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/hugowetterberg/ladulas/internal/desktop"
+	"github.com/hugowetterberg/ladulas/internal/desktopui/kit"
 	"github.com/hugowetterberg/ladulas/internal/frontend"
 	"github.com/hugowetterberg/ladulas/internal/toolrules"
 	"github.com/hugowetterberg/ladulas/pkg/bridge"
@@ -342,7 +343,7 @@ func TestRuleSheetFromARequest(t *testing.T) {
 			"Matches this request.")
 	})
 
-	tap(t, u, onUI, read(onUI, func() *widget.Button { return u.sheet.rule.save }))
+	tap(t, u, onUI, read(onUI, func() *kit.Button { return u.sheet.rule.save }))
 
 	eventually(t, "the rule is saved", func() bool {
 		return len(rules.savedRules()) == 1

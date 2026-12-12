@@ -172,7 +172,7 @@ func (u *UI) ruleProblemsBanner(problems []frontend.RuleProblem) fyne.CanvasObje
 		}
 
 		id := p.Rule
-		remove := widget.NewButton(desktop.RemoveRowLabel, func() {
+		remove := rowButton(desktop.RemoveRowLabel, kit.ButtonDanger, func() {
 			u.Confirm("Remove rule "+id+"?", desktop.RemoveRowNote, desktop.RemoveRowLabel, func() {
 				u.act("Removed rule "+id+".", func() error {
 					_, err := u.host.Rules().DeleteToolRule(id)
@@ -184,11 +184,11 @@ func (u *UI) ruleProblemsBanner(problems []frontend.RuleProblem) fyne.CanvasObje
 				})
 			})
 		})
-		rows = append(rows, container.NewBorder(nil, nil, nil, container.NewCenter(kit.Danger(remove)), line))
+		rows = append(rows, container.NewBorder(nil, nil, nil, container.NewCenter(remove), line))
 	}
 
 	if unrowed {
-		sign := widget.NewButton(desktop.SignRulesLabel, func() {
+		sign := kit.NewButton(desktop.SignRulesLabel, kit.ButtonSecondary, func() {
 			u.Confirm(desktop.SignRulesLabel+"?", desktop.SignRulesNote, "Sign", func() {
 				u.act("Signed the rules.", func() error {
 					_, err := u.host.Rules().SignToolRules()
@@ -201,7 +201,7 @@ func (u *UI) ruleProblemsBanner(problems []frontend.RuleProblem) fyne.CanvasObje
 			})
 		})
 
-		rows = append(rows, container.NewHBox(kit.Secondary(sign)))
+		rows = append(rows, container.NewHBox(sign))
 	}
 
 	return kit.Banner(container.NewVBox(rows...))
@@ -237,10 +237,10 @@ func ruleGroupRow(g desktop.RuleGroup) fyne.CanvasObject {
 // ruleGroupBody is one group's rules, each drawn as chips, under a way back
 // to the list.
 func (u *UI) ruleGroupBody(key string, list frontend.ToolRules, err error) fyne.CanvasObject {
-	back := widget.NewButtonWithIcon(desktop.BackToRulesLabel, theme.NavigateBackIcon(), func() {
+	back := kit.NewButton(desktop.BackToRulesLabel, kit.ButtonPlain, func() {
 		u.navigate(desktop.Route{Name: desktop.RouteRules})
 	})
-	back.Importance = widget.LowImportance
+	back.Icon = theme.NavigateBackIcon()
 
 	head := container.NewHBox(back)
 
@@ -282,11 +282,11 @@ func (u *UI) ruleGroupBody(key string, list frontend.ToolRules, err error) fyne.
 // it matches as chips, its other conditions, the reason and the expiry,
 // and Edit and Delete.
 func (u *UI) ruleView(rule frontend.ToolRule, key string, now time.Time) fyne.CanvasObject {
-	edit := widget.NewButton("Edit", func() {
+	edit := rowButton("Edit", kit.ButtonSecondary, func() {
 		u.openRuleSheet("", &rule)
 	})
 
-	remove := widget.NewButton("Delete", func() {
+	remove := rowButton("Delete", kit.ButtonDanger, func() {
 		u.Confirm("Delete this rule?",
 			"Requests it answered will be asked about again.", "Delete", func() {
 				u.Go(func() {
@@ -311,7 +311,7 @@ func (u *UI) ruleView(rule frontend.ToolRule, key string, now time.Time) fyne.Ca
 
 	head := container.NewBorder(nil, nil,
 		kit.InsetLeading(container.NewCenter(pill(word, tone))),
-		kit.InsetTrailing(container.NewHBox(edit, kit.Danger(remove))), nil)
+		kit.InsetTrailing(container.NewHBox(edit, remove)), nil)
 
 	parts := []fyne.CanvasObject{head}
 
@@ -441,7 +441,7 @@ func (t *tapRowRenderer) Destroy() {
 func (u *UI) executionSection() fyne.CanvasObject {
 	said := newSaid()
 
-	var take, release *widget.Button
+	var take, release *kit.Button
 
 	ask := func(claim bool) {
 		take.Disable()
@@ -466,9 +466,8 @@ func (u *UI) executionSection() fyne.CanvasObject {
 		})
 	}
 
-	take = widget.NewButton(desktop.TakeExecutionLabel, func() { ask(true) })
-	release = widget.NewButton(desktop.ReleaseExecutionLabel, func() { ask(false) })
-	release.Importance = widget.LowImportance
+	take = kit.NewButton(desktop.TakeExecutionLabel, kit.ButtonSecondary, func() { ask(true) })
+	release = kit.NewButton(desktop.ReleaseExecutionLabel, kit.ButtonPlain, func() { ask(false) })
 
 	return kit.Section(desktop.ExecutionHeading, desktop.ExecutionNote,
 		buttons(take, release), said)

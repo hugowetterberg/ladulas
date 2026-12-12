@@ -23,8 +23,8 @@ type clockPicker struct {
 
 	hours   *widget.Select
 	minutes *widget.Select
-	chips   []*widget.Button
-	confirm *widget.Button
+	chips   []*kit.Button
+	confirm *kit.Button
 
 	// setting says the fields are being set from the clock, so that what
 	// they report back is not taken for somebody's choice.
@@ -53,7 +53,7 @@ func newClockPicker(label string, clock *desktop.Clock, confirm func()) *clockPi
 	for _, suggestion := range clock.Suggestions {
 		seconds := suggestion.Seconds
 
-		chip := widget.NewButton(suggestion.Label, func() {
+		chip := kit.NewButton(suggestion.Label, kit.ButtonOption, func() {
 			c.clock.SetSeconds(seconds)
 			c.refresh()
 		})
@@ -62,8 +62,7 @@ func newClockPicker(label string, clock *desktop.Clock, confirm func()) *clockPi
 		chips = append(chips, chip)
 	}
 
-	c.confirm = widget.NewButton("", confirm)
-	c.confirm.Importance = widget.HighImportance
+	c.confirm = kit.NewButton("", kit.ButtonPrimary, confirm)
 
 	c.obj = container.NewVBox(
 		field(label, container.NewHBox(c.hours, c.minutes)),

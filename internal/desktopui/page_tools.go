@@ -142,10 +142,10 @@ func (u *UI) toolsPage(route desktop.Route) fyne.CanvasObject {
 
 // backTo is the link at the top of an entry's page back to its list.
 func (u *UI) backTo(label string, route desktop.Route) fyne.CanvasObject {
-	back := widget.NewButtonWithIcon(label, theme.NavigateBackIcon(), func() {
+	back := kit.NewButton(label, kit.ButtonPlain, func() {
 		u.navigate(route)
 	})
-	back.Importance = widget.LowImportance
+	back.Icon = theme.NavigateBackIcon()
 
 	return container.NewHBox(back)
 }
@@ -155,7 +155,7 @@ func (u *UI) backTo(label string, route desktop.Route) fyne.CanvasObject {
 // them said, the line that says why a save or a removal did not take. remove
 // may be nil, for an entry not saved yet. Nothing on an editor page answers
 // a key, so no button shows one.
-func editorFooter(remove, cancel, save *widget.Button, said *widget.Label) *kit.Footer {
+func editorFooter(remove, cancel, save *kit.Button, said *widget.Label) *kit.Footer {
 	items := []kit.FooterItem{kit.SecondaryAction(cancel, ""), kit.PrimaryAction(save, "")}
 
 	if remove != nil {
@@ -177,7 +177,7 @@ func editorPage(foot *kit.Footer, sections ...fyne.CanvasObject) fyne.CanvasObje
 // rulesCard is an entry's rules, drawn as the Rules page draws them, with
 // the way to them.
 func (u *UI) rulesCard(key string, rules []frontend.ToolRule) fyne.CanvasObject {
-	open := widget.NewButton("Open in Rules", func() {
+	open := kit.NewButton("Open in Rules", kit.ButtonSecondary, func() {
 		u.navigate(desktop.RuleGroupRoute(key))
 	})
 
@@ -230,7 +230,7 @@ type varRow struct {
 	value *widget.Entry
 	// secret is the value drawn as the secret it names; tapping it turns
 	// it back into text.
-	secret *widget.Button
+	secret *kit.Button
 	slot   *fyne.Container
 	obj    fyne.CanvasObject
 }
@@ -271,11 +271,11 @@ func (e *varsEditor) add(name, value string) {
 		r.value.SetPlaceHolder("https://")
 	}
 
-	r.secret = widget.NewButtonWithIcon("", kit.ThemedIcon(kit.IconLock, theme.ColorNamePrimary), func() {
+	r.secret = kit.NewButton("", kit.ButtonPlain, func() {
 		r.showText(r.value.Text)
 	})
+	r.secret.Icon = kit.ThemedIcon(kit.IconLock, theme.ColorNamePrimary)
 	r.secret.Alignment = widget.ButtonAlignLeading
-	r.secret.Importance = widget.LowImportance
 
 	r.slot = container.NewStack(r.value, r.secret)
 	r.setValue(value)
@@ -284,10 +284,9 @@ func (e *varsEditor) add(name, value string) {
 		e.u.openSecretPicker(e.owner, e.what, r.name.Text, r.setValue)
 	})
 
-	remove := widget.NewButtonWithIcon("", theme.ContentClearIcon(), func() {
+	remove := iconButton(kit.IconCross, func() {
 		e.remove(r)
 	})
-	remove.Importance = widget.LowImportance
 
 	tail := container.NewHBox(pick, remove)
 	if e.plain {
@@ -502,7 +501,7 @@ func (u *UI) openSecretSheet(f secretSheetFor) {
 		)
 	})
 
-	save := widget.NewButton("Save", nil)
+	save := kit.NewButton("Save", kit.ButtonPrimary, nil)
 	said := s.setFooter(kit.PrimaryAction(save, "")).Status()
 	save.OnTapped = func() {
 		n, v := name.Text, value.Text

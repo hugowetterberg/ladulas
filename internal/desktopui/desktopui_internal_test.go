@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -316,17 +317,24 @@ func read[T any](onUI func(func()), f func() T) T {
 	return out
 }
 
+// pressable is a button of any kind: Fyne's, the kit's, or one that embeds
+// either.
+type pressable interface {
+	fyne.Tappable
+	Disabled() bool
+}
+
 // tap taps a button and waits for what it started.
-func tap(t *testing.T, u *UI, onUI func(func()), b *widget.Button) {
+func tap[B pressable](t *testing.T, u *UI, onUI func(func()), b B) {
 	t.Helper()
 
-	if b == nil {
+	if v := reflect.ValueOf(b); !v.IsValid() || v.IsNil() {
 		t.Fatal("no button to tap")
 	}
 
 	disabled := read(onUI, b.Disabled)
 	if disabled {
-		t.Fatalf("button %q is disabled", b.Text)
+		t.Fatalf("button %v is disabled", b)
 	}
 
 	onUI(func() {
@@ -385,6 +393,34 @@ func walk(o fyne.CanvasObject, visit func(fyne.CanvasObject)) {
 	}
 }
 
+// asButton is o as Fyne's button: one itself, or the one inside the kit's
+// (kit.Button.Base) and what embeds it.
+func asButton(o fyne.CanvasObject) (*widget.Button, bool) {
+	switch b := o.(type) {
+	case *widget.Button:
+		return b, true
+	case interface{ Base() *widget.Button }:
+		return b.Base(), true
+	}
+
+	return nil, false
+}
+
+// drawnButton finds a button on a page by its text, as the object drawn —
+// the kit's button rather than the Fyne one inside it — for asking where
+// it is.
+func drawnButton(o fyne.CanvasObject, text string) fyne.CanvasObject {
+	var found fyne.CanvasObject
+
+	walk(o, func(o fyne.CanvasObject) {
+		if b, ok := asButton(o); ok && b.Text == text && found == nil {
+			found = o
+		}
+	})
+
+	return found
+}
+
 // button finds a button on a page by its text.
 func button(o fyne.CanvasObject, text string) *widget.Button {
 	var found *widget.Button
@@ -394,19 +430,8 @@ func button(o fyne.CanvasObject, text string) *widget.Button {
 			return
 		}
 
-		switch b := o.(type) {
-		case *widget.Button:
-			if b.Text == text {
-				found = b
-			}
-		case *answerButton:
-			if b.Text == text {
-				found = &b.Button.Button
-			}
-		case *kit.Button:
-			if b.Text == text {
-				found = &b.Button
-			}
+		if b, ok := asButton(o); ok && b.Text == text {
+			found = b
 		}
 	})
 

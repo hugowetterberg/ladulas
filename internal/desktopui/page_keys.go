@@ -141,9 +141,9 @@ func (u *UI) parkedRow(key bridge.LocalKeyView) fyne.CanvasObject {
 		u.openParkedSheet(key)
 	}))
 
-	var forget *widget.Button
+	var forget *kit.Button
 
-	forget = widget.NewButton(desktop.ParkedForget, func() {
+	forget = rowButton(desktop.ParkedForget, kit.ButtonSecondary, func() {
 		forget.Disable()
 
 		fingerprint := key.Fingerprint
@@ -355,9 +355,9 @@ func (u *UI) openNewKeySheet() {
 		comment, commentField := textField(desktop.NewKeyComment, desktop.NewKeyCommentPlaceholder, "")
 		said := newSaid()
 
-		var generate *widget.Button
+		var generate *kit.Button
 
-		generate = widget.NewButton(desktop.NewKeyButton, func() {
+		generate = kit.NewButton(desktop.NewKeyButton, kit.ButtonPrimary, func() {
 			generate.Disable()
 			setSaid(said, "")
 
@@ -411,8 +411,8 @@ func (u *UI) openOfferSheet(offer bridge.KeyOfferView) {
 		name, nameField := textField(desktop.OfferNameLabel, desktop.OfferTitle(offer), offer.Label)
 		said := newSaid()
 
-		accept := widget.NewButton(desktop.OfferAccept, nil)
-		refuse := widget.NewButton(desktop.OfferRefuse, nil)
+		accept := kit.NewButton(desktop.OfferAccept, kit.ButtonPrimary, nil)
+		refuse := kit.NewButton(desktop.OfferRefuse, kit.ButtonDanger, nil)
 
 		answer := func(yes bool) {
 			accept.Disable()

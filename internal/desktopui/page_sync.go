@@ -174,14 +174,14 @@ func (u *UI) syncCard(fingerprint string) fyne.CanvasObject {
 	}
 
 	if m.Manageable {
-		manage := widget.NewButton("Manage its sync", func() {
+		manage := kit.NewButton("Manage its sync", kit.ButtonSecondary, func() {
 			s.Manage(fingerprint)
 			u.navigate(desktop.Route{Name: desktop.RouteSync})
 		})
 
-		// A plain button is the card's own white, and read as a line of
-		// text; the secondary button's border is what makes it a button.
-		rows = append(rows, kit.Pad(0, 0, kit.TextInset(), 0, container.NewHBox(kit.Secondary(manage))))
+		// An unfilled button is the card's own white, and reads as a line
+		// of text; the secondary button's grey is what makes it a button.
+		rows = append(rows, kit.Pad(0, 0, kit.TextInset(), 0, container.NewHBox(manage)))
 	}
 
 	rows = append(rows, widget.NewAccordion(widget.NewAccordionItem("Advanced", advanced)))

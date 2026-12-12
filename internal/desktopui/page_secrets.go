@@ -188,11 +188,11 @@ func (u *UI) secretRow(s desktop.SecretRow, used map[string][]desktop.SecretUse,
 		notes = append(notes, kit.Muted(strings.Join(words, " · ")))
 	}
 
-	replace := widget.NewButton(replaceLabel, func() {
+	replace := rowButton(replaceLabel, kit.ButtonSecondary, func() {
 		u.openSecretSheet(secretSheetFor{name: s.Name, replace: true, saved: u.repaintSecrets})
 	})
 
-	remove := widget.NewButton("Delete", func() {
+	remove := rowButton("Delete", kit.ButtonDanger, func() {
 		u.Confirm("Delete "+s.Name+"?", "Anything that references it stops resolving.", "Delete", func() {
 			u.act("Deleted "+s.Name+".", func() error {
 				err := u.host.Tools().DeleteSecret(s.Name)
@@ -208,7 +208,7 @@ func (u *UI) secretRow(s desktop.SecretRow, used map[string][]desktop.SecretUse,
 	strict := desktop.SecretStrict(marks, s.Name)
 
 	return listRow(strictLock(strict), rowName(kit.Mono(s.Leaf)), rowNotes(strict, notes...),
-		u.strictToggle(strict), container.NewHBox(replace, kit.Danger(remove)), false)
+		u.strictToggle(strict), container.NewHBox(replace, remove), false)
 }
 
 // The right-hand columns of the Secrets page's rows and the Vault view's:
@@ -334,12 +334,12 @@ func (u *UI) secretsConfigCards() ([]fyne.CanvasObject, *kit.Footer) {
 	profiles := container.NewVBox(kit.Muted("Reading…"))
 	said := newSaid()
 
-	save := widget.NewButton("Save", nil)
+	save := kit.NewButton("Save", kit.ButtonPrimary, nil)
 	save.Disable()
 
 	var loaded frontend.SecretsConfig
 
-	revert := widget.NewButton("Revert", nil)
+	revert := kit.NewButton("Revert", kit.ButtonSecondary, nil)
 	foot := kit.NewFooter(kit.SecondaryAction(revert, ""), kit.PrimaryAction(save, ""))
 	foot.SetShown(false)
 

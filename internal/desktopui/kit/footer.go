@@ -1,10 +1,7 @@
 package kit
 
 import (
-	"image/color"
-
 	"fyne.io/fyne/v2"
-	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
@@ -44,29 +41,33 @@ const (
 	rolePrimary
 )
 
-// FooterItem is one of a footer's actions.
+// FooterItem is one of a footer's actions. The footer gives its button the
+// style its place calls for, whatever it was made with.
 type FooterItem struct {
-	button *widget.Button
+	button *Button
 	key    string
 	role   footerRole
 }
 
 // DangerAction is a footer's destructive action — Delete, Remove, Refuse,
-// Revoke — drawn outlined at the far left. A footer has at most one.
-func DangerAction(b *widget.Button) FooterItem {
+// Revoke — drawn outlined at the far left (ButtonDanger). A footer has at
+// most one.
+func DangerAction(b *Button) FooterItem {
 	return FooterItem{button: b, role: roleDanger}
 }
 
 // SecondaryAction is a way out of a page or a sheet, such as Cancel or
-// Close, drawn to the primary's left. key names the key that also presses
-// it, such as "Esc", or is empty.
-func SecondaryAction(b *widget.Button, key string) FooterItem {
+// Close, drawn to the primary's left (ButtonSecondary). key names the key
+// that also presses it, such as "Esc", drawn on it in a chip (Button.Key),
+// or is empty.
+func SecondaryAction(b *Button, key string) FooterItem {
 	return FooterItem{button: b, key: key, role: roleSecondary}
 }
 
 // PrimaryAction is what a page or a sheet is for — Save, Generate, Accept
-// — drawn filled at the far right. key is as for SecondaryAction.
-func PrimaryAction(b *widget.Button, key string) FooterItem {
+// — drawn filled at the far right (ButtonPrimary). key is as for
+// SecondaryAction.
+func PrimaryAction(b *Button, key string) FooterItem {
 	return FooterItem{button: b, key: key, role: rolePrimary}
 }
 
@@ -97,16 +98,21 @@ func NewFooter(items ...FooterItem) *Footer {
 	)
 
 	for _, it := range items {
+		it.button.Key = it.key
+
 		switch it.role {
 		case roleDanger:
-			left = Danger(it.button)
+			it.button.Style = ButtonDanger
+			left = it.button
 		case roleSecondary:
-			it.button.Importance = widget.MediumImportance
-			secondary = append(secondary, WithKey(it.button, it.key))
+			it.button.Style = ButtonSecondary
+			secondary = append(secondary, it.button)
 		case rolePrimary:
-			it.button.Importance = widget.HighImportance
-			right = append(right, WithKey(it.button, it.key))
+			it.button.Style = ButtonPrimary
+			right = append(right, it.button)
 		}
+
+		it.button.Refresh()
 	}
 
 	actions := container.New(&hRow{gap: footerGap}, append(secondary, right...)...)
@@ -290,201 +296,6 @@ func (r *hRow) MinSize(objs []fyne.CanvasObject) fyne.Size {
 	}
 
 	return out
-}
-
-// Danger draws a destructive button as the design does: the page's
-// background, the label in the danger colour and a border tinted with it,
-// rather than a slab of red that outshouts the primary beside it. Hovered
-// and pressed, it washes red.
-//
-// TODO(delight): the pressable button the touch-feedback kit is building
-// should take this look as a variant; this is the stock button themed.
-func Danger(b *widget.Button) fyne.CanvasObject {
-	b.Importance = widget.LowImportance
-
-	return container.NewStack(
-		NewSurface(theme.ColorNameBackground, ColorNameDangerBorder, theme.InputRadiusSize()),
-		container.NewThemeOverride(b, dangerTheme{}))
-}
-
-// dangerTheme is the app's theme with the foreground in the danger colour
-// and the hover and press washes red: what an outlined danger button's
-// label and feedback are drawn in.
-type dangerTheme struct{}
-
-var _ fyne.Theme = dangerTheme{}
-
-func (dangerTheme) base() fyne.Theme {
-	if a := fyne.CurrentApp(); a != nil {
-		return a.Settings().Theme()
-	}
-
-	return theme.DefaultTheme()
-}
-
-// Color implements fyne.Theme.
-func (t dangerTheme) Color(n fyne.ThemeColorName, v fyne.ThemeVariant) color.Color {
-	switch n {
-	case theme.ColorNameForeground:
-		// The kit's own, whatever theme is loaded: a test's does not
-		// know the name.
-		return Theme{}.Color(ColorNameDangerText, v)
-	case theme.ColorNameHover:
-		return color.NRGBA{R: 0xd0, G: 0x30, B: 0x30, A: 0x14}
-	case theme.ColorNamePressed:
-		return color.NRGBA{R: 0xd0, G: 0x30, B: 0x30, A: 0x26}
-	}
-
-	return t.base().Color(n, v)
-}
-
-// Font implements fyne.Theme.
-func (t dangerTheme) Font(s fyne.TextStyle) fyne.Resource {
-	return t.base().Font(s)
-}
-
-// Icon implements fyne.Theme.
-func (t dangerTheme) Icon(n fyne.ThemeIconName) fyne.Resource {
-	return t.base().Icon(n)
-}
-
-// Size implements fyne.Theme.
-func (t dangerTheme) Size(n fyne.ThemeSizeName) float32 {
-	return t.base().Size(n)
-}
-
-// WithKey puts a key's chip inside a button, at its trailing edge, with the
-// label moved to the leading edge to make room: Esc on a sheet's Cancel.
-// Without a key it is the button. The chip is drawn, not pressed: a tap on
-// it lands on the button.
-func WithKey(b *widget.Button, key string) fyne.CanvasObject {
-	if key == "" {
-		return b
-	}
-
-	b.Alignment = widget.ButtonAlignLeading
-
-	return container.New(&keyedLayout{button: b}, b, NewKeyChip(key, b))
-}
-
-// keyedLayout lays out a button with a key chip inside its trailing edge.
-type keyedLayout struct {
-	button *widget.Button
-}
-
-// Layout implements fyne.Layout.
-func (l *keyedLayout) Layout(objs []fyne.CanvasObject, size fyne.Size) {
-	objs[0].Move(fyne.NewPos(0, 0))
-	objs[0].Resize(size)
-
-	chip := objs[1]
-	m := chip.MinSize()
-	chip.Resize(m)
-	chip.Move(fyne.NewPos(size.Width-theme.InnerPadding()-m.Width, (size.Height-m.Height)/2))
-}
-
-// MinSize implements fyne.Layout.
-func (l *keyedLayout) MinSize(objs []fyne.CanvasObject) fyne.Size {
-	b := objs[0].MinSize()
-
-	return fyne.NewSize(b.Width+objs[1].MinSize().Width+footerGap, b.Height)
-}
-
-// KeyChip is a key's name drawn as a small rounded chip, tinted for the
-// button it sits on: see-through white on a primary, a grey wash on a
-// secondary, red on a danger one.
-type KeyChip struct {
-	widget.BaseWidget
-
-	key    string
-	button *widget.Button
-}
-
-// NewKeyChip makes the chip for a key on a button.
-func NewKeyChip(key string, on *widget.Button) *KeyChip {
-	c := &KeyChip{key: key, button: on}
-	c.ExtendBaseWidget(c)
-
-	return c
-}
-
-// Key is the key the chip names.
-func (c *KeyChip) Key() string {
-	return c.key
-}
-
-// CreateRenderer implements fyne.Widget.
-func (c *KeyChip) CreateRenderer() fyne.WidgetRenderer {
-	r := &keyChipRenderer{c: c, bg: canvas.NewRectangle(color.Transparent), text: canvas.NewText(c.key, color.Black)}
-	r.text.TextStyle.Bold = true
-	r.Refresh()
-
-	return r
-}
-
-type keyChipRenderer struct {
-	c    *KeyChip
-	bg   *canvas.Rectangle
-	text *canvas.Text
-}
-
-func (r *keyChipRenderer) Layout(size fyne.Size) {
-	r.bg.Resize(size)
-
-	m := r.text.MinSize()
-	r.text.Move(fyne.NewPos((size.Width-m.Width)/2, (size.Height-m.Height)/2))
-	r.text.Resize(m)
-}
-
-func (r *keyChipRenderer) MinSize() fyne.Size {
-	m := r.text.MinSize()
-
-	return fyne.NewSize(max(chipHeight, m.Width+2*chipPad), chipHeight)
-}
-
-func (r *keyChipRenderer) Refresh() {
-	r.text.Text = r.c.key
-	r.text.TextSize = theme.CaptionTextSize()
-	r.bg.CornerRadius = 5
-
-	var bg, fg color.Color
-
-	switch r.c.button.Importance {
-	case widget.HighImportance:
-		bg = color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0x38}
-		fg = color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xc0}
-	case widget.DangerImportance:
-		bg = theme.Color(ColorNameDangerTint)
-		fg = theme.Color(ColorNameDangerText)
-	default:
-		fg = theme.Color(theme.ColorNamePlaceHolder)
-		bg = withAlpha(theme.Color(theme.ColorNameForeground), 0x12)
-	}
-
-	if r.c.button.Disabled() {
-		fg = theme.Color(theme.ColorNameDisabled)
-	}
-
-	r.bg.FillColor = bg
-	r.text.Color = fg
-
-	r.bg.Refresh()
-	r.text.Refresh()
-}
-
-func (r *keyChipRenderer) Objects() []fyne.CanvasObject {
-	return []fyne.CanvasObject{r.bg, r.text}
-}
-
-func (r *keyChipRenderer) Destroy() {
-	// Nothing to release.
-}
-
-// withAlpha is a colour at an opacity.
-func withAlpha(c color.Color, a uint8) color.Color {
-	r, g, b, _ := c.RGBA()
-
-	return color.NRGBA{R: uint8(r >> 8), G: uint8(g >> 8), B: uint8(b >> 8), A: a}
 }
 
 // IsPrimary says whether the item is a footer's primary action.

@@ -60,7 +60,7 @@ func TestFitRow(t *testing.T) {
 	name := kit.Bold("work-laptop")
 	key := kit.Muted("ssh-ed25519")
 	note := kit.Muted("2 requests waiting · 3 min ago")
-	review := widget.NewButton("Review", nil)
+	review := kit.NewButton("Review", kit.ButtonSecondary, nil)
 	r := kit.Row([]fyne.CanvasObject{kit.Dot(kit.ColorWarn), name, key}, note, review)
 
 	for _, width := range []float32{700, 420, 300, 200} {

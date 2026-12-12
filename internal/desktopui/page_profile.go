@@ -108,10 +108,10 @@ func (u *UI) profileEditor(cfg frontend.SecretsConfig, id string, back fyne.Canv
 		kit.Section("API endpoints", profileEndpointsNote, endpoints.obj),
 	}
 
-	var remove *widget.Button
+	var remove *kit.Button
 
 	if found {
-		remove = widget.NewButton(removeProfileLabel, func() {
+		remove = kit.NewButton(removeProfileLabel, kit.ButtonDanger, func() {
 			u.Confirm("Remove the profile "+profile.Name+"?",
 				"An env file that names it stops resolving.", "Remove", func() {
 					u.Go(func() {
@@ -131,11 +131,11 @@ func (u *UI) profileEditor(cfg frontend.SecretsConfig, id string, back fyne.Canv
 		})
 	}
 
-	cancel := widget.NewButton("Cancel", func() { u.navigate(list) })
+	cancel := kit.NewButton("Cancel", kit.ButtonSecondary, func() { u.navigate(list) })
 
-	var save *widget.Button
+	var save *kit.Button
 
-	save = widget.NewButton("Save", func() {
+	save = kit.NewButton("Save", kit.ButtonPrimary, func() {
 		p := frontend.SecretsProfile{
 			Name:      strings.TrimSpace(name.Text),
 			Vars:      vars.values(),

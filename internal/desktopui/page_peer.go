@@ -140,9 +140,9 @@ func (u *UI) renameCard(peer bridge.PeerView) fyne.CanvasObject {
 	name, nameField := textField(desktop.RenameLabel, current, current)
 	said := newSaid()
 
-	var rename *widget.Button
+	var rename *kit.Button
 
-	rename = widget.NewButton(desktop.RenameButton, func() {
+	rename = kit.NewButton(desktop.RenameButton, kit.ButtonSecondary, func() {
 		wanted, refusal := desktop.RenameCheck(current, name.Text)
 		if refusal != "" {
 			setSaid(said, refusal)
@@ -197,7 +197,7 @@ type peerKeysCard struct {
 	choice *widget.Select
 	list   *fyne.Container
 	ticks  map[string]*widget.Check
-	apply  *widget.Button
+	apply  *kit.Button
 	said   *widget.Label
 }
 
@@ -253,7 +253,7 @@ func (c *peerKeysCard) draw(u *UI, peer bridge.PeerView, held []bridge.KeyView) 
 
 	kit.ShowIf(c.list, c.form.ShowList())
 
-	c.apply = widget.NewButton(desktop.AccessApply, func() {
+	c.apply = kit.NewButton(desktop.AccessApply, kit.ButtonSecondary, func() {
 		c.apply.Disable()
 		setSaid(c.said, "")
 

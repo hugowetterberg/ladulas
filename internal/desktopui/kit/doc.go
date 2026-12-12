@@ -2,7 +2,8 @@
 // light, dark and automatic appearances, the sidebar splitter, the
 // responsive layouts, navigation items and count pills, line icons, the
 // list and panel helpers, tabs, toasts, the footer a page or a sheet keeps
-// its actions in, and the touch and feedback kit.
+// its actions in (a [Footer] of Buttons, each given the style and key its
+// place calls for), and the touch and feedback kit.
 //
 // # The touch and feedback kit
 //
@@ -12,14 +13,21 @@
 //
 //   - [Button] for widget.Button: NewButton(label, style, tapped) with a
 //     [ButtonStyle] — ButtonPrimary, ButtonSecondary, ButtonDanger (outlined,
-//     never filled red), ButtonGhost, ButtonQuiet, ButtonOption (a choice
-//     with a Detail line). It sinks SinkDepth pixels with the Pressed colour
-//     and springs back; Key draws the key that presses it in a chip ("Esc",
-//     "↵"); SetArm and Arm make it start pale and fill from the left, which
-//     is what an answer's default does before Enter may give it (decision
-//     BT); Nudge shakes it at a key that came too soon. It embeds
+//     never filled red), ButtonGhost, ButtonQuiet, ButtonPlain (words that
+//     are a button where they stand: a fold's head, a way back),
+//     ButtonOption (a choice, drawn chosen with Selected, with a Detail
+//     line if it has one). It sinks SinkDepth pixels with the Pressed
+//     colour and springs back; Key draws the key that presses it in a chip
+//     ("Esc", "↵"); SetArm and Arm make it start pale and fill from the
+//     left, which is what an answer's default does before Enter may give it
+//     (decision BT); Nudge shakes it at a key that came too soon. Small is
+//     a row's action, at a size that sits in a row of text; IconName is one
+//     of the kit's line icons drawn in the label's colour. It embeds
 //     widget.Button, so OnTapped, SetText, Disable and test.Tap work as
-//     before.
+//     before, and Base is the widget.Button inside for code that walks a
+//     window looking for Fyne's. It is the only button: the destructive
+//     look and the key chip are its ButtonDanger and Key, not a second
+//     widget beside it.
 //   - [Check] for widget.Check: NewCheck(label, changed). The box pops and
 //     the tick strokes in; nothing tints or flashes behind the row.
 //   - [Toggle]: a pill of a few short choices, one chosen.

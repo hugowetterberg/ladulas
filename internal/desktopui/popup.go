@@ -174,7 +174,7 @@ func (p *popup) draw(view bridge.RequestView, err error) {
 
 		return
 	case err != nil:
-		closeButton := widget.NewButton("Close", p.dismiss)
+		closeButton := kit.NewButton("Close", kit.ButtonSecondary, p.dismiss)
 
 		p.setContent(kit.Pad(24, 24, kit.PageMargin, kit.PageMargin, container.NewVBox(
 			kit.Wrapped(sentence("the request could not be read: "+err.Error())+

@@ -104,12 +104,12 @@ func (u *UI) pairingsSection(pairings []bridge.PairingSummaryView) fyne.CanvasOb
 		if id := desktop.PairingRequestID(item); id != "" {
 			route := desktop.Route{Name: desktop.RouteRequest, ID: id}
 
-			right = append(right, widget.NewButton(desktop.Answer, func() {
+			right = append(right, rowButton(desktop.Answer, kit.ButtonSecondary, func() {
 				u.navigate(route)
 			}))
 		}
 
-		right = append(right, kit.Danger(u.callOffButton(item.Session)))
+		right = append(right, u.callOffButton(item.Session))
 
 		rows = append(rows, container.New(kit.TightVBox{},
 			kit.Row([]fyne.CanvasObject{kit.Bold(name), kit.Muted(state)}, right...),
@@ -122,10 +122,10 @@ func (u *UI) pairingsSection(pairings []bridge.PairingSummaryView) fyne.CanvasOb
 // callOffButton withdraws a pairing under way. One press, as in the viewer:
 // nothing has been written down on either side yet, and the other machine
 // can be asked again.
-func (u *UI) callOffButton(session string) *widget.Button {
-	var b *widget.Button
+func (u *UI) callOffButton(session string) *kit.Button {
+	var b *kit.Button
 
-	b = widget.NewButton(desktop.CallOff, func() {
+	b = rowButton(desktop.CallOff, kit.ButtonDanger, func() {
 		b.Disable()
 
 		u.Go(func() {
@@ -218,9 +218,9 @@ func (u *UI) grantRow(grant bridge.GrantSummaryView) fyne.CanvasObject {
 	if grant.RevokePending {
 		right = append(right, kit.NewPill("pending revoke"))
 	} else {
-		right = append(right, widget.NewButton(desktop.ExtendButton, func() {
+		right = append(right, rowButton(desktop.ExtendButton, kit.ButtonSecondary, func() {
 			u.openExtendSheet(grant)
-		}), kit.Danger(u.revokeButton(grant)))
+		}), u.revokeButton(grant))
 	}
 
 	parts := []fyne.CanvasObject{
@@ -316,10 +316,10 @@ func (u *UI) openExtendSheet(grant bridge.GrantSummaryView) {
 
 // revokeButton takes a grant back, after asking: a promise ended is one
 // somebody has to make again.
-func (u *UI) revokeButton(grant bridge.GrantSummaryView) *widget.Button {
+func (u *UI) revokeButton(grant bridge.GrantSummaryView) *kit.Button {
 	id := grant.ID
 
-	b := widget.NewButton("Revoke", func() {
+	b := rowButton("Revoke", kit.ButtonDanger, func() {
 		u.Confirm("Revoke this grant?", grant.Description+"\n\nWhat it covers "+
 			"asks again from the next request on.", "Revoke", func() {
 			u.act("Revoked.", func() error {

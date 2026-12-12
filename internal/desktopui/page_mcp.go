@@ -128,7 +128,7 @@ func (u *UI) plainHeaderBanner(s frontend.MCPServer) fyne.CanvasObject {
 
 	secret := desktop.SuggestSecretName(s.Name, "authorization")
 
-	move := widget.NewButton(moveToSecretLabel, func() {
+	move := kit.NewButton(moveToSecretLabel, kit.ButtonSecondary, func() {
 		u.act("Moved to "+secret+".", func() error {
 			_, err := u.host.Tools().MoveHeaderToSecret(s.Name, header, secret)
 			if err == nil {
@@ -148,7 +148,7 @@ func (u *UI) plainHeaderBanner(s frontend.MCPServer) fyne.CanvasObject {
 
 	return kit.Banner(container.NewBorder(nil, nil,
 		container.NewCenter(kit.NewIconView(kit.IconAlert, theme.ColorNameWarning, 16)),
-		container.NewCenter(kit.Secondary(move)), text))
+		container.NewCenter(move), text))
 }
 
 // serverEditor is a server's page.
@@ -165,7 +165,7 @@ type serverEditor struct {
 	headers  *varsEditor
 	readOnly *widget.Check
 	said     *widget.Label
-	save     *widget.Button
+	save     *kit.Button
 }
 
 // mcpEditor is the page of the server called id, or of a new one.
@@ -275,10 +275,10 @@ func (u *UI) mcpEditor(d toolsData, id string) *serverEditor {
 			desktop.RulesFor(desktop.ServerRuleKey(server.Name), d.Rules.Rules)))
 	}
 
-	var remove *widget.Button
+	var remove *kit.Button
 
 	if found {
-		remove = widget.NewButton(removeServerLabel, func() {
+		remove = kit.NewButton(removeServerLabel, kit.ButtonDanger, func() {
 			u.Confirm("Remove "+server.Name+"?", "Agents can no longer start it.", "Remove", func() {
 				u.Go(func() {
 					_, err := u.host.Tools().DeleteMCPServer(server.Name)
@@ -297,9 +297,9 @@ func (u *UI) mcpEditor(d toolsData, id string) *serverEditor {
 		})
 	}
 
-	cancel := widget.NewButton("Cancel", func() { u.navigate(list) })
+	cancel := kit.NewButton("Cancel", kit.ButtonSecondary, func() { u.navigate(list) })
 
-	e.save = widget.NewButton("Save", func() {
+	e.save = kit.NewButton("Save", kit.ButtonPrimary, func() {
 		u.saveServer(e, list)
 	})
 

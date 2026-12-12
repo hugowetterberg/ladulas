@@ -52,8 +52,8 @@ type gatePage struct {
 	activity *widget.Activity
 
 	entry    *widget.Entry
-	unlock   *widget.Button
-	keychain *widget.Button
+	unlock   *kit.Button
+	keychain *kit.Button
 	message  *widget.Label
 }
 
@@ -91,10 +91,9 @@ func newGatePage(u *UI, gate desktop.Gate, soft bool) *gatePage {
 			g.submitTyped(u)
 		}
 
-		g.unlock = widget.NewButton("Unlock", func() {
+		g.unlock = kit.NewButton("Unlock", kit.ButtonPrimary, func() {
 			g.submitTyped(u)
 		})
-		g.unlock.Importance = widget.HighImportance
 
 		rows = append(rows, kit.Pad(8, 0, 0, 0, g.entry), g.unlock)
 
@@ -102,17 +101,16 @@ func newGatePage(u *UI, gate desktop.Gate, soft bool) *gatePage {
 		// nothing typed, and offering it is the whole of what the
 		// enrolment bought (decision I).
 		if gate.Keychain {
-			g.keychain = widget.NewButton("Unlock from the keychain", func() {
+			g.keychain = kit.NewButton("Unlock from the keychain", kit.ButtonSecondary, func() {
 				g.submit(u, nil)
 			})
 			rows = append(rows, g.keychain)
 		}
 
 		if soft {
-			notNow := widget.NewButton("Not now", func() {
+			notNow := kit.NewButton("Not now", kit.ButtonPlain, func() {
 				u.navigate(u.route)
 			})
-			notNow.Importance = widget.LowImportance
 			rows = append(rows, notNow)
 		}
 
@@ -239,7 +237,7 @@ func (g *gatePage) show(obj fyne.CanvasObject) {
 }
 
 func (g *gatePage) busy(on bool) {
-	for _, b := range []*widget.Button{g.unlock, g.keychain} {
+	for _, b := range []*kit.Button{g.unlock, g.keychain} {
 		if b == nil {
 			continue
 		}

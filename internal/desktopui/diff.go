@@ -69,7 +69,7 @@ type diffView struct {
 	files []*diffFileView
 	// whole fetches the rest of a truncated diff; nil when there is
 	// nothing to fetch or nobody to fetch it from.
-	whole   *widget.Button
+	whole   *kit.Button
 	message *widget.Label
 }
 
@@ -125,7 +125,7 @@ func (v *diffView) set(diff bridge.DiffView, fetched bool) {
 	case fetched && diff.Truncated:
 		parts = append(parts, quietText("Even the full diff was too large to send whole."))
 	case diff.Truncated && v.fetch:
-		v.whole = widget.NewButton("Fetch the whole diff", v.fetchWhole)
+		v.whole = kit.NewButton("Fetch the whole diff", kit.ButtonSecondary, v.fetchWhole)
 		parts = append(parts, container.NewHBox(v.whole))
 	}
 
@@ -174,8 +174,8 @@ type diffFileView struct {
 	rows    []desktop.DiffRow
 	grids   *fyne.Container
 	shown   int
-	more    *widget.Button
-	rest    *widget.Button
+	more    *kit.Button
+	rest    *kit.Button
 	copy    *widget.Button
 	message *widget.Label
 }
@@ -222,7 +222,7 @@ func (f *diffFileView) build() fyne.CanvasObject {
 	var buttons []fyne.CanvasObject
 
 	if f.file.Truncated && f.v.fetch {
-		f.rest = widget.NewButton("Fetch the rest", f.fetchRest)
+		f.rest = kit.NewButton("Fetch the rest", kit.ButtonSecondary, f.fetchRest)
 		buttons = append(buttons, f.rest)
 	}
 
@@ -245,7 +245,7 @@ func (f *diffFileView) build() fyne.CanvasObject {
 
 	if len(f.rows) > 0 {
 		f.grids = container.New(kit.TightVBox{})
-		f.more = widget.NewButton("", f.showMore)
+		f.more = kit.NewButton("", kit.ButtonSecondary, f.showMore)
 
 		f.showMore()
 

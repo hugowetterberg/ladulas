@@ -9,6 +9,7 @@ import (
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/test"
+	"fyne.io/fyne/v2/widget"
 
 	"github.com/hugowetterberg/ladulas/internal/desktopui/kit"
 )
@@ -219,5 +220,60 @@ func TestCubicBezier(t *testing.T) {
 
 	if peak <= 1.05 || kit.Spring(1) != 1 || kit.Spring(0) != 0 {
 		t.Errorf("the spring peaks at %v and ends at %v", peak, kit.Spring(1))
+	}
+}
+
+// TestButtonSizesAndPlaces: what a stock button did with its icon, its
+// alignment and its size, the kit's does too — an icon alone is a square, a
+// leading button starts at its left, a row's action is the small size, and
+// an unfilled button keeps the text inset that lines it up with labels.
+func TestButtonSizesAndPlaces(t *testing.T) {
+	_ = test.NewTempApp(t)
+
+	icon := kit.NewButton("", kit.ButtonQuiet, nil)
+	icon.IconName = kit.IconSettings
+
+	if m := icon.MinSize(); m.Width != m.Height {
+		t.Errorf("an icon alone is %v, not a square", m)
+	}
+
+	if !kit.KeepsTextInset(icon) {
+		t.Error("a quiet button does not keep the text inset")
+	}
+
+	if kit.KeepsTextInset(kit.NewButton("Save", kit.ButtonPrimary, nil)) {
+		t.Error("a filled button claims to keep the text inset")
+	}
+
+	small := kit.NewButton("Delete", kit.ButtonDanger, nil)
+	small.Small = true
+
+	if h := small.MinSize().Height; h != kit.SmallHeight {
+		t.Errorf("a small button is %v high", h)
+	}
+
+	if h := kit.NewButton("Delete", kit.ButtonDanger, nil).MinSize().Height; h != kit.ControlHeight {
+		t.Errorf("a button is %v high", h)
+	}
+
+	lead := kit.NewButton("Both machines are trusted", kit.ButtonOption, nil)
+	lead.Alignment = widget.ButtonAlignLeading
+	lead.IconName = kit.IconMonitor
+
+	w := test.NewWindow(lead)
+	t.Cleanup(w.Close)
+
+	lead.Resize(fyne.NewSize(600, kit.ControlHeight))
+
+	var iconAt float32 = -1
+
+	for _, o := range test.WidgetRenderer(lead).Objects() {
+		if img, ok := o.(*canvas.Image); ok && img.Visible() {
+			iconAt = img.Position().X
+		}
+	}
+
+	if iconAt < 0 || iconAt > 20 {
+		t.Errorf("a leading button's icon is at %v in 600 px", iconAt)
 	}
 }
