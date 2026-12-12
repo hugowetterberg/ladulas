@@ -45,6 +45,11 @@ type Card struct {
 	CreatedAt string
 
 	Lead Lead
+	// Byline is the lead's who and which key as the one line under the
+	// title: "from guppy with the key work". The names are the strong
+	// runs. The same facts are in the rows below it; the line is what is
+	// read first.
+	Byline []Run
 
 	// Warnings are the core's, drawn red when Danger and amber otherwise.
 	Warnings []string
@@ -62,8 +67,9 @@ type Card struct {
 	// the card's lead, and a commit that is only a subject has no body.
 	Body string
 	// BodyClaim marks the body when the commit was not checked, and is
-	// empty when it was.
+	// empty when it was; BodyTag is that in a few words (Fact.Tag).
 	BodyClaim string
+	BodyTag   string
 
 	// Facts are the kind's own rows: a commit's author, a signature's
 	// namespace, the details of a kind with no card of its own.
@@ -108,8 +114,10 @@ type Lead struct {
 	// the helper at the socket, which is `ssh` whoever ran it (decision U).
 	// Empty when the requester did not say.
 	Program string
-	// ProgramClaim marks Program when another machine reported it.
+	// ProgramClaim marks Program when another machine reported it, and
+	// ProgramTag is that in a few words (Fact.Tag).
 	ProgramClaim string
+	ProgramTag   string
 	// Machine is the machine that asked.
 	Machine string
 	// Key is the key the request would use, by name. Empty when it names
@@ -124,6 +132,12 @@ func (l Lead) By() string {
 	}
 
 	return l.Program + " on " + l.Machine
+}
+
+// Run is a piece of a line, set strong or not.
+type Run struct {
+	Text   string
+	Strong bool
 }
 
 // Verdict is a conclusion the card states, and whether it is the reassuring
@@ -144,6 +158,10 @@ type Fact struct {
 	// Claim is the marker for a value the requester told us, saying whose
 	// word it is. Empty for a value checked on this side.
 	Claim string
+	// Tag is the claim in two or three words, for the tag drawn beside the
+	// value: "headless says", "unchecked". The window shows Claim when
+	// somebody asks the tag what it means. Empty when Claim is.
+	Tag string
 }
 
 // InfoSection is one group of what is behind the (i).
@@ -287,7 +305,70 @@ func CardOf(view bridge.RequestView) Card {
 	card.Info = append(card.Info, originInfo(view)...)
 	card.Info = append(card.Info, requestInfo(view))
 
+	card.Byline = bylineOf(card.Lead)
+	tagClaims(&card, view)
+
 	return card
+}
+
+// bylineOf is the line under the title: which machine asked, and with
+// which key. The program is left to the rows, where its claim is marked;
+// the machine and the key are what the line is for.
+func bylineOf(lead Lead) []Run {
+	line := []Run{{Text: "from "}, {Text: lead.Machine, Strong: true}}
+
+	if lead.Key != "" {
+		line = append(line, Run{Text: " with the key "}, Run{Text: lead.Key, Strong: true})
+	}
+
+	return line
+}
+
+// tagClaims gives every claim on the card its tag: whose word it is, in the
+// two or three words a tag beside a value has room for.
+func tagClaims(card *Card, view bridge.RequestView) {
+	tag := func(claim string) string {
+		switch claim {
+		case "":
+			return ""
+		case Unchecked:
+			return "unchecked"
+		}
+
+		if who := view.Requester; who != nil && !who.Local && who.Name != "" {
+			return who.Name + " says"
+		}
+
+		if card.Lead.Machine != "" && strings.Contains(claim, card.Lead.Machine) {
+			return card.Lead.Machine + " says"
+		}
+
+		return "its word"
+	}
+
+	facts := func(list []Fact) {
+		for i := range list {
+			list[i].Tag = tag(list[i].Claim)
+		}
+	}
+
+	facts(card.Facts)
+	facts(card.Claims)
+
+	for i := range card.Info {
+		facts(card.Info[i].Facts)
+	}
+
+	if card.Trust != nil {
+		facts(card.Trust.Facts)
+	}
+
+	if card.Pairing != nil {
+		facts(card.Pairing.FailedAttempts)
+	}
+
+	card.Lead.ProgramTag = tag(card.Lead.ProgramClaim)
+	card.BodyTag = tag(card.BodyClaim)
 }
 
 func leadOf(view bridge.RequestView) Lead {

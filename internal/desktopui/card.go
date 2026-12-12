@@ -1,6 +1,8 @@
 package desktopui
 
 import (
+	"strings"
+
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/layout"
@@ -16,12 +18,16 @@ import (
 // desktop.CardOf composed it, and this decides nothing about it: what is on
 // the card, in which group, marked as whose word, is the card's. What is
 // decided here is only how each part looks. The order is decision W's: the
-// warnings, the four facts a person can check, what the kind's own part
-// concludes, the commit's body, the rest of the kind's facts, what the
-// requesting machine says under a heading of its own, the pairing's two
-// sides, the note a timed promise carries, the change, and everything else
-// behind an (i) that starts shut. Card composition stays in
-// internal/desktop; a field missing here is added there, with a test.
+// four facts at the head — what is asked as the title, what it is asked on
+// under it, and which machine with which key as one line beside a tile
+// saying what kind of request it is — then the warnings, each a tinted
+// banner written as a sentence, what the kind's own part concludes as
+// tinted bars, the commit's subject and body in a box of their own, the
+// rows (the lead's, the kind's, then what the requesting machine says,
+// each of those tagged "‹machine› says"), the pairing's two sides, the
+// change, and everything else behind an (i) that starts shut. Card
+// composition stays in internal/desktop; a field missing here is added
+// there, with a test.
 
 // infoTitle is the (i)'s row.
 const infoTitle = "More about this request"
@@ -51,13 +57,11 @@ type cardOptions struct {
 func newCardView(u *UI, card desktop.Card, opts cardOptions) *cardView {
 	v := cardView{}
 
-	parts := []fyne.CanvasObject{}
+	parts := []fyne.CanvasObject{cardHeader(card)}
 
 	for _, warning := range card.Warnings {
-		parts = append(parts, warningLabel(warning, card.Danger))
+		parts = append(parts, warningBanner(warning, card.Danger))
 	}
-
-	parts = append(parts, leadOf(card.Lead)...)
 
 	for _, verdict := range card.Verdicts {
 		parts = append(parts, verdictRow(verdict))
@@ -67,22 +71,17 @@ func newCardView(u *UI, card desktop.Card, opts cardOptions) *cardView {
 		parts = append(parts, kit.Wrapped(note))
 	}
 
-	if card.Body != "" {
-		// Set like the viewer's <pre>, but wrapped at words: a message is
-		// prose, and a horizontal scroll inside a card is a second scroll.
-		body := selectableText(card.Body, false)
-		body.TextStyle = fyne.TextStyle{Monospace: true}
-
-		parts = append(parts, kit.Framed(kit.Pad(4, 4, 8, 8, withClaim(body, card.BodyClaim))))
+	if box := commitBox(card); box != nil {
+		parts = append(parts, box)
 	}
 
-	if len(card.Facts) > 0 {
-		parts = append(parts, factGrid(card.Facts))
-	}
-
-	if len(card.Claims) > 0 {
-		parts = append(parts, factGrid(card.Claims))
-	}
+	// The lead's rows first, then the kind's own, then what the machine
+	// that asked says: decision W's order, under a header that already
+	// said the four facts in one line.
+	rows := leadFacts(card.Lead)
+	rows = append(rows, card.Facts...)
+	rows = append(rows, card.Claims...)
+	parts = append(parts, factGrid(rows))
 
 	if card.Pairing != nil {
 		parts = append(parts, pairingParts(card.Pairing, opts.confirm)...)
@@ -93,26 +92,8 @@ func newCardView(u *UI, card desktop.Card, opts cardOptions) *cardView {
 		parts = append(parts, kit.SectionLabel("Changes"), v.diff.obj)
 	}
 
-	// A tool request is remembered as a rule, never as a timed promise
-	// (decision BC), and the rule is written here, with the request in
-	// front of whoever writes it. Only while it is waiting: the live check
-	// needs the request.
-	if opts.fetch && desktop.IsToolKind(card.Kind) {
-		id := card.ID
-
-		parts = append(parts, container.NewHBox(kit.Hyperlink(desktop.WriteRuleLabel, func() {
-			if opts.writeRule != nil {
-				opts.writeRule(id)
-
-				return
-			}
-
-			u.openRuleSheet(id, nil)
-		})))
-	}
-
-	if offers := u.strictOffers(card.StrictOffers); offers != nil {
-		parts = append(parts, offers)
+	if actions := u.toolActions(card, opts); actions != nil {
+		parts = append(parts, actions)
 	}
 
 	if len(card.Info) > 0 {
@@ -125,33 +106,218 @@ func newCardView(u *UI, card desktop.Card, opts cardOptions) *cardView {
 		parts = append(parts, v.info.obj)
 	}
 
-	v.obj = container.NewVBox(parts...)
+	v.obj = container.New(&gapVBox{gap: cardGap}, parts...)
 
 	return &v
 }
 
-// leadOf is decision W's four facts: what is asked as the title, what it
-// is asked on under it, and which program on which machine with which key.
-func leadOf(lead desktop.Lead) []fyne.CanvasObject {
-	parts := []fyne.CanvasObject{kit.Heading(lead.What)}
+// cardGap is the room between a card's blocks.
+const cardGap = 14
 
-	if lead.On != "" {
-		on := selectableText(lead.On, false)
-		on.TextStyle = fyne.TextStyle{Bold: true}
+// gapVBox stacks its objects with a fixed gap between them, leaving out
+// the hidden ones.
+type gapVBox struct {
+	gap float32
+}
 
-		parts = append(parts, on)
+func (g *gapVBox) Layout(objs []fyne.CanvasObject, size fyne.Size) {
+	y := float32(0)
+
+	for _, o := range objs {
+		if !o.Visible() {
+			continue
+		}
+
+		h := o.MinSize().Height
+		o.Move(fyne.NewPos(0, y))
+		o.Resize(fyne.NewSize(size.Width, h))
+		y += h + g.gap
+	}
+}
+
+func (g *gapVBox) MinSize(objs []fyne.CanvasObject) fyne.Size {
+	var w, h float32
+
+	n := 0
+
+	for _, o := range objs {
+		if !o.Visible() {
+			continue
+		}
+
+		m := o.MinSize()
+		w = max(w, m.Width)
+		h += m.Height
+		n++
 	}
 
-	facts := []desktop.Fact{{Label: "Asked by", Value: lead.By(), Claim: lead.ProgramClaim}}
+	if n > 1 {
+		h += g.gap * float32(n-1)
+	}
+
+	return fyne.NewSize(w, h)
+}
+
+// kindIcon is the picture in a card's header tile: what kind of thing is
+// being asked.
+func kindIcon(kind string) string {
+	switch kind {
+	case "ssh-auth":
+		return kit.IconTerminal
+	case "git-sign":
+		return kit.IconCommit
+	case "sshsig", "opaque-sign":
+		return kit.IconPen
+	case "pairing":
+		return kit.IconLink
+	case "tool-use":
+		return kit.IconPlug
+	case "secret-resolution":
+		return kit.IconKey
+	case "strict-lift":
+		return kit.IconLock
+	}
+
+	return kit.IconKey
+}
+
+// cardHeader is decision W's four facts at the head of the card: what is
+// asked as the title, what it is asked on under it, and the machine and the
+// key as one line, beside a tile saying what kind of request it is. A
+// commit's subject is in the commit's own box instead.
+func cardHeader(card desktop.Card) fyne.CanvasObject {
+	tile := container.NewGridWrap(fyne.NewSquareSize(44), container.NewStack(
+		kit.NewSurface(kit.ColorNameTint, "", 12),
+		container.NewCenter(kit.NewIconView(kindIcon(card.Kind), theme.ColorNamePrimary, 22))))
+
+	lines := []fyne.CanvasObject{kit.Heading(card.Lead.What)}
+
+	if card.Lead.On != "" && !isCommit(card) {
+		on := selectableText(card.Lead.On, false)
+		on.TextStyle = fyne.TextStyle{Bold: true}
+
+		lines = append(lines, on)
+	}
+
+	lines = append(lines, byline(card.Byline))
+
+	return container.NewBorder(nil, nil, container.NewVBox(kit.Pad(4, 0, 0, 0, tile)), nil,
+		container.New(kit.TightVBox{}, lines...))
+}
+
+// byline is the header's who and which key, the names strong.
+func byline(runs []desktop.Run) fyne.CanvasObject {
+	segments := make([]widget.RichTextSegment, 0, len(runs))
+
+	for _, run := range runs {
+		style := widget.RichTextStyle{Inline: true, ColorName: theme.ColorNamePlaceHolder}
+		if run.Strong {
+			style.ColorName = theme.ColorNameForeground
+			style.TextStyle = fyne.TextStyle{Bold: true}
+		}
+
+		segments = append(segments, &widget.TextSegment{Text: run.Text, Style: style})
+	}
+
+	rt := widget.NewRichText(segments...)
+	rt.Wrapping = fyne.TextWrapWord
+
+	return rt
+}
+
+// isCommit says the card is a commit or a tag with its message, which is
+// drawn in a box of its own.
+func isCommit(card desktop.Card) bool {
+	return card.Kind == "git-sign" && card.Lead.On != ""
+}
+
+// commitBox is a commit's subject and body together, as git shows them,
+// the body in the fixed-width face it was written in. Nil for anything
+// that is not a commit with a message.
+func commitBox(card desktop.Card) fyne.CanvasObject {
+	if !isCommit(card) {
+		return nil
+	}
+
+	subject := selectableText(card.Lead.On, false)
+	subject.TextStyle = fyne.TextStyle{Bold: true}
+	subject.SizeName = theme.SizeNameSubHeadingText
+
+	lines := []fyne.CanvasObject{withClaim(subject, card.BodyTag, card.BodyClaim)}
+
+	if card.Body != "" {
+		// Set like the viewer's <pre>, but wrapped at words: a message is
+		// prose, and a horizontal scroll inside a card is a second scroll.
+		body := selectableText(card.Body, false)
+		body.TextStyle = fyne.TextStyle{Monospace: true}
+
+		lines = append(lines, body)
+	}
+
+	return container.NewStack(kit.NewSurface(theme.ColorNameBackground, kit.ColorNameBorder, 10),
+		kit.Pad(6, 6, 6, 6, container.New(kit.TightVBox{}, lines...)))
+}
+
+// leadFacts are the lead's rows: which program on which machine asked, and
+// with which key.
+func leadFacts(lead desktop.Lead) []desktop.Fact {
+	facts := []desktop.Fact{{Label: "Asked by", Value: lead.By(), Claim: lead.ProgramClaim, Tag: lead.ProgramTag}}
 	if lead.Key != "" {
 		facts = append(facts, desktop.Fact{Label: "Key", Value: lead.Key})
 	}
 
-	return append(parts, factGrid(facts))
+	return facts
 }
 
-// warningLabel is one of the core's warnings, red when it is a danger and
-// amber otherwise.
+// notice is a tinted panel with an icon by its first line: a warning, a
+// danger, a verdict.
+func notice(fill, edge fyne.ThemeColorName, icon fyne.CanvasObject, lines ...fyne.CanvasObject) fyne.CanvasObject {
+	return container.NewStack(kit.NewSurface(fill, edge, 10),
+		kit.Pad(2, 2, 6, 6, container.NewBorder(nil, nil,
+			container.NewVBox(kit.Pad(9, 0, 0, 0, icon)), nil,
+			container.New(kit.TightVBox{}, lines...))))
+}
+
+// noticeText is a notice's words in its colour, the lead strong.
+func noticeText(lead, rest string, colour fyne.ThemeColorName) *widget.RichText {
+	segments := []widget.RichTextSegment{&widget.TextSegment{Text: lead, Style: widget.RichTextStyle{
+		Inline: true, ColorName: colour, TextStyle: fyne.TextStyle{Bold: true},
+	}}}
+
+	if rest != "" {
+		segments = append(segments, &widget.TextSegment{Text: " " + rest, Style: widget.RichTextStyle{
+			Inline: true, ColorName: colour,
+		}})
+	}
+
+	rt := widget.NewRichText(segments...)
+	rt.Wrapping = fyne.TextWrapWord
+
+	return rt
+}
+
+// asSentences is a warning as the sentences it should be read as: begun
+// with a capital and ended with a stop, the first sentence apart from the
+// rest so that it can lead.
+func asSentences(text string) (lead, rest string) {
+	text = strings.TrimSpace(sentence(text))
+	if text == "" {
+		return "", ""
+	}
+
+	if !strings.HasSuffix(text, ".") && !strings.HasSuffix(text, "!") && !strings.HasSuffix(text, "?") {
+		text += "."
+	}
+
+	if i := strings.Index(text, ". "); i >= 0 {
+		return text[:i+1], sentence(strings.TrimSpace(text[i+2:]))
+	}
+
+	return text, ""
+}
+
+// warningLabel is a warning set as a line with an icon, which the pages
+// use; a card's warnings are banners (warningBanner).
 func warningLabel(text string, danger bool) fyne.CanvasObject {
 	l := kit.Wrapped(text)
 	l.TextStyle = fyne.TextStyle{Bold: true}
@@ -167,30 +333,40 @@ func warningLabel(text string, danger bool) fyne.CanvasObject {
 	return container.NewBorder(nil, nil, container.NewVBox(widget.NewIcon(icon)), nil, l)
 }
 
-// verdictRow is a conclusion, with a tick when it is the reassuring kind
-// and a warning sign when it is not.
-func verdictRow(verdict desktop.Verdict) fyne.CanvasObject {
-	var icon fyne.Resource = theme.NewWarningThemedResource(theme.WarningIcon())
-	if verdict.OK {
-		icon = theme.NewSuccessThemedResource(theme.ConfirmIcon())
+// warningBanner is one of the core's warnings, in red when it is a danger
+// and amber otherwise, written as the sentence it is.
+func warningBanner(text string, danger bool) fyne.CanvasObject {
+	fill, edge, words := kit.ColorNameWarnTint, kit.ColorNameWarnBorder, kit.ColorNameWarnText
+	icon := kit.NewIconView(kit.IconAlert, theme.ColorNameWarning, 18)
+
+	if danger {
+		fill, edge, words = kit.ColorNameDangerTint, kit.ColorNameDangerBorder, kit.ColorNameDangerText
+		icon = kit.NewIconView(kit.IconAlert, theme.ColorNameError, 18)
 	}
 
-	text := kit.Wrapped(verdict.Text)
-	text.TextStyle = fyne.TextStyle{Bold: true}
+	lead, rest := asSentences(text)
 
-	lines := []fyne.CanvasObject{text}
+	return notice(fill, edge, icon, noticeText(lead, rest, words))
+}
+
+// verdictRow is a conclusion: a green bar with a tick when it is the
+// reassuring kind, an amber one with a warning sign when it is not.
+func verdictRow(verdict desktop.Verdict) fyne.CanvasObject {
+	fill, edge, words := kit.ColorNameGoodTint, fyne.ThemeColorName(""), kit.ColorNameGoodText
+	icon := kit.NewIconView(kit.IconCheck, theme.ColorNameSuccess, 16)
+
+	if !verdict.OK {
+		fill, edge, words = kit.ColorNameWarnTint, kit.ColorNameWarnBorder, kit.ColorNameWarnText
+		icon = kit.NewIconView(kit.IconAlert, theme.ColorNameWarning, 16)
+	}
+
+	lines := []fyne.CanvasObject{noticeText(sentence(verdict.Text), "", words)}
 
 	if verdict.Detail != "" {
 		lines = append(lines, note(verdict.Detail))
 	}
 
-	// The icon is level with the verdict's first line, however many lines
-	// it wraps to; a one-line bold label is that line's height.
-	size := theme.IconInlineSize()
-
-	return kit.Card(nil, container.NewBorder(nil, nil,
-		besideHeading(widget.NewIcon(icon), kit.Bold(verdict.Text), size), nil,
-		container.New(kit.HeadBody{}, lines...)))
+	return notice(fill, edge, icon, lines...)
 }
 
 // pairingParts are the two sides of a pairing. Both fingerprints are on the
@@ -199,17 +375,26 @@ func verdictRow(verdict desktop.Verdict) fyne.CanvasObject {
 func pairingParts(p *desktop.PairingFacts, confirm fyne.CanvasObject) []fyne.CanvasObject {
 	parts := []fyne.CanvasObject{kit.Wrapped(p.Intro)}
 
+	sides := make([]fyne.CanvasObject, 0, 2)
+
 	for _, side := range []desktop.PairingSide{p.Local, p.Remote} {
 		name := side.Name
 		if name == "" {
 			name = "(unnamed)"
 		}
 
-		parts = append(parts, kit.Card(nil, container.New(kit.TightVBox{},
-			kit.SectionLabel(side.Heading),
-			kit.Bold(name),
-			selectableText(side.Fingerprint, true))))
+		fingerprint := container.NewStack(kit.NewSurface(kit.ColorNameSidebar, "", 6),
+			selectableText(side.Fingerprint, true))
+
+		sides = append(sides, container.NewStack(
+			kit.NewSurface(theme.ColorNameBackground, kit.ColorNameBorder, 12),
+			kit.Pad(4, 6, 4, 4, container.New(kit.TightVBox{},
+				kit.SectionLabel(side.Heading),
+				kit.Bold(name),
+				fingerprint))))
 	}
+
+	parts = append(parts, container.NewGridWithColumns(2, sides...))
 
 	if confirm != nil {
 		parts = append(parts, container.NewHBox(confirm))
@@ -227,7 +412,7 @@ func pairingParts(p *desktop.PairingFacts, confirm fyne.CanvasObject) []fyne.Can
 	}
 
 	if p.Warning != "" {
-		parts = append(parts, warningLabel(p.Warning, true))
+		parts = append(parts, warningBanner(p.Warning, true))
 	}
 
 	if len(p.FailedAttempts) > 0 {
@@ -256,7 +441,7 @@ func infoParts(sections []desktop.InfoSection) fyne.CanvasObject {
 }
 
 // factGrid lays labelled rows out as two columns, each value selectable and
-// each claim marked under its value.
+// each claim tagged beside its value.
 func factGrid(facts []desktop.Fact) fyne.CanvasObject {
 	grid := container.New(layout.NewFormLayout())
 
@@ -265,23 +450,61 @@ func factGrid(facts []desktop.Fact) fyne.CanvasObject {
 
 		value := selectableText(fact.Value, fact.Mono)
 
-		grid.Add(withClaim(value, fact.Claim))
+		grid.Add(withClaim(value, fact.Tag, fact.Claim))
 	}
 
 	return grid
 }
 
-// withClaim marks a value somebody else told us with a warning triangle
-// beside it, whose hint says whose word it is. The words used to sit under
-// every such value, and on a card that is mostly such values they buried
-// what they were about.
-func withClaim(value fyne.CanvasObject, claim string) fyne.CanvasObject {
+// withClaim tags a value somebody else told us, right after it: whose word
+// it is in two or three words ("headless says"), and the whole of it when
+// the tag is asked. It was a lone warning triangle until 2026-12-12, and
+// before that the words under every such value, which on a card that is
+// mostly such values buried what they were about.
+func withClaim(value *widget.Label, tag, claim string) fyne.CanvasObject {
 	if claim == "" {
 		return value
 	}
 
-	return container.NewBorder(nil, nil, nil,
-		container.NewVBox(kit.Pad(kit.TextInset(), 0, 4, 0, kit.NewHint(claim)), layout.NewSpacer()), value)
+	if tag == "" {
+		tag = "its word"
+	}
+
+	return container.New(&afterText{}, value, kit.NewTagHint(tag, claim))
+}
+
+// afterText lays a label out as wide as its text needs, up to the room
+// there is, with what follows it right after: a tag beside a value rather
+// than at the far end of the column.
+type afterText struct{}
+
+func (afterText) natural(objs []fyne.CanvasObject) float32 {
+	label, ok := objs[0].(*widget.Label)
+	if !ok {
+		return objs[0].MinSize().Width
+	}
+
+	return fyne.MeasureText(label.Text, theme.TextSize(), label.TextStyle).Width + 2*theme.InnerPadding() + 2
+}
+
+func (a *afterText) Layout(objs []fyne.CanvasObject, size fyne.Size) {
+	value, tag := objs[0], objs[1]
+	ts := tag.MinSize()
+
+	w := min(a.natural(objs), size.Width-ts.Width-4)
+	value.Resize(fyne.NewSize(w, size.Height))
+	value.Move(fyne.NewPos(0, 0))
+
+	// Level with the label's first line.
+	line := fyne.MeasureText("M", theme.TextSize(), fyne.TextStyle{}).Height + 2*theme.InnerPadding()
+	tag.Move(fyne.NewPos(w+4, (line-ts.Height)/2))
+	tag.Resize(ts)
+}
+
+func (a *afterText) MinSize(objs []fyne.CanvasObject) fyne.Size {
+	value, tag := objs[0].MinSize(), objs[1].MinSize()
+
+	return fyne.NewSize(value.Width+tag.Width+4, max(value.Height, tag.Height))
 }
 
 // selectableText is a value somebody may want to paste somewhere: wrapped
@@ -299,12 +522,56 @@ func selectableText(text string, mono bool) *widget.Label {
 	return l
 }
 
-// strictOffers is the card's "Make strict…" link (decision BP, step 5): it
-// opens, in place, one button per mark the card offers, and each marks at
-// once. Marking needs nobody and answers nothing, so it sits beside the
-// card's references and never among the decision buttons. Nil when there is
-// nothing to offer or no daemon to tell.
-func (u *UI) strictOffers(offers []desktop.StrictOffer) fyne.CanvasObject {
+// toolActions is what a tool request's card offers besides an answer: a
+// rule for requests like it (decision BC), and the "Make strict…" marks
+// (decision BP, step 5), which open in place, one button per mark, each
+// marking at once. Marking needs nobody and answers nothing, so these sit
+// in the card and never among the decision buttons. Nil when there is
+// nothing to offer.
+func (u *UI) toolActions(card desktop.Card, opts cardOptions) fyne.CanvasObject {
+	var links []fyne.CanvasObject
+
+	// A tool request is remembered as a rule, never as a timed promise
+	// (decision BC), and the rule is written here, with the request in
+	// front of whoever writes it. Only while it is waiting: the live check
+	// needs the request.
+	if opts.fetch && desktop.IsToolKind(card.Kind) {
+		id := card.ID
+
+		links = append(links, kit.Hyperlink(desktop.WriteRuleLabel, func() {
+			if opts.writeRule != nil {
+				opts.writeRule(id)
+
+				return
+			}
+
+			u.openRuleSheet(id, nil)
+		}))
+	}
+
+	choices := u.strictOffers(card.StrictOffers)
+	if choices != nil {
+		links = append([]fyne.CanvasObject{kit.Hyperlink(desktop.MakeStrictLabel, func() {
+			kit.ShowIf(choices, !choices.Visible())
+		})}, links...)
+	}
+
+	if len(links) == 0 {
+		return nil
+	}
+
+	parts := []fyne.CanvasObject{container.NewHBox(links...)}
+	if choices != nil {
+		parts = append(parts, choices)
+	}
+
+	return container.NewVBox(parts...)
+}
+
+// strictOffers is one button per mark the card offers, hidden until "Make
+// strict…" opens them. Nil when there is nothing to offer or no daemon to
+// tell.
+func (u *UI) strictOffers(offers []desktop.StrictOffer) *fyne.Container {
 	if len(offers) == 0 || u == nil || u.host == nil {
 		return nil
 	}
@@ -314,7 +581,7 @@ func (u *UI) strictOffers(offers []desktop.StrictOffer) fyne.CanvasObject {
 		return nil
 	}
 
-	choices := container.NewVBox()
+	choices := container.NewHBox()
 	choices.Hide()
 
 	for _, o := range offers {
@@ -323,9 +590,9 @@ func (u *UI) strictOffers(offers []desktop.StrictOffer) fyne.CanvasObject {
 			label += " and everything in it"
 		}
 
-		var b *widget.Button
+		var b *kit.Button
 
-		b = widget.NewButton(label, func() {
+		b = kit.NewButton(label, kit.ButtonSecondary, func() {
 			b.Disable()
 
 			u.act("Marked "+o.Label+" strict.", func() error {
@@ -340,19 +607,10 @@ func (u *UI) strictOffers(offers []desktop.StrictOffer) fyne.CanvasObject {
 				return err
 			})
 		})
-		b.Importance = widget.LowImportance
-		b.Alignment = widget.ButtonAlignLeading
+		b.Height = 30
 
 		choices.Add(b)
 	}
 
-	link := kit.Hyperlink(desktop.MakeStrictLabel, func() {
-		if choices.Visible() {
-			choices.Hide()
-		} else {
-			choices.Show()
-		}
-	})
-
-	return container.NewVBox(container.NewHBox(link), choices)
+	return choices
 }

@@ -5858,12 +5858,23 @@ leaves by the same door.
 **The answer is pinned, and the change is folded.** Both halves of that are
 the same complaint decision O made about the phone — a card whose buttons a
 thumb reaches by scrolling — arriving on the desktop, where the card is
-exactly as long as the commit it is showing. The approve, the deny and the
-reach buttons sit in a footer pinned below whatever is scrolling the card,
-so answering never requires reading to the end first; in Fyne that is the
-card's scroll in the centre of a border layout with the footer at its foot,
-the same in the popup and the pane (in the viewer it was sticky rather than
-fixed, because `prompt.js` was drawn in two different scrolling things). And every file in a diff
+exactly as long as the commit it is showing. Deny and Approve sit in a
+footer pinned below whatever is scrolling the card, each with the key that
+presses it in a chip (Esc, ↵), so refusing never requires reading to the end
+first; in Fyne that is the card's scroll in the centre of a border layout
+with the footer at its foot, the same in the popup and the pane (in the
+viewer it was sticky rather than fixed, because `prompt.js` was drawn in two
+different scrolling things). "Approve for a while" is the last thing on the
+card, not the footer, since 2026-12-12: a toggle of the suggested lengths
+with "Other…" for decision V's clock, and one button per reach that answers
+with the length chosen. It was in the footer, a reach opening the length
+under it and a third button confirming, which made a promise three presses
+and put it where only the refusal has to be — and a promise is the answer
+that most wants the card read first. On a grant-only request (decision AO)
+the reach buttons are drawn as the approval; Deny stays a refusal, outlined
+in red, which it was not before: Fyne blends a focused button with the
+theme's focus colour, the kit's focus colour is the opaque accent, and the
+focused Deny of a grant-only request was drawn solid blue. And every file in a diff
 is collapsed, without exception. A file under forty lines used to open
 itself on the reasoning that folding a three-line change helps nobody, and
 the cost of that was a card whose length depended on the shape of the

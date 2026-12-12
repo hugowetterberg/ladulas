@@ -590,3 +590,33 @@ func TestCardOfNamesTheSyncedProject(t *testing.T) {
 		t.Errorf("the card does not carry the caution: %v", card.Notes)
 	}
 }
+
+func TestCardOfBylineAndClaimTags(t *testing.T) {
+	card := desktop.CardOf(gitRequest(false, remoteRequester()))
+
+	var line string
+
+	for _, run := range card.Byline {
+		line += run.Text
+	}
+
+	if line != "from buildbox with the key work (hugo@guppy)" {
+		t.Errorf("the byline is %q", line)
+	}
+
+	for _, fact := range card.Claims {
+		if fact.Tag != "buildbox says" {
+			t.Errorf("%s is tagged %q", fact.Label, fact.Tag)
+		}
+	}
+
+	for _, fact := range card.Facts {
+		if fact.Claim == desktop.Unchecked && fact.Tag != "unchecked" {
+			t.Errorf("%s is tagged %q", fact.Label, fact.Tag)
+		}
+	}
+
+	if card.Lead.ProgramTag != "buildbox says" || card.BodyTag != "unchecked" {
+		t.Errorf("the lead and body are tagged %q and %q", card.Lead.ProgramTag, card.BodyTag)
+	}
+}

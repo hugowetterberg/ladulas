@@ -27,7 +27,11 @@ type Hint struct {
 	widget.BaseWidget
 
 	text string
-	tip  fyne.CanvasObject
+	// tag, when set, is drawn as a small amber pill in place of the
+	// triangle: whose word a value is, in two or three words, with the
+	// whole of it in the tip.
+	tag string
+	tip fyne.CanvasObject
 	// layer is the layer the tip is in while it is shown.
 	layer *fyne.Container
 }
@@ -65,6 +69,20 @@ func NewHint(text string) *Hint {
 	return h
 }
 
+// NewTagHint makes a hint drawn as a tag saying tag, whose tip says text:
+// "headless says", over "Reported by headless. Nothing here can check it."
+func NewTagHint(tag, text string) *Hint {
+	h := &Hint{text: text, tag: tag}
+	h.ExtendBaseWidget(h)
+
+	return h
+}
+
+// Tag is the hint's tag, empty for a triangle.
+func (h *Hint) Tag() string {
+	return h.tag
+}
+
 // Text is what the hint says.
 func (h *Hint) Text() string {
 	return h.text
@@ -72,6 +90,13 @@ func (h *Hint) Text() string {
 
 // CreateRenderer implements fyne.Widget.
 func (h *Hint) CreateRenderer() fyne.WidgetRenderer {
+	if h.tag != "" {
+		pill := NewPill(h.tag)
+		pill.SetTone(ToneCount)
+
+		return widget.NewSimpleRenderer(container.NewCenter(pill))
+	}
+
 	icon := NewIconView(IconAlert, theme.ColorNameWarning, hintSize)
 
 	return widget.NewSimpleRenderer(container.NewCenter(icon))

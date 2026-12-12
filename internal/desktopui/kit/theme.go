@@ -96,12 +96,18 @@ const (
 	// ColorNameGoodTint is a wash behind a good state, such as an
 	// all-well check.
 	ColorNameGoodTint fyne.ThemeColorName = "ladulasGoodTint"
-	// ColorNameDangerText, ColorNameDangerBorder and ColorNameDangerTint
-	// draw an outlined destructive button (Danger) and the key chip on
-	// one: its label, its border, and a wash.
-	ColorNameDangerText   fyne.ThemeColorName = "ladulasDangerText"
-	ColorNameDangerBorder fyne.ThemeColorName = "ladulasDangerBorder"
+
+	// The notices: a tinted panel, its edge and its words, for a good
+	// state, a warning and a danger. They are mixed from the variant's
+	// success, warning and error colours, so that both appearances get
+	// a set that reads.
+	ColorNameGoodText     fyne.ThemeColorName = "ladulasGoodText"
+	ColorNameWarnTint     fyne.ThemeColorName = "ladulasWarnTint"
+	ColorNameWarnBorder   fyne.ThemeColorName = "ladulasWarnBorder"
+	ColorNameWarnText     fyne.ThemeColorName = "ladulasWarnText"
 	ColorNameDangerTint   fyne.ThemeColorName = "ladulasDangerTint"
+	ColorNameDangerBorder fyne.ThemeColorName = "ladulasDangerBorder"
+	ColorNameDangerText   fyne.ThemeColorName = "ladulasDangerText"
 )
 
 func rgb(hex uint32) color.NRGBA {
@@ -142,9 +148,6 @@ var lightColors = map[fyne.ThemeColorName]color.Color{
 	ColorNameTint:                    rgb(0xf1f5fe),
 	ColorNameToast:                   rgb(0x1f2328),
 	ColorNameGoodTint:                rgb(0xe6f4ec),
-	ColorNameDangerText:              rgb(0xb42222),
-	ColorNameDangerBorder:            rgb(0xe9b4b4),
-	ColorNameDangerTint:              rgb(0xfbeaea),
 }
 
 var darkColors = map[fyne.ThemeColorName]color.Color{
@@ -175,9 +178,6 @@ var darkColors = map[fyne.ThemeColorName]color.Color{
 	ColorNameTint:                    rgb(0x1e2a44),
 	ColorNameToast:                   rgb(0x2c3138),
 	ColorNameGoodTint:                rgb(0x173524),
-	ColorNameDangerText:              rgb(0xf47a7a),
-	ColorNameDangerBorder:            rgb(0x6b2c2c),
-	ColorNameDangerTint:              rgb(0x3a1f1f),
 }
 
 // Color implements fyne.Theme.
@@ -197,7 +197,43 @@ func (t Theme) Color(n fyne.ThemeColorName, v fyne.ThemeVariant) color.Color {
 		return c
 	}
 
+	if c, ok := noticeColor(colors, n); ok {
+		return c
+	}
+
 	return theme.DefaultTheme().Color(n, v)
+}
+
+// noticeColor is one of the notice colours, mixed from a variant's own.
+func noticeColor(colors map[fyne.ThemeColorName]color.Color, n fyne.ThemeColorName) (color.Color, bool) {
+	bg, fg := colors[theme.ColorNameBackground], colors[theme.ColorNameForeground]
+
+	tint := func(base fyne.ThemeColorName, w float32) color.Color {
+		return Mix(colors[base], bg, w)
+	}
+
+	words := func(base fyne.ThemeColorName) color.Color {
+		return Mix(colors[base], fg, 0.45)
+	}
+
+	switch n {
+	case ColorNameGoodText:
+		return words(theme.ColorNameSuccess), true
+	case ColorNameWarnTint:
+		return tint(theme.ColorNameWarning, 0.9), true
+	case ColorNameWarnBorder:
+		return tint(theme.ColorNameWarning, 0.68), true
+	case ColorNameWarnText:
+		return words(theme.ColorNameWarning), true
+	case ColorNameDangerTint:
+		return tint(theme.ColorNameError, 0.9), true
+	case ColorNameDangerBorder:
+		return tint(theme.ColorNameError, 0.68), true
+	case ColorNameDangerText:
+		return words(theme.ColorNameError), true
+	}
+
+	return nil, false
 }
 
 // Font implements fyne.Theme.

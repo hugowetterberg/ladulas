@@ -23,8 +23,8 @@ import (
 // A popup's size. It is a dialog's shape, tall enough for the four lead
 // facts, a verdict and the footer without scrolling.
 const (
-	popupWidth  = 700
-	popupHeight = 680
+	popupWidth  = 720
+	popupHeight = 744
 )
 
 // answeredElsewhere is what is said when an answer lost the race to another
@@ -361,11 +361,15 @@ func newAnswerView(u *UI, card desktop.Card, escape func(),
 	}, escape)
 	v.deny.Key = "Esc"
 
+	// The reach buttons approve, so they take the same guards Approve
+	// does: no click in the first moment, no key before arming.
 	v.grant = newGrantPicker(model, v.send, escape)
 	if v.grant != nil {
-		v.grant.confirm.OnTapped = v.clicked(v.grant.approve)
-		v.grant.confirm.keyed = v.entered(v.grant.approve)
-		v.arming(v.grant.confirm)
+		for _, b := range v.grant.options {
+			answer := b.OnTapped
+			b.OnTapped = v.clicked(answer)
+			b.keyed = v.entered(answer)
+		}
 	}
 
 	if model.Confirm != "" {
@@ -380,29 +384,7 @@ func newAnswerView(u *UI, card desktop.Card, escape func(),
 		fetch: true, writeRule: v.writeRule, confirm: v.confirm,
 	})
 
-	actions := []fyne.CanvasObject{}
-
-	// On a grant-only request the reach buttons are the approval, so they
-	// sit where Approve would, beside Deny and coloured like an approval.
-	// Decision X's note rides on the offer as a triangle: what a timed
-	// promise takes on the requester's word, said where the promise is
-	// made, in a tip rather than a paragraph in the card.
-	var trustHint fyne.CanvasObject
-	if card.Trust != nil && card.Trust.Note != "" {
-		trustHint = container.NewCenter(kit.NewHint(card.Trust.Note))
-	}
-
-	if model.GrantOnly && v.grant != nil {
-		for _, b := range v.grant.reach {
-			actions = append(actions, b)
-		}
-
-		if trustHint != nil {
-			actions = append(actions, trustHint)
-		}
-	}
-
-	actions = append(actions, v.deny)
+	actions := []fyne.CanvasObject{v.deny}
 
 	if model.Approve != "" {
 		approve := func() {
@@ -449,26 +431,36 @@ func newAnswerView(u *UI, card desktop.Card, escape func(),
 
 	footer := []fyne.CanvasObject{v.message, container.NewStack(v.row, v.done)}
 
+	// "Approve for a while" is the last thing on the card rather than in
+	// the footer: only the refusal has to be reachable without reading to
+	// the end, and a promise is the answer that most wants the card read
+	// first. On a grant-only request it is the approval (decision AO), and
+	// its buttons are drawn as one.
+	content := []fyne.CanvasObject{v.card.obj}
+
 	if v.grant != nil {
-		if !model.GrantOnly {
-			reach := []fyne.CanvasObject{kit.Muted("Or approve for a while:")}
-			for _, b := range v.grant.reach {
-				reach = append(reach, b)
-			}
+		grant := []fyne.CanvasObject{v.grant.obj}
 
-			if trustHint != nil {
-				reach = append(reach, trustHint)
-			}
+		// Decision X's note goes where the promise is made, as the line
+		// under it, with the fuller account in its tip.
+		if card.Trust != nil && card.Trust.Note != "" {
+			trust := note(sentence(card.Trust.Note))
 
-			footer = append(footer, container.NewHBox(reach...))
+			if card.Trust.Detail != "" {
+				grant = append(grant, container.NewBorder(nil, nil, nil,
+					container.NewVBox(kit.Pad(kit.TextInset(), 0, 0, 0, kit.NewHint(card.Trust.Detail))), trust))
+			} else {
+				grant = append(grant, trust)
+			}
 		}
 
-		footer = append(footer, v.grant.picker)
+		content = append(content, kit.Pad(8, 0, 0, 0, container.NewVBox(grant...)))
 	}
 
-	body := container.NewVScroll(kit.Pad(16, 16, kit.PageMargin, kit.PageMargin, v.card.obj))
+	body := container.NewVScroll(kit.Pad(20, 16, kit.PageMargin-4, kit.PageMargin-4,
+		container.New(&gapVBox{gap: cardGap}, content...)))
 	foot := container.NewVBox(widget.NewSeparator(),
-		kit.Pad(8, 12, kit.PageMargin, kit.PageMargin, container.NewVBox(footer...)))
+		kit.Pad(6, 8, kit.PageMargin-12, kit.PageMargin-12, container.NewVBox(footer...)))
 
 	v.answer = container.NewBorder(nil, foot, nil, nil, body)
 	v.stack = container.NewStack(v.answer)
@@ -532,8 +524,8 @@ func (v *answerView) entered(answer func()) func() {
 func (v *answerView) early() {
 	if v.approve != nil {
 		v.approve.Nudge()
-	} else if v.grant != nil && v.grant.confirm.Visible() {
-		v.grant.confirm.Nudge()
+	} else if v.grant != nil && len(v.grant.options) > 0 {
+		v.grant.options[0].Nudge()
 	}
 
 	if v.model.Hint == "" {
@@ -559,23 +551,20 @@ func (v *answerView) rearm() {
 func (v *answerView) showAnswered(body bridge.AnswerBody) {
 	line := desktop.AnsweredLine(v.cardM, body)
 
-	icon := kit.IconCheck
-	colour := theme.ColorNameSuccess
-
-	if body.Decision != desktop.ApproveOnce.Decision {
-		icon, colour = kit.IconAlert, theme.ColorNameError
-	}
+	icon, fill, on := kit.IconCheck, theme.ColorNameSuccess, theme.ColorNameForegroundOnSuccess
 
 	said := kit.Bold(line)
 	said.Importance = widget.SuccessImportance
 
-	if colour == theme.ColorNameError {
+	if body.Decision != desktop.ApproveOnce.Decision {
+		icon, fill, on = kit.IconCross, theme.ColorNameError, theme.ColorNameForegroundOnError
 		said.Importance = widget.DangerImportance
 	}
 
-	v.done.Objects = []fyne.CanvasObject{
-		container.NewCenter(kit.NewIconView(icon, colour, 20)), said,
-	}
+	badge := container.NewGridWrap(fyne.NewSquareSize(20), container.NewStack(
+		kit.NewSurface(fill, "", 10), container.NewCenter(kit.NewIconView(icon, on, 13))))
+
+	v.done.Objects = []fyne.CanvasObject{container.NewCenter(badge), said}
 	v.row.Hide()
 	v.done.Show()
 	v.done.Refresh()

@@ -35,6 +35,11 @@ const (
 	IconGlobe        = "globe"
 	IconSearch       = "search"
 	IconTrash        = "trash"
+	IconCommit       = "commit"
+	IconLink         = "link"
+	IconPlug         = "plug"
+	IconPen          = "pen"
+	IconCross        = "cross"
 )
 
 // Line icons, drawn with a stroke as in the design rather than Fyne's
@@ -70,6 +75,11 @@ var iconPaths = map[string]string{
 	IconGlobe:        `<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>`,
 	IconSearch:       `<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>`,
 	IconTrash:        `<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>`,
+	IconCross:        `<path d="M7 7l10 10M17 7L7 17"/>`,
+	IconCommit:       `<circle cx="12" cy="12" r="3.8"/><path d="M2.5 12h5.7M15.8 12h5.7"/>`,
+	IconLink:         `<path d="M10 14l4-4M8.2 11.4l-2 2a3.3 3.3 0 0 0 4.6 4.6l2-2M15.8 12.6l2-2a3.3 3.3 0 0 0-4.6-4.6l-2 2"/>`,
+	IconPlug:         `<path d="M9 3v4M15 3v4M6.5 7h11v4.5a5.5 5.5 0 0 1-11 0zM12 17v4"/>`,
+	IconPen:          `<path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M14.5 7.5l3 3"/>`,
 	IconSync: `<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3v5h5"/>` +
 		`<path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 21v-5h-5"/>`,
 }

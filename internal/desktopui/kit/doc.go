@@ -29,6 +29,8 @@
 //     for CopiedTime, instead of a toast.
 //   - [NavRow]: a row that goes somewhere; it tints under the pointer and
 //     its chevron leans towards where it goes.
+//   - [NewTagHint]: a small amber tag beside a value saying whose word it
+//     is ("headless says"), with the whole of it in a tip.
 //   - [Toaster]: toasts rise ToastRise pixels and fade in, and go the same
 //     way; a new one replaces the one up in place.
 //

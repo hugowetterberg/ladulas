@@ -608,8 +608,8 @@ func TestPairingLabels(t *testing.T) {
 }
 
 // TestGrantOnly: a grant-only request has no Approve; its reach buttons are
-// the approval, beside Deny, which has the focus; and a reach with a length
-// approves for that length (decision AO).
+// the approval, drawn as one, Deny is drawn as a refusal and has the focus;
+// and a reach approves for the length chosen (decision AO).
 func TestGrantOnly(t *testing.T) {
 	u, h, onUI := newUI(t, bridge.Options{})
 	clock := standStill(onUI, u)
@@ -631,55 +631,56 @@ func TestGrantOnly(t *testing.T) {
 		t.Errorf("the focus is on %T, not Deny", focused)
 	}
 
-	reach := read(onUI, func() *widget.Button { return button(content, "this kitty window") })
+	// Deny was once drawn in the accent on a grant-only request, which
+	// made the refusal look like the approval.
+	if p.view.deny.Style != kit.ButtonDanger {
+		t.Error("Deny is not drawn as a refusal")
+	}
+
+	reach := read(onUI, func() *widget.Button { return button(content, "This kitty window") })
 	if reach == nil {
 		t.Fatal("the session's reach button is missing")
 	}
 
-	if b := read(onUI, func() *answerButton { return p.view.grant.reach[0] }); b.Style != kit.ButtonPrimary {
-		t.Error("a grant-only reach is not coloured as the approval")
+	if b := read(onUI, func() *answerButton { return p.view.grant.options[0] }); b.Style != kit.ButtonPrimary ||
+		b.Detail != "Approve for 1 hour" {
+		t.Errorf("a grant-only reach is drawn %v saying %q", b.Style, b.Detail)
 	}
 
-	if deny := p.view.deny; deny.Style != kit.ButtonDanger {
-		t.Error("Deny is not drawn as a refusal")
-	}
-
-	if read(onUI, func() bool { return p.view.grant.picker.Visible() }) {
-		t.Error("the length is shown before a reach is chosen")
-	}
-
-	tap(t, u, onUI, reach)
-
-	if !read(onUI, func() bool { return p.view.grant.picker.Visible() }) {
-		t.Fatal("choosing a reach did not open the length")
-	}
-
-	confirm := read(onUI, func() *widget.Button { return &p.view.grant.confirm.Button.Button })
-	if text := read(onUI, func() string { return confirm.Text }); text != "Approve for 1 hour" {
-		t.Errorf("the confirming button says %q", text)
-	}
+	// The suggestions are a toggle; the second is an hour.
+	onUI(func() { p.view.grant.lengths.SetSelected(0) })
+	onUI(func() { p.view.grant.lengthChosen(0) })
 
 	clock.advance(time.Minute)
-	tap(t, u, onUI, confirm)
+	tap(t, u, onUI, reach)
 
 	d := await(t, first)
-	if d.decision() != ladulasv1.Decision_DECISION_APPROVE || d.answer.GrantTTL != time.Hour {
+	if d.decision() != ladulasv1.Decision_DECISION_APPROVE || d.answer.GrantTTL != 15*time.Minute {
 		t.Errorf("the reach approved %+v", d.answer)
 	}
 }
 
-// TestGrantPicker: the fields offer only what the offer allows, and the
-// confirming button is off outside a minute to the longest.
+// TestGrantPicker: the toggle offers the suggestions inside the offer and
+// a clock for the rest, which offers only what the offer allows, and a reach
+// is off outside a minute to the longest.
 func TestGrantPicker(t *testing.T) {
 	_ = test.NewTempApp(t)
 
 	var sent []bridge.AnswerBody
 
 	g := newGrantPicker(desktop.AnswerModel{Grant: &bridge.GrantOffer{
-		Machine: "guppy", MaxSeconds: 5400, Suggestions: []int64{900},
+		Machine: "guppy", MaxSeconds: 5400, Suggestions: []int64{900, 3600, 7200},
 	}}, func(body bridge.AnswerBody) {
 		sent = append(sent, body)
 	}, nil)
+
+	if !slices.Equal(g.lengths.Options, []string{"15 min", "1 hour", otherLength}) {
+		t.Errorf("the lengths are %q", g.lengths.Options)
+	}
+
+	if g.lengths.Selected != 1 || g.clock.Visible() {
+		t.Errorf("the toggle starts on %d, clock shown %v", g.lengths.Selected, g.clock.Visible())
+	}
 
 	if !slices.Equal(g.hours.Options, []string{"0 h", "1 h"}) {
 		t.Errorf("the hours are %q", g.hours.Options)
@@ -690,14 +691,15 @@ func TestGrantPicker(t *testing.T) {
 		t.Errorf("with an hour, %d minutes are offered", len(g.minutes.Options))
 	}
 
-	if !g.confirm.Disabled() {
-		t.Error("the confirming button is on before a reach is chosen")
+	machine := g.option(desktop.ScopeMachine)
+	if machine == nil || machine.Disabled() {
+		t.Fatal("the machine's reach is missing or off")
 	}
 
-	g.choose(desktop.ScopeMachine)
+	g.lengthChosen(2)
 
-	if g.confirm.Disabled() || g.confirm.Text != "Approve for 1 hour" {
-		t.Errorf("with a reach: %q, disabled %v", g.confirm.Text, g.confirm.Disabled())
+	if !g.clock.Visible() {
+		t.Fatal("Other did not open the clock")
 	}
 
 	g.hours.SetSelectedIndex(0)
@@ -708,19 +710,14 @@ func TestGrantPicker(t *testing.T) {
 
 	g.minutes.SetSelectedIndex(0)
 
-	if !g.confirm.Disabled() {
-		t.Error("a length of nothing can be confirmed")
+	if !machine.Disabled() {
+		t.Error("a length of nothing can be promised")
 	}
 
-	test.Tap(g.chips[0])
+	g.minutes.SetSelectedIndex(20)
+	test.Tap(machine)
 
-	if g.confirm.Text != "Approve for 15 minutes" || g.confirm.Disabled() {
-		t.Errorf("the suggestion set %q, disabled %v", g.confirm.Text, g.confirm.Disabled())
-	}
-
-	test.Tap(g.confirm)
-
-	if len(sent) != 1 || sent[0].GrantSeconds != 900 || sent[0].GrantScope != desktop.ScopeMachine {
+	if len(sent) != 1 || sent[0].GrantSeconds != 1200 || sent[0].GrantScope != desktop.ScopeMachine {
 		t.Errorf("the picker sent %+v", sent)
 	}
 
