@@ -15,6 +15,7 @@ import (
 	"github.com/hugowetterberg/ladulas/internal/desktopui/kit"
 	"github.com/hugowetterberg/ladulas/internal/frontend"
 	"github.com/hugowetterberg/ladulas/pkg/bridge"
+	"github.com/hugowetterberg/ladulas/pkg/keystore"
 )
 
 // screenshotsEnv names the directory TestScreenshots writes to. Without it
@@ -70,6 +71,13 @@ func TestScreenshots(t *testing.T) {
 		}},
 	}
 	tools.vault = frontend.VaultHealth{Address: "https://vault.example", State: frontend.VaultReachable}
+	tools.seen = []frontend.SeenVaultPath{
+		{Addr: "https://vault.example", Path: "secret/prod/db"},
+		{Addr: "https://vault.example", Path: "secret/prod/kafka"},
+		{Addr: "https://vault.example", Path: "secret/dev/db"},
+		{Addr: "https://vault.stage.example", Path: "kv/ci"},
+	}
+	tools.strict.Vault = []keystore.VaultMark{{Addr: "https://vault.example", Path: "secret/prod/"}}
 	tools.status = frontend.ToolsStatus{
 		Sessions: map[string][]frontend.RunningSession{
 			"grafana": {{Server: "grafana", Machine: "horatio"}},
@@ -166,6 +174,9 @@ func TestScreenshots(t *testing.T) {
 
 	page(desktop.Route{Name: desktop.RouteSecrets}, "Reachable", "08-secrets-top")
 	page(desktop.Route{Name: desktop.RouteSecrets, ID: "tt/elephant"}, "stage", "09-secrets-folder")
+	page(desktop.Route{Name: desktop.RouteVault}, "https://vault.example", "09b-vault-addresses")
+	page(desktop.Route{Name: desktop.RouteVault, ID: desktop.VaultRouteID("https://vault.example", "secret/prod")},
+		"kafka", "09c-vault-folder")
 	page(desktop.Route{Name: desktop.RouteProfile, ID: "stage"}, "https://repo.stage.example", "10-profile-editor")
 	page(desktop.Route{Name: desktop.RouteProfile, ID: desktop.NewEntry}, "New profile", "11-profile-new")
 
