@@ -3,6 +3,7 @@ package desktop_test
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/hugowetterberg/ladulas/internal/desktop"
 	"github.com/hugowetterberg/ladulas/internal/frontend"
@@ -169,5 +170,19 @@ func TestCardOffersMarksForItsOwnRequestsOnly(t *testing.T) {
 
 	if got := desktop.CardOf(view).StrictOffers; len(got) != 0 {
 		t.Errorf("a peer's request offers %+v", got)
+	}
+}
+
+func TestVaultReadLine(t *testing.T) {
+	seen, _ := vaultSample()
+
+	if got := desktop.VaultReadLine(seen, vaultA, "kv/release/token", time.Now()); got != "Marked, not read here yet" {
+		t.Errorf("a marked path nobody read: %q", got)
+	}
+
+	at := time.Date(2025, 3, 4, 10, 0, 0, 0, time.Local)
+	if got := desktop.VaultReadLine([]frontend.SeenVaultPath{{Addr: vaultA, Path: "x", LastSeen: at}},
+		vaultA, "x", at.AddDate(1, 0, 0)); got != "Read Mar 4, 2025" {
+		t.Errorf("read a year ago: %q", got)
 	}
 }

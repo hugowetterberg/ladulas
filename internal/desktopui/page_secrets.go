@@ -2,6 +2,7 @@ package desktopui
 
 import (
 	"maps"
+	"strings"
 	"time"
 
 	"fyne.io/fyne/v2"
@@ -23,6 +24,10 @@ import (
 //
 // Beside the secrets, the resolver's own configuration: the Vault address
 // and cache, the api:// endpoint template, and the profiles.
+
+// asideWidth is the width the Secrets page's configuration cards ask for
+// beside the list.
+const asideWidth = 260
 
 // The words on the Secrets page.
 const (
@@ -91,7 +96,9 @@ func (u *UI) secretsBody(d toolsData, folder string) fyne.CanvasObject {
 
 	aside := container.NewVBox(u.secretsConfigCards()...)
 
-	return page(title, kit.NewAdaptive(u.relayout, false, 16, 0, main, kit.NewPreferred(300, aside)))
+	// The configuration is an aside to the list, as the mockup draws it,
+	// and goes under it only when the window is too narrow for both.
+	return page(title, kit.NewAside(u.relayout, 16, main, kit.NewPreferred(asideWidth, aside)))
 }
 
 // repaintSecrets draws the Secrets page again after a change, if it is
@@ -131,14 +138,11 @@ func (u *UI) secretsFolder(
 
 	for _, f := range folders {
 		route := desktop.Route{Name: desktop.RouteSecrets, ID: f.Path}
+		strict := desktop.FolderStrict(marks, f.Path)
 
-		row := container.NewBorder(nil, nil,
-			kit.InsetLeading(container.NewCenter(kit.NewIconView(kit.IconFolder, theme.ColorNamePrimary, 18))),
-			kit.InsetTrailing(container.NewHBox(
-				container.NewCenter(kit.Muted(f.Summary())),
-				container.NewCenter(u.strictToggle(desktop.FolderStrict(marks, f.Path))),
-				container.NewCenter(widget.NewIcon(theme.NavigateNextIcon())))),
-			kit.Bold(f.Name))
+		row := listRow(kit.NewIconView(kit.IconFolder, theme.ColorNamePrimary, 18),
+			rowName(kit.Bold(f.Name)), rowNotes(strict, kit.Muted(f.Summary())),
+			u.strictToggle(strict), nil, true)
 
 		rows = append(rows, newTapRow(row, func() {
 			u.navigate(route)
@@ -159,24 +163,24 @@ func (u *UI) secretsFolder(
 // secretRow is one secret: its name, where it is configured, and what can
 // be done to it.
 func (u *UI) secretRow(s desktop.SecretRow, used map[string][]desktop.SecretUse, marks frontend.StrictMarks) fyne.CanvasObject {
-	name := kit.Mono(s.Leaf)
-	name.Truncation = fyne.TextTruncateEllipsis
-
-	uses := []fyne.CanvasObject{}
+	notes := []fyne.CanvasObject{}
 	for _, use := range used[s.Name] {
-		uses = append(uses, container.NewCenter(kit.NewPill(use.Label())))
+		notes = append(notes, kit.NewPill(use.Label()))
 	}
 
-	if len(uses) == 0 {
-		quiet := kit.Muted(desktop.NotUsed)
-		quiet.SizeName = theme.SizeNameCaptionText
-		uses = append(uses, container.NewCenter(quiet))
+	// The words go in one label: each label keeps an inset round its text,
+	// and two of them side by side cost the room the second one needs.
+	var words []string
+	if len(notes) == 0 {
+		words = append(words, desktop.NotUsed)
 	}
 
 	if line := desktop.HandedOutLine(u.handedOut, s.Name, u.handedOut != nil, time.Now()); line != "" {
-		last := kit.Muted(line)
-		last.SizeName = theme.SizeNameCaptionText
-		uses = append(uses, container.NewCenter(last))
+		words = append(words, line)
+	}
+
+	if len(words) > 0 {
+		notes = append(notes, kit.Muted(strings.Join(words, " · ")))
 	}
 
 	replace := widget.NewButton(replaceLabel, func() {
@@ -199,19 +203,114 @@ func (u *UI) secretRow(s desktop.SecretRow, used map[string][]desktop.SecretUse,
 	remove.Importance = widget.DangerImportance
 
 	strict := desktop.SecretStrict(marks, s.Name)
-	actions := container.NewHBox(container.NewCenter(u.strictToggle(strict)), replace, remove)
 
-	// A strict secret's lock is drawn in the warning colour: a person
-	// hands it over every time.
+	return listRow(strictLock(strict), rowName(kit.Mono(s.Leaf)), rowNotes(strict, notes...),
+		u.strictToggle(strict), container.NewHBox(replace, remove), false)
+}
+
+// The right-hand columns of the Secrets page's rows and the Vault view's:
+// the Strict check, the actions, and the way into a folder. Fixed widths,
+// as the MCP list's, so that the checks and the buttons line up from a
+// folder row to a secret row whatever each row holds; a row with no action
+// or no way in leaves its column empty rather than letting the others
+// slide right into it.
+const (
+	strictColumn  = 64
+	actionsColumn = 136
+	navColumn     = 24
+)
+
+// listRow is one row of the Secrets page or the Vault view: an icon, the
+// name over its notes, then the columns. strict and actions may be nil, and
+// leave their columns empty; nav draws the chevron of a row that opens.
+func listRow(icon, name, notes, strict, actions fyne.CanvasObject, nav bool) fyne.CanvasObject {
+	chevron := kit.Spacer()
+	if nav {
+		chevron = widget.NewIcon(theme.NavigateNextIcon())
+	}
+
+	columns := container.NewHBox(kit.Column(navColumn, chevron))
+
+	// A row with neither, such as the way into the Vault view, gives their
+	// room to its notes; its chevron still lines up.
+	if strict != nil || actions != nil {
+		if strict == nil {
+			strict = kit.Spacer()
+		}
+
+		if actions == nil {
+			actions = kit.Spacer()
+		}
+
+		columns.Objects = append([]fyne.CanvasObject{
+			kit.Column(strictColumn, strict), kit.Column(actionsColumn, actions),
+		}, columns.Objects...)
+	}
+
+	return container.NewBorder(nil, nil,
+		kit.InsetLeading(container.NewCenter(icon)),
+		kit.InsetTrailing(columns),
+		container.New(kit.HeadBody{}, name, notes))
+}
+
+// rowName is a row's name, cut short rather than pushing the columns out.
+func rowName(l *widget.Label) *widget.Label {
+	l.Truncation = fyne.TextTruncateEllipsis
+
+	return l
+}
+
+// rowNotes is the line under a row's name: what it is used by, when it was
+// last handed out or read, and the folder mark that makes it strict when
+// one does. Labels in it are quiet and small. When it runs out of room one
+// note is cut short rather than going — the strict note, which is what
+// explains a check that cannot be cleared, or else the last of the words —
+// and the rest give way, words before pills.
+func rowNotes(strict desktop.StrictState, notes ...fyne.CanvasObject) fyne.CanvasObject {
+	items := make([]kit.FitItem, 0, len(notes)+1)
+	main := -1
+
+	for _, o := range notes {
+		it := kit.FitItem{Obj: o, Prio: kit.PrioInfo}
+
+		if l, ok := o.(*widget.Label); ok {
+			l.SizeName = theme.SizeNameCaptionText
+			l.Importance = widget.LowImportance
+			it.Prio = kit.PrioDetail
+			main = len(items)
+		}
+
+		items = append(items, it)
+	}
+
+	if strict.Via != "" && !strict.Own {
+		via := kit.Muted(desktop.StrictThrough(strict.Via))
+		via.SizeName = theme.SizeNameCaptionText
+		via.Importance = widget.WarningImportance
+		via.Truncation = fyne.TextTruncateEllipsis
+		main = len(items)
+		items = append(items, kit.FitItem{Obj: via})
+	}
+
+	// Only the one cut short may be: a label that truncates asks for no
+	// more than its ellipsis, and the others would be drawn as one.
+	if main >= 0 {
+		items[main].Main = true
+		items[main].Obj.(*widget.Label).Truncation = fyne.TextTruncateEllipsis
+	}
+
+	return kit.NewInsetFitRow(items...)
+}
+
+// strictLock is the lock beside a secret or a Vault path, drawn in the
+// warning colour when it is strict: a person hands it over every time.
+func strictLock(strict desktop.StrictState) fyne.CanvasObject {
 	lock := theme.ColorNamePlaceHolder
 	if strict.Strict() {
 		lock = theme.ColorNameWarning
 	}
 
-	return container.NewBorder(nil, nil,
-		kit.InsetLeading(container.NewCenter(kit.NewIconView(kit.IconLock, lock, 16))),
-		kit.InsetTrailing(container.NewHBox(container.NewHBox(uses...), actions)),
-		name)
+	return kit.NewIconView(kit.IconLock, lock, 16)
 }
 
 // secretsConfigCards are the resolver's configuration, read when drawn:
@@ -234,6 +333,7 @@ func (u *UI) secretsConfigCards() []fyne.CanvasObject {
 	save.Disable()
 
 	vaultPill := kit.NewPill("")
+	vaultHead := container.NewBorder(nil, nil, nil, container.NewCenter(vaultPill), kit.Subheading("Vault"))
 
 	checkVault := func() {
 		u.Go(func() {
@@ -247,6 +347,9 @@ func (u *UI) secretsConfigCards() []fyne.CanvasObject {
 			u.do(func() {
 				vaultPill.Set(word)
 				vaultPill.SetTone(pillTone(tone))
+				// The pill's width follows its word: lay the heading out
+				// again, or the pill keeps the room an empty one had.
+				vaultHead.Refresh()
 			})
 		})
 	}
@@ -262,7 +365,9 @@ func (u *UI) secretsConfigCards() []fyne.CanvasObject {
 
 		for _, p := range cfg.Profiles {
 			route := desktop.Route{Name: desktop.RouteProfile, ID: p.Name}
-			body := container.New(kit.HeadBody{}, kit.Bold(p.Name), kit.Muted(desktop.ProfileSummary(p)))
+			summary := kit.Muted(desktop.ProfileSummary(p))
+			summary.Truncation = fyne.TextTruncateEllipsis
+			body := container.New(kit.HeadBody{}, rowName(kit.Bold(p.Name)), summary)
 
 			rows = append(rows, newTapRow(container.NewBorder(nil, nil, nil,
 				container.NewCenter(widget.NewIcon(theme.NavigateNextIcon())), body), func() {
@@ -276,6 +381,9 @@ func (u *UI) secretsConfigCards() []fyne.CanvasObject {
 
 		profiles.Objects = rows
 		profiles.Refresh()
+		// The cards grew: beside the list nothing else lays them out
+		// again.
+		u.relayout.Request()
 
 		setSaid(said, sentence(cfg.Error))
 		save.Enable()
@@ -333,8 +441,6 @@ func (u *UI) secretsConfigCards() []fyne.CanvasObject {
 		})
 	})
 
-	vaultHead := container.NewBorder(nil, nil, nil, container.NewCenter(vaultPill), kit.Subheading("Vault"))
-
 	return []fyne.CanvasObject{
 		kit.Card(vaultHead,
 			field("Address", addr),
@@ -350,16 +456,19 @@ func (u *UI) secretsConfigCards() []fyne.CanvasObject {
 // strictToggle is a row's Strict check (decision BP). Marking takes effect
 // at once. Clearing it asks a person, and the check stays as it was until
 // the page is drawn again after the answer. A row made strict by a folder
-// above it says so instead, since its own toggle would change nothing.
+// above it has its check ticked and disabled, since its own toggle would
+// change nothing; the note under its name (rowNotes) says which folder.
+// The check is the same width either way, so the column lines up.
 func (u *UI) strictToggle(st desktop.StrictState) fyne.CanvasObject {
-	if st.Via != "" && !st.Own {
-		via := kit.Muted(desktop.StrictLabel + " (" + st.Via + ")")
-		via.SizeName = theme.SizeNameCaptionText
+	check := widget.NewCheck(desktop.StrictLabel, nil)
 
-		return via
+	if st.Via != "" && !st.Own {
+		check.SetChecked(true)
+		check.Disable()
+
+		return check
 	}
 
-	check := widget.NewCheck(desktop.StrictLabel, nil)
 	check.SetChecked(st.Own)
 
 	tools := u.host.Tools()

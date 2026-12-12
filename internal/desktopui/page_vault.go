@@ -1,10 +1,11 @@
 package desktopui
 
 import (
+	"time"
+
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/theme"
-	"fyne.io/fyne/v2/widget"
 
 	"github.com/hugowetterberg/ladulas/internal/desktop"
 	"github.com/hugowetterberg/ladulas/internal/desktopui/kit"
@@ -23,12 +24,9 @@ func (u *UI) vaultLink(d toolsData) fyne.CanvasObject {
 		summary = sentence(d.SeenErr.Error())
 	}
 
-	row := container.NewBorder(nil, nil,
-		kit.InsetLeading(container.NewCenter(kit.NewIconView(kit.IconFolder, theme.ColorNamePrimary, 18))),
-		kit.InsetTrailing(container.NewHBox(
-			container.NewCenter(kit.Muted(summary)),
-			container.NewCenter(widget.NewIcon(theme.NavigateNextIcon())))),
-		kit.Bold(desktop.VaultTitle))
+	row := listRow(kit.NewIconView(kit.IconFolder, theme.ColorNamePrimary, 18),
+		rowName(kit.Bold(desktop.VaultTitle)), rowNotes(desktop.StrictState{}, kit.Muted(summary)),
+		nil, nil, true)
 
 	return kit.Card(nil, newTapRow(row, func() {
 		u.navigate(desktop.Route{Name: desktop.RouteVault})
@@ -69,12 +67,9 @@ func (u *UI) vaultBody(d toolsData, id string) fyne.CanvasObject {
 		for _, a := range desktop.VaultAddresses(d.Seen, d.Strict) {
 			route := desktop.Route{Name: desktop.RouteVault, ID: desktop.VaultRouteID(a.Addr, "")}
 
-			row := container.NewBorder(nil, nil,
-				kit.InsetLeading(container.NewCenter(kit.NewIconView(kit.IconFolder, theme.ColorNamePrimary, 18))),
-				kit.InsetTrailing(container.NewHBox(
-					container.NewCenter(kit.Muted(a.Summary())),
-					container.NewCenter(widget.NewIcon(theme.NavigateNextIcon())))),
-				kit.Bold(a.Addr))
+			row := listRow(kit.NewIconView(kit.IconFolder, theme.ColorNamePrimary, 18),
+				rowName(kit.Bold(a.Addr)), rowNotes(desktop.StrictState{}, kit.Muted(a.Summary())),
+				nil, nil, true)
 
 			rows = append(rows, newTapRow(row, func() { u.navigate(route) }))
 		}
@@ -90,39 +85,28 @@ func (u *UI) vaultBody(d toolsData, id string) fyne.CanvasObject {
 
 	for _, f := range folders {
 		route := desktop.Route{Name: desktop.RouteVault, ID: desktop.VaultRouteID(addr, f.Path)}
+		strict := desktop.VaultFolderStrict(d.Strict, addr, f.Path)
 
-		trailing := []fyne.CanvasObject{}
+		var notes []fyne.CanvasObject
 		if f.Secrets > 0 || f.Folders > 0 {
-			trailing = append(trailing, container.NewCenter(kit.Muted(f.Summary())))
+			notes = append(notes, kit.Muted(f.Summary()))
 		}
 
-		trailing = append(trailing,
-			container.NewCenter(u.strictToggle(desktop.VaultFolderStrict(d.Strict, addr, f.Path))),
-			container.NewCenter(widget.NewIcon(theme.NavigateNextIcon())))
-
-		row := container.NewBorder(nil, nil,
-			kit.InsetLeading(container.NewCenter(kit.NewIconView(kit.IconFolder, theme.ColorNamePrimary, 18))),
-			kit.InsetTrailing(container.NewHBox(trailing...)),
-			kit.Bold(f.Name))
+		row := listRow(kit.NewIconView(kit.IconFolder, theme.ColorNamePrimary, 18),
+			rowName(kit.Bold(f.Name)), rowNotes(strict, notes...),
+			u.strictToggle(strict), nil, true)
 
 		rows = append(rows, newTapRow(row, func() { u.navigate(route) }))
 	}
 
+	now := time.Now()
+
 	for _, p := range paths {
 		strict := desktop.VaultPathStrict(d.Strict, addr, p.Name)
 
-		lock := theme.ColorNamePlaceHolder
-		if strict.Strict() {
-			lock = theme.ColorNameWarning
-		}
-
-		name := kit.Mono(p.Leaf)
-		name.Truncation = fyne.TextTruncateEllipsis
-
-		rows = append(rows, container.NewBorder(nil, nil,
-			kit.InsetLeading(container.NewCenter(kit.NewIconView(kit.IconLock, lock, 16))),
-			kit.InsetTrailing(container.NewCenter(u.strictToggle(strict))),
-			name))
+		rows = append(rows, listRow(strictLock(strict),
+			rowName(kit.Mono(p.Leaf)), rowNotes(strict, kit.Muted(desktop.VaultReadLine(d.Seen, addr, p.Name, now))),
+			u.strictToggle(strict), nil, false))
 	}
 
 	if len(rows) == 0 {

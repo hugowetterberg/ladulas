@@ -103,6 +103,13 @@ func NewFitRow(items ...FitItem) fyne.CanvasObject {
 	return newFitRow(false, items...)
 }
 
+// NewInsetFitRow is NewFitRow for a line on a card that starts at the
+// card's text, such as the notes under a row's name: what it draws at
+// either end is inset to line up with the text, as Row's is.
+func NewInsetFitRow(items ...FitItem) fyne.CanvasObject {
+	return newFitRow(true, items...)
+}
+
 func newFitRow(edges bool, items ...FitItem) fyne.CanvasObject {
 	r := fitRow{items: items, gap: theme.Padding(), edges: edges}
 
@@ -354,6 +361,9 @@ type adaptive struct {
 	// stacked is how it was laid out last, which its minimum size
 	// follows.
 	stacked bool
+	// top aligns the objects' tops side by side rather than centring
+	// them, as a page's main column and its aside want.
+	top bool
 }
 
 // NewAdaptive lays objs out side by side while they fit and stacks them
@@ -362,6 +372,14 @@ type adaptive struct {
 // (0: their minimum); without, the first takes what the others leave.
 func NewAdaptive(r *Relayout, equal bool, gap, need float32, objs ...fyne.CanvasObject) *fyne.Container {
 	return container.New(&adaptive{relayout: r, gap: gap, equal: equal, need: need}, objs...)
+}
+
+// NewAside lays a page's main column out with an aside to its right,
+// their tops level, while main's minimum and the aside's preferred width
+// (NewPreferred) fit side by side, and stacks the aside under main when
+// they do not. Main takes what the aside leaves.
+func NewAside(r *Relayout, gap float32, main, aside fyne.CanvasObject) *fyne.Container {
+	return container.New(&adaptive{relayout: r, gap: gap, top: true}, main, aside)
 }
 
 func (a *adaptive) needs(objs []fyne.CanvasObject) float32 {
@@ -423,15 +441,24 @@ func (a *adaptive) Layout(objs []fyne.CanvasObject, size fyne.Size) {
 		m := objs[i].MinSize()
 		w := PreferredWidth(objs[i])
 		x -= w
-		objs[i].Move(fyne.NewPos(x, (size.Height-m.Height)/2))
+		objs[i].Move(fyne.NewPos(x, a.y(size, m)))
 		objs[i].Resize(fyne.NewSize(w, m.Height))
 
 		x -= a.gap
 	}
 
 	m := objs[0].MinSize()
-	objs[0].Move(fyne.NewPos(0, (size.Height-m.Height)/2))
+	objs[0].Move(fyne.NewPos(0, a.y(size, m)))
 	objs[0].Resize(fyne.NewSize(max(x, 0), m.Height))
+}
+
+// y is where an object side by side starts: at the top, or centred.
+func (a *adaptive) y(size, m fyne.Size) float32 {
+	if a.top {
+		return 0
+	}
+
+	return (size.Height - m.Height) / 2
 }
 
 // MinSize implements fyne.Layout. Its width is always the stacked one:

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/hugowetterberg/ladulas/internal/frontend"
 	"github.com/hugowetterberg/ladulas/pkg/keystore"
@@ -239,4 +240,33 @@ const MakeStrictLabel = "Make strict…"
 // one.
 func StrictOffersFor(refs, strict []string, vaultAddr string) []StrictOffer {
 	return keystore.StrictOffers(refs, strict, vaultAddr)
+}
+
+// StrictThrough is the note on a row made strict by a folder mark above
+// it, whose own check is then shown ticked and cannot be changed.
+func StrictThrough(via string) string {
+	return "Strict through " + via
+}
+
+// VaultReadLine is the note under a Vault path: when a resolution last read
+// it, or, for a path only a mark names, that nothing here has.
+func VaultReadLine(seen []frontend.SeenVaultPath, addr, path string, now time.Time) string {
+	i := slices.IndexFunc(seen, func(s frontend.SeenVaultPath) bool { return s.Addr == addr && s.Path == path })
+	if i < 0 {
+		return "Marked, not read here yet"
+	}
+
+	at := seen[i].LastSeen.Local()
+	now = now.Local()
+
+	switch {
+	case seen[i].LastSeen.IsZero():
+		return "Read here"
+	case at.Year() == now.Year() && at.YearDay() == now.YearDay():
+		return "Read " + at.Format("15:04")
+	case at.Year() == now.Year():
+		return "Read " + at.Format("Jan 2")
+	default:
+		return "Read " + at.Format("Jan 2, 2006")
+	}
 }

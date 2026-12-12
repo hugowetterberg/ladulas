@@ -3905,6 +3905,29 @@ through `ladulasd`, which does not know them: it already talks to the
 sync process for the Sync pages, and a project name is not something a
 control call should vouch for.
 
+*Extended 2026-12-12.* **The Secrets page is a list with an aside.** A
+row of the list, and of the Vault view, is drawn as the MCP list's is: its
+name over a line of quiet notes (a folder's count, the servers and
+commands that use a secret, when it was last handed out or read), then
+three fixed columns — the Strict check, the actions, the chevron of a row
+that opens — so that the checks and the buttons line up from a folder row
+to a secret row, and a row without an action leaves that column empty. A
+row made strict by a folder above it has its check ticked and disabled,
+the same width as any other, and the note under its name says *Strict
+through* the folder. The notes give way first when the row is short of
+room: the strict note is cut short rather than dropped, then the other
+words, then the pills. The configuration cards are an aside to the right
+of the list (`kit.NewAside`), tops level, asking for 260 px, and go under
+the list only when the list's narrowest rows and the aside do not fit
+side by side — below a window of roughly 900 px with the sidebar shown.
+Until 2026-12-12 a row put everything on one line — folder counts,
+pills, *Handed out*, the check, Replace and Delete — so a folder row's
+check sat further right than a secret row's, a strict-by-folder row
+replaced its check with *Strict (folder/)* text of another width, and the
+list's narrowest row was 515 px wide: at a 1120 px window the aside never
+fitted and the cards were always stacked under the list. What must not
+come back is a row whose columns' widths depend on what the row holds.
+
 ### Agent machines' git configuration waits for a person — **decision BJ** (2026-12-10)
 
 An agent machine syncs projects with the trusted machines, and sync

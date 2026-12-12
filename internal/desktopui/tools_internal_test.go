@@ -629,7 +629,7 @@ func TestSecretsStrictMarksAndAsksToLift(t *testing.T) {
 	})
 
 	// Below a strict folder a row says where its strictness comes from.
-	openTools(t, u, onUI, desktop.Route{Name: desktop.RouteSecrets, ID: "tt/elephant"}, "Strict (tt/)")
+	openTools(t, u, onUI, desktop.Route{Name: desktop.RouteSecrets, ID: "tt/elephant"}, desktop.StrictThrough("tt/"))
 
 	// A lift nobody approves leaves the mark.
 	openTools(t, u, onUI, desktop.Route{Name: desktop.RouteSecrets}, "tt")
@@ -716,7 +716,7 @@ func TestVaultPathsBrowseAndMark(t *testing.T) {
 
 	openTools(t, u, onUI, desktop.Route{
 		Name: desktop.RouteVault, ID: desktop.VaultRouteID("https://vault.example", "secret/prod"),
-	}, "Strict (secret/prod/)")
+	}, desktop.StrictThrough("secret/prod/"))
 }
 
 // A card offers to mark what it hands over strict, beside its references,
@@ -957,4 +957,88 @@ func TestCommandEditorPicksAProject(t *testing.T) {
 	if !slices.Equal(saved.CwdAllow, []string{"project:ladulas", "project:elephant-repository"}) {
 		t.Errorf("gh may run in %v", saved.CwdAllow)
 	}
+}
+
+// The Strict checks and the actions line up from a folder row to a secret
+// row, and the configuration sits beside the list at a desktop window's
+// width and goes under it only when the window is narrow.
+func TestSecretsColumnsAndAside(t *testing.T) {
+	u, h, onUI := newUI(t, bridge.Options{})
+
+	h.tools = sampleTools()
+
+	onUI(func() {
+		u.Window.Resize(fyne.NewSize(1120, 760))
+		u.Window.Show()
+	})
+
+	poll(u)
+
+	openTools(t, u, onUI, desktop.Route{Name: desktop.RouteSecrets}, "top")
+
+	abs := func(o fyne.CanvasObject) fyne.Position {
+		return fyne.CurrentApp().Driver().AbsolutePositionForObject(o)
+	}
+
+	eventually(t, "the Strict checks line up", func() bool {
+		return read(onUI, func() bool {
+			boxes := checks(u.page)
+			if len(boxes) < 3 {
+				return false
+			}
+
+			for _, b := range boxes {
+				if abs(b).X != abs(boxes[0]).X || b.Size().Width != boxes[0].Size().Width {
+					return false
+				}
+			}
+
+			return true
+		})
+	})
+
+	// The chevrons of the folders and the way into the Vault view, and
+	// the edge of the secret's Delete, all end at one column's edge.
+	onUI(func() {
+		del := button(u.page, "Delete")
+		folder := checks(u.page)[0]
+
+		if right, strictRight := abs(del).X+del.Size().Width, abs(folder).X+folder.Size().Width; right <= strictRight {
+			t.Errorf("Delete ends at %v, left of the Strict column at %v", right, strictRight)
+		}
+	})
+
+	vaultHeading := func() *widget.Label {
+		var found *widget.Label
+
+		walk(u.page, func(o fyne.CanvasObject) {
+			if l, ok := o.(*widget.Label); ok && l.Text == "Vault" && found == nil {
+				found = l
+			}
+		})
+
+		return found
+	}
+
+	beside := func() bool {
+		return read(onUI, func() bool {
+			l := vaultHeading()
+			b := checks(u.page)
+
+			return l != nil && len(b) > 0 && abs(l).X > abs(b[0]).X+b[0].Size().Width
+		})
+	}
+
+	eventually(t, "the cards sit beside the list at 1120 px", beside)
+
+	onUI(func() { u.Window.Resize(fyne.NewSize(760, 760)) })
+
+	eventually(t, "the cards go under the list at 760 px", func() bool {
+		return !beside() && read(onUI, func() bool {
+			l := vaultHeading()
+			b := checks(u.page)
+
+			return l != nil && len(b) > 0 && abs(l).Y > abs(b[len(b)-1]).Y
+		})
+	})
 }

@@ -71,11 +71,12 @@ func TestScreenshots(t *testing.T) {
 		}},
 	}
 	tools.vault = frontend.VaultHealth{Address: "https://vault.example", State: frontend.VaultReachable}
+	lastRead := time.Now().Add(-26 * time.Hour)
 	tools.seen = []frontend.SeenVaultPath{
-		{Addr: "https://vault.example", Path: "secret/prod/db"},
-		{Addr: "https://vault.example", Path: "secret/prod/kafka"},
-		{Addr: "https://vault.example", Path: "secret/dev/db"},
-		{Addr: "https://vault.stage.example", Path: "kv/ci"},
+		{Addr: "https://vault.example", Path: "secret/prod/db", LastSeen: lastRead},
+		{Addr: "https://vault.example", Path: "secret/prod/kafka", LastSeen: lastRead},
+		{Addr: "https://vault.example", Path: "secret/dev/db", LastSeen: lastRead},
+		{Addr: "https://vault.stage.example", Path: "kv/ci", LastSeen: lastRead},
 	}
 	tools.strict.Vault = []keystore.VaultMark{{Addr: "https://vault.example", Path: "secret/prod/"}}
 	tools.status = frontend.ToolsStatus{
@@ -174,9 +175,14 @@ func TestScreenshots(t *testing.T) {
 
 	page(desktop.Route{Name: desktop.RouteSecrets}, "Reachable", "08-secrets-top")
 	page(desktop.Route{Name: desktop.RouteSecrets, ID: "tt/elephant"}, "stage", "09-secrets-folder")
+	page(desktop.Route{Name: desktop.RouteSecrets, ID: "grafana"}, "MCP grafana", "09a-secrets-used")
 	page(desktop.Route{Name: desktop.RouteVault}, "https://vault.example", "09b-vault-addresses")
 	page(desktop.Route{Name: desktop.RouteVault, ID: desktop.VaultRouteID("https://vault.example", "secret/prod")},
 		"kafka", "09c-vault-folder")
+	// Narrow enough that the cards go under the list.
+	onUI(func() { u.Window.Resize(fyne.NewSize(800, 760)) })
+	page(desktop.Route{Name: desktop.RouteSecrets}, "Reachable", "09f-secrets-narrow")
+	onUI(func() { u.Window.Resize(fyne.NewSize(1120, 760)) })
 	page(desktop.Route{Name: desktop.RouteProfile, ID: "stage"}, "https://repo.stage.example", "10-profile-editor")
 	page(desktop.Route{Name: desktop.RouteProfile, ID: desktop.NewEntry}, "New profile", "11-profile-new")
 
