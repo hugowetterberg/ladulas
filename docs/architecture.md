@@ -3837,6 +3837,8 @@ published servers and commands reference it, computed from the two
 files. A value is never drawn: a secret is added, replaced or deleted.
 Beside them, the resolver's Vault address and cache, its api:// template
 and its profiles.
+The terminal draws the same pages from the same reading (§12, [the
+terminal's Tools pages](#the-terminals-tools-pages)).
 
 *Extended 2026-12-12.* **A profile is edited from the Secrets page**, on a
 page of its own slid in over it (`desktop.RouteProfile`): its variables,
@@ -6359,6 +6361,42 @@ The phones still reach it only through remote administration
 docat's `session` expiry — a rule that lived as long as its TUI — is not
 carried: rules belong to `ladulasd`, which outlives every terminal, and
 away mode (decision BC) already stops allow rules when nobody is here.
+
+### The terminal's Tools pages
+
+*Added 2026-12-12.* `t` opens the window's Tools group in the terminal:
+MCP servers, Commands and Secrets as three tabs, `tab` between them. **It
+is the window's reading and the window's words**: `desktop.ReadTools` is
+the one set of calls both shells make before drawing a Tools page, moved
+out of the window for this, and every status, column and mark is the
+`internal/desktop` function the window draws — `ServerStatus`,
+`SecretsIn`, `SecretStrict`, `VaultIn`, `HandedOutLine`. The routes are
+the window's too (`desktop.Route`), so a folder of secrets or of Vault
+paths is a place with an address, entered with `enter` and left with
+`esc`, the cursor put back on the folder that was opened. Nothing in
+`internal/tui` knows how a mark covers a path.
+
+A server's or a command's row carries what the window's row does — kind,
+command line or URL, status, secrets and rules — and, under it, the
+references it hands over by name with the strict ones said to be, at the
+configuration's Vault address, which is the one a published tool's
+references resolve against (decision BP, step 5). The window shows that on
+the entry's page; a terminal row has the width to say it where the list is
+read. The Secrets page is one folder at a time with its Strict column,
+`/` finding a secret at any depth, the Vault paths a row at the foot of
+it, and at the top the resolver's address, whether Vault answers, and the
+profiles.
+
+**`s` is the Strict check.** Marking is at once; clearing asks a person
+through `SetSecretStrict`, and the call waits as the window's does, the row
+saying *lift asked…* until the answer. The person is often the one at this
+terminal, which is an approver, so the `STRICT_LIFT` card arrives here: a
+card for a lift this terminal asked for takes the screen from the Tools
+pages, because somebody who has asked for a decision expects to be asked
+it — the window's popup does the same — and the answer gives the pages
+back. Any other card waits behind them, and the key line says one is
+waiting, with `t` to go to it: the rule that a new card does not take the
+screen from somebody reading one holds for somebody reading these.
 
 ### Decision B — mobile (**resolved: B1**)
 

@@ -8,6 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/hugowetterberg/ladulas/internal/desktop"
 	"github.com/hugowetterberg/ladulas/internal/frontend"
 	"github.com/hugowetterberg/ladulas/pkg/bridge"
 )
@@ -64,6 +65,8 @@ const (
 	modeDiff
 	// modeRules is the rule editor (ruleedit.go), which takes the body.
 	modeRules
+	// modeTools is the Tools pages (tools.go), which take the body.
+	modeTools
 )
 
 // card is one request in front of somebody, and how far they have read.
@@ -140,6 +143,13 @@ type model struct {
 	// (decision BE); the front end is one.
 	taker executionTaker
 
+	// tools is what this machine publishes and the secrets it names
+	// (decision BQ), straight to the control socket as the rules are; the
+	// front end is one. screen is the Tools pages once they have been
+	// opened.
+	tools  desktop.Tools
+	screen *toolsScreen
+
 	width  int
 	height int
 
@@ -152,6 +162,8 @@ type model struct {
 
 	mode       mode
 	helpScroll int
+	// helpFrom is the screen the key table closes back onto.
+	helpFrom mode
 	// typed is the passphrase being entered, held as runes so that a backspace
 	// takes off a character rather than a byte. It is cleared the moment it has
 	// been sent, and never goes near the log.
@@ -310,6 +322,19 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 		return m, nil
 
+	case toolsReadMsg:
+		m.toolsRead(msg)
+
+		return m, nil
+
+	case vaultHealthMsg:
+		m.vaultChecked(msg)
+
+		return m, nil
+
+	case strictMsg:
+		return m, m.strictSet(msg)
+
 	case tea.KeyPressMsg:
 		return m.key(msg)
 
@@ -341,6 +366,10 @@ func (m *model) paste(text string) (tea.Model, tea.Cmd) {
 			e.form.input = &updated
 
 			return m, cmd
+		}
+	case modeTools:
+		if s := m.screen; s != nil && s.typing {
+			s.search = append(s.search, []rune(text)...)
 		}
 	case modeCard, modeGrant, modeHelp, modeDiff:
 	}
@@ -377,6 +406,8 @@ func (m *model) present(msg presentMsg) {
 	if len(m.queue) == 1 {
 		m.sel = 0
 	}
+
+	m.liftCardArrived(msg.id, msg.view.Kind)
 }
 
 // waitingSince is when the request started waiting, and not when this screen
@@ -431,7 +462,7 @@ func (m *model) dismiss(id string) {
 			m.editor.proposed = nil
 		}
 
-		if m.mode != modeCard && m.mode != modeHelp && m.mode != modeRules {
+		if m.mode != modeCard && m.mode != modeHelp && m.mode != modeRules && m.mode != modeTools {
 			m.mode = modeCard
 		}
 
@@ -584,7 +615,7 @@ func (m *model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		case "pgdown", " ":
 			m.helpScroll += m.bodyHeight()
 		default:
-			m.mode = modeCard
+			m.mode = m.helpFrom
 		}
 
 		return m, nil
@@ -608,6 +639,10 @@ func (m *model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 
 	if m.mode == modeRules && m.editor != nil {
 		return m.rulesKey(msg, key)
+	}
+
+	if m.mode == modeTools && m.screen != nil {
+		return m.toolsKey(msg, key)
 	}
 
 	return m.cardKey(key)
@@ -745,13 +780,15 @@ func (m *model) cardKey(key string) (tea.Model, tea.Cmd) {
 		return m, tea.Quit
 
 	case "?":
-		m.mode = modeHelp
-		m.helpScroll = 0
+		m.openHelp()
 
 		return m, nil
 
 	case "e":
 		return m, m.openRules()
+
+	case "t":
+		return m, m.openTools()
 
 	case "T":
 		return m, m.takeExecution()
@@ -1004,11 +1041,23 @@ func (m *model) diffKey(key string) (tea.Model, tea.Cmd) {
 	case "w":
 		m.openGrant(item)
 	case "?":
-		m.mode = modeHelp
-		m.helpScroll = 0
+		m.openHelp()
 	}
 
 	return m, nil
+}
+
+// openHelp puts the key table up. It closes back onto the Tools pages when
+// it was opened from them, and onto the card otherwise — from a change too,
+// which is where it always went.
+func (m *model) openHelp() {
+	m.helpFrom = modeCard
+	if m.mode == modeTools {
+		m.helpFrom = modeTools
+	}
+
+	m.mode = modeHelp
+	m.helpScroll = 0
 }
 
 // openFiles puts the file list up, starting on the file somebody was last

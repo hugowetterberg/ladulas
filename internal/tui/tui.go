@@ -70,6 +70,7 @@ func Run(ctx context.Context, client *localapi.Client, logger *slog.Logger) erro
 	m := newModel(api, client.SocketPath())
 	m.rules = front
 	m.taker = front
+	m.tools = front
 
 	// The alternate screen is asked for by the view (model.View), which is
 	// where Bubble Tea v2 takes it.

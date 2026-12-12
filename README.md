@@ -258,6 +258,16 @@ and remove elements, `J`/`K` move them, `←`/`→` change a choice, and
 `ctrl+s` saves. Opened over a tool card, the list marks the rules that match
 that request and the form says, as you write, whether the rule does.
 
+**`t` opens the Tools pages**, the window's MCP servers, Commands and
+Secrets as three tabs (`tab` between them): each server's and command's
+status, rules and the secrets it hands over, the strict ones marked; the
+secrets a folder at a time (`enter` in, `esc` out, `/` to find one at any
+depth) with where each is used and when it was last handed out; and the
+Vault paths resolutions here have read. `s` marks a secret, a Vault path or
+a folder strict at once, or asks for its mark to be lifted — a request a
+person decides, which comes up on this screen when it is this terminal that
+asked. `t` again goes back to the card.
+
 **`T` takes over**, as it did in docat: the agent machines that ask this
 one run their commands, resolutions and MCP sessions here from now on,
 whichever trusted machine somebody is at, until `ladulas holders release`.

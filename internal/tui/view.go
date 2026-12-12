@@ -75,7 +75,7 @@ func (m *model) footerHeight() int {
 		return 1
 	case modeUnlock:
 		return 3
-	case modeFiles, modeDiff, modeCard, modeRules:
+	case modeFiles, modeDiff, modeCard, modeRules, modeTools:
 		return 2
 	}
 
@@ -156,6 +156,10 @@ func (m *model) body() string {
 
 	if m.mode == modeRules && m.editor != nil {
 		return m.rulesBody(height)
+	}
+
+	if m.mode == modeTools && m.screen != nil {
+		return m.toolsBody(height)
 	}
 
 	item := m.current()
@@ -370,6 +374,10 @@ func (m *model) footer() string {
 		if m.editor != nil {
 			return m.rulesKeys()
 		}
+	case modeTools:
+		if m.screen != nil {
+			return m.toolsKeys()
+		}
 	case modeCard:
 		return m.keys()
 	}
@@ -480,6 +488,8 @@ func (m *model) keys() string {
 		}
 
 		hints = append(hints,
+			m.st.key.Render("t")+" tools",
+			m.st.key.Render("e")+" rules",
 			m.st.key.Render("?")+" keys",
 			m.st.key.Render("q")+" quit")
 
@@ -673,6 +683,11 @@ func (m *model) helpRows() []string {
 		{"T", "take over: agent machines' runs and MCP sessions run on"},
 		{"", "this machine until `ladulas holders release`"},
 		{"", ""},
+	}
+
+	rows = append(rows, toolsHelpRows()...)
+	rows = append(rows, [][2]string{
+		{"", ""},
 		{"j / k, ↑ / ↓", "scroll the card"},
 		{"space / b", "a page at a time"},
 		{"g / G", "the top and the bottom"},
@@ -687,7 +702,7 @@ func (m *model) helpRows() []string {
 		{"1 - 9", "the request at that place in the list above"},
 		{"q", "leave; anything waiting is left to the other approvers"},
 		{"ctrl+c", "the same, without the confirmation"},
-	}
+	}...)
 
 	out := []string{"", " " + m.st.heading.Render("Keys"), ""}
 

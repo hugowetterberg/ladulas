@@ -277,14 +277,28 @@ func press(t *testing.T, m *model, keys ...string) {
 	for _, key := range keys {
 		_, cmd := m.Update(keystroke(key))
 
-		for cmd != nil {
-			msg := cmd()
-			if msg == nil {
-				break
+		run(m, cmd)
+	}
+}
+
+// run carries out a command and whatever follows from it, the parts of a
+// batch one after the other.
+func run(m *model, cmd tea.Cmd) {
+	for cmd != nil {
+		msg := cmd()
+		if msg == nil {
+			return
+		}
+
+		if batch, ok := msg.(tea.BatchMsg); ok {
+			for _, each := range batch {
+				run(m, each)
 			}
 
-			_, cmd = m.Update(msg)
+			return
 		}
+
+		_, cmd = m.Update(msg)
 	}
 }
 
