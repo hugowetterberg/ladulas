@@ -6244,6 +6244,80 @@ decision it needs was moved into `internal/desktop` first.
 * A text field in a page the poll redraws. Forms are sheets.
 * A toolkit split as a package split, as `ladulas-gtk3` was.
 
+### Where a page keeps its buttons: the footer
+
+*Added 2026-12-12. Extends decisions AF and BB; reverses neither.*
+
+Every button in the window belongs to one of four places, and which one is
+decided by what the button acts on, not by where there happened to be room:
+
+* **The footer** holds what a page, an editor or a sheet does *as a
+  whole*: its commit (Save, Generate a key, Accept the key, Show a PIN,
+  Listen on these addresses), its way out (Cancel, Close), and the one
+  destructive act on its subject (Remove server, Remove this key, Revoke
+  this pairing, Refuse and forget it). It is `kit.Footer`, pinned under the
+  scroll behind a hairline and opaque, so Save is in the same place
+  however long the form is and however far down somebody has read. The
+  arrangement is the approval popups' (the design's Popup boards): the
+  primary filled and rightmost, the secondary ones to its left, the
+  destructive one outlined in the danger colour at the far left and apart
+  from the rest, and between them the status line — a failed save, the
+  first press of a press-twice — where it is in view whatever is scrolled.
+  The padding above and below is `kit.FooterPadding` everywhere; the sides
+  line the buttons up with what is above them (`kit.PageMargin` on a page,
+  the sheet's own inset in a sheet). A key that also presses a button is
+  shown on it as a chip, and only a key the window answers to: Escape
+  closes a sheet, so a sheet's Cancel or Close carries **Esc**; nothing on
+  an editor page answers a key, so nothing there shows one. A sheet always
+  has a footer — Close when it has no primary, Cancel when it has one or
+  when it is a picker answered by choosing a row — and Fyne's own dialog
+  button row, which centres its buttons, is not used.
+* **The title bar** of a list page holds its one header action, the way to
+  make a new entry: `addButton`, filled, with a +, worded "Add …" — Add
+  key, Add rule, Add server, Add command, Add secret. A list page keeps no
+  footer, because nothing on it is pending: a footer there would be a bar
+  of nothing most of the time and a second place to look for Add. The
+  peer page's cog is the same place for its settings (decision AF).
+* **A card's foot** holds a button that acts on that card's own fields or
+  switch, among several independent ones on the same page or sheet: Rename
+  and Apply on the pairing sheet, the toggles on the key sheet and the
+  Settings page, Join beside the PIN it joins with, Lock and Seal. A footer
+  holds one page's actions; these are several things on one page, each
+  finished on its own.
+* **A row** holds what acts on that row: Extend and Revoke on a grant,
+  Replace and Delete on a secret, Edit and Delete on a rule, Forget on a
+  Vault path, and `rowAddButton` (quiet, with a +) at the foot of a list
+  inside a card that it grows — Add variable, Add endpoint, Add profile,
+  Add a machine.
+
+Destructive buttons are drawn one way wherever they are (`kit.Danger`):
+the page's background, the label in the danger colour, a border tinted
+with it. They were solid red, which made Revoke beside Extend, or Seal
+beside Lock, the loudest thing on the page.
+
+**The Secrets page** is a list with an aside of settings, the Vault address
+and cache and the api:// template. Its footer appears only while what is
+typed there differs from what was read, saying so, with Revert and Save.
+
+**Add a machine** has two independent ways to pair. The footer is this
+machine's side of it — Show a PIN, then Stop showing this PIN, or Stop and
+Show a new PIN once a PIN is spent — and joining another machine's PIN
+stays in the card with the fields it needs.
+
+What it replaced, so that it is not drifted back into: the editors had a
+footer of their own (`editorFooter`) with the status line at the bottom of
+the scroll, out of sight while somebody looked at Save; the rule and
+new-secret sheets put Cancel and Save in the dialog's centred button row
+and every other sheet had a centred Close there with its real action
+somewhere in the body; the Secrets page's Save floated under the API
+endpoints card, saving two cards at once; Rules put "New rule…" under its
+list while every other list put Add in its title bar; and Keys had a bare
++ there. Rejected: autosaving the Secrets settings as the mockup implies,
+since an address saved a keystroke at a time is a half-typed address the
+resolver tries to use; and splitting Add a machine into tabs so that each
+half could have a footer, which takes the two ways in off one screen to
+serve a layout rule.
+
 ### The terminal is a third shell — **decision AK**
 
 `ladulas tui` is the desktop window's job done in a terminal: it attaches to
@@ -7319,7 +7393,7 @@ Added 2026-08-19:
 | AC | What a peer's "nobody to ask" counts as | **a report, not a decision: first *decision* wins.** An answer of `NO_APPROVER` from a paired peer goes where an approver that could not be reached goes — the request is denied only once every eligible approver has gone that way, and the prompts that are up stay up. It qualifies §2's "first response wins", which was flat and wrong in one case that turned out to be ordinary: a peer runs this same engine, and one with no approver of its own answers instantly because nothing was asked of anybody, so it won every race against a desktop prompt waiting on a person. An instance paired to a box like that had every signature and every SSH login denied, deterministically, with the peer's name on the refusal — pairing had removed the only way to get an answer instead of adding a second one. Narrow deliberately: only `NO_APPROVER`, only from a peer, and never an approval. A peer's timeout means somebody was asked and did not answer; a policy denial, a hard rule and a human saying no are decisions and settle the request as they always did. Rejected: excluding a peer with no approver from the eligible set up front, which is cheaper but needs the peer to keep advertising a fact that changes when somebody closes a laptop lid, and would still need this rule for the moment in between. Rationale in §9; the report is in `bugs/` |
 | AD | Who decides what a pairing is for | **Intents reversed by BF (2026-12-09)**: the same answer, on the same screen, now names a tier. Was: **the side displaying the code, once, for both sides.** `ladulas pair --listen --intent approver\|requester\|mutual` — an approver for this instance, an instance to approve for, or both — and the side that uses the code declares nothing: it is shown the sentence on its own confirmation and either agrees to that pairing or does not. Each record is that one answer and its mirror, because a peer that may ask us to approve is a peer we approve for. It replaces two independent declarations, one per side, each defaulting to "both", with nothing making them agree and neither side ever shown what the other had chosen — which is how an instance came to record "may approve for me" about a box with nobody at it and hand decision AC its veto. The intent is required rather than defaulted: guessing here is the thing being fixed. Changing what a pairing is for means removing the peer and pairing again, which is a limit and is meant to be one; `ladulas peers allow` still edits a record for somebody who knows exactly what they are doing. On the wire the joining side's direction fields are reserved rather than reused, and the answer it gets carries the intent it is agreeing to. Rationale in §7 |
 | AE | Where the pairing QR comes from | **a Go dependency, drawn by the bridge.** `rsc.io/qr` encodes and this repository renders the matrix to SVG, served on `/api/v1/pairings/qr` the way `pkg/avatar` serves a face — so the viewer bundle keeps its no-dependencies rule, which its own tests assert, and the phone gets the picture for nothing by being the other host of the same handler. It settles open question 6, which had been "the viewer takes its first dependency, or somebody writes an encoder, or `qrencode` stays the documented step" since M3, with the phone able to read a QR nothing here could draw. `qrencode` stays the documented step for a headless box, where the terminal's pixels are not Ladulås's to choose. The one response the bridge serves `no-store`: the string behind the picture is a five-minute single-use secret. **2026-12-08**: the SVG route went with the viewer's pairing screen (§12); the Fyne window draws `bridge.QRImage`'s bitmap from the same encoder. Rejected: writing the encoder, which is Reed–Solomon over GF(256) plus four tables to be got exactly right, against a dependency that is 700 lines, unchanged since 2015 and read in an afternoon |
-| AF | Where a screen puts what it can start, and what it can take apart | **an icon in the pane's title bar, and a modal sheet behind it.** A screen in this window lists what is true; a form is neither a fact nor a list, and a screen that leads with one is a screen whose first line is not what somebody opened it for — the Keys pane greeted a reader with an empty text box above the keys they had come to look at, and the peer screen kept the pairing's own facts and the button that ends it below everything the peer is *for*. So: a **+** on Keys opens "make a new key", a **cog** on a machine opens the pairing and the way to end it, and both are `dialog` elements shown with `showModal`. Three things come with that and none of them is decoration. Escape closes a sheet and the window behind it is inert while one is up, neither of which this bundle has to implement. A sheet lives outside the pane, so the four-second poll cannot repaint a box somebody is typing into — which is what took the Keys screen out of the redrawn set when the form was on it, and what puts it back now the form is not (decision AA). And a sheet is thrown away when it closes, so reopening one starts again, which is the right answer for a form and would be the wrong one for a screen. The rule it sets: what a screen can *do* goes in the title bar, what a screen *is* stays in the pane, and a text field is never drawn into a screen the poll repaints. Rejected: a disclosure inside the pane, which is the same box on the same screen one click further away; and a route of its own per form, which the shell can carry — a fingerprint is base64 and the router takes everything after the first slash as the identifier, so `peer/<fp>/settings` is a peer named `<fp>/settings`. Extends decision AA; the sheets were `ui.sheet` in the viewer bundle, and are `internal/desktopui`'s since decision BB. Rationale in §12 |
+| AF | Where a screen puts what it can start, and what it can take apart | **an icon in the pane's title bar, and a modal sheet behind it.** A screen in this window lists what is true; a form is neither a fact nor a list, and a screen that leads with one is a screen whose first line is not what somebody opened it for — the Keys pane greeted a reader with an empty text box above the keys they had come to look at, and the peer screen kept the pairing's own facts and the button that ends it below everything the peer is *for*. So: a **+** on Keys opens "make a new key", a **cog** on a machine opens the pairing and the way to end it, and both are `dialog` elements shown with `showModal`. Three things come with that and none of them is decoration. Escape closes a sheet and the window behind it is inert while one is up, neither of which this bundle has to implement. A sheet lives outside the pane, so the four-second poll cannot repaint a box somebody is typing into — which is what took the Keys screen out of the redrawn set when the form was on it, and what puts it back now the form is not (decision AA). And a sheet is thrown away when it closes, so reopening one starts again, which is the right answer for a form and would be the wrong one for a screen. The rule it sets: what a screen can *do* goes in the title bar, what a screen *is* stays in the pane, and a text field is never drawn into a screen the poll repaints. Rejected: a disclosure inside the pane, which is the same box on the same screen one click further away; and a route of its own per form, which the shell can carry — a fingerprint is base64 and the router takes everything after the first slash as the identifier, so `peer/<fp>/settings` is a peer named `<fp>/settings`. Extends decision AA; the sheets were `ui.sheet` in the viewer bundle, and are `internal/desktopui`'s since decision BB. Since 2026-12-12 the + is a labelled Add key like every list page's, and a sheet's actions are in its footer (§12, "Where a page keeps its buttons"). Rationale in §12 |
 | AG | Where a TTL grant lives when several machines hold the key | **it travels with the key, signed by it.** Decision P follows the key and has two branches; a portable key held by several instances (decision S) falls through both — the requester holds no copy so nothing is delegated, and the private half has very much moved so the hardware branch's reasoning does not apply. The promise stayed on the machine that made it and every borrowed signature woke it, which is the cost decision P exists to remove. An **endorsement** is a holder's signed statement that one named requester may borrow one named key within a scope until a time, and any other holder of that key honours it. Two signatures, each closing a hole the other does not: **the key's** (SSHSIG, namespace `endorsement@ladulas`) proves the issuer held the key, so the promise adds no authority — a holder promises only what it could do itself, and an approver holding no copy cannot write a cheque on somebody else's key; **the issuer's identity key's** says which holder, because the receiving side honours one only from a peer it would have taken a live approval from. Possession-only was rejected: a key sold with an old laptop, or shared with a colleague, would make every holder an approver for every other with nobody having decided it. The security argument is then one sentence — an endorsement can produce no outcome that a live conversation with the same approver could not have produced, and what it removes is the round trip rather than the trust decision. Three checks at the point of spending: the requester against the identity the channel authenticated and never against the message, the scope by the same `covers()` a grant uses, and the expiry against **this** instance's own `grant_ttl_options` maximum, which is a ceiling nobody else can raise. **The asymmetry is the design.** The promise travels with the requester, which is the only road that works when the issuer and the acting holder are never awake at once; the retraction never does — the requester is precisely the party with no reason to stop presenting one — so it is pushed and gossiped between holders, honoured from any holder of the key whatever the trust records say, and remembered until its target would have expired. Honouring a retraction nobody wanted costs a prompt; ignoring one that was meant costs a signature. And an endorsement is **published** to every holder this instance knows of as well as carried — not because publishing is what makes it work, but because a promise nobody was told about is one a holder will keep and cannot see, and a promise nobody can see is a promise nobody can retract; the holders that could not be told are named on the grant rather than smoothed over. Extends decision P and qualifies decision V's wording, which now has to say the promise reaches anywhere the key is held. Rationale in §9 |
 
 Added 2026-08-21:
