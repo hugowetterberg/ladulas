@@ -20,6 +20,9 @@ type Rules interface {
 	SaveToolRule(rule frontend.ToolRule) (frontend.ToolRules, error)
 	DeleteToolRule(id string) (frontend.ToolRules, error)
 	SetReadOnlyAutoApprove(enabled bool) (frontend.ToolRules, error)
+	// SignToolRules signs the rules in force again as they stand (decision
+	// BP), which clears a problem no row stands for.
+	SignToolRules() (frontend.ToolRules, error)
 	// TakeExecution is docat's take-over (decision BE): with claim true the
 	// agent machines that ask this one run and resolve here until handed
 	// back, with false presence decides again. It sits with the rules
@@ -53,6 +56,22 @@ const (
 	HereNote = "Somebody is at this machine, so rules that allow answer. " +
 		"When no window or terminal is attached, they stop until one is."
 	BackToRulesLabel = "Rules"
+
+	// The banner over the Rules page while the daemon does not believe
+	// some of the rules (decision BP), and the sidebar's mark.
+	RuleProblemsHeading = "The rules were changed outside Ladulås"
+	RuleProblemsNote    = "No rule allows anything until what is listed here " +
+		"is cleared, so every request a rule would have answered goes to a " +
+		"person. Deny rules that verify still deny."
+	RuleProblemsMark = "!"
+	RemoveRowLabel   = "Remove"
+	RemoveRowNote    = "The row is deleted; a rule worth keeping can be " +
+		"written again afterwards."
+	SignRulesLabel = "Sign the rules as they stand"
+	SignRulesNote  = "The rules listed on this page become the whole of " +
+		"the rules, as any change to a rule would make them."
+	RulesSealedNote = "The store is sealed, so no rule is loaded and every " +
+		"request goes to a person."
 	RuleMatchesLabel = "What it matches"
 	EditAsTextLabel  = "Edit the match as text"
 	SelectorLabel    = "The request's command line"

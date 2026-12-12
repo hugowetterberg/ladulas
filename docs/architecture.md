@@ -4984,6 +4984,18 @@ write re-signs the list. A rule removed outside ladulasd stops being
 reported at the next write, which is accepted: the report is there to be
 read before then.
 
+Each problem names the row that clears it (`ToolRulesResponse.problem_rows`)
+or none, when no row stands for it — a rule removed, a list or a setting
+that does not verify. The desktop's Rules page draws them in a banner over
+the rules, with Remove on each row (`DeleteToolRule`, which deletes a row
+whether or not it verifies) and, for the rest, **Sign the rules as they
+stand** (`SignToolRules`), which is the "next write" made on purpose rather
+than by toggling something unrelated; the sidebar marks Rules quietly while
+any are reported. The terminal's rule editor lists them over the rules with
+the `ladulas rules rm` that clears each. Signing is not a decision either,
+for the reason below, and it adopts only the rules already in force: a row
+the load did not believe stays reported until it is removed.
+
 Rule writes are not decided requests — from a card, the TUI, `ladulas
 rules set` or `ladulas rules import` alike. The MAC is about the file, not
 the socket: a process that reaches the socket passes the uid check every
@@ -6571,7 +6583,10 @@ rather than from inside the daemon, so four things joined the surface:
   a tool or a secret resolution, and the rules that answer those — the
   only rules a screen writes, and only for those two kinds. `Status`
   grew `away`. `ImportToolRules` (decision BP) puts a rule document in
-  force, and `ToolRulesResponse` grew `problems` and `loaded`.
+  force, and `ToolRulesResponse` grew `problems` and `loaded`, then
+  `problem_rows`, which name the row each problem is cleared by;
+  `SignToolRules` re-signs the rules in force for the problems no row
+  stands for.
   `StrictSecrets` and `SetSecretStrict` (decision BP) list and set the
   strict marks on the secrets; lifting one waits for a person. Since step 5
   they carry marks on Vault paths too, and `SeenVaultPaths` lists the

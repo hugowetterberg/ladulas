@@ -628,3 +628,57 @@ func TestAStrictSecretInAToolUseIsWithheld(t *testing.T) {
 		t.Errorf("a session opening handing over a strict secret: %+v, %v", v, err)
 	}
 }
+
+// A reported row names the rule that clears it, and a problem no row stands
+// for — a rule removed outside ladulasd — is cleared by signing the rules in
+// force again.
+func TestAProblemSaysHowItIsCleared(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Now()
+
+	s := openStore(t, dir, testKey)
+
+	for _, r := range []Rule{
+		{ID: "gh", Effect: EffectAllow, Match: Match{Command: "gh"}},
+		{ID: "no-push", Effect: EffectDeny, Match: Match{Command: "git", Argv: []string{"push", "**"}}},
+	} {
+		if err := s.Save(r, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	db := rawDB(t, dir)
+
+	if _, err := db.Exec(`UPDATE rules SET reason = 'changed' WHERE id = 'gh'`); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := db.Exec(`DELETE FROM rules WHERE id = 'no-push'`); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.Reload(); err != nil {
+		t.Fatal(err)
+	}
+
+	rows := map[string]bool{}
+	for _, p := range s.ProblemList() {
+		rows[p.Rule] = true
+	}
+
+	if !rows["gh"] || !rows[""] || len(rows) != 2 {
+		t.Fatalf("problems: %+v", s.ProblemList())
+	}
+
+	if err := s.Delete("gh", now); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.Resign(now); err != nil {
+		t.Fatal(err)
+	}
+
+	if p := s.Problems(); len(p) != 0 {
+		t.Errorf("problems after the delete and the re-signing: %v", p)
+	}
+}

@@ -25,6 +25,7 @@ type ruleDaemon struct {
 	waiting  bool
 	saves    int
 	deletes  []string
+	problems []frontend.RuleProblem
 }
 
 func (d *ruleDaemon) ToolRules(id string, candidate *frontend.ToolRule) (frontend.ToolRules, error) {
@@ -61,7 +62,7 @@ func (d *ruleDaemon) ToolRules(id string, candidate *frontend.ToolRule) (fronten
 }
 
 func (d *ruleDaemon) list() frontend.ToolRules {
-	out := frontend.ToolRules{ReadOnlyAutoApprove: d.readOnly, Path: "/tmp/tools.json"}
+	out := frontend.ToolRules{ReadOnlyAutoApprove: d.readOnly, Path: "/tmp/tools.json", Problems: d.problems}
 
 	for _, r := range d.rules {
 		wire, _ := wireOfRule(r)
@@ -457,5 +458,29 @@ func TestTTakesExecution(t *testing.T) {
 
 	if len(host.sent()) != 0 {
 		t.Error("T answered the request")
+	}
+}
+
+// The rows the daemon does not believe are listed over the rules, with the
+// command that clears each one.
+func TestTheEditorSaysWhatIsNotBelieved(t *testing.T) {
+	m, _, daemon := ghRequest(t)
+
+	daemon.problems = []frontend.RuleProblem{
+		{Rule: "old", Text: "rule old is not one of the rules in force"},
+		{Text: "rule no-push was removed outside ladulasd"},
+	}
+
+	press(t, m, "e")
+
+	screen := m.render()
+
+	for _, want := range []string{
+		"no rule allows anything", "ladulas rules rm old", "rule no-push was removed",
+		"clear at the next change", "kubectl-get",
+	} {
+		if !strings.Contains(screen, want) {
+			t.Errorf("the editor does not say %q:\n%s", want, screen)
+		}
 	}
 }

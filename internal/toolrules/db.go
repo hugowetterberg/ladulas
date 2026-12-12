@@ -199,8 +199,14 @@ type manifestEntry struct {
 type loaded struct {
 	rules      []Rule
 	readOnly   bool
-	problems   []string
+	problems   []Problem
 	failClosed []string
+}
+
+// report records a problem; rule is the row a person can remove to clear
+// it, empty when there is none.
+func (l *loaded) report(rule, text string) {
+	l.problems = append(l.problems, Problem{Rule: rule, Text: text})
 }
 
 // load reads every row and believes what verifies.
@@ -241,22 +247,18 @@ func (d *rulesDB) load(key []byte, origin string) (loaded, error) {
 		}
 
 		if !manifestOK {
-			out.problems = append(out.problems,
-				"the list of rules in force does not verify, so which rules belong is not known")
+			out.report("", "the list of rules in force does not verify, so which rules belong is not known")
 		}
 	} else if len(rows) > 0 || len(settings) > 0 {
-		out.problems = append(out.problems,
-			"there are rules and no signed list of them, so which rules belong is not known")
+		out.report("", "there are rules and no signed list of them, so which rules belong is not known")
 	}
 
 	if s, ok := settings[settingReadOnly]; ok {
 		switch {
 		case !verify(key, settingFields(settingReadOnly, s.value), s.mac):
-			out.problems = append(out.problems,
-				"the read-only setting does not verify, so it is off")
+			out.report("", "the read-only setting does not verify, so it is off")
 		case manifestOK && list.Setting != hex.EncodeToString(s.mac):
-			out.problems = append(out.problems,
-				"the read-only setting is not the one the list of rules was signed with, so it is off")
+			out.report("", "the read-only setting is not the one the list of rules was signed with, so it is off")
 		default:
 			out.readOnly = s.value == "true"
 		}
@@ -269,7 +271,7 @@ func (d *rulesDB) load(key []byte, origin string) (loaded, error) {
 
 	for _, r := range rows {
 		if !verify(key, r.fields(), r.mac) {
-			out.problems = append(out.problems, fmt.Sprintf(
+			out.report(r.id, fmt.Sprintf(
 				"rule %s does not verify: it was changed outside ladulasd, and is not in force", r.id))
 
 			if r.effect == string(EffectDeny) {
@@ -285,7 +287,7 @@ func (d *rulesDB) load(key []byte, origin string) (loaded, error) {
 		}
 
 		if err != nil {
-			out.problems = append(out.problems, fmt.Sprintf("rule %s: %v", r.id, err))
+			out.report(r.id, fmt.Sprintf("rule %s: %v", r.id, err))
 
 			continue
 		}
@@ -313,11 +315,10 @@ func (d *rulesDB) load(key []byte, origin string) (loaded, error) {
 		switch {
 		case !ok:
 			if !rowExists(rows, entry.ID) {
-				out.problems = append(out.problems, fmt.Sprintf(
-					"rule %s was removed outside ladulasd", entry.ID))
+				out.report("", fmt.Sprintf("rule %s was removed outside ladulasd", entry.ID))
 			}
 		case macs[entry.ID] != entry.MAC:
-			out.problems = append(out.problems, fmt.Sprintf(
+			out.report(entry.ID, fmt.Sprintf(
 				"rule %s is an older version than the one in force, put back outside ladulasd; it is not in force",
 				entry.ID))
 		default:
@@ -327,7 +328,7 @@ func (d *rulesDB) load(key []byte, origin string) (loaded, error) {
 
 	for _, id := range order {
 		if !listed[id] {
-			out.problems = append(out.problems, fmt.Sprintf(
+			out.report(id, fmt.Sprintf(
 				"rule %s is not one of the rules in force: it was put back outside ladulasd, and is not in force", id))
 		}
 	}

@@ -97,7 +97,7 @@ type Store struct {
 	key        []byte
 	set        *Ruleset
 	readOnly   bool
-	problems   []string
+	problems   []Problem
 	intact     bool
 	failClosed []string
 	onChange   func()
@@ -331,7 +331,39 @@ func (s *Store) Problems() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	return append([]string(nil), s.problems...)
+	out := make([]string, 0, len(s.problems))
+	for _, p := range s.problems {
+		out = append(out, p.Text)
+	}
+
+	return out
+}
+
+// Problem is one thing the last load did not believe.
+type Problem struct {
+	// Rule is the row Delete clears it by, empty when no row on disk is
+	// the problem — a rule removed outside ladulasd, an unsigned list —
+	// which the next write clears instead (Resign).
+	Rule string
+	Text string
+}
+
+// ProblemList is Problems with the row each is about.
+func (s *Store) ProblemList() []Problem {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return append([]Problem(nil), s.problems...)
+}
+
+// Resign writes the rules in force as they are, which signs their list
+// afresh: what clears a problem no row stands for. The rows the last load
+// did not believe stay where they are, still reported, until they are
+// deleted.
+func (s *Store) Resign(now time.Time) error {
+	return s.change(func(set *Ruleset, readOnly bool) (*Ruleset, bool, error) {
+		return set, readOnly, nil
+	}, now)
 }
 
 // Save adds a rule, or replaces the one with its id. A rule whose globs do

@@ -210,6 +210,19 @@ func (n *sidebar) setTools(servers, commands, secrets int) {
 	n.secrets.SetCount(count(secrets))
 }
 
+// setRuleProblems marks Rules while the daemon does not believe some of
+// the rules (decision BP): quietly, since nothing is waiting on a person,
+// but the machine is asking about everything a rule would have answered.
+func (n *sidebar) setRuleProblems(problems int) {
+	if problems > 0 {
+		n.rules.SetMark(desktop.RuleProblemsMark, kit.ToneWarn)
+
+		return
+	}
+
+	n.rules.SetMark("", kit.ToneAuto)
+}
+
 // setFolders draws sync's parent folders, each opening its folder's page.
 // The section is there only while the window watches ladulas-sync, and its
 // label only while there are folders.

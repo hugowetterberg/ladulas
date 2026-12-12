@@ -35,6 +35,8 @@ type toolsData struct {
 	// 5); seenErr says why they could not be read.
 	seen    []frontend.SeenVaultPath
 	seenErr error
+	// rulesRead says rules is a reading, rather than none for want of one.
+	rulesRead bool
 }
 
 // loadTools reads the published configuration, the rules and the secrets'
@@ -60,7 +62,10 @@ func (u *UI) loadTools(holder *fyne.Container, draw func(toolsData) fyne.CanvasO
 			// A rule count that cannot be read is drawn as none: the
 			// page is about the configuration, and the Rules page says
 			// what is wrong with the rules.
-			d.rules, _ = rules.ToolRules("", nil)
+			var err error
+
+			d.rules, err = rules.ToolRules("", nil)
+			d.rulesRead = err == nil
 		}
 
 		u.do(func() {
@@ -89,6 +94,10 @@ func (u *UI) drawToolCounts(d toolsData) {
 	}
 
 	u.nav.setTools(servers, commands, secrets)
+
+	if d.rulesRead {
+		u.nav.setRuleProblems(len(d.rules.Problems))
+	}
 }
 
 // refreshToolCounts reads the counts for the sidebar alone: at the first
@@ -104,6 +113,13 @@ func (u *UI) refreshToolCounts() {
 
 	d.cfg, d.cfgErr = tools.ToolsConfig()
 	d.names, d.nameErr = tools.SecretNames()
+
+	if rules := u.host.Rules(); rules != nil {
+		var err error
+
+		d.rules, err = rules.ToolRules("", nil)
+		d.rulesRead = err == nil
+	}
 
 	u.do(func() {
 		u.drawToolCounts(d)

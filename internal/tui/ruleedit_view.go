@@ -123,7 +123,10 @@ func (m *model) browserView(budget int) string {
 
 	idWidth = min(idWidth, idWidthCap)
 
-	rows := windowRows(budget, len(e.list), 2+len(e.broken))
+	problems := m.ruleProblemLines()
+	lines = append(problems, lines...)
+
+	rows := windowRows(budget, len(e.list), 2+len(e.broken)+len(problems))
 	lo, hi := windowAround(e.cursor, len(e.list), rows)
 
 	if lo > 0 {
@@ -153,6 +156,38 @@ func (m *model) browserView(budget int) string {
 	}
 
 	return strings.Join(lines, "\n")
+}
+
+// ruleProblemLines are the rows the daemon does not believe, over the list:
+// what is wrong with each, and how it is cleared from a shell, since the
+// list below holds only the rules in force and a row nobody believes is not
+// one of them.
+func (m *model) ruleProblemLines() []string {
+	e := m.editor
+	if len(e.problems) == 0 {
+		return nil
+	}
+
+	lines := []string{m.st.warning.Render("Changed outside ladulasd, so no rule allows anything until these are gone:")}
+
+	signs := false
+
+	for _, p := range e.problems {
+		text := "  " + p.Text
+		if p.Rule != "" {
+			text += m.st.dim.Render(" · ladulas rules rm " + p.Rule)
+		} else {
+			signs = true
+		}
+
+		lines = append(lines, truncate(text, m.width-2))
+	}
+
+	if signs {
+		lines = append(lines, m.st.dim.Render("  The rest clear at the next change to a rule."))
+	}
+
+	return append(lines, "")
 }
 
 // ruleLine is one rule in the list: what it is called, what it does, what it

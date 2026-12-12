@@ -263,6 +263,9 @@ const (
 	// ControlServiceSeenVaultPathsProcedure is the fully-qualified name of the ControlService's
 	// SeenVaultPaths RPC.
 	ControlServiceSeenVaultPathsProcedure = "/ladulas.v1.ControlService/SeenVaultPaths"
+	// ControlServiceSignToolRulesProcedure is the fully-qualified name of the ControlService's
+	// SignToolRules RPC.
+	ControlServiceSignToolRulesProcedure = "/ladulas.v1.ControlService/SignToolRules"
 )
 
 // SigningServiceClient is a client for the ladulas.v1.SigningService service.
@@ -750,6 +753,14 @@ type ControlServiceClient interface {
 	// offer to mark strict, since nothing here may list Vault. Marking and
 	// lifting are SetSecretStrict's, with a vault:// target.
 	SeenVaultPaths(context.Context, *connect.Request[ladulasv1.SeenVaultPathsRequest]) (*connect.Response[ladulasv1.SeenVaultPathsResponse], error)
+	// --- Tools pages follow-ups (decision BQ) ---
+	//
+	// SignToolRules writes the tool rules in force as they are, which signs
+	// their list afresh (decision BP): what clears a problem no row stands
+	// for, such as a rule removed outside ladulasd. Rows the daemon does not
+	// believe stay reported until DeleteToolRule removes them. Not a
+	// decision, as no rule write from this socket is.
+	SignToolRules(context.Context, *connect.Request[ladulasv1.SignToolRulesRequest]) (*connect.Response[ladulasv1.ToolRulesResponse], error)
 }
 
 // NewControlServiceClient constructs a client for the ladulas.v1.ControlService service. By
@@ -1219,6 +1230,12 @@ func NewControlServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(controlServiceMethods.ByName("SeenVaultPaths")),
 			connect.WithClientOptions(opts...),
 		),
+		signToolRules: connect.NewClient[ladulasv1.SignToolRulesRequest, ladulasv1.ToolRulesResponse](
+			httpClient,
+			baseURL+ControlServiceSignToolRulesProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("SignToolRules")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -1300,6 +1317,7 @@ type controlServiceClient struct {
 	secretsConfig          *connect.Client[ladulasv1.SecretsConfigRequest, ladulasv1.SecretsConfigResponse]
 	setSecretsConfig       *connect.Client[ladulasv1.SetSecretsConfigRequest, ladulasv1.SecretsConfigResponse]
 	seenVaultPaths         *connect.Client[ladulasv1.SeenVaultPathsRequest, ladulasv1.SeenVaultPathsResponse]
+	signToolRules          *connect.Client[ladulasv1.SignToolRulesRequest, ladulasv1.ToolRulesResponse]
 }
 
 // Status calls ladulas.v1.ControlService.Status.
@@ -1680,6 +1698,11 @@ func (c *controlServiceClient) SetSecretsConfig(ctx context.Context, req *connec
 // SeenVaultPaths calls ladulas.v1.ControlService.SeenVaultPaths.
 func (c *controlServiceClient) SeenVaultPaths(ctx context.Context, req *connect.Request[ladulasv1.SeenVaultPathsRequest]) (*connect.Response[ladulasv1.SeenVaultPathsResponse], error) {
 	return c.seenVaultPaths.CallUnary(ctx, req)
+}
+
+// SignToolRules calls ladulas.v1.ControlService.SignToolRules.
+func (c *controlServiceClient) SignToolRules(ctx context.Context, req *connect.Request[ladulasv1.SignToolRulesRequest]) (*connect.Response[ladulasv1.ToolRulesResponse], error) {
+	return c.signToolRules.CallUnary(ctx, req)
 }
 
 // ControlServiceHandler is an implementation of the ladulas.v1.ControlService service.
@@ -2081,6 +2104,14 @@ type ControlServiceHandler interface {
 	// offer to mark strict, since nothing here may list Vault. Marking and
 	// lifting are SetSecretStrict's, with a vault:// target.
 	SeenVaultPaths(context.Context, *connect.Request[ladulasv1.SeenVaultPathsRequest]) (*connect.Response[ladulasv1.SeenVaultPathsResponse], error)
+	// --- Tools pages follow-ups (decision BQ) ---
+	//
+	// SignToolRules writes the tool rules in force as they are, which signs
+	// their list afresh (decision BP): what clears a problem no row stands
+	// for, such as a rule removed outside ladulasd. Rows the daemon does not
+	// believe stay reported until DeleteToolRule removes them. Not a
+	// decision, as no rule write from this socket is.
+	SignToolRules(context.Context, *connect.Request[ladulasv1.SignToolRulesRequest]) (*connect.Response[ladulasv1.ToolRulesResponse], error)
 }
 
 // NewControlServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -2546,6 +2577,12 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 		connect.WithSchema(controlServiceMethods.ByName("SeenVaultPaths")),
 		connect.WithHandlerOptions(opts...),
 	)
+	controlServiceSignToolRulesHandler := connect.NewUnaryHandler(
+		ControlServiceSignToolRulesProcedure,
+		svc.SignToolRules,
+		connect.WithSchema(controlServiceMethods.ByName("SignToolRules")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/ladulas.v1.ControlService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ControlServiceStatusProcedure:
@@ -2700,6 +2737,8 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 			controlServiceSetSecretsConfigHandler.ServeHTTP(w, r)
 		case ControlServiceSeenVaultPathsProcedure:
 			controlServiceSeenVaultPathsHandler.ServeHTTP(w, r)
+		case ControlServiceSignToolRulesProcedure:
+			controlServiceSignToolRulesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -3011,4 +3050,8 @@ func (UnimplementedControlServiceHandler) SetSecretsConfig(context.Context, *con
 
 func (UnimplementedControlServiceHandler) SeenVaultPaths(context.Context, *connect.Request[ladulasv1.SeenVaultPathsRequest]) (*connect.Response[ladulasv1.SeenVaultPathsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.SeenVaultPaths is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) SignToolRules(context.Context, *connect.Request[ladulasv1.SignToolRulesRequest]) (*connect.Response[ladulasv1.ToolRulesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.SignToolRules is not implemented"))
 }

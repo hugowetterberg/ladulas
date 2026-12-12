@@ -1101,7 +1101,11 @@ not believed. A row that does not verify or is not in the signed list:
 look at it with `sqlite3 -readonly ~/.local/share/ladulas/rules.db "select *
 from rules"`, then `ladulas rules rm <id>` and write it again if it was
 wanted. A rule reported as removed: write it again if it should exist; any
-rule write re-signs the list, which clears the report. Treat the first
+rule write re-signs the list, which clears the report. The desktop's Rules
+page lists the same problems in a banner, with Remove on each row and *Sign
+the rules as they stand* for the rest; the terminal's rule editor (`e`)
+lists them with the `ladulas rules rm` for each. The sidebar's `!` on Rules
+is this. Treat the first
 cause as the account having been used by something it should not have been.
 
 ### `ladulas rules` says "the tool rules are not loaded while the store is sealed"

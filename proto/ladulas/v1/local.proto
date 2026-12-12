@@ -549,6 +549,15 @@ service ControlService {
   // offer to mark strict, since nothing here may list Vault. Marking and
   // lifting are SetSecretStrict's, with a vault:// target.
   rpc SeenVaultPaths(SeenVaultPathsRequest) returns (SeenVaultPathsResponse);
+
+  // --- Tools pages follow-ups (decision BQ) ---
+  //
+  // SignToolRules writes the tool rules in force as they are, which signs
+  // their list afresh (decision BP): what clears a problem no row stands
+  // for, such as a rule removed outside ladulasd. Rows the daemon does not
+  // believe stay reported until DeleteToolRule removes them. Not a
+  // decision, as no rule write from this socket is.
+  rpc SignToolRules(SignToolRulesRequest) returns (ToolRulesResponse);
 }
 
 // ConfigVariable is an environment variable or header of a published MCP
@@ -907,7 +916,19 @@ message ToolRulesResponse {
   // Whether the rules are loaded, which they are only while the store is
   // unsealed: their rows are signed with a key derived from its data key.
   bool loaded = 11;
+  // problems again, each with the rule whose row DeleteToolRule clears it
+  // by; a problem with no rule is cleared by SignToolRules.
+  repeated ToolRuleProblem problem_rows = 12;
 }
+
+// ToolRuleProblem is one thing the daemon does not believe about the rules.
+message ToolRuleProblem {
+  // The row DeleteToolRule clears it by, empty when no row stands for it.
+  string rule_id = 1;
+  string text = 2;
+}
+
+message SignToolRulesRequest {}
 
 message SaveToolRuleRequest {
   ToolRule rule = 1;

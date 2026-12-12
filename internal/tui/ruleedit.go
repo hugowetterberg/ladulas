@@ -85,6 +85,9 @@ type ruleEditor struct {
 
 	path     string
 	readOnly bool
+	// problems are the rows the daemon does not believe (decision BP);
+	// while there are any, no rule allows anything.
+	problems []frontend.RuleProblem
 
 	// request is the tool request the editor was opened over, or empty. The
 	// rules matching it are marked in the list, and the form checks the rule
@@ -1046,6 +1049,7 @@ func (m *model) listed(msg rulesListMsg) tea.Cmd {
 	e.err = ""
 	e.path = msg.rules.Path
 	e.readOnly = msg.rules.ReadOnlyAutoApprove
+	e.problems = msg.rules.Problems
 	e.list = e.list[:0]
 	e.broken = e.broken[:0]
 	e.matched = map[string]bool{}

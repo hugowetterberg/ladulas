@@ -55,6 +55,21 @@ type ToolRules struct {
 	// SavedID is the id a SaveToolRule saved the rule under: its own, or
 	// the one the daemon derived for a rule sent without one.
 	SavedID string
+
+	// Problems are the rows the daemon does not believe (decision BP).
+	// While there are any, no rule allows anything.
+	Problems []RuleProblem
+	// Loaded says the rules are loaded, which they are only while the
+	// store is unsealed.
+	Loaded bool
+}
+
+// RuleProblem is one thing the daemon does not believe about the rules.
+type RuleProblem struct {
+	// Rule is the row DeleteToolRule clears it by, empty when no row
+	// stands for it and SignToolRules clears it instead.
+	Rule string
+	Text string
 }
 
 // ToolRuleSubject is the request a rule is being written from: what an
@@ -139,6 +154,20 @@ func (f *Frontend) DeleteToolRule(id string) (ToolRules, error) {
 	return toolRulesOf(resp.Msg), nil
 }
 
+// SignToolRules signs the rules in force again as they stand: what clears
+// a problem no row stands for.
+func (f *Frontend) SignToolRules() (ToolRules, error) {
+	ctx, cancel := call()
+	defer cancel()
+
+	resp, err := f.client.SignToolRules(ctx, connect.NewRequest(&ladulasv1.SignToolRulesRequest{}))
+	if err != nil {
+		return ToolRules{}, fmt.Errorf("sign the rules: %w", err)
+	}
+
+	return toolRulesOf(resp.Msg), nil
+}
+
 // SetReadOnlyAutoApprove turns read-only auto-approval on or off.
 func (f *Frontend) SetReadOnlyAutoApprove(enabled bool) (ToolRules, error) {
 	ctx, cancel := call()
@@ -161,6 +190,18 @@ func toolRulesOf(msg *ladulasv1.ToolRulesResponse) ToolRules {
 		CandidateMatches:    msg.GetCandidateMatches(),
 		CandidateProblem:    msg.GetCandidateProblem(),
 		SavedID:             msg.GetSavedId(),
+		Loaded:              msg.GetLoaded(),
+	}
+
+	for _, p := range msg.GetProblemRows() {
+		out.Problems = append(out.Problems, RuleProblem{Rule: p.GetRuleId(), Text: p.GetText()})
+	}
+
+	// A daemon from before the rows were named still says what is wrong.
+	if len(out.Problems) == 0 {
+		for _, text := range msg.GetProblems() {
+			out.Problems = append(out.Problems, RuleProblem{Text: text})
+		}
 	}
 
 	for _, rule := range msg.GetRules() {

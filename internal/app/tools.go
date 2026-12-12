@@ -304,6 +304,25 @@ func (s *controlService) DeleteToolRule(
 	return connect.NewResponse(s.toolRulesResponse()), nil
 }
 
+// SignToolRules writes the rules in force as they are, signing their list
+// afresh (decision BP). It is what clears a problem no row stands for; the
+// rows the daemon does not believe stay reported until they are deleted.
+func (s *controlService) SignToolRules(
+	_ context.Context, _ *connect.Request[ladulasv1.SignToolRulesRequest],
+) (*connect.Response[ladulasv1.ToolRulesResponse], error) {
+	if err := s.app.Tools.Resign(time.Now()); err != nil {
+		if errors.Is(err, toolrules.ErrNotLoaded) {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+		}
+
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+
+	s.app.lifecycle("tool rules signed again as they stand")
+
+	return connect.NewResponse(s.toolRulesResponse()), nil
+}
+
 // SetReadOnlyAutoApprove turns read-only auto-approval on or off.
 func (s *controlService) SetReadOnlyAutoApprove(
 	_ context.Context, req *connect.Request[ladulasv1.SetReadOnlyAutoApproveRequest],
@@ -360,6 +379,10 @@ func (s *controlService) toolRulesResponse() *ladulasv1.ToolRulesResponse {
 		Path:                s.app.Tools.Path(),
 		Problems:            s.app.Tools.Problems(),
 		Loaded:              s.app.Tools.Loaded(),
+	}
+
+	for _, p := range s.app.Tools.ProblemList() {
+		out.ProblemRows = append(out.ProblemRows, &ladulasv1.ToolRuleProblem{RuleId: p.Rule, Text: p.Text})
 	}
 
 	for _, rule := range s.app.Tools.Rules() {

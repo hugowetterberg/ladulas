@@ -2,6 +2,7 @@ package desktopui
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -27,6 +28,17 @@ type fakeRules struct {
 	deleted  []string
 	readOnly []bool
 	claims   []bool
+	signed   int
+}
+
+func (r *fakeRules) SignToolRules() (frontend.ToolRules, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	r.signed++
+	r.list.Problems = slices.DeleteFunc(r.list.Problems, func(p frontend.RuleProblem) bool { return p.Rule == "" })
+
+	return r.list, nil
 }
 
 func (r *fakeRules) TakeExecution(claim bool) (told, unreachable []string, err error) {
@@ -122,6 +134,7 @@ func (r *fakeRules) DeleteToolRule(id string) (frontend.ToolRules, error) {
 	defer r.mu.Unlock()
 
 	r.deleted = append(r.deleted, id)
+	r.list.Problems = slices.DeleteFunc(r.list.Problems, func(p frontend.RuleProblem) bool { return p.Rule == id })
 
 	return r.list, nil
 }
@@ -385,5 +398,78 @@ func TestRulesPageTakesExecution(t *testing.T) {
 
 	if got := rules.takes(); len(got) != 2 || !got[0] || got[1] {
 		t.Errorf("claims %v, want [true false]", got)
+	}
+}
+
+// Rows the daemon does not believe are listed over the rules, each with its
+// remedy, and Rules is marked in the sidebar until they are gone.
+func TestRulesPageShowsWhatIsNotBelieved(t *testing.T) {
+	u, h, onUI := newUI(t, bridge.Options{})
+
+	rules := &fakeRules{list: frontend.ToolRules{
+		Path:   "/home/hugo/.local/share/ladulas/rules.db",
+		Loaded: true,
+		Problems: []frontend.RuleProblem{
+			{Rule: "old", Text: "rule old is not one of the rules in force"},
+			{Text: "rule no-push was removed outside ladulasd"},
+		},
+	}}
+	h.rules = rules
+
+	var asked []string
+
+	onUI(func() {
+		u.Confirm = func(title, _, _ string, yes func()) {
+			asked = append(asked, title)
+			yes()
+		}
+	})
+
+	poll(u)
+
+	onUI(func() {
+		u.navigate(desktop.Route{Name: desktop.RouteRules})
+	})
+
+	eventually(t, "the problems are drawn", func() bool {
+		return strings.Contains(read(onUI, func() string { return texts(u.page) }), desktop.RuleProblemsHeading)
+	})
+
+	page := read(onUI, func() string { return texts(u.page) })
+	for _, want := range []string{"Rule old is not one of the rules in force", "Rule no-push was removed"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the page does not say %q:\n%s", want, page)
+		}
+	}
+
+	if got := read(onUI, func() string { return u.nav.rules.Badge() }); got != desktop.RuleProblemsMark {
+		t.Errorf("the sidebar marks Rules %q", got)
+	}
+
+	tap(t, u, onUI, read(onUI, func() *widget.Button { return button(u.page, desktop.RemoveRowLabel) }))
+
+	eventually(t, "the row is removed", func() bool {
+		rules.mu.Lock()
+		defer rules.mu.Unlock()
+
+		return slices.Equal(rules.deleted, []string{"old"})
+	})
+
+	eventually(t, "the page is drawn again without it", func() bool {
+		return read(onUI, func() bool {
+			return !strings.Contains(texts(u.page), "Rule old") && button(u.page, desktop.SignRulesLabel) != nil
+		})
+	})
+
+	tap(t, u, onUI, read(onUI, func() *widget.Button { return button(u.page, desktop.SignRulesLabel) }))
+
+	eventually(t, "the banner and the mark go", func() bool {
+		return read(onUI, func() bool {
+			return !strings.Contains(texts(u.page), desktop.RuleProblemsHeading) && u.nav.rules.Badge() == ""
+		})
+	})
+
+	if len(asked) != 2 {
+		t.Errorf("asked %v before acting", asked)
 	}
 }

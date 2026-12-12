@@ -26,7 +26,9 @@ type NavItem struct {
 	badge string
 	// quiet draws the badge as a plain count rather than as something
 	// waiting: the Tools entries' sizes (SetCount).
-	quiet    bool
+	quiet bool
+	// tone is SetMark's: a word the badge's text does not carry.
+	tone     Tone
 	selected bool
 	hovered  bool
 	onTapped func()
@@ -73,9 +75,22 @@ func (n *NavItem) Text() string {
 
 // SetBadge sets the count pill; empty hides it.
 func (n *NavItem) SetBadge(text string) {
-	if n.badge != text || n.quiet {
+	if n.badge != text || n.quiet || n.tone != ToneAuto {
 		n.badge = text
 		n.quiet = false
+		n.tone = ToneAuto
+		n.Refresh()
+	}
+}
+
+// SetMark sets a badge in a tone of its own: a quiet sign that something
+// on the page is wrong, which is not a count of anything waiting. Empty
+// hides it.
+func (n *NavItem) SetMark(text string, tone Tone) {
+	if n.badge != text || n.quiet || n.tone != tone {
+		n.badge = text
+		n.quiet = false
+		n.tone = tone
 		n.Refresh()
 	}
 }
@@ -86,6 +101,7 @@ func (n *NavItem) SetCount(text string) {
 	if n.badge != text || !n.quiet {
 		n.badge = text
 		n.quiet = true
+		n.tone = ToneAuto
 		n.Refresh()
 	}
 }
@@ -180,7 +196,7 @@ func (r *navRenderer) Refresh() {
 	if r.n.quiet {
 		r.pill.SetTone(ToneNeutral)
 	} else {
-		r.pill.SetTone(ToneAuto)
+		r.pill.SetTone(r.n.tone)
 	}
 
 	r.bg.Refresh()

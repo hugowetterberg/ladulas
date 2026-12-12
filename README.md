@@ -591,8 +591,10 @@ ladulas rules import rules.json        # in place of every rule; --merge to add
 checks it as it does a rule written from a screen. `set` replaces a rule with
 the same id. Editing the rules by hand is `export`, an edit and `import`: the
 database is not a file to edit, and a row changed outside the daemon is not
-believed — while one is there, no rule allows anything, and `ladulas rules ls`
-and `ladulas doctor` say what it is. The rules are loaded only while the store
+believed — while one is there, no rule allows anything, and `ladulas rules ls`,
+`ladulas doctor`, the desktop's Rules page and the terminal's rule editor say
+what it is (the desktop with Remove on each row and *Sign the rules as they
+stand* for a rule removed outside the daemon). The rules are loaded only while the store
 is unsealed. The first unlock imports a `~/.config/ladulas/tools.json` from an
 earlier build and renames it `tools.json.imported`. With `--on` only `ls` and
 `show` work: rules are not written over the peer channel.

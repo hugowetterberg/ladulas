@@ -48,6 +48,10 @@ func (u *UI) rulesPage(in bridge.InstanceView, route desktop.Route) fyne.CanvasO
 		list, err := rules.ToolRules("", nil)
 
 		u.do(func() {
+			if err == nil {
+				u.nav.setRuleProblems(len(list.Problems))
+			}
+
 			if u.page != holder {
 				return
 			}
@@ -118,8 +122,17 @@ func (u *UI) rulesBody(in bridge.InstanceView, list frontend.ToolRules, err erro
 		u.openRuleSheet("", nil)
 	})
 
-	return page(
-		kit.Heading(desktop.RulesTitle),
+	parts := []fyne.CanvasObject{kit.Heading(desktop.RulesTitle)}
+
+	if len(list.Problems) > 0 {
+		parts = append(parts, u.ruleProblemsBanner(list.Problems))
+	}
+
+	if !list.Loaded && list.Path != "" {
+		parts = append(parts, warningLabel(desktop.RulesSealedNote, false))
+	}
+
+	return page(append(parts,
 		kit.Wrapped(desktop.RulesNote),
 		kit.Section(titled("Rules", len(list.Rules)), list.Path, rows...),
 		// On the page rather than on a card: lined up with the cards' edges.
@@ -127,7 +140,83 @@ func (u *UI) rulesBody(in bridge.InstanceView, list frontend.ToolRules, err erro
 		kit.Section("Who answers", presence,
 			container.New(kit.HeadBody{}, kit.InsetLeading(readOnly), note(desktop.ReadOnlyNote))),
 		u.executionSection(),
-	)
+	)...)
+}
+
+// ruleProblemsBanner is what the daemon does not believe about the rules
+// (decision BP), each with the way to clear it: Remove for a row on disk,
+// which DeleteToolRule deletes whether or not it verifies, and one Sign for
+// what no row stands for, a rule removed outside ladulasd or a list that
+// does not verify. Until they are gone no rule allows anything.
+func (u *UI) ruleProblemsBanner(problems []frontend.RuleProblem) fyne.CanvasObject {
+	head := kit.Bold(desktop.RuleProblemsHeading)
+	head.Importance = widget.WarningImportance
+
+	text := kit.Wrapped(desktop.RuleProblemsNote)
+
+	rows := []fyne.CanvasObject{
+		container.NewBorder(nil, nil,
+			container.NewCenter(kit.NewIconView(kit.IconAlert, theme.ColorNameWarning, 16)), nil, head),
+		text,
+	}
+
+	unrowed := false
+
+	for _, p := range problems {
+		line := kit.Wrapped(sentence(p.Text))
+
+		if p.Rule == "" {
+			unrowed = true
+
+			rows = append(rows, line)
+
+			continue
+		}
+
+		id := p.Rule
+		remove := widget.NewButton(desktop.RemoveRowLabel, func() {
+			u.Confirm("Remove rule "+id+"?", desktop.RemoveRowNote, desktop.RemoveRowLabel, func() {
+				u.act("Removed rule "+id+".", func() error {
+					_, err := u.host.Rules().DeleteToolRule(id)
+					if err == nil {
+						u.do(u.repaintRules)
+					}
+
+					return err
+				})
+			})
+		})
+		remove.Importance = widget.DangerImportance
+
+		rows = append(rows, container.NewBorder(nil, nil, nil, container.NewCenter(remove), line))
+	}
+
+	if unrowed {
+		sign := widget.NewButton(desktop.SignRulesLabel, func() {
+			u.Confirm(desktop.SignRulesLabel+"?", desktop.SignRulesNote, "Sign", func() {
+				u.act("Signed the rules.", func() error {
+					_, err := u.host.Rules().SignToolRules()
+					if err == nil {
+						u.do(u.repaintRules)
+					}
+
+					return err
+				})
+			})
+		})
+
+		rows = append(rows, container.NewHBox(kit.Secondary(sign)))
+	}
+
+	return kit.Banner(container.NewVBox(rows...))
+}
+
+// repaintRules draws the Rules page again after a change, if it is the page
+// on screen.
+func (u *UI) repaintRules() {
+	if u.route.Name == desktop.RouteRules {
+		u.navigate(u.route)
+	}
 }
 
 // ruleGroupRow is a group's row on the landing page: its name, what it is
