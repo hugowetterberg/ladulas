@@ -2554,8 +2554,12 @@ type StrictLiftRequest struct {
 	// Marks that still cover some of those after this one is lifted: a folder
 	// above, or the secrets' own marks.
 	StillCoveredBy []string `protobuf:"bytes,4,rep,name=still_covered_by,json=stillCoveredBy,proto3" json:"still_covered_by,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Set for a mark on a Vault path (decision BP, step 5): the address it is
+	// scoped to. target is then the path, "secret/prod/" or "secret/prod/db",
+	// and covered the paths seen here that it covers.
+	VaultAddr     string `protobuf:"bytes,5,opt,name=vault_addr,json=vaultAddr,proto3" json:"vault_addr,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *StrictLiftRequest) Reset() {
@@ -2614,6 +2618,13 @@ func (x *StrictLiftRequest) GetStillCoveredBy() []string {
 		return x.StillCoveredBy
 	}
 	return nil
+}
+
+func (x *StrictLiftRequest) GetVaultAddr() string {
+	if x != nil {
+		return x.VaultAddr
+	}
+	return ""
 }
 
 // GitConfigChange is one key a .git/config update adds, changes or removes.
@@ -2732,6 +2743,14 @@ type ToolUseRequest struct {
 	Secrets []*SecretVariable `protobuf:"bytes,14,rep,name=secrets,proto3" json:"secrets,omitempty"`
 	// The opened server's HTTP headers that reference secrets, as secrets is.
 	SecretHeaders []*SecretVariable `protobuf:"bytes,15,rep,name=secret_headers,json=secretHeaders,proto3" json:"secret_headers,omitempty"`
+	// The references among secrets and secret_headers that are strict
+	// (decision BP), set by the daemon from its own marks and never taken
+	// from the caller, as SecretResolutionRequest.strict_refs is.
+	StrictRefs []string `protobuf:"bytes,16,rep,name=strict_refs,json=strictRefs,proto3" json:"strict_refs,omitempty"`
+	// The Vault address the vault:// references among secrets and
+	// secret_headers resolve against, normalised: the configuration's
+	// default, set by the daemon. Empty when none is configured.
+	VaultAddr     string `protobuf:"bytes,17,opt,name=vault_addr,json=vaultAddr,proto3" json:"vault_addr,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2871,6 +2890,20 @@ func (x *ToolUseRequest) GetSecretHeaders() []*SecretVariable {
 	return nil
 }
 
+func (x *ToolUseRequest) GetStrictRefs() []string {
+	if x != nil {
+		return x.StrictRefs
+	}
+	return nil
+}
+
+func (x *ToolUseRequest) GetVaultAddr() string {
+	if x != nil {
+		return x.VaultAddr
+	}
+	return ""
+}
+
 // SecretVariable is one variable of an env file, by name, with the
 // references its value is built from. Never a value.
 type SecretVariable struct {
@@ -2945,11 +2978,18 @@ type SecretResolutionRequest struct {
 	Cwd               string   `protobuf:"bytes,7,opt,name=cwd,proto3" json:"cwd,omitempty"`
 	MatchedRule       string   `protobuf:"bytes,8,opt,name=matched_rule,json=matchedRule,proto3" json:"matched_rule,omitempty"`
 	MatchedRuleOrigin string   `protobuf:"bytes,9,opt,name=matched_rule_origin,json=matchedRuleOrigin,proto3" json:"matched_rule_origin,omitempty"`
-	// The references that name a strict local:// secret (decision BP), set by
-	// the daemon from its own marks and never taken from the caller. It is
-	// there so every surface can say that no rule can answer this; the engine
-	// decides from the marks themselves.
-	StrictRefs    []string `protobuf:"bytes,10,rep,name=strict_refs,json=strictRefs,proto3" json:"strict_refs,omitempty"`
+	// The references that name a strict local:// secret or a strict Vault
+	// path (decision BP), set by the daemon from its own marks and never taken
+	// from the caller. It is there so every surface can say that no rule can
+	// answer this; the engine decides from the marks themselves.
+	StrictRefs []string `protobuf:"bytes,10,rep,name=strict_refs,json=strictRefs,proto3" json:"strict_refs,omitempty"`
+	// The Vault address the vault:// references resolve against, normalised
+	// — the asking program's VAULT_ADDR, the profile's or the
+	// configuration's — set by the daemon. Empty when the daemon does not
+	// resolve the file itself or no address is set. When it is empty, or is
+	// not an address this machine's configuration names, a Vault mark at any
+	// address makes a reference strict (decision BP).
+	VaultAddr     string `protobuf:"bytes,11,opt,name=vault_addr,json=vaultAddr,proto3" json:"vault_addr,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3052,6 +3092,13 @@ func (x *SecretResolutionRequest) GetStrictRefs() []string {
 		return x.StrictRefs
 	}
 	return nil
+}
+
+func (x *SecretResolutionRequest) GetVaultAddr() string {
+	if x != nil {
+		return x.VaultAddr
+	}
+	return ""
 }
 
 // KeyListRequest is a peer asking which keys it may use. M3.
@@ -5147,17 +5194,19 @@ const file_ladulas_v1_approval_proto_rawDesc = "" +
 	"\x04tier\x18\x05 \x01(\tR\x04tier\x12\x16\n" +
 	"\x06folder\x18\x06 \x01(\tR\x06folder\x12\x18\n" +
 	"\aproject\x18\a \x01(\tR\aproject\x12\x18\n" +
-	"\apattern\x18\b \x01(\tR\apattern\"\x87\x01\n" +
+	"\apattern\x18\b \x01(\tR\apattern\"\xa6\x01\n" +
 	"\x11StrictLiftRequest\x12\x16\n" +
 	"\x06target\x18\x01 \x01(\tR\x06target\x12\x16\n" +
 	"\x06folder\x18\x02 \x01(\bR\x06folder\x12\x18\n" +
 	"\acovered\x18\x03 \x03(\tR\acovered\x12(\n" +
-	"\x10still_covered_by\x18\x04 \x03(\tR\x0estillCoveredBy\"\x84\x01\n" +
+	"\x10still_covered_by\x18\x04 \x03(\tR\x0estillCoveredBy\x12\x1d\n" +
+	"\n" +
+	"vault_addr\x18\x05 \x01(\tR\tvaultAddr\"\x84\x01\n" +
 	"\x0fGitConfigChange\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x1b\n" +
 	"\told_value\x18\x02 \x01(\tR\boldValue\x12\x1b\n" +
 	"\tnew_value\x18\x03 \x01(\tR\bnewValue\x12%\n" +
-	"\x0eruns_something\x18\x04 \x01(\bR\rrunsSomething\"\x95\x04\n" +
+	"\x0eruns_something\x18\x04 \x01(\bR\rrunsSomething\"\xd5\x04\n" +
 	"\x0eToolUseRequest\x12.\n" +
 	"\x05agent\x18\x01 \x01(\v2\x18.ladulas.v1.AgentContextR\x05agent\x12\x16\n" +
 	"\x06server\x18\x02 \x01(\tR\x06server\x12\x16\n" +
@@ -5174,10 +5223,14 @@ const file_ladulas_v1_approval_proto_rawDesc = "" +
 	"\ttruncated\x18\f \x01(\bR\ttruncated\x12!\n" +
 	"\fsession_open\x18\r \x01(\bR\vsessionOpen\x124\n" +
 	"\asecrets\x18\x0e \x03(\v2\x1a.ladulas.v1.SecretVariableR\asecrets\x12A\n" +
-	"\x0esecret_headers\x18\x0f \x03(\v2\x1a.ladulas.v1.SecretVariableR\rsecretHeaders\"8\n" +
+	"\x0esecret_headers\x18\x0f \x03(\v2\x1a.ladulas.v1.SecretVariableR\rsecretHeaders\x12\x1f\n" +
+	"\vstrict_refs\x18\x10 \x03(\tR\n" +
+	"strictRefs\x12\x1d\n" +
+	"\n" +
+	"vault_addr\x18\x11 \x01(\tR\tvaultAddr\"8\n" +
 	"\x0eSecretVariable\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
-	"\x04refs\x18\x02 \x03(\tR\x04refs\"\xe6\x02\n" +
+	"\x04refs\x18\x02 \x03(\tR\x04refs\"\x85\x03\n" +
 	"\x17SecretResolutionRequest\x12.\n" +
 	"\x05agent\x18\x01 \x01(\v2\x18.ladulas.v1.AgentContextR\x05agent\x12\x19\n" +
 	"\benv_file\x18\x02 \x01(\tR\aenvFile\x12\x12\n" +
@@ -5190,7 +5243,9 @@ const file_ladulas_v1_approval_proto_rawDesc = "" +
 	"\x13matched_rule_origin\x18\t \x01(\tR\x11matchedRuleOrigin\x12\x1f\n" +
 	"\vstrict_refs\x18\n" +
 	" \x03(\tR\n" +
-	"strictRefs\"*\n" +
+	"strictRefs\x12\x1d\n" +
+	"\n" +
+	"vault_addr\x18\v \x01(\tR\tvaultAddr\"*\n" +
 	"\x0eKeyListRequest\x12\x18\n" +
 	"\apurpose\x18\x01 \x01(\tR\apurpose\"\xcc\x01\n" +
 	"\bLocalKey\x124\n" +

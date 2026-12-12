@@ -66,6 +66,7 @@ type options struct {
 	cache     Store
 	configDir string
 	getenv    func(string) string
+	seen      func(addr, path string)
 }
 
 // WithSecrets resolves local:// references from s. Without it every local://
@@ -90,6 +91,14 @@ func WithConfigDir(dir string) Option {
 // environment of the program that asked, which is not the resolver's own.
 func WithEnviron(getenv func(string) string) Option {
 	return func(o *options) { o.getenv = getenv }
+}
+
+// WithVaultSeen calls fn with the Vault address and the path, mount
+// included and field left off, of every vault:// reference that resolves,
+// from Vault or from the cache. Ladulås records them so that the paths a
+// person can mark strict are the ones it has read (decision BP).
+func WithVaultSeen(fn func(addr, path string)) Option {
+	return func(o *options) { o.seen = fn }
 }
 
 // WithPrompt asks fn for a local:// secret that is missing from the store,
@@ -159,6 +168,47 @@ func Load(envFile []byte, profile string, opts ...Option) (*Env, error) {
 		Entries: entries,
 		r:       newResolver(cfg, vars, o),
 	}, nil
+}
+
+// VaultAddr is the Vault address the env file's vault:// references resolve
+// against: the caller's VAULT_ADDR, else the profile's, else the
+// configuration's default. Empty when there is none.
+func (e *Env) VaultAddr() string {
+	addr, err := e.r.vaultAddr()
+	if err != nil {
+		return ""
+	}
+
+	return addr
+}
+
+// ConfiguredVaultAddrs is every Vault address the configuration in dir names:
+// the default and each profile's. An address only a caller's VAULT_ADDR
+// names is not among them.
+func ConfiguredVaultAddrs(dir string) ([]string, error) {
+	cfg, err := LoadConfig(dir)
+	if err != nil {
+		return nil, err
+	}
+
+	var addrs []string
+
+	if cfg.DefaultVaultAddr != "" {
+		addrs = append(addrs, cfg.DefaultVaultAddr)
+	}
+
+	profiles, err := LoadProfiles(dir)
+	if err != nil {
+		return nil, err
+	}
+
+	for _, p := range profiles {
+		if p.Config.VaultAddr != "" {
+			addrs = append(addrs, p.Config.VaultAddr)
+		}
+	}
+
+	return addrs, nil
 }
 
 // Resolve resolves every entry, failing on the first one that does not

@@ -65,3 +65,45 @@ func TestAStrictResolutionSaysSo(t *testing.T) {
 		t.Errorf("the card:\n%s", text)
 	}
 }
+
+// A run or a session opening whose request carries strict references says so,
+// as a resolution does, and both name the Vault the references are read from.
+func TestAStrictToolUseSaysSo(t *testing.T) {
+	msg := &ladulasv1.ApprovalRequest{
+		Kind: ladulasv1.RequestKind_REQUEST_KIND_TOOL_USE,
+		Operation: &ladulasv1.ApprovalRequest_ToolUse{ToolUse: &ladulasv1.ToolUseRequest{
+			Command: "gh", Argv: []string{"pr", "list"},
+			Secrets: []*ladulasv1.SecretVariable{
+				{Name: "GH_TOKEN", Refs: []string{"vault://secret/prod/gh.token"}},
+			},
+			StrictRefs: []string{"vault://secret/prod/gh.token"},
+			VaultAddr:  "https://vault.example",
+		}},
+	}
+
+	text := approval.RenderPrompt(msg).Text()
+	for _, want := range []string{"Strict: a rule cannot answer this (vault://secret/prod/gh.token)", "https://vault.example"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the card does not say %q:\n%s", want, text)
+		}
+	}
+}
+
+// Lifting a Vault mark names the path, the address and the paths seen under
+// it.
+func TestAVaultLiftCard(t *testing.T) {
+	msg := &ladulasv1.ApprovalRequest{
+		Kind: ladulasv1.RequestKind_REQUEST_KIND_STRICT_LIFT,
+		Operation: &ladulasv1.ApprovalRequest_StrictLift{StrictLift: &ladulasv1.StrictLiftRequest{
+			Target: "secret/prod/", Folder: true, VaultAddr: "https://vault.example",
+			Covered: []string{"vault://secret/prod/db"},
+		}},
+	}
+
+	text := approval.RenderPrompt(msg).Text()
+	for _, want := range []string{"Lift strict from the Vault folder vault://secret/prod/", "https://vault.example", "vault://secret/prod/db"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the card does not say %q:\n%s", want, text)
+		}
+	}
+}

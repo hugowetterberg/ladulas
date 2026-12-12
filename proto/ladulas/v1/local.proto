@@ -541,6 +541,14 @@ service ControlService {
   // api:// endpoint template.
   rpc SetSecretsConfig(SetSecretsConfigRequest)
       returns (SecretsConfigResponse);
+
+  // --- Strict Vault paths (decision BP, step 5) ---
+
+  // SeenVaultPaths lists the Vault paths this machine has resolved, by
+  // address, with when each was last read: the paths the Secrets page can
+  // offer to mark strict, since nothing here may list Vault. Marking and
+  // lifting are SetSecretStrict's, with a vault:// target.
+  rpc SeenVaultPaths(SeenVaultPathsRequest) returns (SeenVaultPathsResponse);
 }
 
 // ConfigVariable is an environment variable or header of a published MCP
@@ -919,15 +927,45 @@ message StrictSecretsResponse {
   // Folders, each ending in "/".
   repeated string folders = 1;
   repeated string names = 2;
+  // The marks on Vault paths (decision BP, step 5).
+  repeated VaultPathMark vault = 3;
+}
+
+// VaultPathMark is a strict mark on a Vault path, scoped to an address.
+message VaultPathMark {
+  // Normalised: scheme and host lower case, no default port, no trailing
+  // slash.
+  string vault_addr = 1;
+  // The path with its mount, without the scheme or a field: "secret/prod/db",
+  // or a folder ending in "/", "secret/prod/".
+  string path = 2;
 }
 
 message SetSecretStrictRequest {
-  // A secret's name, or a folder ending in "/".
+  // A secret's name, or a folder ending in "/". A target that starts with
+  // vault:// marks a Vault path or folder instead, at vault_addr.
   string target = 1;
   bool strict = 2;
   // How long to wait for a person to answer a lift; zero is the signing
   // budget.
   google.protobuf.Duration timeout = 3;
+  // For a vault:// target, the Vault address the mark is scoped to; empty
+  // is the configuration's default address.
+  string vault_addr = 4;
+}
+
+message SeenVaultPathsRequest {}
+
+message SeenVaultPathsResponse {
+  repeated SeenVaultPath paths = 1;
+}
+
+// SeenVaultPath is a Vault path a resolution on this machine has read.
+message SeenVaultPath {
+  string vault_addr = 1;
+  // As VaultPathMark's path, never a folder.
+  string path = 2;
+  google.protobuf.Timestamp last_seen = 3;
 }
 
 message SetSecretStrictResponse {

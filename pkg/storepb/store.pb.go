@@ -1570,8 +1570,17 @@ type StoreDocument struct {
 	// secret deleted and stored again is strict again.
 	StrictFolders []string `protobuf:"bytes,27,rep,name=strict_folders,json=strictFolders,proto3" json:"strict_folders,omitempty"`
 	StrictNames   []string `protobuf:"bytes,28,rep,name=strict_names,json=strictNames,proto3" json:"strict_names,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Strict marks on Vault paths (decision BP, step 5): a folder ("secret/
+	// prod/", covering every path below it) or a whole path, each scoped to the
+	// Vault address it was set for. Sealed with the local marks, for the same
+	// reason: a list of marks says where the valuable secrets are.
+	StrictVaultMarks []*StrictVaultMark `protobuf:"bytes,29,rep,name=strict_vault_marks,json=strictVaultMarks,proto3" json:"strict_vault_marks,omitempty"`
+	// The Vault paths this machine has resolved, by address, without the
+	// field: what the Secrets page can offer to mark, since Ladulås holds no
+	// token that may list Vault. Capped, oldest first out.
+	SeenVaultPaths []*SeenVaultPath `protobuf:"bytes,30,rep,name=seen_vault_paths,json=seenVaultPaths,proto3" json:"seen_vault_paths,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *StoreDocument) Reset() {
@@ -1786,6 +1795,139 @@ func (x *StoreDocument) GetStrictNames() []string {
 	return nil
 }
 
+func (x *StoreDocument) GetStrictVaultMarks() []*StrictVaultMark {
+	if x != nil {
+		return x.StrictVaultMarks
+	}
+	return nil
+}
+
+func (x *StoreDocument) GetSeenVaultPaths() []*SeenVaultPath {
+	if x != nil {
+		return x.SeenVaultPaths
+	}
+	return nil
+}
+
+// StrictVaultMark is one strict mark on a Vault path (decision BP).
+type StrictVaultMark struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The Vault address, normalised: scheme and host lower case, no default
+	// port, no trailing slash.
+	VaultAddr string `protobuf:"bytes,1,opt,name=vault_addr,json=vaultAddr,proto3" json:"vault_addr,omitempty"`
+	// The path with its mount and without the scheme or a field,
+	// "secret/prod/db"; a folder ends in "/".
+	Path          string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StrictVaultMark) Reset() {
+	*x = StrictVaultMark{}
+	mi := &file_ladulas_store_v1_store_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StrictVaultMark) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StrictVaultMark) ProtoMessage() {}
+
+func (x *StrictVaultMark) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_store_v1_store_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StrictVaultMark.ProtoReflect.Descriptor instead.
+func (*StrictVaultMark) Descriptor() ([]byte, []int) {
+	return file_ladulas_store_v1_store_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *StrictVaultMark) GetVaultAddr() string {
+	if x != nil {
+		return x.VaultAddr
+	}
+	return ""
+}
+
+func (x *StrictVaultMark) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+// SeenVaultPath is a Vault path a resolution here read.
+type SeenVaultPath struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	VaultAddr string                 `protobuf:"bytes,1,opt,name=vault_addr,json=vaultAddr,proto3" json:"vault_addr,omitempty"`
+	// As StrictVaultMark's path, never a folder.
+	Path          string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	LastSeen      *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=last_seen,json=lastSeen,proto3" json:"last_seen,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SeenVaultPath) Reset() {
+	*x = SeenVaultPath{}
+	mi := &file_ladulas_store_v1_store_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SeenVaultPath) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SeenVaultPath) ProtoMessage() {}
+
+func (x *SeenVaultPath) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_store_v1_store_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SeenVaultPath.ProtoReflect.Descriptor instead.
+func (*SeenVaultPath) Descriptor() ([]byte, []int) {
+	return file_ladulas_store_v1_store_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *SeenVaultPath) GetVaultAddr() string {
+	if x != nil {
+		return x.VaultAddr
+	}
+	return ""
+}
+
+func (x *SeenVaultPath) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *SeenVaultPath) GetLastSeen() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastSeen
+	}
+	return nil
+}
+
 // StoredSecret is one local:// secret, by the path an env file names it with
 // (`{{local://db/password}}` is the secret "db/password").
 type StoredSecret struct {
@@ -1799,7 +1941,7 @@ type StoredSecret struct {
 
 func (x *StoredSecret) Reset() {
 	*x = StoredSecret{}
-	mi := &file_ladulas_store_v1_store_proto_msgTypes[12]
+	mi := &file_ladulas_store_v1_store_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1811,7 +1953,7 @@ func (x *StoredSecret) String() string {
 func (*StoredSecret) ProtoMessage() {}
 
 func (x *StoredSecret) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_store_v1_store_proto_msgTypes[12]
+	mi := &file_ladulas_store_v1_store_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1824,7 +1966,7 @@ func (x *StoredSecret) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StoredSecret.ProtoReflect.Descriptor instead.
 func (*StoredSecret) Descriptor() ([]byte, []int) {
-	return file_ladulas_store_v1_store_proto_rawDescGZIP(), []int{12}
+	return file_ladulas_store_v1_store_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *StoredSecret) GetName() string {
@@ -1867,7 +2009,7 @@ type CredentialImport struct {
 
 func (x *CredentialImport) Reset() {
 	*x = CredentialImport{}
-	mi := &file_ladulas_store_v1_store_proto_msgTypes[13]
+	mi := &file_ladulas_store_v1_store_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1879,7 +2021,7 @@ func (x *CredentialImport) String() string {
 func (*CredentialImport) ProtoMessage() {}
 
 func (x *CredentialImport) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_store_v1_store_proto_msgTypes[13]
+	mi := &file_ladulas_store_v1_store_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1892,7 +2034,7 @@ func (x *CredentialImport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialImport.ProtoReflect.Descriptor instead.
 func (*CredentialImport) Descriptor() ([]byte, []int) {
-	return file_ladulas_store_v1_store_proto_rawDescGZIP(), []int{13}
+	return file_ladulas_store_v1_store_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *CredentialImport) GetSource() string {
@@ -1942,7 +2084,7 @@ type BrokerToken struct {
 
 func (x *BrokerToken) Reset() {
 	*x = BrokerToken{}
-	mi := &file_ladulas_store_v1_store_proto_msgTypes[14]
+	mi := &file_ladulas_store_v1_store_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1954,7 +2096,7 @@ func (x *BrokerToken) String() string {
 func (*BrokerToken) ProtoMessage() {}
 
 func (x *BrokerToken) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_store_v1_store_proto_msgTypes[14]
+	mi := &file_ladulas_store_v1_store_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1967,7 +2109,7 @@ func (x *BrokerToken) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BrokerToken.ProtoReflect.Descriptor instead.
 func (*BrokerToken) Descriptor() ([]byte, []int) {
-	return file_ladulas_store_v1_store_proto_rawDescGZIP(), []int{14}
+	return file_ladulas_store_v1_store_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *BrokerToken) GetServer() string {
@@ -2019,7 +2161,7 @@ type HeldEndorsement struct {
 
 func (x *HeldEndorsement) Reset() {
 	*x = HeldEndorsement{}
-	mi := &file_ladulas_store_v1_store_proto_msgTypes[15]
+	mi := &file_ladulas_store_v1_store_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2031,7 +2173,7 @@ func (x *HeldEndorsement) String() string {
 func (*HeldEndorsement) ProtoMessage() {}
 
 func (x *HeldEndorsement) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_store_v1_store_proto_msgTypes[15]
+	mi := &file_ladulas_store_v1_store_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2044,7 +2186,7 @@ func (x *HeldEndorsement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeldEndorsement.ProtoReflect.Descriptor instead.
 func (*HeldEndorsement) Descriptor() ([]byte, []int) {
-	return file_ladulas_store_v1_store_proto_rawDescGZIP(), []int{15}
+	return file_ladulas_store_v1_store_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *HeldEndorsement) GetSigned() *ladulasv1.SignedEndorsement {
@@ -2105,7 +2247,7 @@ type HeldRetraction struct {
 
 func (x *HeldRetraction) Reset() {
 	*x = HeldRetraction{}
-	mi := &file_ladulas_store_v1_store_proto_msgTypes[16]
+	mi := &file_ladulas_store_v1_store_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2117,7 +2259,7 @@ func (x *HeldRetraction) String() string {
 func (*HeldRetraction) ProtoMessage() {}
 
 func (x *HeldRetraction) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_store_v1_store_proto_msgTypes[16]
+	mi := &file_ladulas_store_v1_store_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2130,7 +2272,7 @@ func (x *HeldRetraction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeldRetraction.ProtoReflect.Descriptor instead.
 func (*HeldRetraction) Descriptor() ([]byte, []int) {
-	return file_ladulas_store_v1_store_proto_rawDescGZIP(), []int{16}
+	return file_ladulas_store_v1_store_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *HeldRetraction) GetSigned() *ladulasv1.SignedRetraction {
@@ -2187,7 +2329,7 @@ type HeldDelegation struct {
 
 func (x *HeldDelegation) Reset() {
 	*x = HeldDelegation{}
-	mi := &file_ladulas_store_v1_store_proto_msgTypes[17]
+	mi := &file_ladulas_store_v1_store_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2199,7 +2341,7 @@ func (x *HeldDelegation) String() string {
 func (*HeldDelegation) ProtoMessage() {}
 
 func (x *HeldDelegation) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_store_v1_store_proto_msgTypes[17]
+	mi := &file_ladulas_store_v1_store_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2212,7 +2354,7 @@ func (x *HeldDelegation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeldDelegation.ProtoReflect.Descriptor instead.
 func (*HeldDelegation) Descriptor() ([]byte, []int) {
-	return file_ladulas_store_v1_store_proto_rawDescGZIP(), []int{17}
+	return file_ladulas_store_v1_store_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *HeldDelegation) GetSigned() *ladulasv1.SignedDelegation {
@@ -2392,7 +2534,7 @@ const file_ladulas_store_v1_store_proto_rawDesc = "" +
 	"client_key\x18\x05 \x01(\fR\tclientKey\x12\x16\n" +
 	"\x06region\x18\x06 \x01(\fR\x06region\x129\n" +
 	"\n" +
-	"updated_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\x9c\f\n" +
+	"updated_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xb8\r\n" +
 	"\rStoreDocument\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\x05R\aversion\x12#\n" +
 	"\rinstance_name\x18\x02 \x01(\tR\finstanceName\x12!\n" +
@@ -2422,7 +2564,18 @@ const file_ladulas_store_v1_store_proto_rawDesc = "" +
 	"\rbroker_tokens\x18\x19 \x03(\v2\x1d.ladulas.store.v1.BrokerTokenR\fbrokerTokens\x12)\n" +
 	"\x10executing_holder\x18\x1a \x01(\tR\x0fexecutingHolder\x12%\n" +
 	"\x0estrict_folders\x18\x1b \x03(\tR\rstrictFolders\x12!\n" +
-	"\fstrict_names\x18\x1c \x03(\tR\vstrictNamesJ\x04\b\b\x10\tJ\x04\b\x0e\x10\x0fR\fpublicationsR\fauto_publish\"s\n" +
+	"\fstrict_names\x18\x1c \x03(\tR\vstrictNames\x12O\n" +
+	"\x12strict_vault_marks\x18\x1d \x03(\v2!.ladulas.store.v1.StrictVaultMarkR\x10strictVaultMarks\x12I\n" +
+	"\x10seen_vault_paths\x18\x1e \x03(\v2\x1f.ladulas.store.v1.SeenVaultPathR\x0eseenVaultPathsJ\x04\b\b\x10\tJ\x04\b\x0e\x10\x0fR\fpublicationsR\fauto_publish\"D\n" +
+	"\x0fStrictVaultMark\x12\x1d\n" +
+	"\n" +
+	"vault_addr\x18\x01 \x01(\tR\tvaultAddr\x12\x12\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\"{\n" +
+	"\rSeenVaultPath\x12\x1d\n" +
+	"\n" +
+	"vault_addr\x18\x01 \x01(\tR\tvaultAddr\x12\x12\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\x127\n" +
+	"\tlast_seen\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\blastSeen\"s\n" +
 	"\fStoredSecret\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value\x129\n" +
@@ -2486,7 +2639,7 @@ func file_ladulas_store_v1_store_proto_rawDescGZIP() []byte {
 }
 
 var file_ladulas_store_v1_store_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_ladulas_store_v1_store_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_ladulas_store_v1_store_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_ladulas_store_v1_store_proto_goTypes = []any{
 	(KeyOrigin)(0),                      // 0: ladulas.store.v1.KeyOrigin
 	(*KeyTransfer)(nil),                 // 1: ladulas.store.v1.KeyTransfer
@@ -2501,95 +2654,100 @@ var file_ladulas_store_v1_store_proto_goTypes = []any{
 	(*PeerListenSettings)(nil),          // 10: ladulas.store.v1.PeerListenSettings
 	(*TunnelSettings)(nil),              // 11: ladulas.store.v1.TunnelSettings
 	(*StoreDocument)(nil),               // 12: ladulas.store.v1.StoreDocument
-	(*StoredSecret)(nil),                // 13: ladulas.store.v1.StoredSecret
-	(*CredentialImport)(nil),            // 14: ladulas.store.v1.CredentialImport
-	(*BrokerToken)(nil),                 // 15: ladulas.store.v1.BrokerToken
-	(*HeldEndorsement)(nil),             // 16: ladulas.store.v1.HeldEndorsement
-	(*HeldRetraction)(nil),              // 17: ladulas.store.v1.HeldRetraction
-	(*HeldDelegation)(nil),              // 18: ladulas.store.v1.HeldDelegation
-	nil,                                 // 19: ladulas.store.v1.TrustRecord.AttributesEntry
-	(*timestamppb.Timestamp)(nil),       // 20: google.protobuf.Timestamp
-	(*ladulasv1.TunnelOffer)(nil),       // 21: ladulas.v1.TunnelOffer
-	(ladulasv1.PairingTier)(0),          // 22: ladulas.v1.PairingTier
-	(ladulasv1.PairingAnswer)(0),        // 23: ladulas.v1.PairingAnswer
-	(*ladulasv1.PairingAttempt)(nil),    // 24: ladulas.v1.PairingAttempt
-	(*ladulasv1.KeyRef)(nil),            // 25: ladulas.v1.KeyRef
-	(*ladulasv1.WakeupRoute)(nil),       // 26: ladulas.v1.WakeupRoute
-	(ladulasv1.PushPlatform)(0),         // 27: ladulas.v1.PushPlatform
-	(*ladulasv1.Grant)(nil),             // 28: ladulas.v1.Grant
-	(*ladulasv1.SignedEndorsement)(nil), // 29: ladulas.v1.SignedEndorsement
-	(*ladulasv1.Endorsement)(nil),       // 30: ladulas.v1.Endorsement
-	(*ladulasv1.GrantUse)(nil),          // 31: ladulas.v1.GrantUse
-	(*ladulasv1.SignedRetraction)(nil),  // 32: ladulas.v1.SignedRetraction
-	(*ladulasv1.Retraction)(nil),        // 33: ladulas.v1.Retraction
-	(*ladulasv1.SignedDelegation)(nil),  // 34: ladulas.v1.SignedDelegation
-	(*ladulasv1.Delegation)(nil),        // 35: ladulas.v1.Delegation
+	(*StrictVaultMark)(nil),             // 13: ladulas.store.v1.StrictVaultMark
+	(*SeenVaultPath)(nil),               // 14: ladulas.store.v1.SeenVaultPath
+	(*StoredSecret)(nil),                // 15: ladulas.store.v1.StoredSecret
+	(*CredentialImport)(nil),            // 16: ladulas.store.v1.CredentialImport
+	(*BrokerToken)(nil),                 // 17: ladulas.store.v1.BrokerToken
+	(*HeldEndorsement)(nil),             // 18: ladulas.store.v1.HeldEndorsement
+	(*HeldRetraction)(nil),              // 19: ladulas.store.v1.HeldRetraction
+	(*HeldDelegation)(nil),              // 20: ladulas.store.v1.HeldDelegation
+	nil,                                 // 21: ladulas.store.v1.TrustRecord.AttributesEntry
+	(*timestamppb.Timestamp)(nil),       // 22: google.protobuf.Timestamp
+	(*ladulasv1.TunnelOffer)(nil),       // 23: ladulas.v1.TunnelOffer
+	(ladulasv1.PairingTier)(0),          // 24: ladulas.v1.PairingTier
+	(ladulasv1.PairingAnswer)(0),        // 25: ladulas.v1.PairingAnswer
+	(*ladulasv1.PairingAttempt)(nil),    // 26: ladulas.v1.PairingAttempt
+	(*ladulasv1.KeyRef)(nil),            // 27: ladulas.v1.KeyRef
+	(*ladulasv1.WakeupRoute)(nil),       // 28: ladulas.v1.WakeupRoute
+	(ladulasv1.PushPlatform)(0),         // 29: ladulas.v1.PushPlatform
+	(*ladulasv1.Grant)(nil),             // 30: ladulas.v1.Grant
+	(*ladulasv1.SignedEndorsement)(nil), // 31: ladulas.v1.SignedEndorsement
+	(*ladulasv1.Endorsement)(nil),       // 32: ladulas.v1.Endorsement
+	(*ladulasv1.GrantUse)(nil),          // 33: ladulas.v1.GrantUse
+	(*ladulasv1.SignedRetraction)(nil),  // 34: ladulas.v1.SignedRetraction
+	(*ladulasv1.Retraction)(nil),        // 35: ladulas.v1.Retraction
+	(*ladulasv1.SignedDelegation)(nil),  // 36: ladulas.v1.SignedDelegation
+	(*ladulasv1.Delegation)(nil),        // 37: ladulas.v1.Delegation
 }
 var file_ladulas_store_v1_store_proto_depIdxs = []int32{
-	20, // 0: ladulas.store.v1.KeyTransfer.at:type_name -> google.protobuf.Timestamp
-	20, // 1: ladulas.store.v1.StoredKey.added_at:type_name -> google.protobuf.Timestamp
+	22, // 0: ladulas.store.v1.KeyTransfer.at:type_name -> google.protobuf.Timestamp
+	22, // 1: ladulas.store.v1.StoredKey.added_at:type_name -> google.protobuf.Timestamp
 	0,  // 2: ladulas.store.v1.StoredKey.origin:type_name -> ladulas.store.v1.KeyOrigin
 	1,  // 3: ladulas.store.v1.StoredKey.handed_to:type_name -> ladulas.store.v1.KeyTransfer
 	1,  // 4: ladulas.store.v1.StoredKey.received_from:type_name -> ladulas.store.v1.KeyTransfer
-	20, // 5: ladulas.store.v1.PendingKeyOffer.received_at:type_name -> google.protobuf.Timestamp
-	20, // 6: ladulas.store.v1.QueuedKeyHandover.queued_at:type_name -> google.protobuf.Timestamp
-	20, // 7: ladulas.store.v1.TrustRecord.paired_at:type_name -> google.protobuf.Timestamp
-	19, // 8: ladulas.store.v1.TrustRecord.attributes:type_name -> ladulas.store.v1.TrustRecord.AttributesEntry
-	21, // 9: ladulas.store.v1.TrustRecord.tunnel:type_name -> ladulas.v1.TunnelOffer
-	20, // 10: ladulas.store.v1.TrustRecord.tunnel_updated_at:type_name -> google.protobuf.Timestamp
-	22, // 11: ladulas.store.v1.TrustRecord.tier:type_name -> ladulas.v1.PairingTier
-	23, // 12: ladulas.store.v1.PendingPairing.our_answer:type_name -> ladulas.v1.PairingAnswer
-	23, // 13: ladulas.store.v1.PendingPairing.their_answer:type_name -> ladulas.v1.PairingAnswer
-	20, // 14: ladulas.store.v1.PendingPairing.started_at:type_name -> google.protobuf.Timestamp
-	20, // 15: ladulas.store.v1.PendingPairing.answered_at:type_name -> google.protobuf.Timestamp
-	24, // 16: ladulas.store.v1.PendingPairing.failed_attempts:type_name -> ladulas.v1.PairingAttempt
-	21, // 17: ladulas.store.v1.PendingPairing.tunnel:type_name -> ladulas.v1.TunnelOffer
-	25, // 18: ladulas.store.v1.BorrowedKey.key:type_name -> ladulas.v1.KeyRef
-	20, // 19: ladulas.store.v1.BorrowedKey.last_seen_at:type_name -> google.protobuf.Timestamp
-	26, // 20: ladulas.store.v1.PeerWakeup.route:type_name -> ladulas.v1.WakeupRoute
-	20, // 21: ladulas.store.v1.PeerWakeup.announced_at:type_name -> google.protobuf.Timestamp
-	20, // 22: ladulas.store.v1.PeerWakeup.quiet_until:type_name -> google.protobuf.Timestamp
-	27, // 23: ladulas.store.v1.WakeupSettings.platform:type_name -> ladulas.v1.PushPlatform
-	20, // 24: ladulas.store.v1.WakeupSettings.registered_at:type_name -> google.protobuf.Timestamp
-	20, // 25: ladulas.store.v1.PeerListenSettings.updated_at:type_name -> google.protobuf.Timestamp
-	20, // 26: ladulas.store.v1.TunnelSettings.updated_at:type_name -> google.protobuf.Timestamp
-	20, // 27: ladulas.store.v1.StoreDocument.created_at:type_name -> google.protobuf.Timestamp
+	22, // 5: ladulas.store.v1.PendingKeyOffer.received_at:type_name -> google.protobuf.Timestamp
+	22, // 6: ladulas.store.v1.QueuedKeyHandover.queued_at:type_name -> google.protobuf.Timestamp
+	22, // 7: ladulas.store.v1.TrustRecord.paired_at:type_name -> google.protobuf.Timestamp
+	21, // 8: ladulas.store.v1.TrustRecord.attributes:type_name -> ladulas.store.v1.TrustRecord.AttributesEntry
+	23, // 9: ladulas.store.v1.TrustRecord.tunnel:type_name -> ladulas.v1.TunnelOffer
+	22, // 10: ladulas.store.v1.TrustRecord.tunnel_updated_at:type_name -> google.protobuf.Timestamp
+	24, // 11: ladulas.store.v1.TrustRecord.tier:type_name -> ladulas.v1.PairingTier
+	25, // 12: ladulas.store.v1.PendingPairing.our_answer:type_name -> ladulas.v1.PairingAnswer
+	25, // 13: ladulas.store.v1.PendingPairing.their_answer:type_name -> ladulas.v1.PairingAnswer
+	22, // 14: ladulas.store.v1.PendingPairing.started_at:type_name -> google.protobuf.Timestamp
+	22, // 15: ladulas.store.v1.PendingPairing.answered_at:type_name -> google.protobuf.Timestamp
+	26, // 16: ladulas.store.v1.PendingPairing.failed_attempts:type_name -> ladulas.v1.PairingAttempt
+	23, // 17: ladulas.store.v1.PendingPairing.tunnel:type_name -> ladulas.v1.TunnelOffer
+	27, // 18: ladulas.store.v1.BorrowedKey.key:type_name -> ladulas.v1.KeyRef
+	22, // 19: ladulas.store.v1.BorrowedKey.last_seen_at:type_name -> google.protobuf.Timestamp
+	28, // 20: ladulas.store.v1.PeerWakeup.route:type_name -> ladulas.v1.WakeupRoute
+	22, // 21: ladulas.store.v1.PeerWakeup.announced_at:type_name -> google.protobuf.Timestamp
+	22, // 22: ladulas.store.v1.PeerWakeup.quiet_until:type_name -> google.protobuf.Timestamp
+	29, // 23: ladulas.store.v1.WakeupSettings.platform:type_name -> ladulas.v1.PushPlatform
+	22, // 24: ladulas.store.v1.WakeupSettings.registered_at:type_name -> google.protobuf.Timestamp
+	22, // 25: ladulas.store.v1.PeerListenSettings.updated_at:type_name -> google.protobuf.Timestamp
+	22, // 26: ladulas.store.v1.TunnelSettings.updated_at:type_name -> google.protobuf.Timestamp
+	22, // 27: ladulas.store.v1.StoreDocument.created_at:type_name -> google.protobuf.Timestamp
 	2,  // 28: ladulas.store.v1.StoreDocument.keys:type_name -> ladulas.store.v1.StoredKey
-	28, // 29: ladulas.store.v1.StoreDocument.grants:type_name -> ladulas.v1.Grant
+	30, // 29: ladulas.store.v1.StoreDocument.grants:type_name -> ladulas.v1.Grant
 	5,  // 30: ladulas.store.v1.StoreDocument.peers:type_name -> ladulas.store.v1.TrustRecord
 	6,  // 31: ladulas.store.v1.StoreDocument.pending_pairings:type_name -> ladulas.store.v1.PendingPairing
 	8,  // 32: ladulas.store.v1.StoreDocument.peer_wakeups:type_name -> ladulas.store.v1.PeerWakeup
 	9,  // 33: ladulas.store.v1.StoreDocument.wakeups:type_name -> ladulas.store.v1.WakeupSettings
 	7,  // 34: ladulas.store.v1.StoreDocument.borrowed_keys:type_name -> ladulas.store.v1.BorrowedKey
-	18, // 35: ladulas.store.v1.StoreDocument.held_delegations:type_name -> ladulas.store.v1.HeldDelegation
+	20, // 35: ladulas.store.v1.StoreDocument.held_delegations:type_name -> ladulas.store.v1.HeldDelegation
 	3,  // 36: ladulas.store.v1.StoreDocument.pending_key_offers:type_name -> ladulas.store.v1.PendingKeyOffer
 	4,  // 37: ladulas.store.v1.StoreDocument.queued_key_handovers:type_name -> ladulas.store.v1.QueuedKeyHandover
-	16, // 38: ladulas.store.v1.StoreDocument.held_endorsements:type_name -> ladulas.store.v1.HeldEndorsement
+	18, // 38: ladulas.store.v1.StoreDocument.held_endorsements:type_name -> ladulas.store.v1.HeldEndorsement
 	10, // 39: ladulas.store.v1.StoreDocument.peer_listen:type_name -> ladulas.store.v1.PeerListenSettings
-	17, // 40: ladulas.store.v1.StoreDocument.retractions:type_name -> ladulas.store.v1.HeldRetraction
+	19, // 40: ladulas.store.v1.StoreDocument.retractions:type_name -> ladulas.store.v1.HeldRetraction
 	11, // 41: ladulas.store.v1.StoreDocument.tunnel:type_name -> ladulas.store.v1.TunnelSettings
-	13, // 42: ladulas.store.v1.StoreDocument.secrets:type_name -> ladulas.store.v1.StoredSecret
-	14, // 43: ladulas.store.v1.StoreDocument.credential_imports:type_name -> ladulas.store.v1.CredentialImport
-	15, // 44: ladulas.store.v1.StoreDocument.broker_tokens:type_name -> ladulas.store.v1.BrokerToken
-	20, // 45: ladulas.store.v1.StoredSecret.updated_at:type_name -> google.protobuf.Timestamp
-	20, // 46: ladulas.store.v1.CredentialImport.at:type_name -> google.protobuf.Timestamp
-	20, // 47: ladulas.store.v1.BrokerToken.updated_at:type_name -> google.protobuf.Timestamp
-	29, // 48: ladulas.store.v1.HeldEndorsement.signed:type_name -> ladulas.v1.SignedEndorsement
-	30, // 49: ladulas.store.v1.HeldEndorsement.endorsement:type_name -> ladulas.v1.Endorsement
-	20, // 50: ladulas.store.v1.HeldEndorsement.received_at:type_name -> google.protobuf.Timestamp
-	31, // 51: ladulas.store.v1.HeldEndorsement.unreported_uses:type_name -> ladulas.v1.GrantUse
-	32, // 52: ladulas.store.v1.HeldRetraction.signed:type_name -> ladulas.v1.SignedRetraction
-	33, // 53: ladulas.store.v1.HeldRetraction.retraction:type_name -> ladulas.v1.Retraction
-	20, // 54: ladulas.store.v1.HeldRetraction.received_at:type_name -> google.protobuf.Timestamp
-	34, // 55: ladulas.store.v1.HeldDelegation.signed:type_name -> ladulas.v1.SignedDelegation
-	35, // 56: ladulas.store.v1.HeldDelegation.delegation:type_name -> ladulas.v1.Delegation
-	20, // 57: ladulas.store.v1.HeldDelegation.received_at:type_name -> google.protobuf.Timestamp
-	31, // 58: ladulas.store.v1.HeldDelegation.unreported_uses:type_name -> ladulas.v1.GrantUse
-	59, // [59:59] is the sub-list for method output_type
-	59, // [59:59] is the sub-list for method input_type
-	59, // [59:59] is the sub-list for extension type_name
-	59, // [59:59] is the sub-list for extension extendee
-	0,  // [0:59] is the sub-list for field type_name
+	15, // 42: ladulas.store.v1.StoreDocument.secrets:type_name -> ladulas.store.v1.StoredSecret
+	16, // 43: ladulas.store.v1.StoreDocument.credential_imports:type_name -> ladulas.store.v1.CredentialImport
+	17, // 44: ladulas.store.v1.StoreDocument.broker_tokens:type_name -> ladulas.store.v1.BrokerToken
+	13, // 45: ladulas.store.v1.StoreDocument.strict_vault_marks:type_name -> ladulas.store.v1.StrictVaultMark
+	14, // 46: ladulas.store.v1.StoreDocument.seen_vault_paths:type_name -> ladulas.store.v1.SeenVaultPath
+	22, // 47: ladulas.store.v1.SeenVaultPath.last_seen:type_name -> google.protobuf.Timestamp
+	22, // 48: ladulas.store.v1.StoredSecret.updated_at:type_name -> google.protobuf.Timestamp
+	22, // 49: ladulas.store.v1.CredentialImport.at:type_name -> google.protobuf.Timestamp
+	22, // 50: ladulas.store.v1.BrokerToken.updated_at:type_name -> google.protobuf.Timestamp
+	31, // 51: ladulas.store.v1.HeldEndorsement.signed:type_name -> ladulas.v1.SignedEndorsement
+	32, // 52: ladulas.store.v1.HeldEndorsement.endorsement:type_name -> ladulas.v1.Endorsement
+	22, // 53: ladulas.store.v1.HeldEndorsement.received_at:type_name -> google.protobuf.Timestamp
+	33, // 54: ladulas.store.v1.HeldEndorsement.unreported_uses:type_name -> ladulas.v1.GrantUse
+	34, // 55: ladulas.store.v1.HeldRetraction.signed:type_name -> ladulas.v1.SignedRetraction
+	35, // 56: ladulas.store.v1.HeldRetraction.retraction:type_name -> ladulas.v1.Retraction
+	22, // 57: ladulas.store.v1.HeldRetraction.received_at:type_name -> google.protobuf.Timestamp
+	36, // 58: ladulas.store.v1.HeldDelegation.signed:type_name -> ladulas.v1.SignedDelegation
+	37, // 59: ladulas.store.v1.HeldDelegation.delegation:type_name -> ladulas.v1.Delegation
+	22, // 60: ladulas.store.v1.HeldDelegation.received_at:type_name -> google.protobuf.Timestamp
+	33, // 61: ladulas.store.v1.HeldDelegation.unreported_uses:type_name -> ladulas.v1.GrantUse
+	62, // [62:62] is the sub-list for method output_type
+	62, // [62:62] is the sub-list for method input_type
+	62, // [62:62] is the sub-list for extension type_name
+	62, // [62:62] is the sub-list for extension extendee
+	0,  // [0:62] is the sub-list for field type_name
 }
 
 func init() { file_ladulas_store_v1_store_proto_init() }
@@ -2604,7 +2762,7 @@ func file_ladulas_store_v1_store_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ladulas_store_v1_store_proto_rawDesc), len(file_ladulas_store_v1_store_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   19,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

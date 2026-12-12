@@ -54,6 +54,11 @@ type Request struct {
 	// only to keep a strict secret from being handed over by a rule
 	// (decision BP).
 	Handed []string `json:"handed,omitempty"`
+
+	// VaultAddr is the Vault address the daemon says the vault://
+	// references resolve against, for the strict check alone (decision
+	// BP): no rule matches on it.
+	VaultAddr string `json:"-"`
 }
 
 // SecretVar is one variable of an env file: its name and the references its
@@ -83,6 +88,8 @@ func FromApproval(msg *ladulasv1.ApprovalRequest) (Request, bool) {
 			Tool:    tool.GetTool(),
 			Argv:    tool.GetArgv(),
 			Cwd:     tool.GetCwd(),
+
+			VaultAddr: tool.GetVaultAddr(),
 		}
 
 		if tool.GetServer() != "" {
@@ -116,6 +123,8 @@ func FromApproval(msg *ladulasv1.ApprovalRequest) (Request, bool) {
 			Cwd:     res.GetCwd(),
 			EnvFile: res.GetEnvFile(),
 			Refs:    res.GetRefs(),
+
+			VaultAddr: res.GetVaultAddr(),
 		}
 
 		for _, v := range res.GetVariables() {

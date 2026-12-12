@@ -534,6 +534,10 @@ message StrictLiftRequest {
   // Marks that still cover some of those after this one is lifted: a folder
   // above, or the secrets' own marks.
   repeated string still_covered_by = 4;
+  // Set for a mark on a Vault path (decision BP, step 5): the address it is
+  // scoped to. target is then the path, "secret/prod/" or "secret/prod/db",
+  // and covered the paths seen here that it covers.
+  string vault_addr = 5;
 }
 
 // GitConfigChange is one key a .git/config update adds, changes or removes.
@@ -590,6 +594,14 @@ message ToolUseRequest {
   repeated SecretVariable secrets = 14;
   // The opened server's HTTP headers that reference secrets, as secrets is.
   repeated SecretVariable secret_headers = 15;
+  // The references among secrets and secret_headers that are strict
+  // (decision BP), set by the daemon from its own marks and never taken
+  // from the caller, as SecretResolutionRequest.strict_refs is.
+  repeated string strict_refs = 16;
+  // The Vault address the vault:// references among secrets and
+  // secret_headers resolve against, normalised: the configuration's
+  // default, set by the daemon. Empty when none is configured.
+  string vault_addr = 17;
 }
 
 // SecretVariable is one variable of an env file, by name, with the
@@ -618,11 +630,18 @@ message SecretResolutionRequest {
   string cwd = 7;
   string matched_rule = 8;
   string matched_rule_origin = 9;
-  // The references that name a strict local:// secret (decision BP), set by
-  // the daemon from its own marks and never taken from the caller. It is
-  // there so every surface can say that no rule can answer this; the engine
-  // decides from the marks themselves.
+  // The references that name a strict local:// secret or a strict Vault
+  // path (decision BP), set by the daemon from its own marks and never taken
+  // from the caller. It is there so every surface can say that no rule can
+  // answer this; the engine decides from the marks themselves.
   repeated string strict_refs = 10;
+  // The Vault address the vault:// references resolve against, normalised
+  // — the asking program's VAULT_ADDR, the profile's or the
+  // configuration's — set by the daemon. Empty when the daemon does not
+  // resolve the file itself or no address is set. When it is empty, or is
+  // not an address this machine's configuration names, a Vault mark at any
+  // address makes a reference strict (decision BP).
+  string vault_addr = 11;
 }
 
 // KeyListRequest is a peer asking which keys it may use. M3.

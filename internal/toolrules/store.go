@@ -101,7 +101,7 @@ type Store struct {
 	intact     bool
 	failClosed []string
 	onChange   func()
-	strict     func(refs []string) []string
+	strict     func(vaultAddr string, refs []string) []string
 }
 
 // OnChange sets what is called after the rules in force change: a save, a
@@ -486,8 +486,9 @@ func (s *Store) write(
 
 // SetStrictness tells the store which of a request's secret references a
 // person must decide whatever a rule says (decision BP): the strict local://
-// secrets. Nil is none.
-func (s *Store) SetStrictness(fn func(refs []string) []string) {
+// secrets and Vault paths, the latter at the Vault address the request
+// names. Nil is none.
+func (s *Store) SetStrictness(fn func(vaultAddr string, refs []string) []string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -578,7 +579,7 @@ func (s *Store) Evaluate(
 	// for the secrets a run or a session opening hands over too.
 	if strict != nil {
 		refs := append(slices.Clone(req.Refs), req.Handed...)
-		if named := strict(refs); len(named) > 0 {
+		if named := strict(req.VaultAddr, refs); len(named) > 0 {
 			verdict.Withheld = approval.StrictWarning(named)
 		}
 	}

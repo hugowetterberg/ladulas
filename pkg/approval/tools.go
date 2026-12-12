@@ -392,7 +392,15 @@ func renderToolUse(p *Prompt, req *ladulasv1.ApprovalRequest) {
 		})
 	}
 
+	renderVaultAddr(p, tool.GetVaultAddr(), append(slices.Clone(tool.GetSecrets()), tool.GetSecretHeaders()...))
+
 	renderMatchedRule(p, tool.GetMatchedRule(), tool.GetMatchedRuleOrigin())
+
+	// Which of the secrets are strict is the daemon's word, from its own
+	// marks (decision BP), as on a secret resolution's card.
+	if strict := tool.GetStrictRefs(); len(strict) > 0 {
+		p.Warnings = append(p.Warnings, StrictWarning(strict))
+	}
 
 	if tool.GetTruncated() {
 		p.Warnings = append(p.Warnings,
@@ -448,6 +456,8 @@ func renderSecretResolution(p *Prompt, req *ladulasv1.ApprovalRequest) {
 		p.Details = append(p.Details, Detail{Label: "Directory", Value: res.GetCwd(), Asserted: true})
 	}
 
+	renderVaultAddr(p, res.GetVaultAddr(), res.GetVariables())
+
 	renderMatchedRule(p, res.GetMatchedRule(), res.GetMatchedRuleOrigin())
 
 	if strict := res.GetStrictRefs(); len(strict) > 0 {
@@ -456,6 +466,24 @@ func renderSecretResolution(p *Prompt, req *ladulasv1.ApprovalRequest) {
 
 	p.Warnings = append(p.Warnings, fmt.Sprintf(
 		"approving hands %s the secret values themselves, not the output of a command", machine))
+}
+
+// renderVaultAddr says which Vault the vault:// references among vars are
+// read from, when there are any and the daemon said.
+func renderVaultAddr(p *Prompt, addr string, vars []*ladulasv1.SecretVariable) {
+	if addr == "" {
+		return
+	}
+
+	for _, v := range vars {
+		for _, ref := range v.GetRefs() {
+			if strings.HasPrefix(ref, "vault://") {
+				p.Details = append(p.Details, Detail{Label: "Vault", Value: addr})
+
+				return
+			}
+		}
+	}
 }
 
 // StrictWarning is what a card says about a request that names strict

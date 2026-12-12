@@ -25,6 +25,7 @@ type resolver struct {
 	prompt     PromptFunc
 	trace      io.Writer
 	getenv     func(string) string
+	seen       func(addr, path string)
 	apiDepth   int
 }
 
@@ -43,6 +44,7 @@ func newResolver(cfg Config, vars map[string]string, o options) *resolver {
 		secrets:    secrets,
 		cache:      cache,
 		getenv:     o.env,
+		seen:       o.seen,
 		cfg:        cfg,
 		vars:       vars,
 		vaultCache: make(map[string]map[string]string),
@@ -298,6 +300,8 @@ func (r *resolver) resolveVault(ctx context.Context, ref string) (string, error)
 
 		cached, err := r.cache.Get(ck)
 		if err == nil {
+			r.saw(addr, v)
+
 			return cached, nil
 		}
 
@@ -330,7 +334,16 @@ func (r *resolver) resolveVault(ctx context.Context, ref string) (string, error)
 		return "", fmt.Errorf("vault secret %s/%s has no field %q", v.mount, v.path, v.field)
 	}
 
+	r.saw(addr, v)
+
 	return value, nil
+}
+
+// saw tells the WithVaultSeen callback that a path resolved.
+func (r *resolver) saw(addr string, v vaultRef) {
+	if r.seen != nil {
+		r.seen(addr, v.mount+"/"+v.path)
+	}
 }
 
 func (r *resolver) cacheFields(addr, mount, path string, fields map[string]string) error {

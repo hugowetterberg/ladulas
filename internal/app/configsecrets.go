@@ -58,6 +58,7 @@ func (c configuredValues) empty() bool {
 // this machine's configuration hands over, not what anybody claimed.
 func (a *App) configuredSecrets(tool *ladulasv1.ToolUseRequest) (configuredValues, error) {
 	tool.Secrets, tool.SecretHeaders = nil, nil
+	tool.StrictRefs, tool.VaultAddr = nil, ""
 
 	var out configuredValues
 
@@ -94,6 +95,18 @@ func (a *App) configuredSecrets(tool *ladulasv1.ToolUseRequest) (configuredValue
 
 	tool.Secrets = secretVariables(out.env)
 	tool.SecretHeaders = secretVariables(out.headers)
+
+	// Which of them are strict is this machine's to say (decision BP).
+	// They resolve against the configuration's own address, never an
+	// environment's.
+	tool.VaultAddr = a.configuredVaultAddr()
+
+	var handed []string
+	for _, v := range append(slices.Clone(tool.Secrets), tool.SecretHeaders...) {
+		handed = append(handed, v.GetRefs()...)
+	}
+
+	tool.StrictRefs = a.StrictReferences(tool.GetVaultAddr(), handed)
 
 	return out, nil
 }
@@ -145,6 +158,11 @@ func (a *App) resolveConfigured(
 		// the configuration's address is the one these resolve against.
 		resolve.WithEnviron(func(string) string { return "" }),
 	}
+
+	seen := a.vaultSeen(current.vault)
+	defer seen.record()
+
+	opts = append(opts, resolve.WithVaultSeen(seen.see))
 
 	resolveSet := func(values map[string]string) ([]*ladulasv1.ResolvedVariable, error) {
 		if len(values) == 0 {

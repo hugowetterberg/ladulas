@@ -621,6 +621,9 @@ ladulas secrets rm db/password
 ladulas secrets strict prod/              # a person decides every resolution under prod/
 ladulas secrets strict db/root            # or of one secret; no argument lists the marks
 ladulas secrets strict --off prod/        # asks a person to lift it, and waits
+ladulas secrets strict vault://secret/prod/   # a Vault folder, at the configured address
+ladulas secrets strict --vault-addr https://vault.example vault://secret/ci/token
+ladulas secrets strict --seen             # the Vault paths resolutions here have read
 ladulas secrets configure default-vault-addr https://vault.example
 ladulas secrets configure --profile stage cache true
 ladulas secrets profile set stage vault_prefix stage
@@ -634,8 +637,13 @@ no allow rule hands over: a resolution that names it goes to a person every
 time, the card says "Strict: a rule cannot answer this", and deny rules still
 answer. Marking is immediate; lifting a mark is a request a person approves
 — on the desktop, in `ladulas tui` or on the phone — so that a process
-running as you cannot clear the mark and then use a rule (decision BP). Only
-`local://` secrets can be strict. The configuration and profiles are `~/.config/ladulas/secrets/config.json` and
+running as you cannot clear the mark and then use a rule (decision BP).
+A `vault://` path or folder can be strict as well, at one Vault address
+(`--vault-addr`, or the configured `default-vault-addr`); a resolution is
+matched at the address it uses, and at every address when that address is
+one only the caller's `VAULT_ADDR` names. Nothing here may list Vault, so
+`--seen` lists the paths resolutions have read, which is what the Secrets
+page offers to mark too. The configuration and profiles are `~/.config/ladulas/secrets/config.json` and
 `profiles.yaml`, in ttrun's format.
 
 At the first unlock that finds them, ttrun's secrets, configuration and
@@ -720,7 +728,7 @@ ladulas mcp install grafana --print # the claude command, for an agent machine
 An entry is the standard `mcpServers` shape: `command`, `args` and `env`
 for a local program, or `"type": "http"` with `url` and `headers` for a
 remote one. An `env` value or a header may reference secrets,
-`{{local://grafana/token}}` or `Bearer {{vault://secret/x#token}}`; the
+`{{local://grafana/token}}` or `Bearer {{vault://secret/x.token}}`; the
 broker never sees the store, so opening a session of such a server is
 asked about first (`Open grafana` on a card, `ladulas/open` to a rule),
 and the daemon resolves the references for that session once it is

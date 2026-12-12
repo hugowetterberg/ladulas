@@ -529,7 +529,7 @@ func TestAStrictSecretIsWithheld(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	s.SetStrictness(func(refs []string) []string {
+	s.SetStrictness(func(_ string, refs []string) []string {
 		var strict []string
 
 		for _, r := range refs {
@@ -580,7 +580,7 @@ func TestAStrictSecretInAToolUseIsWithheld(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	s.SetStrictness(func(refs []string) []string {
+	s.SetStrictness(func(_ string, refs []string) []string {
 		var strict []string
 
 		for _, r := range refs {

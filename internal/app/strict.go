@@ -5,11 +5,16 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
+	"sync"
+	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/hugowetterberg/ladulas/internal/localapi"
+	"github.com/hugowetterberg/ladulas/internal/resolve"
 	"github.com/hugowetterberg/ladulas/pkg/identity"
 	"github.com/hugowetterberg/ladulas/pkg/keystore"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
@@ -20,18 +25,118 @@ import (
 // that names one; deny rules still do.
 
 // StrictReferences is the references among refs that name a strict local://
-// secret, or none while sealed. It is the one check for "does handing these
-// over need a person whatever the rules say": the tool rules ask it of every
-// secret resolution, and anything else that hands configured secrets over —
-// opening an MCP session, running a command with secrets in its env — asks it
-// before letting a rule answer.
-func (a *App) StrictReferences(refs []string) []string {
+// secret or a strict Vault path, or none while sealed. It is the one check
+// for "does handing these over need a person whatever the rules say": the
+// tool rules ask it of every secret resolution, and anything else that
+// hands configured secrets over — opening an MCP session, running a command
+// with secrets in its env — asks it before letting a rule answer.
+//
+// vaultAddr is the address the vault:// references among refs resolve
+// against. A Vault mark is scoped to an address, but only an address this
+// machine's configuration names is taken at its word: one that only the
+// asking program's VAULT_ADDR names, or none, is matched against the marks
+// at every address, since an alias of a marked server would otherwise step
+// round its marks with the operator's own token.
+func (a *App) StrictReferences(vaultAddr string, refs []string) []string {
 	vault := a.Vault()
 	if vault == nil {
 		return nil
 	}
 
-	return vault.StrictMarks().StrictReferences(refs)
+	return vault.StrictMarks().StrictReferencesAt(a.knownVaultAddr(vaultAddr), refs)
+}
+
+// knownVaultAddr is addr, normalised, when the resolver's configuration
+// names it, and empty when it does not.
+func (a *App) knownVaultAddr(addr string) string {
+	addr = keystore.NormalizeVaultAddr(addr)
+	if addr == "" {
+		return ""
+	}
+
+	configured, err := resolve.ConfiguredVaultAddrs(a.Config.SecretsConfigDir())
+	if err != nil {
+		return ""
+	}
+
+	for _, c := range configured {
+		if keystore.NormalizeVaultAddr(c) == addr {
+			return addr
+		}
+	}
+
+	return ""
+}
+
+// configuredVaultAddr is the configuration's default Vault address, which
+// a published tool's references and a Vault mark without one resolve
+// against. Empty when there is none or it does not read.
+func (a *App) configuredVaultAddr() string {
+	cfg, err := resolve.LoadConfig(a.Config.SecretsConfigDir())
+	if err != nil {
+		return ""
+	}
+
+	return keystore.NormalizeVaultAddr(cfg.DefaultVaultAddr)
+}
+
+// vaultSeen gathers the Vault paths one resolution read, to be written to
+// the store in one go when it is done (decision BP, step 5): what the
+// Secrets page can offer to mark, since nothing here may list Vault.
+type vaultSeen struct {
+	app   *App
+	vault *keystore.Vault
+	mu    sync.Mutex
+	paths map[string][]string
+}
+
+func (a *App) vaultSeen(vault *keystore.Vault) *vaultSeen {
+	return &vaultSeen{app: a, vault: vault, paths: map[string][]string{}}
+}
+
+func (s *vaultSeen) see(addr, path string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if !slices.Contains(s.paths[addr], path) {
+		s.paths[addr] = append(s.paths[addr], path)
+	}
+}
+
+// record writes what was seen, whether or not the whole resolution
+// succeeded: each path in it did resolve.
+func (s *vaultSeen) record() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	now := time.Now()
+
+	for addr, paths := range s.paths {
+		if err := s.vault.SeeVaultPaths(addr, paths, now); err != nil {
+			s.app.log.Warn("could not record the Vault paths a resolution read",
+				"vault_addr", addr, "error", err)
+		}
+	}
+}
+
+// SeenVaultPaths lists the Vault paths resolutions here have read.
+func (s *controlService) SeenVaultPaths(
+	_ context.Context, _ *connect.Request[ladulasv1.SeenVaultPathsRequest],
+) (*connect.Response[ladulasv1.SeenVaultPathsResponse], error) {
+	vault, err := s.vault()
+	if err != nil {
+		return nil, err
+	}
+
+	out := &ladulasv1.SeenVaultPathsResponse{}
+
+	for _, p := range vault.SeenVaultPaths() {
+		out.Paths = append(out.Paths, &ladulasv1.SeenVaultPath{
+			VaultAddr: p.Addr, Path: p.Path, LastSeen: timestamppb.New(p.LastSeen),
+		})
+	}
+
+	return connect.NewResponse(out), nil
 }
 
 // StrictSecrets lists the strict marks.
@@ -47,7 +152,13 @@ func (s *controlService) StrictSecrets(
 }
 
 func marksToWire(marks keystore.StrictMarks) *ladulasv1.StrictSecretsResponse {
-	return &ladulasv1.StrictSecretsResponse{Folders: marks.Folders, Names: marks.Names}
+	out := &ladulasv1.StrictSecretsResponse{Folders: marks.Folders, Names: marks.Names}
+
+	for _, m := range marks.Vault {
+		out.Vault = append(out.Vault, &ladulasv1.VaultPathMark{VaultAddr: m.Addr, Path: m.Path})
+	}
+
+	return out
 }
 
 // SetSecretStrict marks a secret or a folder strict, at once, or asks a
@@ -67,6 +178,10 @@ func (s *controlService) SetSecretStrict(
 	}
 
 	target := req.Msg.GetTarget()
+
+	if strings.HasPrefix(strings.TrimPrefix(strings.TrimSpace(target), "{{"), keystore.VaultScheme) {
+		return s.setVaultPathStrict(ctx, vault, req.Msg)
+	}
 
 	if req.Msg.GetStrict() {
 		if err := vault.MarkStrict(target); err != nil {
@@ -114,6 +229,29 @@ func (s *controlService) SetSecretStrict(
 		}
 	}
 
+	out, err := s.askLift(ctx, lift, req.Msg.GetTimeout())
+	if err != nil {
+		return nil, err
+	}
+
+	if out.GetDecision() == ladulasv1.Decision_DECISION_APPROVE {
+		err := vault.UnmarkStrict(target)
+		if err != nil && !errors.Is(err, keystore.ErrNotStrict) {
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
+
+		s.app.lifecycle("strict lifted from " + target)
+	}
+
+	out.Marks = marksToWire(vault.StrictMarks())
+
+	return connect.NewResponse(out), nil
+}
+
+// askLift puts a lift to a person and waits for the answer.
+func (s *controlService) askLift(
+	ctx context.Context, lift *ladulasv1.StrictLiftRequest, timeout *durationpb.Duration,
+) (*ladulasv1.SetSecretStrictResponse, error) {
 	msg := &ladulasv1.ApprovalRequest{
 		RequestId: identity.NewRequestID(),
 		CreatedAt: timestamppb.Now(),
@@ -121,7 +259,7 @@ func (s *controlService) SetSecretStrict(
 		Operation: &ladulasv1.ApprovalRequest_StrictLift{StrictLift: lift},
 	}
 
-	if err := setDecisionTimeout(msg, req.Msg.GetTimeout()); err != nil {
+	if err := setDecisionTimeout(msg, timeout); err != nil {
 		return nil, err
 	}
 
@@ -135,20 +273,87 @@ func (s *controlService) SetSecretStrict(
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("approval: %w", err))
 	}
 
-	out := &ladulasv1.SetSecretStrictResponse{
+	return &ladulasv1.SetSecretStrictResponse{
 		Decision:  resp.GetDecision(),
 		Source:    resp.GetSource(),
 		Reason:    resp.GetReason(),
 		RequestId: msg.GetRequestId(),
+	}, nil
+}
+
+// setVaultPathStrict is SetSecretStrict for a vault:// target (decision BP,
+// step 5): the same asymmetry, a mark at once and a lift asked of a person,
+// for a mark scoped to a Vault address.
+func (s *controlService) setVaultPathStrict(
+	ctx context.Context, vault *keystore.Vault, req *ladulasv1.SetSecretStrictRequest,
+) (*connect.Response[ladulasv1.SetSecretStrictResponse], error) {
+	addr := req.GetVaultAddr()
+	if addr == "" {
+		addr = s.app.configuredVaultAddr()
 	}
 
-	if resp.GetDecision() == ladulasv1.Decision_DECISION_APPROVE {
-		err := vault.UnmarkStrict(target)
+	mark := keystore.VaultMark{
+		Addr: keystore.NormalizeVaultAddr(addr),
+		Path: keystore.NormalizeVaultPath(req.GetTarget()),
+	}
+
+	if req.GetStrict() {
+		if err := vault.MarkVaultStrict(mark.Addr, mark.Path); err != nil {
+			if errors.Is(err, keystore.ErrSealedVault) {
+				return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+			}
+
+			return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		}
+
+		s.app.lifecycle("Vault path marked strict: " + mark.Ref() + " at " + mark.Addr)
+		s.app.toolRulesChanged()
+
+		return connect.NewResponse(&ladulasv1.SetSecretStrictResponse{
+			Decision: ladulasv1.Decision_DECISION_APPROVE,
+			Marks:    marksToWire(vault.StrictMarks()),
+		}), nil
+	}
+
+	marks := vault.StrictMarks()
+	if !slices.Contains(marks.Vault, mark) {
+		return nil, connect.NewError(connect.CodeNotFound,
+			fmt.Errorf("%s is not marked strict at %s", mark.Ref(), mark.Addr))
+	}
+
+	lift := &ladulasv1.StrictLiftRequest{
+		Target: mark.Path, Folder: mark.IsFolder(), VaultAddr: mark.Addr,
+	}
+
+	after := keystore.StrictMarks{Vault: slices.DeleteFunc(slices.Clone(marks.Vault),
+		func(m keystore.VaultMark) bool { return m == mark })}
+
+	for _, seen := range vault.SeenVaultPaths() {
+		if !mark.Covers(seen.Addr, seen.Path) {
+			continue
+		}
+
+		lift.Covered = append(lift.Covered, keystore.VaultScheme+seen.Path)
+
+		for _, by := range after.VaultCoveredBy(seen.Addr, seen.Path) {
+			if !slices.Contains(lift.StillCoveredBy, by.Ref()) {
+				lift.StillCoveredBy = append(lift.StillCoveredBy, by.Ref())
+			}
+		}
+	}
+
+	out, err := s.askLift(ctx, lift, req.GetTimeout())
+	if err != nil {
+		return nil, err
+	}
+
+	if out.GetDecision() == ladulasv1.Decision_DECISION_APPROVE {
+		err := vault.UnmarkVaultStrict(mark.Addr, mark.Path)
 		if err != nil && !errors.Is(err, keystore.ErrNotStrict) {
 			return nil, connect.NewError(connect.CodeInternal, err)
 		}
 
-		s.app.lifecycle("strict lifted from " + target)
+		s.app.lifecycle("strict lifted from " + mark.Ref() + " at " + mark.Addr)
 	}
 
 	out.Marks = marksToWire(vault.StrictMarks())

@@ -72,6 +72,7 @@ func (s *controlService) RequestDecision(
 			}
 		} else {
 			op.ToolUse.Secrets, op.ToolUse.SecretHeaders = nil, nil
+			op.ToolUse.StrictRefs, op.ToolUse.VaultAddr = nil, ""
 
 			if op.ToolUse.GetSessionOpen() {
 				op.ToolUse.Method = broker.OpenMethod
@@ -80,8 +81,12 @@ func (s *controlService) RequestDecision(
 	case *ladulasv1.RequestDecisionRequest_SecretResolution:
 		// Which references are strict is this machine's to say, never the
 		// caller's (decision BP).
+		// The caller resolves the file itself, so the Vault address it
+		// resolves against is unknown here, and a Vault mark at any
+		// address counts.
 		if op.SecretResolution != nil {
-			op.SecretResolution.StrictRefs = s.app.StrictReferences(op.SecretResolution.GetRefs())
+			op.SecretResolution.VaultAddr = ""
+			op.SecretResolution.StrictRefs = s.app.StrictReferences("", op.SecretResolution.GetRefs())
 		}
 		msg.Kind = ladulasv1.RequestKind_REQUEST_KIND_SECRET_RESOLUTION
 		msg.Operation = &ladulasv1.ApprovalRequest_SecretResolution{

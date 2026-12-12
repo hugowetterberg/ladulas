@@ -37,6 +37,12 @@ func renderStrictLift(p *Prompt, req *ladulasv1.ApprovalRequest) {
 	lift := req.GetStrictLift()
 	target := lift.GetTarget()
 
+	if addr := lift.GetVaultAddr(); addr != "" {
+		renderVaultLift(p, lift)
+
+		return
+	}
+
 	if lift.GetFolder() {
 		p.Title = "Lift strict from the folder " + target
 		p.Details = append(p.Details, Detail{Label: "Folder", Value: target + " and everything below it"})
@@ -65,5 +71,43 @@ func renderStrictLift(p *Prompt, req *ladulasv1.ApprovalRequest) {
 
 	p.Warnings = append(p.Warnings,
 		"once it is lifted, a rule can hand these secrets over without asking anybody; "+
+			"while it is strict a person decides every request for them")
+}
+
+// renderVaultLift is the card for lifting a mark on a Vault path (decision
+// BP, step 5). What it covers is what has been seen: Ladulås cannot list
+// Vault, so a folder may cover more than the card can name.
+func renderVaultLift(p *Prompt, lift *ladulasv1.StrictLiftRequest) {
+	ref := "vault://" + lift.GetTarget()
+
+	if lift.GetFolder() {
+		p.Title = "Lift strict from the Vault folder " + ref
+		p.Details = append(p.Details, Detail{Label: "Folder", Value: ref + " and every path below it"})
+	} else {
+		p.Title = "Lift strict from the Vault path " + ref
+		p.Details = append(p.Details, Detail{Label: "Path", Value: ref})
+	}
+
+	p.Subject = ref
+	p.Details = append(p.Details, Detail{Label: "Vault", Value: lift.GetVaultAddr()})
+
+	covered := lift.GetCovered()
+
+	switch {
+	case len(covered) == 0:
+		p.Details = append(p.Details, Detail{Label: "Covers", Value: "no path read here yet"})
+	case len(covered) <= 10:
+		p.Details = append(p.Details, Detail{Label: "Covers", Value: strings.Join(covered, ", ")})
+	default:
+		p.Details = append(p.Details, Detail{Label: "Covers", Value: fmt.Sprintf(
+			"%s and %d more", strings.Join(covered[:10], ", "), len(covered)-10)})
+	}
+
+	if still := lift.GetStillCoveredBy(); len(still) > 0 {
+		p.Details = append(p.Details, Detail{Label: "Still strict under", Value: strings.Join(still, ", ")})
+	}
+
+	p.Warnings = append(p.Warnings,
+		"once it is lifted, a rule can hand these Vault secrets over without asking anybody; "+
 			"while it is strict a person decides every request for them")
 }

@@ -250,16 +250,23 @@ func secretsCommand() *cli.Command {
 			},
 			{
 				Name: "strict",
-				Usage: "list the strict marks, mark a secret or a folder (ending in /) strict, " +
-					"or with --off ask a person to lift a mark",
+				Usage: "list the strict marks, mark a secret, a folder (ending in /) or a " +
+					"vault:// path or folder strict, or with --off ask a person to lift a mark",
 				Description: "A strict secret is handed over only when a person says so: no " +
 					"rule answers a request that names it, and deny rules still do. A " +
 					"folder covers every secret below it. Marking takes effect at once; " +
-					"--off is a request a person approves, and this waits for the answer.",
-				ArgsUsage: "[<name> | <folder>/]",
+					"--off is a request a person approves, and this waits for the answer.\n\n" +
+					"A vault:// target marks a Vault path, \"vault://secret/prod/db\", or " +
+					"a folder of them, \"vault://secret/prod/\", at one Vault address: " +
+					"--vault-addr, or the configured default-vault-addr. A field " +
+					"(#field) is dropped: a mark is on the path. --seen lists the Vault " +
+					"paths resolutions here have read, which are what there is to mark.",
+				ArgsUsage: "[<name> | <folder>/ | vault://<path>[/]]",
 				Flags: []cli.Flag{
 					&cli.BoolFlag{Name: "off", Usage: "ask for the mark to be lifted"},
 					&cli.DurationFlag{Name: "timeout", Usage: "how long to wait for the answer to --off (default: the signing budget)"},
+					&cli.StringFlag{Name: "vault-addr", Usage: "the Vault address a vault:// mark is scoped to (default: the configured default-vault-addr)"},
+					&cli.BoolFlag{Name: "seen", Usage: "list the Vault paths resolutions here have read"},
 				},
 				Action: runSecretStrict,
 			},
@@ -662,6 +669,24 @@ func runSecretStrict(ctx context.Context, cmd *cli.Command) error {
 	control := controlClient(cmd).Control()
 	target := cmd.Args().First()
 
+	if cmd.Bool("seen") {
+		resp, err := control.SeenVaultPaths(ctx, connect.NewRequest(&ladulasv1.SeenVaultPathsRequest{}))
+		if err != nil {
+			return fmt.Errorf("list the Vault paths: %w", err)
+		}
+
+		if len(resp.Msg.GetPaths()) == 0 {
+			fmt.Println("No Vault path has been read here.")
+		}
+
+		for _, p := range resp.Msg.GetPaths() {
+			fmt.Printf("%s\tvault://%s\t%s\n", p.GetVaultAddr(), p.GetPath(),
+				p.GetLastSeen().AsTime().Local().Format("2006-01-02 15:04"))
+		}
+
+		return nil
+	}
+
 	if target == "" {
 		if cmd.Bool("off") {
 			return errors.New("say which mark to lift: ladulas secrets strict --off <name|folder/>")
@@ -677,7 +702,9 @@ func runSecretStrict(ctx context.Context, cmd *cli.Command) error {
 		return nil
 	}
 
-	req := &ladulasv1.SetSecretStrictRequest{Target: target, Strict: !cmd.Bool("off")}
+	req := &ladulasv1.SetSecretStrictRequest{
+		Target: target, Strict: !cmd.Bool("off"), VaultAddr: cmd.String("vault-addr"),
+	}
 	if d := cmd.Duration("timeout"); d > 0 {
 		req.Timeout = durationpb.New(d)
 	}
@@ -706,7 +733,7 @@ func runSecretStrict(ctx context.Context, cmd *cli.Command) error {
 }
 
 func printStrictMarks(marks *ladulasv1.StrictSecretsResponse) {
-	if len(marks.GetFolders()) == 0 && len(marks.GetNames()) == 0 {
+	if len(marks.GetFolders()) == 0 && len(marks.GetNames()) == 0 && len(marks.GetVault()) == 0 {
 		fmt.Println("Nothing is strict.")
 
 		return
@@ -718,5 +745,13 @@ func printStrictMarks(marks *ladulasv1.StrictSecretsResponse) {
 
 	for _, name := range marks.GetNames() {
 		fmt.Println(name)
+	}
+
+	for _, m := range marks.GetVault() {
+		if strings.HasSuffix(m.GetPath(), "/") {
+			fmt.Printf("vault://%s\tat %s (folder: every path below it)\n", m.GetPath(), m.GetVaultAddr())
+		} else {
+			fmt.Printf("vault://%s\tat %s\n", m.GetPath(), m.GetVaultAddr())
+		}
 	}
 }

@@ -5017,9 +5017,11 @@ configured secrets over (decision BQ): a command run or an MCP session
 opening carries the references of its entry in `ToolUseRequest.secrets` and
 `secret_headers`, which the daemon fills from its own configuration, and the
 rules read them (`Request.Handed`, kept out of matching) so that a strict one
-among them withholds the rule as it does for a resolution. Those cards list
-the secrets but do not yet mark which are strict: a `ToolUseRequest` has no
-`strict_refs`.
+among them withholds the rule as it does for a resolution. Their cards mark
+which are strict from `ToolUseRequest.strict_refs`, filled and overwritten
+the same way; until step 5 of the work a `ToolUseRequest` had no
+`strict_refs`, so a run's card listed a strict secret without saying so
+while the rule was already being withheld.
 
 **Tightening is immediate and loosening is decided.** `SetSecretStrict`
 with `strict` marks at once; without it, it puts a
@@ -5030,9 +5032,45 @@ names the mark, the secrets it covers today and any mark that will still
 cover some of them. Without that asymmetry a mark would stop nothing that
 can reach the control socket, which is every process running as the user,
 the same ones that can write a rule. `ladulas secrets strict` is the CLI;
-the calls are on the socket only. Strict for `vault://` references is not
-decided: it needs a way to name a Vault path that a person can read on a
-card, and that design has not been done.
+the calls are on the socket only.
+
+**Strict Vault paths** (decision BP, step 5). A `vault://` path can be
+strict too: a folder (`vault://secret/prod/`, everything below it) or a
+whole path, **scoped to the Vault address** it was set for, since the same
+path at two Vault servers is two secrets. A mark is spelled with its mount
+and without a field; the reference it is matched against is normalised the
+same way — braces, the scheme and the field (`#field`, or the resolver's
+`.field`) gone, doubled slashes collapsed — and so is the address (scheme
+and host lower case, no default port, no trailing slash). Ladulås cannot
+list Vault — no token here may, by design — so what it can offer to mark
+is **what it has seen**: every successful resolution of a `vault://`
+reference by ladulasd, an env file's or a published tool's, records the
+address and the path in the store document (`seen_vault_paths`, beside
+`strict_vault_marks`), deduplicated, with a last-seen time moved on at most
+hourly so that a busy resolver does not rewrite the store on every read,
+and capped at 2000 with the longest unread going first. Both are sealed: a
+list of paths says where the valuable secrets are. A mark does not need
+the path to have been seen; it covers paths read for the first time
+tomorrow.
+
+**The address a reference is matched at is the one the resolution uses**:
+the asking program's `VAULT_ADDR`, else the profile's, else the
+configuration's default, which the daemon puts on the request as
+`vault_addr` (`SecretResolutionRequest`, and `ToolUseRequest` for a
+published tool, whose references resolve against the configuration's
+default only). But it is taken at its word only when the configuration
+names it — the default or a profile's. An address that only the caller's
+`VAULT_ADDR` names, or none (a `RequestDecision` caller resolves the file
+itself, so the daemon cannot know), is matched against the marks at
+**every** address. Otherwise `VAULT_ADDR` pointed at an alias of a marked
+server — an IP address, another DNS name — would step round its marks
+while the resolution ran with the operator's own token, which is not per
+address. Marking is `SetSecretStrict` with a `vault://` target and
+`vault_addr` (empty is the configured default); lifting is the same
+`STRICT_LIFT` request, with the address on it and the seen paths it covers
+as `covered`. `SeenVaultPaths` lists what has been seen, and
+`ladulas secrets strict vault://… [--vault-addr …]` and `--seen` are the
+CLI.
 
 ## 11. Wake-ups and push (all optional)
 
@@ -6523,7 +6561,9 @@ rather than from inside the daemon, so four things joined the surface:
   grew `away`. `ImportToolRules` (decision BP) puts a rule document in
   force, and `ToolRulesResponse` grew `problems` and `loaded`.
   `StrictSecrets` and `SetSecretStrict` (decision BP) list and set the
-  strict marks on the secrets; lifting one waits for a person.
+  strict marks on the secrets; lifting one waits for a person. Since step 5
+  they carry marks on Vault paths too, and `SeenVaultPaths` lists the
+  Vault paths resolutions have read.
 
 The audit log stays a file read even from the front end — a database
 opened read-only since decision BP, a JSONL file before it — which is the
@@ -7109,7 +7149,7 @@ Added 2026-12-11:
 |---|----------|------------|
 | BN | What sync is called on disk and at runtime | **Ladulås's names; psync's only where psync's own state is read.** Journal identifier, reflog and keep messages, the remote-admin header (read and sent under psync's name too, for windows across an upgrade) and backups say `ladulas-sync`; nothing between machines changed. The per-folder directory is `.ladulas-sync`, `.psync` used in its place until `ladulasd sync migrate` (`ladulas-sync migrate` before decision BO) renames it, both names reserved for good. Rationale in §8 |
 | BO | How ladulasd runs what it does not hold | **As its own children, started from its own executable and supervised over their standard input and output.** One unit; a yamux session on the pipe with Connect on top; restarted with backoff, never on a state a person has to fix. Rationale in §3 |
-| BP | Where the audit log and the tool rules are kept | **In SQLite, two files; the secrets stay in `store.age`.** `audit.db` is unencrypted, readable while sealed, and hash-chained; `audit.jsonl` is imported once and renamed `.imported`. `rules.db` holds one row per tool rule and the read-only setting, each HMAC'd under a key derived from the data key, and a signed list of the rules in force; rules load at the unlock and go with the seal, an unverifiable row is reported and never evaluated, an unverifiable deny row denies everything, and nothing allows while anything is reported. Hand-editing `tools.json` is replaced by `ladulas rules export`/`import`; rule writes are not decided. A `local://` secret or folder can be strict: no allow rule answers a resolution, a run or a session opening that hands one over; marking is immediate and lifting is a `STRICT_LIFT` request a person decides. Rationale in §10 |
+| BP | Where the audit log and the tool rules are kept | **In SQLite, two files; the secrets stay in `store.age`.** `audit.db` is unencrypted, readable while sealed, and hash-chained; `audit.jsonl` is imported once and renamed `.imported`. `rules.db` holds one row per tool rule and the read-only setting, each HMAC'd under a key derived from the data key, and a signed list of the rules in force; rules load at the unlock and go with the seal, an unverifiable row is reported and never evaluated, an unverifiable deny row denies everything, and nothing allows while anything is reported. Hand-editing `tools.json` is replaced by `ladulas rules export`/`import`; rule writes are not decided. A `local://` secret or folder can be strict: no allow rule answers a resolution, a run or a session opening that hands one over; marking is immediate and lifting is a `STRICT_LIFT` request a person decides. **Extended 2026-12-12 (step 5) to Vault paths:** a mark on a `vault://` path or folder is scoped to a Vault address, matched against the address the resolution uses when the configuration names it and against every address when it does not; the paths on offer are the ones resolutions have read, kept sealed in the store, since nothing here may list Vault. A run's or a session opening's card marks its strict secrets from `ToolUseRequest.strict_refs`. Rationale in §10 |
 | BQ | How a published server or command gets its secrets | **`ladulasd` resolves the references in the entry an approved request names, and hands the values to the broker for that run or session alone.** An `mcp.json` value or header and a command's new `env` may be `{{local://…}}` or `{{vault://…}}`; the card names them; approving a run approves its command's secrets; opening a session whose entry references secrets is a decision of its own (`ladulas/open`), never read-only; a program on the control socket never receives a value. Rationale in §9 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K

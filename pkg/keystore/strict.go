@@ -31,6 +31,8 @@ type StrictMarks struct {
 	// Folders end in "/".
 	Folders []string
 	Names   []string
+	// Vault are the marks on Vault paths, each at its address (step 5).
+	Vault []VaultMark
 }
 
 // IsFolderMark reports whether a mark names a folder: it ends in "/".
@@ -62,30 +64,16 @@ func (m StrictMarks) CoveredBy(name string) []string {
 }
 
 // StrictReferences is the references among refs that name a strict local://
-// secret. A reference is as an env file spells it inside the braces,
-// "local://prod/db", or with them; anything but local:// is never strict here
-// (strict Vault paths are not decided yet).
+// secret or a strict Vault path. A reference is as an env file spells it
+// inside the braces, "local://prod/db", or with them. It does not know the
+// Vault address the vault:// references resolve against, so a Vault mark at
+// any address covers them; StrictReferencesAt is the check that knows.
 //
 // It is the check both a secret resolution and anything else that hands
 // over configured secrets — an MCP session, a command's env — make before
 // letting a rule answer.
 func (m StrictMarks) StrictReferences(refs []string) []string {
-	var strict []string
-
-	for _, ref := range refs {
-		ref = strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(ref), "{{"), "}}")
-
-		name, ok := strings.CutPrefix(strings.TrimSpace(ref), LocalScheme)
-		if !ok {
-			continue
-		}
-
-		if m.Covers(name) && !slices.Contains(strict, ref) {
-			strict = append(strict, ref)
-		}
-	}
-
-	return strict
+	return m.StrictReferencesAt("", refs)
 }
 
 // StrictMarks returns the marks.
@@ -100,10 +88,12 @@ func (v *Vault) StrictMarks() StrictMarks {
 	return StrictMarks{
 		Folders: slices.Clone(v.doc.GetStrictFolders()),
 		Names:   slices.Clone(v.doc.GetStrictNames()),
+		Vault:   vaultMarksOf(v.doc),
 	}
 }
 
-// IncludesStrict reports whether any of refs names a strict local:// secret.
+// IncludesStrict reports whether any of refs names a strict local:// secret
+// or a Vault path strict at any address.
 func (v *Vault) IncludesStrict(refs []string) bool {
 	return len(v.StrictMarks().StrictReferences(refs)) > 0
 }

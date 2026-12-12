@@ -521,6 +521,15 @@ message StoreDocument {
   // secret deleted and stored again is strict again.
   repeated string strict_folders = 27;
   repeated string strict_names = 28;
+  // Strict marks on Vault paths (decision BP, step 5): a folder ("secret/
+  // prod/", covering every path below it) or a whole path, each scoped to the
+  // Vault address it was set for. Sealed with the local marks, for the same
+  // reason: a list of marks says where the valuable secrets are.
+  repeated StrictVaultMark strict_vault_marks = 29;
+  // The Vault paths this machine has resolved, by address, without the
+  // field: what the Secrets page can offer to mark, since Ladulås holds no
+  // token that may list Vault. Capped, oldest first out.
+  repeated SeenVaultPath seen_vault_paths = 30;
 
   // 8 and 14 were project publishing (§6): the projects this instance
   // published to its approvers, and whether one was published automatically
@@ -529,6 +538,24 @@ message StoreDocument {
   // leaves them behind (dropRetired in pkg/keystore).
   reserved 8, 14;
   reserved "publications", "auto_publish";
+}
+
+// StrictVaultMark is one strict mark on a Vault path (decision BP).
+message StrictVaultMark {
+  // The Vault address, normalised: scheme and host lower case, no default
+  // port, no trailing slash.
+  string vault_addr = 1;
+  // The path with its mount and without the scheme or a field,
+  // "secret/prod/db"; a folder ends in "/".
+  string path = 2;
+}
+
+// SeenVaultPath is a Vault path a resolution here read.
+message SeenVaultPath {
+  string vault_addr = 1;
+  // As StrictVaultMark's path, never a folder.
+  string path = 2;
+  google.protobuf.Timestamp last_seen = 3;
 }
 
 // StoredSecret is one local:// secret, by the path an env file names it with

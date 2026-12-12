@@ -97,7 +97,11 @@ func (a *App) resolveEnv(
 
 	var warnings bytes.Buffer
 
+	seen := a.vaultSeen(vault)
+	defer seen.record()
+
 	env, err := resolve.Load(req.GetEnvFile(), req.GetProfile(),
+		resolve.WithVaultSeen(seen.see),
 		resolve.WithConfigDir(a.Config.SecretsConfigDir()),
 		resolve.WithSecrets(vaultSecrets{vault: vault}),
 		resolve.WithCache(current.vaultCache),
@@ -139,7 +143,8 @@ func (a *App) resolveEnv(
 
 	// This machine's own word on which of them are strict, for the card
 	// (decision BP).
-	op.StrictRefs = a.StrictReferences(op.Refs)
+	op.VaultAddr = keystore.NormalizeVaultAddr(env.VaultAddr())
+	op.StrictRefs = a.StrictReferences(op.GetVaultAddr(), op.Refs)
 
 	msg := &ladulasv1.ApprovalRequest{
 		RequestId: identity.NewRequestID(),

@@ -260,6 +260,9 @@ const (
 	// ControlServiceSetSecretsConfigProcedure is the fully-qualified name of the ControlService's
 	// SetSecretsConfig RPC.
 	ControlServiceSetSecretsConfigProcedure = "/ladulas.v1.ControlService/SetSecretsConfig"
+	// ControlServiceSeenVaultPathsProcedure is the fully-qualified name of the ControlService's
+	// SeenVaultPaths RPC.
+	ControlServiceSeenVaultPathsProcedure = "/ladulas.v1.ControlService/SeenVaultPaths"
 )
 
 // SigningServiceClient is a client for the ladulas.v1.SigningService service.
@@ -742,6 +745,11 @@ type ControlServiceClient interface {
 	// SetSecretsConfig writes config.json's Vault address, cache setting and
 	// api:// endpoint template.
 	SetSecretsConfig(context.Context, *connect.Request[ladulasv1.SetSecretsConfigRequest]) (*connect.Response[ladulasv1.SecretsConfigResponse], error)
+	// SeenVaultPaths lists the Vault paths this machine has resolved, by
+	// address, with when each was last read: the paths the Secrets page can
+	// offer to mark strict, since nothing here may list Vault. Marking and
+	// lifting are SetSecretStrict's, with a vault:// target.
+	SeenVaultPaths(context.Context, *connect.Request[ladulasv1.SeenVaultPathsRequest]) (*connect.Response[ladulasv1.SeenVaultPathsResponse], error)
 }
 
 // NewControlServiceClient constructs a client for the ladulas.v1.ControlService service. By
@@ -1205,6 +1213,12 @@ func NewControlServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(controlServiceMethods.ByName("SetSecretsConfig")),
 			connect.WithClientOptions(opts...),
 		),
+		seenVaultPaths: connect.NewClient[ladulasv1.SeenVaultPathsRequest, ladulasv1.SeenVaultPathsResponse](
+			httpClient,
+			baseURL+ControlServiceSeenVaultPathsProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("SeenVaultPaths")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -1285,6 +1299,7 @@ type controlServiceClient struct {
 	moveHeaderToSecret     *connect.Client[ladulasv1.MoveHeaderToSecretRequest, ladulasv1.ToolsConfigResponse]
 	secretsConfig          *connect.Client[ladulasv1.SecretsConfigRequest, ladulasv1.SecretsConfigResponse]
 	setSecretsConfig       *connect.Client[ladulasv1.SetSecretsConfigRequest, ladulasv1.SecretsConfigResponse]
+	seenVaultPaths         *connect.Client[ladulasv1.SeenVaultPathsRequest, ladulasv1.SeenVaultPathsResponse]
 }
 
 // Status calls ladulas.v1.ControlService.Status.
@@ -1660,6 +1675,11 @@ func (c *controlServiceClient) SecretsConfig(ctx context.Context, req *connect.R
 // SetSecretsConfig calls ladulas.v1.ControlService.SetSecretsConfig.
 func (c *controlServiceClient) SetSecretsConfig(ctx context.Context, req *connect.Request[ladulasv1.SetSecretsConfigRequest]) (*connect.Response[ladulasv1.SecretsConfigResponse], error) {
 	return c.setSecretsConfig.CallUnary(ctx, req)
+}
+
+// SeenVaultPaths calls ladulas.v1.ControlService.SeenVaultPaths.
+func (c *controlServiceClient) SeenVaultPaths(ctx context.Context, req *connect.Request[ladulasv1.SeenVaultPathsRequest]) (*connect.Response[ladulasv1.SeenVaultPathsResponse], error) {
+	return c.seenVaultPaths.CallUnary(ctx, req)
 }
 
 // ControlServiceHandler is an implementation of the ladulas.v1.ControlService service.
@@ -2056,6 +2076,11 @@ type ControlServiceHandler interface {
 	// SetSecretsConfig writes config.json's Vault address, cache setting and
 	// api:// endpoint template.
 	SetSecretsConfig(context.Context, *connect.Request[ladulasv1.SetSecretsConfigRequest]) (*connect.Response[ladulasv1.SecretsConfigResponse], error)
+	// SeenVaultPaths lists the Vault paths this machine has resolved, by
+	// address, with when each was last read: the paths the Secrets page can
+	// offer to mark strict, since nothing here may list Vault. Marking and
+	// lifting are SetSecretStrict's, with a vault:// target.
+	SeenVaultPaths(context.Context, *connect.Request[ladulasv1.SeenVaultPathsRequest]) (*connect.Response[ladulasv1.SeenVaultPathsResponse], error)
 }
 
 // NewControlServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -2515,6 +2540,12 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 		connect.WithSchema(controlServiceMethods.ByName("SetSecretsConfig")),
 		connect.WithHandlerOptions(opts...),
 	)
+	controlServiceSeenVaultPathsHandler := connect.NewUnaryHandler(
+		ControlServiceSeenVaultPathsProcedure,
+		svc.SeenVaultPaths,
+		connect.WithSchema(controlServiceMethods.ByName("SeenVaultPaths")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/ladulas.v1.ControlService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ControlServiceStatusProcedure:
@@ -2667,6 +2698,8 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 			controlServiceSecretsConfigHandler.ServeHTTP(w, r)
 		case ControlServiceSetSecretsConfigProcedure:
 			controlServiceSetSecretsConfigHandler.ServeHTTP(w, r)
+		case ControlServiceSeenVaultPathsProcedure:
+			controlServiceSeenVaultPathsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -2974,4 +3007,8 @@ func (UnimplementedControlServiceHandler) SecretsConfig(context.Context, *connec
 
 func (UnimplementedControlServiceHandler) SetSecretsConfig(context.Context, *connect.Request[ladulasv1.SetSecretsConfigRequest]) (*connect.Response[ladulasv1.SecretsConfigResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.SetSecretsConfig is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) SeenVaultPaths(context.Context, *connect.Request[ladulasv1.SeenVaultPathsRequest]) (*connect.Response[ladulasv1.SeenVaultPathsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.SeenVaultPaths is not implemented"))
 }
