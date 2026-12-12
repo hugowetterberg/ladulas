@@ -41,6 +41,9 @@ type RunSpec struct {
 	// defaults.
 	Timeout        time.Duration
 	MaxOutputBytes int
+	// Env is set over this process's environment: the command's
+	// configured variables, secrets already resolved.
+	Env map[string]string
 }
 
 // Exit is how a run ended.
@@ -93,7 +96,7 @@ func Run(ctx context.Context, spec RunSpec, sink Sink) (Exit, error) {
 	//nolint:gosec // the command is a published one, approved for this run.
 	cmd := exec.CommandContext(runCtx, spec.Command, spec.Args...)
 	cmd.Dir = cwd
-	cmd.Env = os.Environ()
+	cmd.Env = childEnv(spec.Env)
 	cmd.WaitDelay = 5 * time.Second
 
 	if len(spec.Stdin) > 0 {

@@ -227,7 +227,7 @@ rotation that works while the phone is in a drawer.
 | The policy | `~/.config/ladulas/policy.json` | Auto-approve, deny and prompt rules for signing. Re-read on SIGHUP and on `Reload` |
 | The tool rules | `~/.local/share/ladulas/rules.db` (SQLite, WAL) | Rules for tool-use and secret-resolution requests, and read-only auto-approval (decision BC), each row signed with a key derived from the store's data key (decision BP). Written by the daemon for the desktop, the terminal and `ladulas rules`; loaded at the unlock and on `Reload`, empty while sealed. `~/.config/ladulas/tools.json.imported` is the file they were kept in before, kept after its one import |
 | Env-file configuration | `~/.config/ladulas/secrets/config.json`, `profiles.yaml` | ttrun's Vault address, cache setting, `api://` template and profiles, in ttrun's format (decision BD). Read per resolution |
-| Broker configuration | `~/.config/ladulas/broker/commands.json`, `mcp.json` | The published commands and MCP servers, in docat's format, brought in by the first-unlock import (decision BD) |
+| Broker configuration | `~/.config/ladulas/broker/commands.json`, `mcp.json` | The published commands and MCP servers, in docat's format, brought in by the first-unlock import (decision BD). Values may reference secrets, resolved by `ladulasd` per approved run or session (decision BQ); never resolved values |
 | Sync's database | `~/.local/state/ladulas/sync/sync.db`, backups beside it in `backups/` | Parent folders, the index, rules and their history, peers' watermarks, conflicts and trash rows, chat. Migrated only by `ladulasd sync migrate` (decision BI) |
 | Sync's per-folder directory | `<parent folder>/.ladulas-sync/` (`.psync/` until migrated, decision BN) | Temporary files, conflict losers and the trash of one parent folder; its presence says the folder's disk is there |
 | Relay registrations | `%S/ladulas-relay/devices.json` | Device tokens by opaque instance id. The whole of the relay's state |
@@ -1123,6 +1123,22 @@ The engine decided against it: a deny rule, a person, nobody to ask
 says which. Away is the usual one on a box nobody is sitting at: the
 allow rule that would have answered is suspended while no front end is
 attached (decision BC), so attach `ladulas tui` or answer on the phone.
+
+### An MCP session or a command run fails with "resolve …"
+
+The server's `mcp.json` entry or the command's `commands.json` entry
+references a secret that is not there: a `{{local://…}}` name the store
+does not hold, or a Vault path `vault kv get` cannot read with the
+operator's token (decision BQ). The request was approved; it is the
+resolution that failed, and nothing was started. `ladulas secrets ls`
+lists what the store holds, and `ladulas secrets set <name>` stores a
+missing one. A sealed store resolves nothing, so an
+entry with references cannot be opened or run until it is unlocked.
+
+An opening of such a server is asked about before the server starts, as
+`Open <server>` on a card; a session that waits for nobody is the engine
+being away (see above), and `ladulas/open` in a rule's `where` is how a
+rule answers openings and nothing else.
 
 ### `ladulas exec` says "no broker is listening"
 

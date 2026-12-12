@@ -226,6 +226,10 @@ func (s *Service) Exec(
 	// approved this exact argv for this agent — a rule (not while away) or
 	// a person. The agent on the request is the channel's, not the asker's
 	// word (peer.asked). Nothing here runs without that approval.
+	//
+	// Its configured environment goes with it, the values that reference
+	// secrets resolved by ladulasd for this approved run alone (decision
+	// BQ).
 	exit, err := Run(ctx, RunSpec{
 		Command:        msg.GetCommand(),
 		Args:           msg.GetArgv(),
@@ -233,6 +237,7 @@ func (s *Service) Exec(
 		Stdin:          msg.GetStdin(),
 		Timeout:        time.Duration(cmd.Timeout),
 		MaxOutputBytes: cmd.MaxOutputBytes,
+		Env:            WithResolved(cmd.Env, decision.Msg.GetSecretEnv()),
 	}, func(which Stream, data []byte) error {
 		out := ladulasv1.ExecOutput_STREAM_STDOUT
 		if which == Stderr {

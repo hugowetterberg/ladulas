@@ -327,6 +327,9 @@ func renderToolUse(p *Prompt, req *ladulasv1.ApprovalRequest) {
 	tool := req.GetToolUse()
 
 	switch {
+	case tool.GetSessionOpen():
+		p.Title = "Open " + tool.GetServer()
+		p.Subject = "an MCP session, with its secrets"
 	case tool.GetServer() != "" && tool.GetTool() != "":
 		p.Title = fmt.Sprintf("Use %s's %s", tool.GetServer(), tool.GetTool())
 		p.Subject = clip(compactJSON(tool.GetArgumentsJson()), toolSubjectLimit)
@@ -349,7 +352,7 @@ func renderToolUse(p *Prompt, req *ladulasv1.ApprovalRequest) {
 
 		if tool.GetTool() != "" {
 			p.Details = append(p.Details, Detail{Label: "Tool", Value: tool.GetTool()})
-		} else if tool.GetMethod() != "" {
+		} else if tool.GetMethod() != "" && !tool.GetSessionOpen() {
 			p.Details = append(p.Details, Detail{Label: "Method", Value: tool.GetMethod()})
 		}
 
@@ -373,6 +376,19 @@ func renderToolUse(p *Prompt, req *ladulasv1.ApprovalRequest) {
 	if tool.GetReadOnly() {
 		p.Details = append(p.Details, Detail{
 			Label: "Read-only", Value: "yes, by the asking program's rules", Asserted: true,
+		})
+	}
+
+	// The secrets the server or the command is configured with, which
+	// approving hands it (decision BQ). They are this machine's own
+	// configuration, read by the instance deciding, and nobody's word.
+	for _, v := range tool.GetSecrets() {
+		p.Details = append(p.Details, Detail{Label: v.GetName(), Value: strings.Join(v.GetRefs(), ", ")})
+	}
+
+	for _, v := range tool.GetSecretHeaders() {
+		p.Details = append(p.Details, Detail{
+			Label: "Header " + v.GetName(), Value: strings.Join(v.GetRefs(), ", "),
 		})
 	}
 

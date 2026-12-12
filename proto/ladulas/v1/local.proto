@@ -677,6 +677,12 @@ message RequestDecisionResponse {
   // The engine's signed account of the decision, for the caller's own log.
   SignedApproval signed = 5;
   string request_id = 6;
+  // The approved request's configured secrets, resolved (decision BQ): the
+  // env of the published command or the opened MCP server, and the server's
+  // headers. Only on an approval, and only to the broker over its channel;
+  // a program on the control socket never receives them.
+  repeated ResolvedVariable secret_env = 7;
+  repeated ResolvedVariable secret_headers = 8;
 }
 
 // ToolRule is one tool rule (decision BC): a match, and either a class or an

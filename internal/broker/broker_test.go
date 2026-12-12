@@ -3,12 +3,14 @@ package broker_test
 import (
 	"context"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/hugowetterberg/ladulas/internal/broker"
+	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 )
 
 // A requested directory is allowed under a root and nowhere beside it, a
@@ -90,5 +92,36 @@ func TestRun(t *testing.T) {
 		func(broker.Stream, []byte) error { return nil })
 	if err != nil || exit.Error == "" {
 		t.Errorf("a command that cannot start: %+v, %v", exit, err)
+	}
+}
+
+// A command runs with its configured environment, the references replaced
+// by what ladulasd resolved and never passed on as themselves (decision BQ).
+func TestRunWithConfiguredSecrets(t *testing.T) {
+	env := broker.WithResolved(map[string]string{
+		"PLAIN":    "x",
+		"TOKEN":    "{{local://github/token}}",
+		"UNSOLVED": "{{local://missing}}",
+	}, []*ladulasv1.ResolvedVariable{
+		{Name: "TOKEN", Value: "tok"},
+		{Name: "NOT_CONFIGURED", Value: "smuggled"},
+	})
+
+	want := map[string]string{"PLAIN": "x", "TOKEN": "tok"}
+	if !maps.Equal(env, want) {
+		t.Errorf("env = %v, want %v", env, want)
+	}
+
+	var out strings.Builder
+
+	_, err := broker.Run(context.Background(), broker.RunSpec{
+		Command: "sh", Args: []string{"-c", `printf %s "$TOKEN"`}, Env: env,
+	}, func(_ broker.Stream, data []byte) error {
+		out.Write(data)
+
+		return nil
+	})
+	if err != nil || out.String() != "tok" {
+		t.Errorf("the run saw %q, %v", out.String(), err)
 	}
 }

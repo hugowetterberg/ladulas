@@ -3346,7 +3346,9 @@ that does not compile fails the evaluation and denies, because guessing
 which way a broken rule would have decided is not the engine's to do; a
 match naming a command line but no env file reaches command runs only,
 so a rule about running a command cannot decide whether its secrets are
-handed over. Two departures: a secret resolution is never read-only,
+handed over — an env file's secrets, which go to the agent machine; the
+secrets a published command is configured with go to the command and are
+approved with the run (decision BQ). Two departures: a secret resolution is never read-only,
 whatever a class rule says, since what an approval hands over is the
 values; and docat's chat kind did not come. Read-only auto-approval is a
 setting beside the rules, off by default.
@@ -3667,7 +3669,9 @@ and reads none of them, and holds no server; the broker that runs the
 server is the one that inspects.
 
 **Every call that acts is decided by the engine before the server sees
-it.** The broker parses each client message: `initialize`, `ping`, the
+it.** So is opening a session of a server whose entry references secrets,
+since decision BQ; until 2026-12-11 an opening was never decided, and
+nothing in an entry was a secret of the store's. The broker parses each client message: `initialize`, `ping`, the
 `*/list` methods, `completion/complete` and notifications pass; anything
 else is a tool-use request (`server`, `method`, `tool`, the arguments
 capped at 16 KiB) through `RequestDecision`, decided off the read loop so
@@ -3727,6 +3731,69 @@ to open a browser.
 
 **Not carried:** docat's built-in `tools` server, a `run` tool over the
 published commands; `ladulas exec` is their route.
+
+### Secrets in what a machine publishes — **decision BQ** (2026-12-11)
+
+*Added 2026-12-11.* An `mcp.json` entry's `env` value or HTTP header, and
+a `commands.json` entry's new `env`, may reference secrets in the env
+file syntax: `{{local://grafana/token}}`, `{{vault://secret/x#token}}`,
+`Bearer {{local://sentry/token}}`. Until then an entry's values were
+plain text in a plain file, so a server's token sat in `mcp.json` beside
+its URL, and a command took its credentials from the operator's own login
+or not at all.
+
+**Who resolves them.** Not the broker. The broker is the process that
+runs what somebody else asked for (decision BO), and it holds no key and
+no secret; a broker that could ask for a secret by name could ask for any
+of them. So the broker asks for a *decision* about a run or a session, as
+it always has, and `ladulasd` reads the entry that decision names from its
+own copy of the broker's configuration (`<config-dir>/broker/`), puts the
+entry's references on the card (`ToolUseRequest.secrets` and
+`secret_headers`, names and references, never values), and — after an
+approval, and only then — resolves those references and no others, with
+decision BD's resolver and the store's secrets, and hands the values back
+in the decision's response (`secret_env`, `secret_headers`). The broker
+sets them in the command's or the server's environment, or sends the
+headers, for that run or that session, and keeps them nowhere else. What
+the asker put in the secrets fields is dropped first: the card says what
+this machine's configuration hands over. The values go only over the
+broker's channel: a program on the control socket that asks
+`RequestDecision` about the same command gets a decision and no value,
+and its card names no secrets, because none would be handed to it. A
+sealed store resolves nothing. Nothing derived from a value is logged,
+audited or written down; the card and the audit carry the references.
+
+**A run's secrets are approved with the run.** Approving `gh pr view`
+approves handing `gh` its configured `GH_TOKEN`, and a rule that allows
+the run allows that too. This is not decision BC's line that a rule about
+running a command cannot decide whether an env file's secrets are handed
+over, and the difference is who gets the values and who chose them: an
+env file is the agent's, and a resolution hands its values to the agent
+machine; a published command's env is the operator's, written on this
+machine, and its values go to the command that runs here, whose output is
+what the agent sees — the same as the operator's own `gh` login, which a
+run has always used.
+
+**Opening a session is a decision when the entry references secrets.**
+The broker asks about the opening before it starts the server, as a
+tool-use request with `session_open` set, which `ladulasd` names with the
+method `ladulas/open` so that a rule can be written about the opening
+apart from the calls (`{"server": "grafana", "where": {"method":
+["ladulas/open"]}}`); a rule naming only the server answers both, and one
+naming a tool answers neither. A client that sends `ladulas/open` as a
+call is refused without asking anybody. An opening is never read-only,
+whatever a class rule or the server's `readOnly` says, for the reason a
+secret resolution is not: what it hands over is the values. An entry
+whose values reference nothing is opened as before, undecided. Rejected:
+resolving at the broker's start, which would keep every server's secrets
+in the broker's memory whether or not anybody used the server; and a
+per-entry grant, which would be a standing permission a card cannot show.
+
+**Plain values are not flagged, except one.** A value that references
+nothing is the broker's to use and is not part of what an approval hands
+over; a `GRAFANA_URL` is meant to be plain. The exception is a remote
+server's `Authorization` header written as it is sent, which is a
+credential in a plain file by construction.
 
 ### Agent machines' git configuration waits for a person — **decision BJ** (2026-12-10)
 
@@ -6998,6 +7065,7 @@ Added 2026-12-11:
 | BN | What sync is called on disk and at runtime | **Ladulås's names; psync's only where psync's own state is read.** Journal identifier, reflog and keep messages, the remote-admin header (read and sent under psync's name too, for windows across an upgrade) and backups say `ladulas-sync`; nothing between machines changed. The per-folder directory is `.ladulas-sync`, `.psync` used in its place until `ladulasd sync migrate` (`ladulas-sync migrate` before decision BO) renames it, both names reserved for good. Rationale in §8 |
 | BO | How ladulasd runs what it does not hold | **As its own children, started from its own executable and supervised over their standard input and output.** One unit; a yamux session on the pipe with Connect on top; restarted with backoff, never on a state a person has to fix. Rationale in §3 |
 | BP | Where the audit log and the tool rules are kept | **In SQLite, two files; the secrets stay in `store.age`.** `audit.db` is unencrypted, readable while sealed, and hash-chained; `audit.jsonl` is imported once and renamed `.imported`. `rules.db` holds one row per tool rule and the read-only setting, each HMAC'd under a key derived from the data key, and a signed list of the rules in force; rules load at the unlock and go with the seal, an unverifiable row is reported and never evaluated, an unverifiable deny row denies everything, and nothing allows while anything is reported. Hand-editing `tools.json` is replaced by `ladulas rules export`/`import`; rule writes are not decided. A `local://` secret or folder can be strict: no allow rule answers a resolution that names one; marking is immediate and lifting is a `STRICT_LIFT` request a person decides. Rationale in §10 |
+| BQ | How a published server or command gets its secrets | **`ladulasd` resolves the references in the entry an approved request names, and hands the values to the broker for that run or session alone.** An `mcp.json` value or header and a command's new `env` may be `{{local://…}}` or `{{vault://…}}`; the card names them; approving a run approves its command's secrets; opening a session whose entry references secrets is a decision of its own (`ladulas/open`), never read-only; a program on the control socket never receives a value. Rationale in §9 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the

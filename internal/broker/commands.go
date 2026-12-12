@@ -45,6 +45,11 @@ type Command struct {
 	Timeout Duration `json:"timeout,omitempty"`
 	// MaxOutputBytes caps captured output per stream.
 	MaxOutputBytes int `json:"max_output_bytes,omitempty"`
+	// Env is set in the command's environment over the operator's own. A
+	// value may reference secrets in the env file syntax ({{local://…}},
+	// {{vault://…}}), which ladulasd resolves for an approved run and for
+	// nothing else (decision BQ).
+	Env map[string]string `json:"env,omitempty"`
 }
 
 // CommandFile is commands.json.

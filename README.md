@@ -664,6 +664,17 @@ Output streams back as it is produced and the exit status is the command's.
 A command that is not published, a `--cwd` outside `cwd_allow`, or standard
 input over 1 MiB is refused without asking anybody.
 
+An entry in `commands.json`:
+
+| Field | Meaning |
+|---|---|
+| `description` | What the command is for, as agents see it |
+| `cwd_allow` | Where a requested directory may be: directories, or `project:<name>` |
+| `cwd_default` | Where it runs when nothing is requested; a scratch directory when empty |
+| `timeout` | How long a run may take, as `"2m"`; 2m when absent |
+| `max_output_bytes` | Output kept per stream; 256 KiB when absent |
+| `env` | Variables set over the operator's environment. A value may reference secrets, `{{local://github/token}}` or `{{vault://…}}`, resolved by the daemon for an approved run alone; approving the run approves them, and the card lists them (decision BQ) |
+
 Run from inside a synced project, `ladulas exec` offers its directory as the
 project and the path in it, and the executing machine runs in its own copy of
 that project, wherever it keeps it (decision BK). A `cwd_allow` entry can name
@@ -705,6 +716,15 @@ ladulas mcp list                    # what this machine's broker publishes
 ladulas mcp install                 # claude mcp add-json for each of them
 ladulas mcp install grafana --print # the claude command, for an agent machine
 ```
+
+An entry is the standard `mcpServers` shape: `command`, `args` and `env`
+for a local program, or `"type": "http"` with `url` and `headers` for a
+remote one. An `env` value or a header may reference secrets,
+`{{local://grafana/token}}` or `Bearer {{vault://secret/x#token}}`; the
+broker never sees the store, so opening a session of such a server is
+asked about first (`Open grafana` on a card, `ladulas/open` to a rule),
+and the daemon resolves the references for that session once it is
+approved (decision BQ).
 
 `"docat": {"readOnly": true}` on a server makes its calls read-only, which
 read-only auto-approval answers. A `"type": "http"` server is a remote

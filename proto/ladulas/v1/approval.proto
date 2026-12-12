@@ -577,6 +577,19 @@ message ToolUseRequest {
   bool read_only = 11;
   // Set when arguments_json or argv was cut short to fit.
   bool truncated = 12;
+  // An MCP session being opened rather than a call made in one (decision
+  // BQ): server names the published server, and the opening hands it the
+  // secrets its mcp.json entry references. ladulasd sets method to
+  // "ladulas/open" so that a rule can name the opening apart from the calls.
+  bool session_open = 13;
+  // The secrets this machine hands over if the request is approved: the
+  // published command's env, or the opened server's env, by variable, with
+  // the references each value is built from (decision BQ). Filled in by
+  // ladulasd from its own configuration, never taken from the asker, and
+  // never a value.
+  repeated SecretVariable secrets = 14;
+  // The opened server's HTTP headers that reference secrets, as secrets is.
+  repeated SecretVariable secret_headers = 15;
 }
 
 // SecretVariable is one variable of an env file, by name, with the

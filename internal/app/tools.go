@@ -12,6 +12,7 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/hugowetterberg/ladulas/internal/broker"
 	"github.com/hugowetterberg/ladulas/internal/localapi"
 	"github.com/hugowetterberg/ladulas/internal/toolrules"
 	"github.com/hugowetterberg/ladulas/pkg/identity"
@@ -52,10 +53,30 @@ func (s *controlService) RequestDecision(
 		unprove(req.Msg.GetSecretResolution().GetAgent())
 	}
 
+	var configured configuredValues
+
 	switch op := req.Msg.GetOperation().(type) {
 	case *ladulasv1.RequestDecisionRequest_ToolUse:
 		msg.Kind = ladulasv1.RequestKind_REQUEST_KIND_TOOL_USE
 		msg.Operation = &ladulasv1.ApprovalRequest_ToolUse{ToolUse: op.ToolUse}
+
+		// The configured secrets of a published command or server
+		// (decision BQ) go to the broker and to nobody else: a program
+		// on the control socket gets a decision, never a value, so the
+		// card of its request names none.
+		if viaBrokerChannel(ctx) {
+			var err error
+
+			if configured, err = s.app.configuredSecrets(op.ToolUse); err != nil {
+				return nil, err
+			}
+		} else {
+			op.ToolUse.Secrets, op.ToolUse.SecretHeaders = nil, nil
+
+			if op.ToolUse.GetSessionOpen() {
+				op.ToolUse.Method = broker.OpenMethod
+			}
+		}
 	case *ladulasv1.RequestDecisionRequest_SecretResolution:
 		// Which references are strict is this machine's to say, never the
 		// caller's (decision BP).
@@ -86,14 +107,31 @@ func (s *controlService) RequestDecision(
 			fmt.Errorf("approval: %w", err))
 	}
 
-	return connect.NewResponse(&ladulasv1.RequestDecisionResponse{
+	out := &ladulasv1.RequestDecisionResponse{
 		Decision:  resp.GetDecision(),
 		Source:    resp.GetSource(),
 		Reason:    resp.GetReason(),
 		Approver:  resp.GetApprover(),
 		Signed:    signed,
 		RequestId: msg.GetRequestId(),
-	}), nil
+	}
+
+	if resp.GetDecision() != ladulasv1.Decision_DECISION_APPROVE || configured.empty() {
+		return connect.NewResponse(out), nil
+	}
+
+	// Resolved with this machine's credentials for the broker, which
+	// uses them for this run or this session and keeps them nowhere.
+	// Safe because the engine has just approved this request with every
+	// reference on its card, the references are the ones this machine's
+	// own configuration gives the entry the request names, and the
+	// values go only over the broker's channel (decision BQ).
+	out.SecretEnv, out.SecretHeaders, err = s.app.resolveConfigured(ctx, configured)
+	if err != nil {
+		return nil, err
+	}
+
+	return connect.NewResponse(out), nil
 }
 
 // ToolRules lists the tool rules, and checks them and a candidate against a

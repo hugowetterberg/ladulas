@@ -18,6 +18,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/hugowetterberg/ladulas/internal/mcpproxy"
+	"github.com/hugowetterberg/ladulas/internal/resolve"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 )
 
@@ -29,6 +30,12 @@ import (
 // ServersFile is the published MCP servers' file, in the broker's
 // configuration directory: docat's mcp.json as it was.
 const ServersFile = "mcp.json"
+
+// OpenMethod is the method an MCP session's opening is decided under
+// (decision BQ), so that a rule can name the opening apart from the calls.
+// It is no MCP method, and a client that sends it is refused rather than
+// asked about: its call would otherwise share the opening's rules.
+const OpenMethod = "ladulas/open"
 
 // DefaultStartupTimeout bounds how long opening a session waits for the
 // server to come up and, on a re-homing, to answer the replayed handshake.
@@ -196,6 +203,22 @@ func (s *Service) MCPSession(ctx context.Context, stream *mcpStream) error {
 			fmt.Sprintf("%q is not a published MCP server here", open.GetServer()))
 	}
 
+	// An entry that references secrets is opened only once the opening is
+	// approved, and with the values ladulasd resolved for this session
+	// (decision BQ): the broker cannot ask for a secret by name.
+	if entry.HasSecrets() {
+		var refused string
+
+		entry, refused, err = s.openWithSecrets(ctx, open, entry)
+		if err != nil {
+			return s.refuseSession(ctx, stream, err.Error())
+		}
+
+		if refused != "" {
+			return s.refuseSession(ctx, stream, refused)
+		}
+	}
+
 	o := openOptions{
 		initializeParams: open.GetInitializeParams(),
 		initialized:      open.GetInitialized(),
@@ -233,6 +256,63 @@ func (s *Service) MCPSession(ctx context.Context, stream *mcpStream) error {
 	}
 
 	return p.run(ctx)
+}
+
+// openWithSecrets asks ladulasd about opening a session of a server whose
+// entry references secrets, and on an approval returns the entry with the
+// resolved values in place of the references. A refusal is said in
+// refused, in the words a call's refusal uses.
+func (s *Service) openWithSecrets(
+	ctx context.Context, open *ladulasv1.MCPSessionOpen, entry MCPServer,
+) (MCPServer, string, error) {
+	resp, err := s.Decide.RequestDecision(ctx, connect.NewRequest(&ladulasv1.RequestDecisionRequest{
+		Operation: &ladulasv1.RequestDecisionRequest_ToolUse{ToolUse: &ladulasv1.ToolUseRequest{
+			Agent:       open.GetAgent(),
+			Server:      open.GetServer(),
+			SessionOpen: true,
+		}},
+		Timeout: DecisionTimeout(DefaultMCPDecisionTimeout),
+	}))
+	if err != nil {
+		return entry, "", fmt.Errorf("ask ladulasd to open %s: %w", open.GetServer(), err)
+	}
+
+	if resp.Msg.GetDecision() != ladulasv1.Decision_DECISION_APPROVE {
+		d := DecisionFromWire(resp.Msg)
+
+		return entry, fmt.Sprintf("opening %s was refused (%s): %s",
+			open.GetServer(), d.Source, resp.Msg.GetReason()), nil
+	}
+
+	entry.Env = WithResolved(entry.Env, resp.Msg.GetSecretEnv())
+	entry.Headers = WithResolved(entry.Headers, resp.Msg.GetSecretHeaders())
+
+	return entry, "", nil
+}
+
+// WithResolved is configured values with the resolved ones in place of the
+// values that reference secrets. A referencing value ladulasd did not
+// resolve is left out rather than passed on as its reference.
+func WithResolved(values map[string]string, resolved []*ladulasv1.ResolvedVariable) map[string]string {
+	if len(values) == 0 && len(resolved) == 0 {
+		return values
+	}
+
+	out := make(map[string]string, len(values))
+
+	for name, value := range values {
+		if len(resolve.References(value)) == 0 {
+			out[name] = value
+		}
+	}
+
+	for _, v := range resolved {
+		if _, configured := values[v.GetName()]; configured {
+			out[v.GetName()] = v.GetValue()
+		}
+	}
+
+	return out
 }
 
 func (s *Service) logf() Logf {
@@ -429,6 +509,15 @@ func (p *proxied) readClient(ctx context.Context) error {
 			continue
 		}
 
+		// The opening's own method, sent by a client, is no call: it
+		// is refused rather than decided, so that a rule about opening
+		// a server never answers anything a client says.
+		if call.Method == OpenMethod {
+			p.refuse(call, mcpproxy.Deny("", mcpproxy.SourceRefused, OpenMethod+" is not a method"))
+
+			continue
+		}
+
 		// Forwarded unasked to a server holding this machine's credentials:
 		// safe only for the methods that describe the server (initialize,
 		// the lists, ping, notifications), which mcpproxy names one by one;
@@ -479,6 +568,11 @@ func (p *proxied) decide(ctx context.Context, call mcpproxy.Call) {
 		decision = DecisionFromWire(resp.Msg)
 	}
 
+	p.refuse(call, decision)
+}
+
+// refuse answers a call with a refusal as a JSON-RPC error.
+func (p *proxied) refuse(call mcpproxy.Call, decision mcpproxy.Decision) {
 	answer, err := mcpproxy.ErrorResponse(call.ID, decision)
 	if err != nil {
 		p.service.logf()("%s: answer a refused call: %v", p.open.GetServer(), err)

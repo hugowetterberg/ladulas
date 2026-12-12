@@ -477,3 +477,63 @@ func TestARemoteMCPServerIsReachedWithTheStoresToken(t *testing.T) {
 		t.Errorf("%d cards", n)
 	}
 }
+
+// A server whose entry references a secret is opened only once the opening
+// is approved, and runs with the value ladulasd resolved for the session —
+// the broker never holds the store (decision BQ). The opening's card names
+// the secret; a refused opening starts nothing.
+func TestAnOpeningHandsTheServerItsSecrets(t *testing.T) {
+	holder := startPeerInstance(t, "holder")
+
+	if err := holder.app.Vault().PutSecret("fake/name", "resolved-name"); err != nil {
+		t.Fatal(err)
+	}
+
+	// The fake server answers with the name it was given, which here is a
+	// secret's value.
+	publishFakeMCP(t, holder.app.Config.BrokerConfigDir(), "{{local://fake/name}}")
+
+	socket := serveMCPBroker(t, holder)
+
+	screen := newScreen(&approval.Answer{Decision: ladulasv1.Decision_DECISION_APPROVE})
+	attach(t, holder.control, screen)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+
+	session := startShim(t, ctx, socket)
+
+	session.send(agentInitialize)
+
+	if init := session.answer(1); init["result"] == nil {
+		t.Fatalf("initialize: %v", init)
+	}
+
+	session.send(`{"jsonrpc":"2.0","method":"notifications/initialized"}`)
+
+	if got := callText(session.call(2)); got != "resolved-name after 1" {
+		t.Fatalf("the server ran with %q", got)
+	}
+
+	cards := screen.cards()
+	if len(cards) != 2 {
+		t.Fatalf("%d cards, want the opening and the call", len(cards))
+	}
+
+	open := cards[0].Request.Msg.GetToolUse()
+	if !open.GetSessionOpen() || open.GetMethod() != broker.OpenMethod ||
+		len(open.GetSecrets()) != 1 || open.GetSecrets()[0].GetRefs()[0] != "local://fake/name" {
+		t.Errorf("the opening's card: %v", open)
+	}
+
+	// A client cannot send the opening's method as a call.
+	session.send(`{"jsonrpc":"2.0","id":3,"method":"` + broker.OpenMethod + `"}`)
+
+	if refused := session.answer(3); refused["error"] == nil {
+		t.Errorf("the opening's method as a call: %v", refused)
+	}
+
+	if len(screen.cards()) != 2 {
+		t.Errorf("the opening's method as a call was put to a person")
+	}
+}

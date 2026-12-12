@@ -559,6 +559,13 @@ func (s *Store) Evaluate(
 		verdict.ClassRule = ""
 	}
 
+	// Nor is opening an MCP session whose server is handed secrets
+	// (decision BQ): it is no call, and what it hands over is the values.
+	if msg.GetToolUse().GetSessionOpen() {
+		verdict.ReadOnly = false
+		verdict.ClassRule = ""
+	}
+
 	// Rows somebody changed outside ladulasd: the deny rules that verify
 	// still deny, and nothing allows until a person has looked.
 	if !intact {

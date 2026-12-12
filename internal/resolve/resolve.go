@@ -259,3 +259,35 @@ func (o options) env(name string) string {
 
 	return o.getenv(name)
 }
+
+// Values resolves named values that do not come from an env file: the
+// environment and headers of a published MCP server, and a published
+// command's environment (decision BQ). Each value may reference secrets in
+// the env file syntax; no profile applies, so the global configuration's
+// Vault address and api:// template are the ones used.
+func Values(ctx context.Context, values map[string]string, opts ...Option) (map[string]string, error) {
+	var o options
+
+	for _, opt := range opts {
+		opt(&o)
+	}
+
+	cfg, err := LoadConfig(o.configDir)
+	if err != nil {
+		return nil, err
+	}
+
+	r := newResolver(cfg, map[string]string{}, o)
+	out := make(map[string]string, len(values))
+
+	for name, value := range values {
+		resolved, err := r.interpolate(ctx, value)
+		if err != nil {
+			return nil, fmt.Errorf("resolve %s: %w", name, err)
+		}
+
+		out[name] = resolved
+	}
+
+	return out, nil
+}

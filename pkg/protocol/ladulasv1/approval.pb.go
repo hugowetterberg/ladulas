@@ -2718,7 +2718,20 @@ type ToolUseRequest struct {
 	// Whether the relaying program classified the request read-only.
 	ReadOnly bool `protobuf:"varint,11,opt,name=read_only,json=readOnly,proto3" json:"read_only,omitempty"`
 	// Set when arguments_json or argv was cut short to fit.
-	Truncated     bool `protobuf:"varint,12,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	Truncated bool `protobuf:"varint,12,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	// An MCP session being opened rather than a call made in one (decision
+	// BQ): server names the published server, and the opening hands it the
+	// secrets its mcp.json entry references. ladulasd sets method to
+	// "ladulas/open" so that a rule can name the opening apart from the calls.
+	SessionOpen bool `protobuf:"varint,13,opt,name=session_open,json=sessionOpen,proto3" json:"session_open,omitempty"`
+	// The secrets this machine hands over if the request is approved: the
+	// published command's env, or the opened server's env, by variable, with
+	// the references each value is built from (decision BQ). Filled in by
+	// ladulasd from its own configuration, never taken from the asker, and
+	// never a value.
+	Secrets []*SecretVariable `protobuf:"bytes,14,rep,name=secrets,proto3" json:"secrets,omitempty"`
+	// The opened server's HTTP headers that reference secrets, as secrets is.
+	SecretHeaders []*SecretVariable `protobuf:"bytes,15,rep,name=secret_headers,json=secretHeaders,proto3" json:"secret_headers,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2835,6 +2848,27 @@ func (x *ToolUseRequest) GetTruncated() bool {
 		return x.Truncated
 	}
 	return false
+}
+
+func (x *ToolUseRequest) GetSessionOpen() bool {
+	if x != nil {
+		return x.SessionOpen
+	}
+	return false
+}
+
+func (x *ToolUseRequest) GetSecrets() []*SecretVariable {
+	if x != nil {
+		return x.Secrets
+	}
+	return nil
+}
+
+func (x *ToolUseRequest) GetSecretHeaders() []*SecretVariable {
+	if x != nil {
+		return x.SecretHeaders
+	}
+	return nil
 }
 
 // SecretVariable is one variable of an env file, by name, with the
@@ -5123,7 +5157,7 @@ const file_ladulas_v1_approval_proto_rawDesc = "" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x1b\n" +
 	"\told_value\x18\x02 \x01(\tR\boldValue\x12\x1b\n" +
 	"\tnew_value\x18\x03 \x01(\tR\bnewValue\x12%\n" +
-	"\x0eruns_something\x18\x04 \x01(\bR\rrunsSomething\"\xf9\x02\n" +
+	"\x0eruns_something\x18\x04 \x01(\bR\rrunsSomething\"\x95\x04\n" +
 	"\x0eToolUseRequest\x12.\n" +
 	"\x05agent\x18\x01 \x01(\v2\x18.ladulas.v1.AgentContextR\x05agent\x12\x16\n" +
 	"\x06server\x18\x02 \x01(\tR\x06server\x12\x16\n" +
@@ -5137,7 +5171,10 @@ const file_ladulas_v1_approval_proto_rawDesc = "" +
 	"\x13matched_rule_origin\x18\n" +
 	" \x01(\tR\x11matchedRuleOrigin\x12\x1b\n" +
 	"\tread_only\x18\v \x01(\bR\breadOnly\x12\x1c\n" +
-	"\ttruncated\x18\f \x01(\bR\ttruncated\"8\n" +
+	"\ttruncated\x18\f \x01(\bR\ttruncated\x12!\n" +
+	"\fsession_open\x18\r \x01(\bR\vsessionOpen\x124\n" +
+	"\asecrets\x18\x0e \x03(\v2\x1a.ladulas.v1.SecretVariableR\asecrets\x12A\n" +
+	"\x0esecret_headers\x18\x0f \x03(\v2\x1a.ladulas.v1.SecretVariableR\rsecretHeaders\"8\n" +
 	"\x0eSecretVariable\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04refs\x18\x02 \x03(\tR\x04refs\"\xe6\x02\n" +
@@ -5456,58 +5493,60 @@ var file_ladulas_v1_approval_proto_depIdxs = []int32{
 	48, // 21: ladulas.v1.PairingAttempt.at:type_name -> google.protobuf.Timestamp
 	28, // 22: ladulas.v1.GitHoldRequest.config_changes:type_name -> ladulas.v1.GitConfigChange
 	24, // 23: ladulas.v1.ToolUseRequest.agent:type_name -> ladulas.v1.AgentContext
-	24, // 24: ladulas.v1.SecretResolutionRequest.agent:type_name -> ladulas.v1.AgentContext
-	30, // 25: ladulas.v1.SecretResolutionRequest.variables:type_name -> ladulas.v1.SecretVariable
-	7,  // 26: ladulas.v1.LocalKey.added_by:type_name -> ladulas.v1.ClientProcess
-	48, // 27: ladulas.v1.LocalKey.added_at:type_name -> google.protobuf.Timestamp
-	48, // 28: ladulas.v1.LocalKey.expires_at:type_name -> google.protobuf.Timestamp
-	48, // 29: ladulas.v1.ApprovalRequest.created_at:type_name -> google.protobuf.Timestamp
-	9,  // 30: ladulas.v1.ApprovalRequest.requester:type_name -> ladulas.v1.RequesterInfo
-	0,  // 31: ladulas.v1.ApprovalRequest.kind:type_name -> ladulas.v1.RequestKind
-	4,  // 32: ladulas.v1.ApprovalRequest.key:type_name -> ladulas.v1.KeyRef
-	49, // 33: ladulas.v1.ApprovalRequest.timeout:type_name -> google.protobuf.Duration
-	49, // 34: ladulas.v1.ApprovalRequest.requested_grant_ttl:type_name -> google.protobuf.Duration
-	33, // 35: ladulas.v1.ApprovalRequest.local_key:type_name -> ladulas.v1.LocalKey
-	10, // 36: ladulas.v1.ApprovalRequest.ssh_auth:type_name -> ladulas.v1.SshAuthRequest
-	20, // 37: ladulas.v1.ApprovalRequest.sshsig:type_name -> ladulas.v1.SshsigRequest
-	21, // 38: ladulas.v1.ApprovalRequest.opaque_sign:type_name -> ladulas.v1.OpaqueSignRequest
-	22, // 39: ladulas.v1.ApprovalRequest.pairing:type_name -> ladulas.v1.PairingRequest
-	32, // 40: ladulas.v1.ApprovalRequest.key_list:type_name -> ladulas.v1.KeyListRequest
-	29, // 41: ladulas.v1.ApprovalRequest.tool_use:type_name -> ladulas.v1.ToolUseRequest
-	31, // 42: ladulas.v1.ApprovalRequest.secret_resolution:type_name -> ladulas.v1.SecretResolutionRequest
-	25, // 43: ladulas.v1.ApprovalRequest.git_hold:type_name -> ladulas.v1.GitHoldRequest
-	26, // 44: ladulas.v1.ApprovalRequest.rule_protect:type_name -> ladulas.v1.RuleProtectRequest
-	27, // 45: ladulas.v1.ApprovalRequest.strict_lift:type_name -> ladulas.v1.StrictLiftRequest
-	0,  // 46: ladulas.v1.GrantScope.kind:type_name -> ladulas.v1.RequestKind
-	35, // 47: ladulas.v1.Grant.scope:type_name -> ladulas.v1.GrantScope
-	48, // 48: ladulas.v1.Grant.created_at:type_name -> google.protobuf.Timestamp
-	48, // 49: ladulas.v1.Grant.expires_at:type_name -> google.protobuf.Timestamp
-	37, // 50: ladulas.v1.Grant.recent_uses:type_name -> ladulas.v1.GrantUse
-	48, // 51: ladulas.v1.Grant.revoke_requested_at:type_name -> google.protobuf.Timestamp
-	48, // 52: ladulas.v1.GrantUse.used_at:type_name -> google.protobuf.Timestamp
-	48, // 53: ladulas.v1.GrantUse.reported_at:type_name -> google.protobuf.Timestamp
-	0,  // 54: ladulas.v1.GrantUse.kind:type_name -> ladulas.v1.RequestKind
-	35, // 55: ladulas.v1.Delegation.scope:type_name -> ladulas.v1.GrantScope
-	48, // 56: ladulas.v1.Delegation.created_at:type_name -> google.protobuf.Timestamp
-	48, // 57: ladulas.v1.Delegation.expires_at:type_name -> google.protobuf.Timestamp
-	2,  // 58: ladulas.v1.ApprovalResponse.decision:type_name -> ladulas.v1.Decision
-	3,  // 59: ladulas.v1.ApprovalResponse.source:type_name -> ladulas.v1.DecisionSource
-	48, // 60: ladulas.v1.ApprovalResponse.decided_at:type_name -> google.protobuf.Timestamp
-	40, // 61: ladulas.v1.ApprovalResponse.approver:type_name -> ladulas.v1.ApproverInfo
-	36, // 62: ladulas.v1.ApprovalResponse.grant:type_name -> ladulas.v1.Grant
-	39, // 63: ladulas.v1.ApprovalResponse.delegation:type_name -> ladulas.v1.SignedDelegation
-	44, // 64: ladulas.v1.ApprovalResponse.endorsement:type_name -> ladulas.v1.SignedEndorsement
-	35, // 65: ladulas.v1.Endorsement.scope:type_name -> ladulas.v1.GrantScope
-	48, // 66: ladulas.v1.Endorsement.created_at:type_name -> google.protobuf.Timestamp
-	48, // 67: ladulas.v1.Endorsement.expires_at:type_name -> google.protobuf.Timestamp
-	48, // 68: ladulas.v1.Retraction.issued_before:type_name -> google.protobuf.Timestamp
-	48, // 69: ladulas.v1.Retraction.issued_at:type_name -> google.protobuf.Timestamp
-	48, // 70: ladulas.v1.Retraction.remember_until:type_name -> google.protobuf.Timestamp
-	71, // [71:71] is the sub-list for method output_type
-	71, // [71:71] is the sub-list for method input_type
-	71, // [71:71] is the sub-list for extension type_name
-	71, // [71:71] is the sub-list for extension extendee
-	0,  // [0:71] is the sub-list for field type_name
+	30, // 24: ladulas.v1.ToolUseRequest.secrets:type_name -> ladulas.v1.SecretVariable
+	30, // 25: ladulas.v1.ToolUseRequest.secret_headers:type_name -> ladulas.v1.SecretVariable
+	24, // 26: ladulas.v1.SecretResolutionRequest.agent:type_name -> ladulas.v1.AgentContext
+	30, // 27: ladulas.v1.SecretResolutionRequest.variables:type_name -> ladulas.v1.SecretVariable
+	7,  // 28: ladulas.v1.LocalKey.added_by:type_name -> ladulas.v1.ClientProcess
+	48, // 29: ladulas.v1.LocalKey.added_at:type_name -> google.protobuf.Timestamp
+	48, // 30: ladulas.v1.LocalKey.expires_at:type_name -> google.protobuf.Timestamp
+	48, // 31: ladulas.v1.ApprovalRequest.created_at:type_name -> google.protobuf.Timestamp
+	9,  // 32: ladulas.v1.ApprovalRequest.requester:type_name -> ladulas.v1.RequesterInfo
+	0,  // 33: ladulas.v1.ApprovalRequest.kind:type_name -> ladulas.v1.RequestKind
+	4,  // 34: ladulas.v1.ApprovalRequest.key:type_name -> ladulas.v1.KeyRef
+	49, // 35: ladulas.v1.ApprovalRequest.timeout:type_name -> google.protobuf.Duration
+	49, // 36: ladulas.v1.ApprovalRequest.requested_grant_ttl:type_name -> google.protobuf.Duration
+	33, // 37: ladulas.v1.ApprovalRequest.local_key:type_name -> ladulas.v1.LocalKey
+	10, // 38: ladulas.v1.ApprovalRequest.ssh_auth:type_name -> ladulas.v1.SshAuthRequest
+	20, // 39: ladulas.v1.ApprovalRequest.sshsig:type_name -> ladulas.v1.SshsigRequest
+	21, // 40: ladulas.v1.ApprovalRequest.opaque_sign:type_name -> ladulas.v1.OpaqueSignRequest
+	22, // 41: ladulas.v1.ApprovalRequest.pairing:type_name -> ladulas.v1.PairingRequest
+	32, // 42: ladulas.v1.ApprovalRequest.key_list:type_name -> ladulas.v1.KeyListRequest
+	29, // 43: ladulas.v1.ApprovalRequest.tool_use:type_name -> ladulas.v1.ToolUseRequest
+	31, // 44: ladulas.v1.ApprovalRequest.secret_resolution:type_name -> ladulas.v1.SecretResolutionRequest
+	25, // 45: ladulas.v1.ApprovalRequest.git_hold:type_name -> ladulas.v1.GitHoldRequest
+	26, // 46: ladulas.v1.ApprovalRequest.rule_protect:type_name -> ladulas.v1.RuleProtectRequest
+	27, // 47: ladulas.v1.ApprovalRequest.strict_lift:type_name -> ladulas.v1.StrictLiftRequest
+	0,  // 48: ladulas.v1.GrantScope.kind:type_name -> ladulas.v1.RequestKind
+	35, // 49: ladulas.v1.Grant.scope:type_name -> ladulas.v1.GrantScope
+	48, // 50: ladulas.v1.Grant.created_at:type_name -> google.protobuf.Timestamp
+	48, // 51: ladulas.v1.Grant.expires_at:type_name -> google.protobuf.Timestamp
+	37, // 52: ladulas.v1.Grant.recent_uses:type_name -> ladulas.v1.GrantUse
+	48, // 53: ladulas.v1.Grant.revoke_requested_at:type_name -> google.protobuf.Timestamp
+	48, // 54: ladulas.v1.GrantUse.used_at:type_name -> google.protobuf.Timestamp
+	48, // 55: ladulas.v1.GrantUse.reported_at:type_name -> google.protobuf.Timestamp
+	0,  // 56: ladulas.v1.GrantUse.kind:type_name -> ladulas.v1.RequestKind
+	35, // 57: ladulas.v1.Delegation.scope:type_name -> ladulas.v1.GrantScope
+	48, // 58: ladulas.v1.Delegation.created_at:type_name -> google.protobuf.Timestamp
+	48, // 59: ladulas.v1.Delegation.expires_at:type_name -> google.protobuf.Timestamp
+	2,  // 60: ladulas.v1.ApprovalResponse.decision:type_name -> ladulas.v1.Decision
+	3,  // 61: ladulas.v1.ApprovalResponse.source:type_name -> ladulas.v1.DecisionSource
+	48, // 62: ladulas.v1.ApprovalResponse.decided_at:type_name -> google.protobuf.Timestamp
+	40, // 63: ladulas.v1.ApprovalResponse.approver:type_name -> ladulas.v1.ApproverInfo
+	36, // 64: ladulas.v1.ApprovalResponse.grant:type_name -> ladulas.v1.Grant
+	39, // 65: ladulas.v1.ApprovalResponse.delegation:type_name -> ladulas.v1.SignedDelegation
+	44, // 66: ladulas.v1.ApprovalResponse.endorsement:type_name -> ladulas.v1.SignedEndorsement
+	35, // 67: ladulas.v1.Endorsement.scope:type_name -> ladulas.v1.GrantScope
+	48, // 68: ladulas.v1.Endorsement.created_at:type_name -> google.protobuf.Timestamp
+	48, // 69: ladulas.v1.Endorsement.expires_at:type_name -> google.protobuf.Timestamp
+	48, // 70: ladulas.v1.Retraction.issued_before:type_name -> google.protobuf.Timestamp
+	48, // 71: ladulas.v1.Retraction.issued_at:type_name -> google.protobuf.Timestamp
+	48, // 72: ladulas.v1.Retraction.remember_until:type_name -> google.protobuf.Timestamp
+	73, // [73:73] is the sub-list for method output_type
+	73, // [73:73] is the sub-list for method input_type
+	73, // [73:73] is the sub-list for extension type_name
+	73, // [73:73] is the sub-list for extension extendee
+	0,  // [0:73] is the sub-list for field type_name
 }
 
 func init() { file_ladulas_v1_approval_proto_init() }
