@@ -34,6 +34,10 @@ const (
 	addSecretLabel = "Add secret"
 	replaceLabel   = "Replace"
 	searchLabel    = "Find a secret"
+
+	// secretsPendingNote is what the Secrets page's footer says while the
+	// Vault or api:// settings are changed and not saved.
+	secretsPendingNote = "The Vault and API endpoint settings are changed and not saved."
 )
 
 func (u *UI) secretsBody(d toolsData, folder string) fyne.CanvasObject {
@@ -94,11 +98,13 @@ func (u *UI) secretsBody(d toolsData, folder string) fyne.CanvasObject {
 
 	main := container.NewVBox(search, browse, found, u.vaultLink(d))
 
-	aside := container.NewVBox(u.secretsConfigCards()...)
+	cards, foot := u.secretsConfigCards()
+	aside := container.NewVBox(cards...)
 
 	// The configuration is an aside to the list, as the mockup draws it,
-	// and goes under it only when the window is too narrow for both.
-	return page(title, kit.NewAside(u.relayout, 16, main, kit.NewPreferred(asideWidth, aside)))
+	// and goes under it only when the window is too narrow for both. Its
+	// Save is the page's footer, there only while a change is pending.
+	return kit.WithFooter(page(title, kit.NewAside(u.relayout, 16, main, kit.NewPreferred(asideWidth, aside))), foot)
 }
 
 // repaintSecrets draws the Secrets page again after a change, if it is
@@ -314,8 +320,10 @@ func strictLock(strict desktop.StrictState) fyne.CanvasObject {
 }
 
 // secretsConfigCards are the resolver's configuration, read when drawn:
-// Vault, the api:// template and the profiles.
-func (u *UI) secretsConfigCards() []fyne.CanvasObject {
+// Vault, the api:// template and the profiles, and the footer that saves
+// the first two. The footer is there only while what is typed differs from
+// what was read, and says so; Revert puts back what was read.
+func (u *UI) secretsConfigCards() ([]fyne.CanvasObject, *kit.Footer) {
 	tools := u.host.Tools()
 
 	addr := widget.NewEntry()
@@ -331,6 +339,27 @@ func (u *UI) secretsConfigCards() []fyne.CanvasObject {
 
 	save := widget.NewButton("Save", nil)
 	save.Disable()
+
+	var loaded frontend.SecretsConfig
+
+	revert := widget.NewButton("Revert", nil)
+	foot := kit.NewFooter(kit.SecondaryAction(revert, ""), kit.PrimaryAction(save, ""))
+	foot.SetShown(false)
+
+	pending := func() {
+		changed := addr.Text != loaded.VaultAddr || cache.Checked != loaded.Cache ||
+			template.Text != loaded.APITemplate
+
+		if changed && !foot.Status().Visible() {
+			foot.Say(secretsPendingNote)
+		}
+
+		foot.SetShown(changed)
+	}
+
+	addr.OnChanged = func(string) { pending() }
+	template.OnChanged = func(string) { pending() }
+	cache.OnChanged = func(bool) { pending() }
 
 	vaultPill := kit.NewPill("")
 	vaultHead := container.NewBorder(nil, nil, nil, container.NewCenter(vaultPill), kit.Subheading("Vault"))
@@ -357,6 +386,8 @@ func (u *UI) secretsConfigCards() []fyne.CanvasObject {
 	checkVault()
 
 	draw := func(cfg frontend.SecretsConfig) {
+		loaded = cfg
+
 		addr.SetText(cfg.VaultAddr)
 		cache.SetChecked(cfg.Cache)
 		template.SetText(cfg.APITemplate)
@@ -387,6 +418,12 @@ func (u *UI) secretsConfigCards() []fyne.CanvasObject {
 
 		setSaid(said, sentence(cfg.Error))
 		save.Enable()
+		foot.Say("")
+		pending()
+	}
+
+	revert.OnTapped = func() {
+		draw(loaded)
 	}
 
 	save.OnTapped = func() {
@@ -401,7 +438,7 @@ func (u *UI) secretsConfigCards() []fyne.CanvasObject {
 				save.Enable()
 
 				if err != nil {
-					setSaid(said, sentence(err.Error()))
+					foot.Say(sentence(err.Error()))
 
 					return
 				}
@@ -447,10 +484,9 @@ func (u *UI) secretsConfigCards() []fyne.CanvasObject {
 			kit.InsetLeading(cache)),
 		kit.Section("API endpoints", "",
 			field("Template for api://name", template)),
-		container.NewHBox(save),
 		said,
 		kit.Section("Profiles", "", profiles, buttons(addProfile)),
-	}
+	}, foot
 }
 
 // strictToggle is a row's Strict check (decision BP). Marking takes effect
