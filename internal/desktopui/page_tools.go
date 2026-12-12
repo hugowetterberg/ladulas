@@ -31,6 +31,10 @@ type toolsData struct {
 	names   []string
 	nameErr error
 	strict  frontend.StrictMarks
+	// seen are the Vault paths resolutions have read (decision BP, step
+	// 5); seenErr says why they could not be read.
+	seen    []frontend.SeenVaultPath
+	seenErr error
 }
 
 // loadTools reads the published configuration, the rules and the secrets'
@@ -50,6 +54,7 @@ func (u *UI) loadTools(holder *fyne.Container, draw func(toolsData) fyne.CanvasO
 		// Marks that cannot be read are drawn as none; a toggle then
 		// marks, which is the safe direction.
 		d.strict, _ = tools.StrictMarks()
+		d.seen, d.seenErr = tools.SeenVaultPaths()
 
 		if rules != nil {
 			// A rule count that cannot be read is drawn as none: the
@@ -112,6 +117,7 @@ func (u *UI) toolsPage(route desktop.Route) fyne.CanvasObject {
 		desktop.RouteMCP:      desktop.MCPTitle,
 		desktop.RouteCommands: desktop.CommandsTitle,
 		desktop.RouteSecrets:  desktop.SecretsTitle,
+		desktop.RouteVault:    desktop.VaultTitle,
 	}[route.Name]
 
 	if u.host.Tools() == nil {
@@ -136,6 +142,8 @@ func (u *UI) toolsPage(route desktop.Route) fyne.CanvasObject {
 			}
 
 			return u.commandEditor(d, route.ID).obj
+		case desktop.RouteVault:
+			return u.vaultBody(d, route.ID)
 		default:
 			return u.secretsBody(d, route.ID)
 		}
@@ -355,7 +363,7 @@ func (u *UI) openSecretPicker(owner, what, variable string, choose func(string))
 	var names []string
 
 	s := u.openSheet("Pick a secret", func(s *sheet) []fyne.CanvasObject {
-		vault := newTapRow(container.NewBorder(nil, nil, nil, kit.Muted("vault://path#field"),
+		vault := newTapRow(container.NewBorder(nil, nil, nil, kit.Muted("vault://mount/path.field"),
 			kit.Bold("From Vault…")), func() {
 			s.close()
 			choose("{{vault://}}")

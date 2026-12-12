@@ -55,13 +55,15 @@ type Tools interface {
 	SetSecretsConfig(vaultAddr string, cache bool, apiTemplate string) (frontend.SecretsConfig, error)
 	StrictMarks() (frontend.StrictMarks, error)
 	SetStrict(target string, strict bool) (marks frontend.StrictMarks, lifted bool, err error)
+	SetVaultStrict(addr, path string, strict bool) (marks frontend.StrictMarks, lifted bool, err error)
+	SeenVaultPaths() ([]frontend.SeenVaultPath, error)
 }
 
 var _ Tools = (*frontend.Frontend)(nil)
 
 // IsToolsRoute says the route is one of the Tools pages.
 func IsToolsRoute(name string) bool {
-	return name == RouteMCP || name == RouteCommands || name == RouteSecrets
+	return name == RouteMCP || name == RouteCommands || name == RouteSecrets || name == RouteVault
 }
 
 // toolsSlide is SlideOf for the Tools pages: a list into one entry and back
@@ -71,8 +73,8 @@ func toolsSlide(from, to Route) int {
 		return SlideNone
 	}
 
-	if to.Name == RouteSecrets {
-		switch a, b := folderDepth(from.ID), folderDepth(to.ID); {
+	if to.Name == RouteSecrets || to.Name == RouteVault {
+		switch a, b := routeDepth(from), routeDepth(to); {
 		case b > a:
 			return SlideIn
 		case b < a:
@@ -90,6 +92,21 @@ func toolsSlide(from, to Route) int {
 	default:
 		return SlideNone
 	}
+}
+
+// routeDepth is how deep a Secrets or Vault route is: its folder's depth,
+// and one more for being at an address in the Vault view.
+func routeDepth(r Route) int {
+	if r.Name != RouteVault {
+		return folderDepth(r.ID)
+	}
+
+	addr, folder := ParseVaultRouteID(r.ID)
+	if addr == "" {
+		return 0
+	}
+
+	return 1 + folderDepth(folder)
 }
 
 func folderDepth(folder string) int {

@@ -1,0 +1,127 @@
+package desktop_test
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/hugowetterberg/ladulas/internal/desktop"
+	"github.com/hugowetterberg/ladulas/internal/frontend"
+	"github.com/hugowetterberg/ladulas/pkg/keystore"
+)
+
+const (
+	vaultA = "https://vault.example"
+	vaultB = "https://other.example"
+)
+
+func vaultSample() ([]frontend.SeenVaultPath, frontend.StrictMarks) {
+	seen := []frontend.SeenVaultPath{
+		{Addr: vaultA, Path: "secret/prod/db"},
+		{Addr: vaultA, Path: "secret/prod/eu/key"},
+		{Addr: vaultA, Path: "secret/dev/db"},
+		{Addr: vaultA, Path: "kv/ci"},
+		{Addr: vaultB, Path: "secret/prod/db"},
+	}
+
+	marks := frontend.StrictMarks{Vault: []keystore.VaultMark{
+		{Addr: vaultA, Path: "secret/prod/"},
+		{Addr: vaultA, Path: "secret/stage/"},
+		{Addr: vaultA, Path: "kv/release/token"},
+	}}
+
+	return seen, marks
+}
+
+func TestVaultAddressesAndMounts(t *testing.T) {
+	seen, marks := vaultSample()
+
+	addrs := desktop.VaultAddresses(seen, marks)
+	if len(addrs) != 2 || addrs[0].Addr != vaultB || addrs[1].Addr != vaultA {
+		t.Fatalf("addresses %+v", addrs)
+	}
+
+	if got := addrs[1].Summary(); got != "4 paths read, 3 strict marks" {
+		t.Errorf("summary %q", got)
+	}
+
+	// The top of an address is its mounts.
+	folders, paths := desktop.VaultIn(seen, marks, vaultA, "")
+	if names := folderNames(folders); !slices.Equal(names, []string{"kv", "secret"}) || len(paths) != 0 {
+		t.Fatalf("mounts %v, paths %v", names, paths)
+	}
+
+	// A marked folder nothing has been read under is there to be lifted,
+	// and so is a marked path that has not been read.
+	folders, _ = desktop.VaultIn(seen, marks, vaultA, "secret")
+	if names := folderNames(folders); !slices.Equal(names, []string{"dev", "prod", "stage"}) {
+		t.Errorf("secret/ holds %v", names)
+	}
+
+	folders, paths = desktop.VaultIn(seen, marks, vaultA, "kv")
+	if len(paths) != 1 || paths[0].Leaf != "ci" || !slices.Equal(folderNames(folders), []string{"release"}) {
+		t.Errorf("kv/ holds %+v and %+v", folders, paths)
+	}
+
+	_, paths = desktop.VaultIn(seen, marks, vaultA, "kv/release")
+	if len(paths) != 1 || paths[0].Name != "kv/release/token" {
+		t.Errorf("kv/release holds %+v", paths)
+	}
+
+	// Another address's paths are not this one's.
+	_, paths = desktop.VaultIn(seen, marks, vaultB, "secret/prod")
+	if len(paths) != 1 || paths[0].Name != "secret/prod/db" {
+		t.Errorf("%s secret/prod holds %+v", vaultB, paths)
+	}
+}
+
+func TestVaultStrictState(t *testing.T) {
+	_, marks := vaultSample()
+
+	if st := desktop.VaultFolderStrict(marks, vaultA, "secret/prod"); !st.Own || st.Target != "secret/prod/" || st.Addr != vaultA {
+		t.Errorf("secret/prod/ %+v", st)
+	}
+
+	if st := desktop.VaultPathStrict(marks, vaultA, "secret/prod/eu/key"); st.Own || st.Via != "secret/prod/" {
+		t.Errorf("a path below a strict folder %+v", st)
+	}
+
+	if st := desktop.VaultPathStrict(marks, vaultB, "secret/prod/db"); st.Strict() {
+		t.Errorf("a mark at one address made another strict: %+v", st)
+	}
+}
+
+func TestVaultRoutes(t *testing.T) {
+	id := desktop.VaultRouteID(vaultA, "secret/prod")
+
+	if addr, folder := desktop.ParseVaultRouteID(id); addr != vaultA || folder != "secret/prod" {
+		t.Errorf("parsed %q %q", addr, folder)
+	}
+
+	crumbs := desktop.VaultBreadcrumb(vaultA, "secret/prod")
+
+	var labels []string
+	for _, c := range crumbs {
+		labels = append(labels, c.Label)
+	}
+
+	if !slices.Equal(labels, []string{desktop.SecretsTitle, desktop.VaultTitle, vaultA, "secret", "prod"}) {
+		t.Errorf("crumbs %v", labels)
+	}
+
+	top := desktop.Route{Name: desktop.RouteVault}
+	at := desktop.Route{Name: desktop.RouteVault, ID: desktop.VaultRouteID(vaultA, "")}
+	deeper := desktop.Route{Name: desktop.RouteVault, ID: id}
+
+	if desktop.SlideOf(top, at) != desktop.SlideIn || desktop.SlideOf(deeper, at) != desktop.SlideBack {
+		t.Error("the Vault view does not slide folder by folder")
+	}
+}
+
+func folderNames(folders []desktop.SecretFolder) []string {
+	var out []string
+	for _, f := range folders {
+		out = append(out, f.Name)
+	}
+
+	return out
+}

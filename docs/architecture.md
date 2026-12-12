@@ -5070,7 +5070,11 @@ address. Marking is `SetSecretStrict` with a `vault://` target and
 `STRICT_LIFT` request, with the address on it and the seen paths it covers
 as `covered`. `SeenVaultPaths` lists what has been seen, and
 `ladulas secrets strict vault://… [--vault-addr …]` and `--seen` are the
-CLI.
+CLI. The Secrets page has a Vault view beside the local secrets: the
+addresses, then each address's mounts and folders one at a time, with the
+Strict check on every row and the marks that name paths nobody has read
+listed beside the seen ones, since a mark that cannot be found cannot be
+lifted.
 
 ## 11. Wake-ups and push (all optional)
 

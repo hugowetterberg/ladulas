@@ -15,6 +15,7 @@ import (
 	"github.com/hugowetterberg/ladulas/internal/desktopui/kit"
 	"github.com/hugowetterberg/ladulas/internal/frontend"
 	"github.com/hugowetterberg/ladulas/pkg/bridge"
+	"github.com/hugowetterberg/ladulas/pkg/keystore"
 )
 
 // fakeTools is what the daemon publishes and keeps, as a front end would
@@ -29,8 +30,32 @@ type fakeTools struct {
 	saved   []string
 	secrets frontend.SecretsConfig
 	strict  frontend.StrictMarks
+	seen    []frontend.SeenVaultPath
 	// lift is the person's answer to a lift.
 	lift bool
+}
+
+func (f *fakeTools) SeenVaultPaths() ([]frontend.SeenVaultPath, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return slices.Clone(f.seen), nil
+}
+
+func (f *fakeTools) SetVaultStrict(addr, path string, strict bool) (frontend.StrictMarks, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	mark := keystore.VaultMark{Addr: addr, Path: path}
+
+	switch {
+	case strict && !slices.Contains(f.strict.Vault, mark):
+		f.strict.Vault = append(f.strict.Vault, mark)
+	case !strict && f.lift:
+		f.strict.Vault = slices.DeleteFunc(f.strict.Vault, func(m keystore.VaultMark) bool { return m == mark })
+	}
+
+	return f.strict, !strict && f.lift, nil
 }
 
 func (f *fakeTools) StrictMarks() (frontend.StrictMarks, error) {
@@ -578,4 +603,58 @@ func TestSecretsStrictMarksAndAsksToLift(t *testing.T) {
 	if m, _ := tools.StrictMarks(); slices.Contains(m.Folders, "tt/") {
 		t.Errorf("an approved lift left the mark: %+v", m)
 	}
+}
+
+// The Vault view lists the addresses, then browses one folder at a time
+// from the mounts down, and its Strict check marks at the row's address.
+func TestVaultPathsBrowseAndMark(t *testing.T) {
+	u, h, onUI := newUI(t, bridge.Options{})
+
+	tools := sampleTools()
+	tools.seen = []frontend.SeenVaultPath{
+		{Addr: "https://vault.example", Path: "secret/prod/db"},
+		{Addr: "https://vault.example", Path: "secret/dev/db"},
+		{Addr: "https://other.example", Path: "kv/ci"},
+	}
+	h.tools = tools
+
+	poll(u)
+
+	openTools(t, u, onUI, desktop.Route{Name: desktop.RouteSecrets}, desktop.VaultTitle)
+
+	if page := read(onUI, func() string { return allTexts(u.page) }); !strings.Contains(page, "3 paths read") {
+		t.Errorf("the Secrets page does not lead to the Vault view:\n%s", page)
+	}
+
+	openTools(t, u, onUI, desktop.Route{Name: desktop.RouteVault}, "https://vault.example")
+
+	if !read(onUI, func() bool { return u.nav.secrets.Selected() }) {
+		t.Error("the sidebar does not highlight Secrets on the Vault view")
+	}
+
+	at := desktop.Route{Name: desktop.RouteVault, ID: desktop.VaultRouteID("https://vault.example", "secret")}
+	openTools(t, u, onUI, at, "prod")
+
+	page := read(onUI, func() string { return allTexts(u.page) })
+	if strings.Contains(page, "kv") || !strings.Contains(page, "dev") {
+		t.Errorf("secret/ at vault.example:\n%s", page)
+	}
+
+	// dev, then prod.
+	boxes := read(onUI, func() []*widget.Check { return checks(u.page) })
+	if len(boxes) != 2 {
+		t.Fatalf("want two Strict checks, got %d", len(boxes))
+	}
+
+	onUI(func() { test.Tap(boxes[1]) })
+	u.Wait()
+
+	eventually(t, "secret/prod/ is marked at its address", func() bool {
+		m, _ := tools.StrictMarks()
+		return slices.Contains(m.Vault, keystore.VaultMark{Addr: "https://vault.example", Path: "secret/prod/"})
+	})
+
+	openTools(t, u, onUI, desktop.Route{
+		Name: desktop.RouteVault, ID: desktop.VaultRouteID("https://vault.example", "secret/prod"),
+	}, "Strict (secret/prod/)")
 }

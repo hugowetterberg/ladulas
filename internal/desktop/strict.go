@@ -25,6 +25,9 @@ type StrictState struct {
 	// Via is the folder mark above the row that makes it strict whatever
 	// its own toggle says, empty when there is none.
 	Via string
+	// Addr is the Vault address for a row of the Vault view, whose Target
+	// is then a Vault path; empty for a local:// secret's row.
+	Addr string
 }
 
 // Strict reports whether the row is strict by any mark.

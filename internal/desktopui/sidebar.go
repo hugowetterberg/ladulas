@@ -264,7 +264,7 @@ func (n *sidebar) highlight(route desktop.Route) {
 	n.sync.SetSelected(onSync && !inFolder && !addingFolder)
 	n.mcp.SetSelected(route.Name == desktop.RouteMCP)
 	n.commands.SetSelected(route.Name == desktop.RouteCommands)
-	n.secrets.SetSelected(route.Name == desktop.RouteSecrets)
+	n.secrets.SetSelected(route.Name == desktop.RouteSecrets || route.Name == desktop.RouteVault)
 	n.add.SetSelected(route.Name == desktop.RoutePair)
 	n.addFolder.SetSelected(addingFolder)
 	n.settings.SetSelected(route.Name == desktop.RouteSettings)

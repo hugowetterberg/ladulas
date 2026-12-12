@@ -1137,7 +1137,11 @@ text is flagged on the list, with *Move to secrets*, which stores the value
 and writes the reference in its place. The Vault address and cache and the
 api:// template are on the Secrets page too, and so is each folder's and
 secret's *Strict* check (decision BP): ticking it marks at once, clearing
-it asks a person.
+it asks a person. Below the secrets, *Vault paths* leads to the Vault paths
+resolutions here have read, by address and then folder by folder from the
+mount down, with the same check on every folder and path; a mark is at the
+row's address, and a marked path or folder nobody has read yet is listed
+too, so that it can be lifted.
 
 **Every form is in a sheet** over the window rather than on a page, so the
 four-second poll never empties a field — except the Tools pages' editors,

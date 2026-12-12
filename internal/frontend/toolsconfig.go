@@ -377,26 +377,65 @@ func (f *Frontend) StrictMarks() (StrictMarks, error) {
 		return StrictMarks{}, fmt.Errorf("read the strict marks: %w", err)
 	}
 
-	return StrictMarks{Folders: resp.Msg.GetFolders(), Names: resp.Msg.GetNames()}, nil
+	return marksOf(resp.Msg), nil
+}
+
+func marksOf(m *ladulasv1.StrictSecretsResponse) StrictMarks {
+	marks := StrictMarks{Folders: m.GetFolders(), Names: m.GetNames()}
+
+	for _, v := range m.GetVault() {
+		marks.Vault = append(marks.Vault, keystore.VaultMark{Addr: v.GetVaultAddr(), Path: v.GetPath()})
+	}
+
+	return marks
 }
 
 // SetStrict marks a secret or a folder ("prod/") strict, which takes effect
 // at once, or asks for the mark to be lifted, which waits for a person to
 // decide. lifted is false when the lift was not approved.
 func (f *Frontend) SetStrict(target string, strict bool) (marks StrictMarks, lifted bool, err error) {
+	return f.setStrict(&ladulasv1.SetSecretStrictRequest{Target: target, Strict: strict})
+}
+
+// SetVaultStrict is SetStrict for a Vault path or folder ("secret/prod/")
+// at a Vault address (decision BP, step 5).
+func (f *Frontend) SetVaultStrict(addr, path string, strict bool) (marks StrictMarks, lifted bool, err error) {
+	return f.setStrict(&ladulasv1.SetSecretStrictRequest{
+		Target: keystore.VaultScheme + path, VaultAddr: addr, Strict: strict,
+	})
+}
+
+func (f *Frontend) setStrict(req *ladulasv1.SetSecretStrictRequest) (StrictMarks, bool, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), strictLiftTimeout+time.Minute)
 	defer cancel()
 
-	resp, err := f.client.SetSecretStrict(ctx, connect.NewRequest(&ladulasv1.SetSecretStrictRequest{
-		Target: target,
-		Strict: strict,
-	}))
+	resp, err := f.client.SetSecretStrict(ctx, connect.NewRequest(req))
 	if err != nil {
 		return StrictMarks{}, false, fmt.Errorf("change the strict mark: %w", err)
 	}
 
-	m := resp.Msg.GetMarks()
-	marks = StrictMarks{Folders: m.GetFolders(), Names: m.GetNames()}
+	return marksOf(resp.Msg.GetMarks()), resp.Msg.GetDecision() == ladulasv1.Decision_DECISION_APPROVE, nil
+}
 
-	return marks, resp.Msg.GetDecision() == ladulasv1.Decision_DECISION_APPROVE, nil
+// SeenVaultPath is a Vault path a resolution on the instance has read.
+type SeenVaultPath = keystore.SeenVaultPath
+
+// SeenVaultPaths reads the Vault paths resolutions have read: what the
+// Secrets page offers to mark, since nothing may list Vault.
+func (f *Frontend) SeenVaultPaths() ([]SeenVaultPath, error) {
+	ctx, cancel := call()
+	defer cancel()
+
+	resp, err := f.client.SeenVaultPaths(ctx, connect.NewRequest(&ladulasv1.SeenVaultPathsRequest{}))
+	if err != nil {
+		return nil, fmt.Errorf("read the Vault paths: %w", err)
+	}
+
+	out := make([]SeenVaultPath, 0, len(resp.Msg.GetPaths()))
+
+	for _, p := range resp.Msg.GetPaths() {
+		out = append(out, SeenVaultPath{Addr: p.GetVaultAddr(), Path: p.GetPath(), LastSeen: p.GetLastSeen().AsTime()})
+	}
+
+	return out, nil
 }

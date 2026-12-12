@@ -78,7 +78,7 @@ func (u *UI) secretsBody(d toolsData, folder string) fyne.CanvasObject {
 		browse.Hide()
 	}
 
-	main := container.NewVBox(search, browse, found)
+	main := container.NewVBox(search, browse, found, u.vaultLink(d))
 
 	aside := container.NewVBox(u.secretsConfigCards()...)
 
@@ -88,7 +88,7 @@ func (u *UI) secretsBody(d toolsData, folder string) fyne.CanvasObject {
 // repaintSecrets draws the Secrets page again after a change, if it is
 // the page on screen.
 func (u *UI) repaintSecrets() {
-	if u.route.Name == desktop.RouteSecrets {
+	if u.route.Name == desktop.RouteSecrets || u.route.Name == desktop.RouteVault {
 		u.navigate(u.route)
 	}
 }
@@ -315,14 +315,32 @@ func (u *UI) strictToggle(st desktop.StrictState) fyne.CanvasObject {
 
 	tools := u.host.Tools()
 
+	label := st.Target
+	if st.Addr != "" {
+		label = "vault://" + st.Target
+	}
+
+	// A Vault row's mark is scoped to its address (decision BP, step 5).
+	set := func(strict bool) (bool, error) {
+		if st.Addr != "" {
+			_, lifted, err := tools.SetVaultStrict(st.Addr, st.Target, strict)
+
+			return lifted, err
+		}
+
+		_, lifted, err := tools.SetStrict(st.Target, strict)
+
+		return lifted, err
+	}
+
 	check.OnChanged = func(on bool) {
 		if on == st.Own {
 			return
 		}
 
 		if on {
-			u.act("Marked "+st.Target+" strict.", func() error {
-				_, _, err := tools.SetStrict(st.Target, true)
+			u.act("Marked "+label+" strict.", func() error {
+				_, err := set(true)
 				u.do(u.repaintSecrets)
 
 				return err
@@ -338,7 +356,7 @@ func (u *UI) strictToggle(st desktop.StrictState) fyne.CanvasObject {
 		u.Go(func() {
 			u.toast(desktop.StrictLiftAsked)
 
-			_, lifted, err := tools.SetStrict(st.Target, false)
+			lifted, err := set(false)
 
 			switch {
 			case err != nil:
@@ -346,7 +364,7 @@ func (u *UI) strictToggle(st desktop.StrictState) fyne.CanvasObject {
 			case !lifted:
 				u.toast(desktop.StrictLiftRefused)
 			default:
-				u.toast("Lifted the strict mark on " + st.Target + ".")
+				u.toast("Lifted the strict mark on " + label + ".")
 			}
 
 			u.do(u.repaintSecrets)
