@@ -6393,15 +6393,19 @@ two thirds of it blank. Rejected: sizing once, when the card is drawn,
 which leaves a fold that opens with nowhere to go but a scroll in a window
 that has room to grow.
 
-A popup's window is also watched as it is laid out. The height is asked
-for in Fyne units, which the driver turns into pixels at the scale it knows
-at the time, and on a desktop the popups came up sized for one scale and
-were then drawn at another (2026-12-12): small at first, then too short for
-their card once the scale settled, with nothing about the card changed for
-the body's watch to see. So a popup laid out shorter than it asked for, or
-at a scale other than the one it asked at, asks again, at most three times
-per height and scale: a window manager that will not give the height, or a
-person who dragged the window shorter, wins after that.
+A popup is shown only once its card is drawn and the window fitted to it
+(2026-12-12). It used to be shown at its least height while the request
+was read and grown when the card arrived, and on a desktop the compositor
+kept the height it had mapped the window at: one frame of the whole card
+squashed into 240 pixels, then the card cut off at them, footer and all.
+The first diagnosis was a scale change after mapping, and the popup was
+made to ask for its height again whenever it was laid out shorter than it
+had asked (65f7c65); the compositor refused the asking the same way, and a
+recording showed the squashed frame, which no scale change draws, so that
+was taken back out. A request the daemon is slow to read is shown anyway
+after two seconds, at whatever height that leaves. Growth after the window
+is up, a fold opened or a diff fetched, still asks the compositor, and on
+that desktop may be refused the same way.
 
 ### The terminal is a third shell — **decision AK**
 

@@ -1142,44 +1142,36 @@ func TestPopupFitsItsCard(t *testing.T) {
 	})
 }
 
-// A popup laid out shorter than it asked for asks again. On guppy the
-// window came up sized at one scale and was drawn at another, so the
-// canvas ended up shorter than the card with nothing about the card
-// changed; the layout is what notices.
-func TestPopupTakesBackItsHeight(t *testing.T) {
+// A popup is put on screen only once its card is drawn and the window fitted
+// to it. On guppy (2026-12-12) one shown at its least height and grown when
+// the card arrived stayed at that height, the compositor keeping the size it
+// had mapped the window at.
+func TestPopupShownOnceFitted(t *testing.T) {
 	u, h, onUI := newUI(t, bridge.Options{})
 
-	present(t, h, sshAuthRequest("rescaled", false))
-	p := drawn(t, u, onUI, "rescaled")
+	present(t, h, sshAuthRequest("fitted", false))
 
-	height := func() float32 {
-		return read(onUI, func() float32 { return p.win.Canvas().Size().Height })
-	}
+	type seen struct{ shown, drawn bool }
 
-	eventually(t, "the popup is fitted", func() bool {
-		return read(onUI, func() bool { return p.wanted > 0 && p.win.Canvas().Size().Height == p.wanted })
+	eventually(t, "the popup is drawn", func() bool {
+		s := read(onUI, func() seen {
+			if u.popup == nil {
+				return seen{}
+			}
+
+			return seen{shown: u.popup.shown, drawn: u.popup.view != nil}
+		})
+
+		if s.shown && !s.drawn {
+			t.Fatal("the popup was shown before its card was drawn")
+		}
+
+		return s.drawn
 	})
 
-	want := height()
+	p := drawn(t, u, onUI, "fitted")
 
-	// What a resize queued at the old scale does to the canvas.
-	onUI(func() { p.win.Resize(fyne.NewSize(popupWidth, want-120)) })
-
-	eventually(t, "the popup is as tall as its card again", func() bool {
-		return height() == want
-	})
-
-	// A window that keeps being made shorter is let be after a few tries,
-	// rather than fought for ever.
-	for range maxFitCorrections + 2 {
-		onUI(func() { p.win.Resize(fyne.NewSize(popupWidth, want-120)) })
-	}
-
-	eventually(t, "the corrections stop", func() bool {
-		return read(onUI, func() bool { return !p.refitQueued })
-	})
-
-	if got := read(onUI, func() int { return p.corrections }); got > maxFitCorrections {
-		t.Errorf("the popup corrected its height %d times, want at most %d", got, maxFitCorrections)
+	if !read(onUI, func() bool { return p.shown }) {
+		t.Fatal("the drawn popup was never shown")
 	}
 }

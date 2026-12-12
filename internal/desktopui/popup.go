@@ -69,29 +69,22 @@ type popup struct {
 	// before it goes; the request leaving the queue meanwhile does not cut
 	// it short.
 	lingering bool
+	// shown says the window has been put on screen (show).
+	shown bool
 	// placed says the window has been centred at the size of its card,
 	// which happens once: growing it later leaves it where it is.
 	placed bool
-	// wanted is the height fit last asked for and fitScale the canvas scale
-	// it asked at; the window being laid out shorter than that, or at
-	// another scale, sends it back to fit (checkFit).
-	wanted   float32
-	fitScale float32
-	// refitQueued says a correction is on its way; corrections counts them
-	// since wanted or the scale last changed.
-	refitQueued bool
-	corrections int
 }
-
-// maxFitCorrections is how many times a popup asks again for the height it
-// wanted at one scale. A window manager that will not give it, or a person
-// who dragged the window shorter, wins after that.
-const maxFitCorrections = 3
 
 // answeredLinger is how long a popup says what was decided before it goes:
 // long enough to read "Approved once" with the eye already moving away, and
 // short enough that the next request is not kept waiting behind it.
 const answeredLinger = 900 * time.Millisecond
+
+// popupShowAnyway is how long a popup waits for its request to be read
+// before it is shown without it. Reading is a local call that takes a few
+// milliseconds; this is for the daemon being slow, not for the usual case.
+const popupShowAnyway = 2 * time.Second
 
 // keyReleaseGrace is how long a closed popup stays hidden before its window
 // is destroyed. It only has to outlast the
@@ -146,12 +139,24 @@ func (u *UI) openPopup(id, title string) {
 	_, p.hideFirst = w.Canvas().(fynedesktop.Canvas)
 
 	p.content = container.NewStack(kit.Pad(24, 24, kit.PageMargin, kit.PageMargin, kit.Muted("Reading the request…")))
-	w.SetContent(kit.WithTips(w, newLaidOut(p.content, p.checkFit)))
+	w.SetContent(kit.WithTips(w, p.content))
 
 	u.popup = p
 
-	w.Show()
-	w.RequestFocus()
+	// The window is shown once the card is drawn and the window fitted to
+	// it (show), not now: a compositor that maps a window at one size may
+	// keep it there, so the first size it sees has to be the right one.
+	// A request that is slow to read is shown anyway after a moment, at
+	// whatever height that leaves.
+	u.Go(func() {
+		select {
+		case <-time.After(popupShowAnyway):
+		case <-u.ctx.Done():
+			return
+		}
+
+		u.do(p.show)
+	})
 
 	// The popup is the notice. It used to be doubled by a system
 	// notification whenever the main window was not in front, which is
@@ -199,6 +204,7 @@ func (p *popup) draw(view bridge.RequestView, err error) {
 			kit.Wrapped(sentence("the request could not be read: "+err.Error())+
 				" Closing this window denies it."),
 			container.NewHBox(closeButton))))
+		p.show()
 
 		return
 	}
@@ -214,7 +220,27 @@ func (p *popup) draw(view bridge.RequestView, err error) {
 
 	p.setContent(p.view.obj)
 	p.fit()
+	p.show()
 	p.win.Canvas().Focus(p.view.focus)
+}
+
+// show puts the window on screen, once, at the size fit gave it. Call it on
+// the UI goroutine.
+//
+// On guppy (2026-12-12) a popup that was shown at its least height and
+// grown when the card arrived stayed at the least height: the compositor
+// drew one frame of the taller card squashed into the window it had mapped,
+// and every frame after that cut the card off at it. Asking again, three
+// times, was refused the same way. So the first size the compositor sees is
+// the fitted one.
+func (p *popup) show() {
+	if p.closed || p.shown {
+		return
+	}
+
+	p.shown = true
+	p.win.Show()
+	p.win.RequestFocus()
 }
 
 // answered is the instance taking the answer, or refusing it because it
@@ -307,10 +333,6 @@ func (p *popup) fit() {
 
 	h := fitHeight(natural, popupMinHeight, popupHeight)
 
-	if sc := p.win.Canvas().Scale(); h != p.wanted || sc != p.fitScale {
-		p.wanted, p.fitScale, p.corrections = h, sc, 0
-	}
-
 	if cur := p.win.Canvas().Size(); cur.Height < h-0.5 || cur.Height > h+0.5 {
 		p.win.Resize(fyne.NewSize(popupWidth, h))
 	}
@@ -319,38 +341,6 @@ func (p *popup) fit() {
 		p.placed = true
 		p.win.CenterOnScreen()
 	}
-}
-
-// checkFit sends the popup back to fit when the window it was laid out in
-// is shorter than fit asked for, or at another scale. Called by the layout,
-// on the UI goroutine.
-//
-// The height is asked for in Fyne units, which the driver turns into
-// pixels at the scale it knows then. On guppy the popups came up sized for
-// one scale and were then drawn at another (2026-12-12): the window is
-// created before it is on a monitor, the scale is detected again once it
-// is, and a resize already queued at the old scale leaves the canvas
-// shorter than the card. Nothing about the card changed, so the watch on
-// its minimum size (fit.go) never fired. The layout is what sees it.
-func (p *popup) checkFit() {
-	if p.closed || p.wanted == 0 || p.refitQueued || p.corrections >= maxFitCorrections {
-		return
-	}
-
-	c := p.win.Canvas()
-	if c.Scale() == p.fitScale && c.Size().Height >= p.wanted-0.5 {
-		return
-	}
-
-	p.refitQueued = true
-	p.corrections++
-
-	p.u.Go(func() {
-		p.u.do(func() {
-			p.refitQueued = false
-			p.fit()
-		})
-	})
 }
 
 // closeWindow takes the popup's window down: hidden now, destroyed a moment
@@ -373,7 +363,8 @@ func (p *popup) checkFit() {
 // whether a key is down, and a hidden window that lingers for a second
 // costs nothing. The queue is told at once either way.
 func (p *popup) closeWindow() {
-	if !p.hideFirst {
+	// A window never shown has no surface and no keyboard to lose.
+	if !p.hideFirst || !p.shown {
 		p.win.Close()
 
 		return
