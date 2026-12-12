@@ -493,6 +493,33 @@ func StrictWarning(refs []string) string {
 	return "Strict: a rule cannot answer this (" + strings.Join(refs, ", ") + ")"
 }
 
+// HandedRefs is what a request hands over, as the instance that built it said
+// (decision BP): a resolution's references, or a run's or a session opening's
+// configured ones, each once; those it called strict; and the Vault address
+// the vault:// ones resolve against. All empty for any other kind. It is where
+// a card's strict offers come from, and where the requester works them out
+// again before marking on an approver's word (decision BS).
+func HandedRefs(msg *ladulasv1.ApprovalRequest) (refs, strict []string, vaultAddr string) {
+	if res := msg.GetSecretResolution(); res != nil {
+		return res.GetRefs(), res.GetStrictRefs(), res.GetVaultAddr()
+	}
+
+	tool := msg.GetToolUse()
+	if tool == nil {
+		return nil, nil, ""
+	}
+
+	for _, v := range append(slices.Clone(tool.GetSecrets()), tool.GetSecretHeaders()...) {
+		for _, ref := range v.GetRefs() {
+			if !slices.Contains(refs, ref) {
+				refs = append(refs, ref)
+			}
+		}
+	}
+
+	return refs, tool.GetStrictRefs(), tool.GetVaultAddr()
+}
+
 func renderAgent(p *Prompt, agent *ladulasv1.AgentContext) {
 	if agent.GetMachine() != "" {
 		p.Details = append(p.Details, Detail{

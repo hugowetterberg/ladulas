@@ -5159,7 +5159,10 @@ apart from the decision buttons because it decides nothing: marking needs
 nobody, and the request on the card goes on waiting, now for a person
 whatever a rule says. A peer's request is offered nothing, since its
 references are resolved, and so marked, on the peer. The bridge's
-`AgentView` carries `refs`, `strict_refs` and `vault_addr` for it.
+`AgentView` carries `refs`, `strictRefs` and `vaultAddr` for it, and the
+offers themselves as `strictOffers`, worked out by `keystore.StrictOffers`
+from what `approval.HandedRefs` reads off the request — one function, so
+that any instance reading the same request offers the same marks.
 
 ## 11. Wake-ups and push (all optional)
 

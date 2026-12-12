@@ -4,11 +4,11 @@ import (
 	"fmt"
 	"net"
 	"path/filepath"
-	"slices"
 	"strings"
 	"time"
 
 	"github.com/hugowetterberg/ladulas/pkg/approval"
+	"github.com/hugowetterberg/ladulas/pkg/keystore"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 	"github.com/hugowetterberg/ladulas/pkg/transport"
 	"github.com/hugowetterberg/ladulas/pkg/trust"
@@ -60,11 +60,14 @@ type RequestView struct {
 // AgentView is the agent machine and session a tool-use or secret-resolution
 // request is for, and the program on this machine that relayed it. All of it
 // is that program's word.
+//
+// Its keys were snake_case until decision BS, when the phones first read it;
+// they are the bridge's camelCase now, like every other view.
 type AgentView struct {
 	Machine string `json:"machine,omitempty"`
 	// MachineProven says the trusted machine named Machine from the peer
 	// channel's proof, rather than on a local program's word.
-	MachineProven bool   `json:"machine_proven,omitempty"`
+	MachineProven bool   `json:"machineProven,omitempty"`
 	Session       string `json:"session,omitempty"`
 	Client        string `json:"client,omitempty"`
 	// Secrets says an approval hands over secret values rather than running
@@ -72,12 +75,31 @@ type AgentView struct {
 	Secrets bool `json:"secrets,omitempty"`
 	// Refs are the secret references an approval hands over: a
 	// resolution's, or a run's or a session opening's configured ones.
-	// StrictRefs are those the daemon says are strict, and VaultAddr the
-	// Vault address the vault:// ones resolve against (decision BP). A
-	// surface offers to mark the rest strict from them.
+	// StrictRefs are those the requesting daemon says are strict, and
+	// VaultAddr the Vault address the vault:// ones resolve against
+	// (decision BP).
 	Refs       []string `json:"refs,omitempty"`
-	StrictRefs []string `json:"strict_refs,omitempty"`
-	VaultAddr  string   `json:"vault_addr,omitempty"`
+	StrictRefs []string `json:"strictRefs,omitempty"`
+	VaultAddr  string   `json:"vaultAddr,omitempty"`
+	// StrictOffers are the marks a card may offer to set from them: each
+	// reference not strict yet and the folder it is in (decision BP, step 5).
+	// Only the requesting instance keeps the marks, so a card for one of its
+	// own requests marks them there and then, and a card for a peer's asks
+	// the peer with POST /api/v1/requests/{id}/strict, naming the labels
+	// (decision BS). Either way marking answers nothing.
+	StrictOffers []StrictOfferView `json:"strictOffers,omitempty"`
+}
+
+// StrictOfferView is one mark a card may offer, as the approver names it to
+// the requester. The address and the target are left out on purpose: the
+// requester works its offers out again from its own copy of the request, and
+// an approver's word on either would be a way to mark something else.
+type StrictOfferView struct {
+	// Label is "local://prod/db" or "vault://secret/prod/" — what the button
+	// says and what POST /api/v1/requests/{id}/strict takes.
+	Label string `json:"label"`
+	// Folder says the mark covers everything below it.
+	Folder bool `json:"folder,omitempty"`
 }
 
 // DetailView is a labelled line for the kinds that have no card of their own.
@@ -1512,39 +1534,28 @@ func programName(process *ladulasv1.ClientProcess) string {
 
 func attachOperation(view *RequestView, msg *ladulasv1.ApprovalRequest) {
 	switch {
-	case msg.GetToolUse() != nil:
-		tool := msg.GetToolUse()
-		agent := tool.GetAgent()
+	case msg.GetToolUse() != nil, msg.GetSecretResolution() != nil:
+		agent := msg.GetToolUse().GetAgent()
+		if agent == nil {
+			agent = msg.GetSecretResolution().GetAgent()
+		}
+
+		refs, strict, vaultAddr := approval.HandedRefs(msg)
 
 		view.Agent = &AgentView{
 			Machine:       agent.GetMachine(),
 			MachineProven: agent.GetMachineProven(),
 			Session:       agent.GetSession(),
 			Client:        agent.GetClient(),
-			StrictRefs:    tool.GetStrictRefs(),
-			VaultAddr:     tool.GetVaultAddr(),
+			Secrets:       msg.GetSecretResolution() != nil,
+			Refs:          refs,
+			StrictRefs:    strict,
+			VaultAddr:     vaultAddr,
 		}
 
-		for _, v := range append(slices.Clone(tool.GetSecrets()), tool.GetSecretHeaders()...) {
-			for _, ref := range v.GetRefs() {
-				if !slices.Contains(view.Agent.Refs, ref) {
-					view.Agent.Refs = append(view.Agent.Refs, ref)
-				}
-			}
-		}
-	case msg.GetSecretResolution() != nil:
-		res := msg.GetSecretResolution()
-		agent := res.GetAgent()
-
-		view.Agent = &AgentView{
-			Machine:       agent.GetMachine(),
-			MachineProven: agent.GetMachineProven(),
-			Session:       agent.GetSession(),
-			Client:        agent.GetClient(),
-			Secrets:       true,
-			Refs:          res.GetRefs(),
-			StrictRefs:    res.GetStrictRefs(),
-			VaultAddr:     res.GetVaultAddr(),
+		for _, o := range keystore.StrictOffers(refs, strict, vaultAddr) {
+			view.Agent.StrictOffers = append(view.Agent.StrictOffers,
+				StrictOfferView{Label: o.Label, Folder: o.Folder})
 		}
 	case msg.GetSshAuth() != nil:
 		view.SSHAuth = sshAuthView(msg.GetSshAuth(), msg.GetGrantOnly())
