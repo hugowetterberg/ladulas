@@ -41,6 +41,10 @@ type pairPage struct {
 
 	obj  fyne.CanvasObject
 	body *fyne.Container
+	// foot holds the footer of the stage on screen: Show a PIN while the
+	// question is asked, the way to stop while a PIN is shown.
+	foot  *fyne.Container
+	frame *fyne.Container
 
 	problem    *widget.Label
 	problemBox fyne.CanvasObject
@@ -83,6 +87,7 @@ func (u *UI) newPairPage() *pairPage {
 		u:     u,
 		state: desktop.NewPairing(u.host.API(), u.log),
 		body:  container.NewStack(kit.Muted("Asking the daemon…")),
+		foot:  container.NewStack(),
 	}
 
 	p.problem = kit.Wrapped("")
@@ -90,7 +95,8 @@ func (u *UI) newPairPage() *pairPage {
 	p.problemBox = p.problem
 	p.problemBox.Hide()
 
-	p.obj = page(kit.Heading("Add a machine"), p.problemBox, p.body)
+	p.frame = container.NewBorder(nil, p.foot, nil, nil, page(kit.Heading("Add a machine"), p.problemBox, p.body))
+	p.obj = p.frame
 
 	ctx, cancel := context.WithCancel(u.ctx)
 	p.cancel = cancel
@@ -203,20 +209,34 @@ func (p *pairPage) draw(view desktop.PairingView, force bool) {
 	p.drawn = true
 	p.stage = view.Stage
 
-	var obj fyne.CanvasObject
+	var (
+		obj  fyne.CanvasObject
+		foot *kit.Footer
+	)
 
+	// The footer is this machine's side of the pairing: showing a PIN,
+	// and stopping. Joining another machine's is done from the fields it
+	// needs, in their own card, and is not the page's to put in a footer.
 	switch view.Stage {
 	case desktop.PairDisplaying:
 		obj = p.displayed(view.Invitation)
+		foot = kit.NewFooter(kit.SecondaryAction(p.stop, ""))
 	case desktop.PairEnded:
 		obj = p.ended(view.Invitation)
+		foot = kit.NewFooter(kit.SecondaryAction(p.stop, ""), kit.PrimaryAction(p.again, ""))
 	default:
 		obj = p.question()
+		foot = kit.NewFooter(kit.PrimaryAction(p.start, ""))
 		p.drawNearby(view)
 	}
 
 	p.body.Objects = []fyne.CanvasObject{obj}
 	p.body.Refresh()
+
+	p.foot.Objects = []fyne.CanvasObject{foot.Object()}
+	// The footer's height came with it: the frame lays out again, or
+	// the page keeps the room the last one had.
+	p.frame.Refresh()
 }
 
 // question is the question with joining beside it, built the first time it
@@ -235,7 +255,6 @@ func (p *pairPage) question() fyne.CanvasObject {
 	p.intents = map[string]*widget.Button{}
 
 	p.start = widget.NewButton("Show a PIN", p.invite)
-	p.start.Importance = widget.HighImportance
 	p.start.Disable()
 
 	rows := make([]fyne.CanvasObject, 0, len(desktop.Intents)+2)
@@ -259,7 +278,7 @@ func (p *pairPage) question() fyne.CanvasObject {
 	note := kit.Wrapped(desktop.IntentNote)
 	note.Importance = widget.LowImportance
 
-	rows = append(rows, note, buttons(p.start))
+	rows = append(rows, note)
 
 	p.chooser = container.NewVBox(
 		kit.Section("What is this pairing for?", "", rows...),
@@ -589,9 +608,6 @@ func (p *pairPage) displayed(view bridge.InvitationView) fyne.CanvasObject {
 	}
 
 	p.stop = widget.NewButton("Stop showing this PIN", p.stopShowing)
-	p.stop.Importance = widget.DangerImportance
-
-	sections = append(sections, container.NewHBox(p.stop))
 
 	return container.NewVBox(sections...)
 }
@@ -675,8 +691,6 @@ func (p *pairPage) ended(view bridge.InvitationView) fyne.CanvasObject {
 			})
 		})
 	})
-	p.again.Importance = widget.HighImportance
-
 	p.stop = widget.NewButton("Stop", func() {
 		p.u.Go(func() {
 			err := p.state.Stop()
@@ -698,8 +712,6 @@ func (p *pairPage) ended(view bridge.InvitationView) fyne.CanvasObject {
 			})
 		})
 	})
-
-	rows = append(rows, buttons(p.again, p.stop))
 
 	return kit.Card(nil, rows...)
 }
