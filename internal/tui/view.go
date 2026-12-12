@@ -75,7 +75,13 @@ func (m *model) footerHeight() int {
 		return 1
 	case modeUnlock:
 		return 3
-	case modeFiles, modeDiff, modeCard, modeRules, modeTools:
+	case modeTools:
+		if m.screen != nil && m.screen.prompt != nil {
+			return 3
+		}
+
+		return 2
+	case modeFiles, modeDiff, modeCard, modeRules:
 		return 2
 	}
 

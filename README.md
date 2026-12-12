@@ -268,6 +268,19 @@ a folder strict at once, or asks for its mark to be lifted — a request a
 person decides, which comes up on this screen when it is this terminal that
 asked. `t` again goes back to the card.
 
+The pages edit what they list, as the window's do. `enter` on a server, a
+command or a profile opens its form, which takes the rule editor's keys —
+`enter` types into a row or adds to a list, `a` and `x` add and remove,
+`←`/`→` change a choice, `ctrl+s` saves, `D` removes the entry, and `e`
+opens the rule editor. A variable or header is one row, typed as
+`NAME=value`; `s` on it picks a secret, starts a Vault reference, or writes
+a new secret through a field that draws dots. On Secrets, `n` writes a new
+secret in the folder on screen, `v` replaces a secret's value and `D`
+deletes it; the resolver's Vault address, cache and api:// template, and
+the profiles, are rows at the top. `m` moves a server's plain
+`Authorization` header into a secret, and `p` on where a command may run
+picks one of the projects this machine syncs.
+
 **`T` takes over**, as it did in docat: the agent machines that ask this
 one run their commands, resolutions and MCP sessions here from now on,
 whichever trusted machine somebody is at, until `ladulas holders release`.

@@ -26,8 +26,10 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/hugowetterberg/ladulas/internal/desktop"
 	"github.com/hugowetterberg/ladulas/internal/frontend"
 	"github.com/hugowetterberg/ladulas/internal/localapi"
+	syncapp "github.com/hugowetterberg/ladulas/internal/sync/app"
 	"github.com/hugowetterberg/ladulas/pkg/bridge"
 )
 
@@ -71,6 +73,7 @@ func Run(ctx context.Context, client *localapi.Client, logger *slog.Logger) erro
 	m.rules = front
 	m.taker = front
 	m.tools = front
+	m.projects = syncedProjects(ctx, localapi.DefaultSyncSocketPath())
 
 	// The alternate screen is asked for by the view (model.View), which is
 	// where Bubble Tea v2 takes it.
@@ -98,6 +101,29 @@ func Run(ctx context.Context, client *localapi.Client, logger *slog.Logger) erro
 	}
 
 	return nil
+}
+
+// syncedProjects lists the projects this machine syncs, asked of
+// ladulas-sync as the window's Commands page asks it: the terminal talks
+// to the sync process for this one list and nothing else, since a project
+// name is not something a control call should vouch for (decision BK).
+func syncedProjects(ctx context.Context, socket string) func() ([]string, error) {
+	return func() ([]string, error) {
+		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+
+		projects, err := syncapp.NewBackend(socket).Session(syncapp.Local).Projects(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("list the synced projects: %w", err)
+		}
+
+		names := make([]string, 0, len(projects))
+		for _, p := range projects {
+			names = append(names, p.GetName())
+		}
+
+		return desktop.ProjectNames(names), nil
+	}
 }
 
 // presenter is the host's half of the bridge contract: it puts a request in

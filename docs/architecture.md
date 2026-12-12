@@ -6398,6 +6398,33 @@ back. Any other card waits behind them, and the key line says one is
 waiting, with `t` to go to it: the rule that a new card does not take the
 screen from somebody reading one holds for somebody reading these.
 
+**The entries are edited as forms**, the rule editor's form carried over in
+its keys — a row per field, `enter` to type into one or add to a list, `a`
+and `x`, `ctrl+s` to save, a question before leaving with changes — over
+the calls the window's pages make (`SaveMCPServer`, `SavePublishedCommand`,
+`SaveSecretsProfile`, `SetSecretsConfig` and their deletes). A server's,
+a command's and a profile's page is its form, as the window's is, with the
+rules written for exactly it listed under the fields and `e` to the rule
+editor; the resolver's address, cache and api:// template are a form of
+their own, where the window has them as cards beside the secrets, because
+a terminal shows one thing at a time. **A variable is one row typed as
+`NAME=value`**, the way an environment is written at a terminal, rather
+than the window's two fields; one with no `=` is refused rather than
+guessed at. `s` on it is the window's lock: a picker narrowed by typing
+over the store's secrets, with *Write a new secret…* and *Start a Vault
+reference* above them. A secret's value — written from there, or with `n`
+and `v` on the Secrets page — goes through a field that draws dots and holds
+runes it zeroes when it sends them, as the passphrase field does; the call
+takes a string, so one copy is the garbage collector's. `m` on a server
+whose `Authorization` header is in the file is *Move to secrets*, and the
+value stays in the daemon. `p` on where a command may run lists the
+projects this machine syncs, asked of `ladulas-sync` as the window asks it.
+
+What the window has and this does not: *Choose a directory…*, the file
+chooser, since typing a path is how a terminal names a directory; and the
+card's *Make strict…* link, which belongs to the card rather than to these
+pages — from a terminal, `s` on the secret's row does it.
+
 ### Decision B — mobile (**resolved: B1**)
 
 **B1 — gomobile bind + native shells (recommended).** Go core compiled to

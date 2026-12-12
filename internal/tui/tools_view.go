@@ -29,15 +29,24 @@ const (
 func (m *model) toolsBody(height int) string {
 	s := m.screen
 
+	if s.picker != nil {
+		return m.pickerBody(height)
+	}
+
 	head := []string{"", m.tabBar(), "", m.toolsHeading()}
 	head = append(head, m.toolsBanners()...)
 	head = append(head, "")
 
-	budget := max(height-len(head), 1)
+	var (
+		lines, starts, tail = m.toolsLinesWithTail()
+		at                  = s.cursor()
+	)
 
-	lines, starts := m.toolsLines()
+	if s.form != nil {
+		at = s.form.cursor
+	}
 
-	at := s.cursor()
+	budget := max(height-len(head)-len(tail), 1)
 
 	cursorLine := 0
 	if at >= 0 && at < len(starts) {
@@ -52,8 +61,22 @@ func (m *model) toolsBody(height int) string {
 	}
 
 	all := append(head, strings.Split(strings.TrimSuffix(window(lines, s.scroll, budget), "\n"), "\n")...)
+	all = append(all, tail...)
 
 	return window(margin(all), 0, height)
+}
+
+// toolsLinesWithTail is the page's lines, the line each row starts on, and
+// what is pinned under them: on an entry's page, the line explaining the
+// focused row and what the last save would not accept.
+func (m *model) toolsLinesWithTail() ([]string, []int, []string) {
+	if m.screen.form != nil {
+		return m.entryLines()
+	}
+
+	lines, starts := m.toolsLines()
+
+	return lines, starts, nil
 }
 
 // tabBar is the three pages, the one on screen picked out, each with its
@@ -117,6 +140,40 @@ func (m *model) toolsHeading() string {
 		}
 
 		return m.crumbs(labels)
+
+	case desktop.RouteProfile:
+		return m.crumbs([]string{desktop.SecretsTitle, desktop.ProfileTitle(s.route.ID)})
+
+	case routeResolver:
+		return m.crumbs([]string{desktop.SecretsTitle, "Resolver"})
+
+	case desktop.RouteMCP, desktop.RouteCommands:
+		if s.route.ID == "" {
+			break
+		}
+
+		title := s.route.ID
+		if title == desktop.NewEntry {
+			title = "New MCP server"
+			if s.route.Name == desktop.RouteCommands {
+				title = "New command"
+			}
+		}
+
+		crumb := m.crumbs([]string{tabTitle(s.route.Name), title})
+
+		if s.route.Name == desktop.RouteMCP {
+			for _, server := range s.reading.Config.Servers {
+				if server.Name == s.route.ID {
+					status, tone := desktop.ServerStatus(server,
+						s.reading.Status.Sessions[server.Name], s.reading.SessionsKnown())
+
+					return m.spreadIn(crumb, m.toneStyle(tone).Render(status))
+				}
+			}
+		}
+
+		return crumb
 	}
 
 	return m.st.title.Render(tabTitle(s.route.Name))
@@ -144,7 +201,7 @@ func (m *model) toolsBanners() []string {
 	s := m.screen
 	d := s.reading
 
-	if !s.read {
+	if !s.read || s.form != nil {
 		return nil
 	}
 
@@ -327,13 +384,7 @@ func (m *model) toolsFootnotes(rows []toolsRow) []string {
 			return nil
 		}
 
-		for _, r := range rows {
-			if r.kind == rowProfile {
-				return nil
-			}
-		}
-
-		return []string{"", m.st.heading.Render("Profiles"), m.st.note.Render("No profiles.")}
+		return nil
 	}
 
 	return nil
@@ -394,6 +445,8 @@ func (m *model) toolsRowLines(row toolsRow, focused bool) []string {
 	case rowProfile:
 		return []string{m.spreadIn(marker+name(row.leaf),
 			m.st.dim.Render(desktop.ProfileSummary(row.profile)))}
+	case rowAddProfile:
+		return []string{marker + m.st.key.Render("+ ") + name(row.leaf)}
 	}
 
 	return []string{marker + row.leaf}
@@ -644,11 +697,25 @@ func (m *model) toolsKeys() string {
 		return m.st.key.Render(key) + " " + what
 	}
 
+	if s.prompt != nil {
+		return m.promptView()
+	}
+
+	if s.confirm != nil {
+		return " " + k("y", "yes") + m.st.dim.Render(" · any other key keeps things as they are") +
+			"\n " + m.st.warning.Render(truncate(s.confirm.question, max(m.width-2, 10)))
+	}
+
 	var parts []string
 
-	if s.typing {
+	switch {
+	case s.picker != nil:
+		parts = []string{k("enter", "choose"), k("↑ ↓", "move"), k("esc", "back")}
+	case s.form != nil:
+		parts = m.entryKeys()
+	case s.typing:
 		parts = []string{k("enter", "keep these"), k("esc", "clear")}
-	} else {
+	default:
 		parts = append(parts, k("↑ ↓", "move"))
 
 		if row, ok := m.selectedToolsRow(); ok {
@@ -662,6 +729,10 @@ func (m *model) toolsKeys() string {
 		back := "close"
 		if _, ok := parentRoute(s.route); ok || len(s.search) > 0 {
 			back = "back"
+		}
+
+		if len(m.toolsRows()) == 0 && s.route.ID == "" && s.route.Name != desktop.RouteVault {
+			parts = append(parts, k("n", "new"))
 		}
 
 		parts = append(parts, k("tab", "next page"), k("esc", back), k("?", "keys"))
@@ -696,7 +767,17 @@ func (m *model) rowKeys(row toolsRow) []string {
 	switch row.kind {
 	case rowFolder, rowVaultLink, rowVaultAddr, rowVaultFolder:
 		parts = append(parts, k("enter", "open"))
-	case rowServer, rowCommand, rowSecret, rowVaultPath, rowResolver, rowProfile:
+	case rowServer, rowCommand, rowProfile:
+		parts = append(parts, k("enter", "edit"), k("n", "new"), k("D", "remove"))
+	case rowResolver, rowAddProfile:
+		parts = append(parts, k("enter", "edit"))
+	case rowSecret:
+		parts = append(parts, k("n", "new"), k("v", "new value"), k("D", "delete"))
+	case rowVaultPath:
+	}
+
+	if row.kind == rowServer && row.server.PlainAuthorization {
+		parts = append(parts, k("m", "move the header to secrets"))
 	}
 
 	if st, ok := m.rowStrict(row); ok {
@@ -727,5 +808,14 @@ func toolsHelpRows() [][2]string {
 		{"s", "a secret, a Vault path or a folder: make it strict at once,"},
 		{"", "or ask a person to lift its mark — which may be you, here"},
 		{"/", "on Secrets, find a secret at any depth"},
+		{"n / D", "a new server, command or secret; remove the one under"},
+		{"", "the cursor, once you have said yes"},
+		{"v", "a secret: type a new value, drawn as dots"},
+		{"m", "a server whose Authorization header is in the file: move"},
+		{"", "it into a secret; the value never leaves the daemon"},
+		{"enter", "a server, command or profile, or the resolver: its form."},
+		{"", "enter types into a row or adds to a list, a and x add and"},
+		{"", "remove, s picks a variable's secret, p a project to run in,"},
+		{"", "e opens the rule editor, ctrl+s saves, D removes it"},
 	}
 }

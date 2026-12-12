@@ -149,6 +149,9 @@ type model struct {
 	// opened.
 	tools  desktop.Tools
 	screen *toolsScreen
+	// projects lists the projects this machine syncs, for where a command
+	// may run (decision BK); nil when ladulas-sync cannot be reached.
+	projects func() ([]string, error)
 
 	width  int
 	height int
@@ -335,6 +338,17 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case strictMsg:
 		return m, m.strictSet(msg)
 
+	case entrySavedMsg:
+		return m, m.entrySaved(msg)
+
+	case secretWrittenMsg:
+		return m, m.secretWritten(msg)
+
+	case projectsMsg:
+		m.projectsListed(msg)
+
+		return m, nil
+
 	case tea.KeyPressMsg:
 		return m.key(msg)
 
@@ -368,8 +382,8 @@ func (m *model) paste(text string) (tea.Model, tea.Cmd) {
 			return m, cmd
 		}
 	case modeTools:
-		if s := m.screen; s != nil && s.typing {
-			s.search = append(s.search, []rune(text)...)
+		if m.screen != nil {
+			return m, m.toolsPaste(text)
 		}
 	case modeCard, modeGrant, modeHelp, modeDiff:
 	}

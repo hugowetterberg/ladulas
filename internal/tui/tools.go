@@ -87,6 +87,13 @@ type toolsScreen struct {
 	// jumped says a lift asked from here put its own card on screen, so
 	// that the answer can bring the pages back.
 	jumped bool
+
+	// form is the entry being edited on an entry's page (toolform.go);
+	// picker, prompt and confirm are what is open over the page.
+	form    *entryForm
+	picker  *toolsPicker
+	prompt  *secretPrompt
+	confirm *toolsConfirm
 }
 
 func newToolsScreen() *toolsScreen {
@@ -112,6 +119,7 @@ const (
 	rowVaultPath
 	rowResolver
 	rowProfile
+	rowAddProfile
 )
 
 // toolsRow is one row of a Tools page.
@@ -157,6 +165,13 @@ func (m *model) closeTools() {
 	m.mode = modeCard
 	m.screen.typing = false
 }
+
+// The entries a new one starts from.
+func defaultServer() frontend.MCPServer { return frontend.MCPServer{Type: "stdio"} }
+
+func defaultCommand() frontend.PublishedCommand { return frontend.PublishedCommand{} }
+
+func defaultProfile() frontend.SecretsProfile { return frontend.SecretsProfile{} }
 
 // readTools takes a reading in the background; note is said once it is in.
 func (m *model) readTools(note string) tea.Cmd {
@@ -239,7 +254,7 @@ func (s *toolsScreen) clampCursor(rows int) {
 // tab is which of the three pages the route belongs to.
 func (s *toolsScreen) tab() string {
 	switch s.route.Name {
-	case desktop.RouteVault, desktop.RouteProfile:
+	case desktop.RouteVault, desktop.RouteProfile, routeResolver:
 		return desktop.RouteSecrets
 	default:
 		return s.route.Name
@@ -327,6 +342,8 @@ func (m *model) secretRows() []toolsRow {
 		rows = append(rows, toolsRow{kind: rowProfile, name: p.Name, leaf: p.Name, profile: p, section: "Profiles"})
 	}
 
+	rows = append(rows, toolsRow{kind: rowAddProfile, leaf: "Add a profile", section: "Profiles"})
+
 	return rows
 }
 
@@ -377,8 +394,16 @@ func (m *model) selectedToolsRow() (toolsRow, bool) {
 func (m *model) toolsKey(msg tea.KeyPressMsg, key string) (tea.Model, tea.Cmd) {
 	s := m.screen
 
+	if cmd, ok := m.toolsEditKey(msg, key); ok {
+		return m, cmd
+	}
+
 	if s.typing {
 		return m, m.searchKey(msg, key)
+	}
+
+	if cmd, ok := m.pageActionKey(key); ok {
+		return m, cmd
 	}
 
 	rows := m.toolsRows()
@@ -502,6 +527,9 @@ func parentRoute(r desktop.Route) (desktop.Route, bool) {
 			return desktop.Route{Name: desktop.RouteVault, ID: desktop.VaultRouteID(addr, desktop.SecretFolderOf(folder))}, true
 		}
 
+	case routeResolver:
+		return desktop.Route{Name: desktop.RouteSecrets}, true
+
 	case desktop.RouteMCP, desktop.RouteCommands, desktop.RouteProfile:
 		if r.ID == "" {
 			return desktop.Route{}, false
@@ -545,7 +573,17 @@ func (m *model) openToolsRow() tea.Cmd {
 		s.goTo(desktop.Route{Name: desktop.RouteVault, ID: desktop.VaultRouteID(row.addr, "")})
 	case rowVaultFolder:
 		s.goTo(desktop.Route{Name: desktop.RouteVault, ID: desktop.VaultRouteID(row.addr, row.name)})
-	case rowServer, rowCommand, rowSecret, rowVaultPath, rowResolver, rowProfile:
+	case rowServer:
+		m.openEntry(desktop.Route{Name: desktop.RouteMCP, ID: row.name})
+	case rowCommand:
+		m.openEntry(desktop.Route{Name: desktop.RouteCommands, ID: row.name})
+	case rowProfile:
+		m.openEntry(desktop.Route{Name: desktop.RouteProfile, ID: row.name})
+	case rowAddProfile:
+		m.openEntry(desktop.Route{Name: desktop.RouteProfile, ID: desktop.NewEntry})
+	case rowResolver:
+		m.openEntry(desktop.Route{Name: routeResolver})
+	case rowSecret, rowVaultPath:
 	}
 
 	return nil
@@ -565,7 +603,7 @@ func (m *model) rowStrict(row toolsRow) (desktop.StrictState, bool) {
 		return desktop.VaultFolderStrict(marks, row.addr, row.name), true
 	case rowVaultPath:
 		return desktop.VaultPathStrict(marks, row.addr, row.name), true
-	case rowServer, rowCommand, rowVaultLink, rowVaultAddr, rowResolver, rowProfile:
+	case rowServer, rowCommand, rowVaultLink, rowVaultAddr, rowResolver, rowProfile, rowAddProfile:
 	}
 
 	return desktop.StrictState{}, false

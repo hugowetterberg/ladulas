@@ -113,6 +113,10 @@ type ruleEditor struct {
 	// err is what went wrong last, shown in the editor: somebody is looking
 	// at the thing that failed.
 	err string
+
+	// back is the screen the editor closes onto: the card, or the Tools
+	// page it was opened from.
+	back mode
 }
 
 // editorConfirm is a yes/no question and what to do when the answer is yes.
@@ -1198,10 +1202,27 @@ func (m *model) confirmKey(key string) tea.Cmd {
 	return nil
 }
 
-// closeRules hands the screen back to the card.
+// closeRules hands the screen back to whatever it was opened over.
 func (m *model) closeRules() {
+	back := m.editor.back
 	m.editor = nil
-	m.mode = modeCard
+	m.mode = back
+}
+
+// openRulesFrom is the rule editor opened from a Tools page, over no
+// request: a server's or a command's rules one key away, as the window's
+// pages have them one link away.
+func (m *model) openRulesFrom(back mode) tea.Cmd {
+	if m.rules == nil {
+		m.complain("This terminal has no way to reach the rules.")
+
+		return nil
+	}
+
+	m.editor = &ruleEditor{loading: true, back: back}
+	m.mode = modeRules
+
+	return m.listRules("", false)
 }
 
 // browserKey is the key handling of the rule list.
