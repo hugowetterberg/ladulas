@@ -1,7 +1,8 @@
 // Package kit is the desktop shell's widget set: the theme and its
 // light, dark and automatic appearances, the sidebar splitter, the
 // responsive layouts, navigation items and count pills, line icons, the
-// list and panel helpers, tabs and toasts.
+// list and panel helpers, tabs, toasts, and the footer a page or a sheet
+// keeps its actions in.
 //
 // It began as a copy of psync's desktop widgets. It imports Fyne but never
 // its GL driver (fyne.io/fyne/v2/app), so it builds, lints and tests on Fyne's

@@ -96,6 +96,12 @@ const (
 	// ColorNameGoodTint is a wash behind a good state, such as an
 	// all-well check.
 	ColorNameGoodTint fyne.ThemeColorName = "ladulasGoodTint"
+	// ColorNameDangerText, ColorNameDangerBorder and ColorNameDangerTint
+	// draw an outlined destructive button (Danger) and the key chip on
+	// one: its label, its border, and a wash.
+	ColorNameDangerText   fyne.ThemeColorName = "ladulasDangerText"
+	ColorNameDangerBorder fyne.ThemeColorName = "ladulasDangerBorder"
+	ColorNameDangerTint   fyne.ThemeColorName = "ladulasDangerTint"
 )
 
 func rgb(hex uint32) color.NRGBA {
@@ -136,6 +142,9 @@ var lightColors = map[fyne.ThemeColorName]color.Color{
 	ColorNameTint:                    rgb(0xf1f5fe),
 	ColorNameToast:                   rgb(0x1f2328),
 	ColorNameGoodTint:                rgb(0xe6f4ec),
+	ColorNameDangerText:              rgb(0xb42222),
+	ColorNameDangerBorder:            rgb(0xe9b4b4),
+	ColorNameDangerTint:              rgb(0xfbeaea),
 }
 
 var darkColors = map[fyne.ThemeColorName]color.Color{
@@ -166,6 +175,9 @@ var darkColors = map[fyne.ThemeColorName]color.Color{
 	ColorNameTint:                    rgb(0x1e2a44),
 	ColorNameToast:                   rgb(0x2c3138),
 	ColorNameGoodTint:                rgb(0x173524),
+	ColorNameDangerText:              rgb(0xf47a7a),
+	ColorNameDangerBorder:            rgb(0x6b2c2c),
+	ColorNameDangerTint:              rgb(0x3a1f1f),
 }
 
 // Color implements fyne.Theme.
