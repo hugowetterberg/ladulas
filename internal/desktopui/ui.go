@@ -170,6 +170,9 @@ type UI struct {
 	// handedOut is when each secret was last handed out, as the Secrets
 	// page on screen read it, for its rows; nil when it could not be read.
 	handedOut map[string]time.Time
+	// listProjects, when set, lists the synced projects in place of
+	// asking ladulas-sync: a test's.
+	listProjects func() ([]string, error)
 	// pair is Add a machine, while the pane shows it.
 	pair *pairPage
 	// sheet is the sheet up over the window, if one is (decision AF).

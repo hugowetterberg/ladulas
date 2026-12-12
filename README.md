@@ -1135,7 +1135,9 @@ BQ): `mcp.json`'s servers and `commands.json`'s commands, a row opening
 the entry's page, and the store's `local://` secrets one folder at a time,
 with what references each and when it was last handed out. A server's row
 says whether it is running and for which agent machine or client, signed
-in, or needs something done. A variable's lock picks a secret or writes a
+in, or needs something done. Where a command may run is picked from the
+projects this machine syncs (`project:<name>`) or a directory chooser, or
+typed. A variable's lock picks a secret or writes a
 new one into it. A remote server whose `Authorization` header is plain
 text is flagged on the list, with *Move to secrets*, which stores the value
 and writes the reference in its place. The Vault address and cache, the

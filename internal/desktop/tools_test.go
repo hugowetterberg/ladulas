@@ -170,3 +170,20 @@ func TestHandedOutLine(t *testing.T) {
 		t.Errorf("an unread log says %q", got)
 	}
 }
+
+func TestWhereACommandMayRun(t *testing.T) {
+	if got := desktop.ProjectNames([]string{"b", "a", "b", ""}); !slices.Equal(got, []string{"a", "b"}) {
+		t.Errorf("project names %v", got)
+	}
+
+	for dir, want := range map[string]string{
+		"/home/hugo":          "~/",
+		"/home/hugo/Projects": "~/Projects",
+		"/home/hugoo":         "/home/hugoo",
+		"/srv/x":              "/srv/x",
+	} {
+		if got := desktop.HomeRelative(dir, "/home/hugo"); got != want {
+			t.Errorf("%s: %q, want %q", dir, got, want)
+		}
+	}
+}

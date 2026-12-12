@@ -3888,6 +3888,18 @@ well as its channel, like the rest of `BrokerService`: the names it gives
 are no more than a process running as the operator could learn from
 `ps`.
 
+*Extended 2026-12-12.* **Where a command may run is picked as well as
+typed.** *Add a project…* lists the projects this machine syncs, asked of
+`ladulas-sync` as the Sync pages ask it, each as the `project:<name>`
+entry the broker resolves to wherever this machine keeps the project
+(decision BK), with a row for a project not synced here yet; *Choose a
+directory…* is the file chooser, writing a path under home as `~/…`,
+which the broker reads as the executing machine's home; and every entry
+stays a text field. The window lists the projects itself rather than
+through `ladulasd`, which does not know them: it already talks to the
+sync process for the Sync pages, and a project name is not something a
+control call should vouch for.
+
 ### Agent machines' git configuration waits for a person — **decision BJ** (2026-12-10)
 
 An agent machine syncs projects with the trusted machines, and sync

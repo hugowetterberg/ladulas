@@ -1,16 +1,24 @@
 package desktopui
 
 import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"slices"
 	"strings"
+	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/hugowetterberg/ladulas/internal/desktop"
 	"github.com/hugowetterberg/ladulas/internal/desktopui/kit"
 	"github.com/hugowetterberg/ladulas/internal/frontend"
+	syncapp "github.com/hugowetterberg/ladulas/internal/sync/app"
 )
 
 // Commands (decision BQ): what commands.json publishes, one row a command,
@@ -18,14 +26,16 @@ import (
 
 // The words on the Commands pages.
 const (
-	addCommandLabel  = "Add command"
-	unpublishLabel   = "Stop publishing"
-	addProjectLabel  = "Add a project"
-	addDirLabel      = "Add a directory"
-	descriptionLabel = "What it is for, as agents see it"
-	defaultDirLabel  = "Otherwise runs in"
-	timeoutLabel     = "Stops after"
-	maxOutputLabel   = "Output kept, per stream"
+	addCommandLabel   = "Add command"
+	unpublishLabel    = "Stop publishing"
+	addProjectLabel   = "Add a project…"
+	addDirLabel       = "Choose a directory…"
+	typePathLabel     = "Type a path"
+	otherProjectLabel = "Another project, by name"
+	descriptionLabel  = "What it is for, as agents see it"
+	defaultDirLabel   = "Otherwise runs in"
+	timeoutLabel      = "Stops after"
+	maxOutputLabel    = "Output kept, per stream"
 )
 
 func (u *UI) commandsListBody(d toolsData) fyne.CanvasObject {
@@ -157,14 +167,19 @@ func (u *UI) commandEditor(d toolsData, id string) *commandEditor {
 	}
 
 	addProject := widget.NewButtonWithIcon(addProjectLabel, kit.ThemedIcon(kit.IconPlus, theme.ColorNameForeground), func() {
-		e.addDir("project:")
+		u.openProjectPicker(e.dirTexts(), e.addDir)
 	})
 	addProject.Importance = widget.LowImportance
 
-	addDir := widget.NewButtonWithIcon(addDirLabel, kit.ThemedIcon(kit.IconPlus, theme.ColorNameForeground), func() {
-		e.addDir("~/")
+	addDir := widget.NewButtonWithIcon(addDirLabel, kit.ThemedIcon(kit.IconFolder, theme.ColorNameForeground), func() {
+		u.chooseDirectory(e.addDir)
 	})
 	addDir.Importance = widget.LowImportance
+
+	typePath := widget.NewButton(typePathLabel, func() {
+		e.addDir("~/")
+	})
+	typePath.Importance = widget.LowImportance
 
 	e.cwdDefault = widget.NewEntry()
 	e.cwdDefault.SetPlaceHolder("A scratch directory")
@@ -210,7 +225,7 @@ func (u *UI) commandEditor(d toolsData, id string) *commandEditor {
 		kit.Card(nil, head...),
 		kit.Section("Where it may run", "",
 			e.dirs,
-			container.NewHBox(addProject, addDir),
+			container.NewHBox(addProject, addDir, typePath),
 			container.NewGridWithColumns(3,
 				field(defaultDirLabel, e.cwdDefault),
 				field(timeoutLabel, e.timeout),
@@ -284,6 +299,114 @@ func (e *commandEditor) addDir(dir string) {
 
 	e.dirEntries = append(e.dirEntries, entry)
 	e.dirs.Add(row)
+}
+
+// dirTexts is where the command may run, as the rows stand.
+func (e *commandEditor) dirTexts() []string {
+	out := make([]string, 0, len(e.dirEntries))
+	for _, entry := range e.dirEntries {
+		out = append(out, strings.TrimSpace(entry.Text))
+	}
+
+	return out
+}
+
+// openProjectPicker is "Add a project…": the projects this machine syncs
+// (decision BK), each as the project:<name> entry the broker resolves to
+// wherever this machine keeps it, and a row to type a name for a project
+// not synced here yet. have is what is already listed, which is not
+// offered twice. Call it on the UI goroutine.
+func (u *UI) openProjectPicker(have []string, add func(string)) {
+	list := container.NewVBox(kit.Muted("Reading…"))
+
+	s := u.openSheet("Add a project", func(s *sheet) []fyne.CanvasObject {
+		other := newTapRow(kit.Bold(otherProjectLabel), func() {
+			s.close()
+			add("project:")
+		})
+
+		return []fyne.CanvasObject{
+			note("A project runs the command in this machine's copy of it, wherever that is."),
+			list, widget.NewSeparator(), other,
+		}
+	})
+
+	u.Go(func() {
+		names, err := u.syncedProjects()
+
+		u.do(func() {
+			if s.closed {
+				return
+			}
+
+			rows := []fyne.CanvasObject{}
+
+			switch {
+			case err != nil:
+				rows = append(rows, note(sentence(err.Error())))
+			default:
+				for _, name := range names {
+					entry := desktop.ProjectEntry(name)
+					if slices.Contains(have, entry) {
+						continue
+					}
+
+					rows = append(rows, newTapRow(kit.Mono(entry), func() {
+						s.close()
+						add(entry)
+					}))
+				}
+
+				if len(rows) == 0 {
+					rows = append(rows, note("No other project is synced here."))
+				}
+			}
+
+			list.Objects = rows
+			list.Refresh()
+		})
+	})
+}
+
+// syncedProjects is the names of the projects this machine syncs, sorted,
+// asked of ladulas-sync. Call it off the UI goroutine.
+func (u *UI) syncedProjects() ([]string, error) {
+	if u.listProjects != nil {
+		return u.listProjects()
+	}
+
+	if u.syncSocket == "" {
+		return nil, errors.New("this window does not watch ladulas-sync, so it cannot list the projects")
+	}
+
+	ctx, cancel := context.WithTimeout(u.ctx, 5*time.Second)
+	defer cancel()
+
+	projects, err := syncapp.NewBackend(u.syncSocket).Session(syncapp.Local).Projects(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list the synced projects: %w", err)
+	}
+
+	names := make([]string, 0, len(projects))
+	for _, p := range projects {
+		names = append(names, p.GetName())
+	}
+
+	return desktop.ProjectNames(names), nil
+}
+
+// chooseDirectory is "Choose a directory…": the file chooser, with the
+// choice written as the row, ~/ for a path under the home directory. Call
+// it on the UI goroutine.
+func (u *UI) chooseDirectory(add func(string)) {
+	dialog.ShowFolderOpen(func(dir fyne.ListableURI, err error) {
+		if err != nil || dir == nil {
+			return
+		}
+
+		home, _ := os.UserHomeDir()
+		add(desktop.HomeRelative(dir.Path(), home))
+	}, u.Window)
 }
 
 // entry is the command as the page stands.

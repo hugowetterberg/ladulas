@@ -905,3 +905,56 @@ func TestToolsPagesSayWhatRunsAndWhatWasHandedOut(t *testing.T) {
 		}
 	}
 }
+
+// Add a project offers the synced projects as project: entries, leaving
+// out the ones already listed.
+func TestCommandEditorPicksAProject(t *testing.T) {
+	u, h, onUI := newUI(t, bridge.Options{})
+
+	tools := sampleTools()
+	h.tools = tools
+
+	onUI(func() {
+		u.listProjects = func() ([]string, error) {
+			return []string{"elephant-repository", "ladulas"}, nil
+		}
+	})
+
+	poll(u)
+
+	openTools(t, u, onUI, desktop.Route{Name: desktop.RouteCommands, ID: "gh"}, descriptionLabel)
+
+	tap(t, u, onUI, read(onUI, func() *widget.Button { return button(u.page, addProjectLabel) }))
+
+	eventually(t, "the projects are offered", func() bool {
+		return read(onUI, func() bool {
+			return u.sheet != nil && strings.Contains(allTexts(u.sheet.body), "project:elephant-repository")
+		})
+	})
+
+	if read(onUI, func() bool { return strings.Contains(allTexts(u.sheet.body), "project:ladulas") }) {
+		t.Error("a project already listed is offered again")
+	}
+
+	onUI(func() {
+		walk(u.sheet.body, func(o fyne.CanvasObject) {
+			if r, ok := o.(*tapRow); ok && strings.Contains(allTexts(r.content), "project:elephant-repository") {
+				test.Tap(r)
+			}
+		})
+	})
+
+	tap(t, u, onUI, read(onUI, func() *widget.Button { return button(u.page, "Save") }))
+
+	eventually(t, "the command is saved", func() bool {
+		return slices.Contains(tools.lastSaved(), "gh>gh")
+	})
+
+	tools.mu.Lock()
+	saved := tools.cfg.Commands[len(tools.cfg.Commands)-1]
+	tools.mu.Unlock()
+
+	if !slices.Equal(saved.CwdAllow, []string{"project:ladulas", "project:elephant-repository"}) {
+		t.Errorf("gh may run in %v", saved.CwdAllow)
+	}
+}

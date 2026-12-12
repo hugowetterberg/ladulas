@@ -714,3 +714,36 @@ func HandedOutLine(handed map[string]time.Time, name string, known bool, now tim
 		return "Handed out " + at.Format("Jan 2, 2006")
 	}
 }
+
+// ProjectEntry is a synced project as a cwd_allow entry (decision BK).
+func ProjectEntry(name string) string {
+	return "project:" + name
+}
+
+// ProjectNames is project names as a picker offers them: sorted, each once,
+// since a project: entry names a project wherever it is kept.
+func ProjectNames(names []string) []string {
+	out := slices.Clone(names)
+	out = slices.DeleteFunc(out, func(n string) bool { return n == "" })
+	slices.Sort(out)
+
+	return slices.Compact(out)
+}
+
+// HomeRelative is a directory as a cwd_allow entry: ~/ for one under home,
+// which the broker reads as the executing machine's home.
+func HomeRelative(dir, home string) string {
+	if home == "" {
+		return dir
+	}
+
+	if dir == home {
+		return "~/"
+	}
+
+	if rest, ok := strings.CutPrefix(dir, strings.TrimSuffix(home, "/")+"/"); ok {
+		return "~/" + rest
+	}
+
+	return dir
+}
