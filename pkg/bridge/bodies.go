@@ -69,6 +69,9 @@ type LockBody struct {
 // PeerBody names a paired machine, for the call that forgets it.
 type PeerBody struct {
 	Peer string `json:"peer"`
+	// Cascade, on a revocation, revokes as well the machines this one
+	// introduced here (decision BV).
+	Cascade bool `json:"cascade,omitempty"`
 }
 
 // RenamePeerBody changes what a paired machine is called here.
@@ -88,6 +91,10 @@ type PeerKeysBody struct {
 // InviteBody is what a pairing is for (decision AD).
 type InviteBody struct {
 	Intent string `json:"intent"`
+	// NoMesh pairs the two machines alone, without bringing in their other
+	// machines once they are paired (decision BV). Unset is the default:
+	// bring them in.
+	NoMesh bool `json:"noMesh,omitempty"`
 }
 
 // JoinBody dials a machine displaying a code: by address, or by an entry from

@@ -28,15 +28,17 @@ type fakeInviter struct {
 	current *bridge.Invitation
 	pins    int
 	intents []trust.Tier
+	meshes  []bool
 	stops   int
 }
 
-func (f *fakeInviter) Invite(_ context.Context, intent trust.Tier) (bridge.Invitation, error) {
+func (f *fakeInviter) Invite(_ context.Context, intent trust.Tier, mesh bool) (bridge.Invitation, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
 	f.pins++
 	f.intents = append(f.intents, intent)
+	f.meshes = append(f.meshes, mesh)
 	f.current = &bridge.Invitation{
 		PIN:          []string{"123456", "654321"}[(f.pins-1)%2],
 		Code:         "ABCDE-FGHJK",
@@ -195,6 +197,15 @@ func TestPairShowsAnInvitation(t *testing.T) {
 
 	if _, intents := inviter.counts(); !slices.Equal(intents, []trust.Tier{trust.TierTrusted}) {
 		t.Fatalf("the pairings asked for were %v", intents)
+	}
+
+	// Bringing in the other machines is the default (decision BV).
+	inviter.mu.Lock()
+	meshes := slices.Clone(inviter.meshes)
+	inviter.mu.Unlock()
+
+	if !slices.Equal(meshes, []bool{true}) {
+		t.Errorf("the pairing asked to bring in the others: %v", meshes)
 	}
 
 	if got := read(onUI, func() []string { return pinTexts(p.obj) }); !slices.Equal(got, []string{"123", "456"}) {

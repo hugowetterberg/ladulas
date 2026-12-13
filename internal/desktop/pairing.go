@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -70,6 +71,16 @@ var Intents = []Intent{
 			"a headless box.",
 	},
 }
+
+// Bringing in the other machines (decision BV), under the tiers.
+const (
+	MeshChoice = "Bring in my other machines"
+	// MeshButton is the home page's action beside Add a machine.
+	MeshButton     = "Introduce them to each other"
+	MeshChoiceNote = "Once paired, each machine introduces the other to the " +
+		"machines it is trusted for. Your trusted machines each ask once, " +
+		"with no code; agent machines accept."
+)
 
 // The screen's sentences, the viewer's, so that the two say the same while
 // both exist.
@@ -171,7 +182,9 @@ func (v PairingView) Duplicates() bool {
 // that does not, and is what a screen draws from.
 type Pairing struct {
 	api *frontend.API
-	log *slog.Logger
+	// mesh is what the last PIN was asked for with, for Again (decision BV).
+	mesh bool
+	log  *slog.Logger
 
 	// calls orders the calls to the daemon, so that leaving the screen
 	// cannot be overtaken by a poll still on its way that would renew the
@@ -252,7 +265,7 @@ func (p *Pairing) Load() error {
 // Invite puts a PIN on screen for a pairing with this intent (decision AD).
 // The list goes when the PIN comes up, since the list is on the question's
 // side of the screen, so the host is told to stop looking.
-func (p *Pairing) Invite(intent string) error {
+func (p *Pairing) Invite(intent string, mesh bool) error {
 	p.calls.Lock()
 	defer p.calls.Unlock()
 
@@ -260,7 +273,7 @@ func (p *Pairing) Invite(intent string) error {
 		return nil
 	}
 
-	view, err := p.api.Invite(bridge.InviteBody{Intent: intent})
+	view, err := p.api.Invite(bridge.InviteBody{Intent: intent, NoMesh: !mesh})
 	if err != nil {
 		return err
 	}
@@ -268,13 +281,21 @@ func (p *Pairing) Invite(intent string) error {
 	p.setInvitation(&view)
 	p.stopNearby()
 
+	p.mu.Lock()
+	p.mesh = mesh
+	p.mu.Unlock()
+
 	return nil
 }
 
 // Again is a new PIN for the pairing whose PIN was withdrawn: the question
 // was answered, and nothing about guessing changes it.
 func (p *Pairing) Again() error {
-	return p.Invite(p.View().Invitation.Intent)
+	p.mu.Lock()
+	mesh := p.mesh
+	p.mu.Unlock()
+
+	return p.Invite(p.View().Invitation.Intent, mesh)
 }
 
 // Stop takes the code off display. A Stop that fails leaves the screen on
@@ -625,4 +646,17 @@ func status(err error) int {
 	}
 
 	return 0
+}
+
+// MeshDone says what introducing the machines did (decision BV).
+func MeshDone(pairs int) string {
+	switch pairs {
+	case 0:
+		return "Nothing to introduce: no two of these machines may be paired with each other."
+	case 1:
+		return "Introduced one pair. Each trusted machine asks once; agent machines accept."
+	}
+
+	return fmt.Sprintf("Introduced %d pairs. Pairs already paired are left as they are; "+
+		"each trusted machine asks once about the rest.", pairs)
 }

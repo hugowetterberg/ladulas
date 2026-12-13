@@ -164,9 +164,16 @@ func (u *UI) peersSection(peers []bridge.PeerView, pairing bool) fyne.CanvasObje
 			kit.NewPill(peer.State)))
 	}
 
-	rows = append(rows, buttons(rowAddButton("Add a machine", func() {
+	actions := []fyne.CanvasObject{rowAddButton("Add a machine", func() {
 		u.navigate(desktop.Route{Name: desktop.RoutePair})
-	})))
+	})}
+
+	// Introducing them to each other needs two of them (decision BV).
+	if len(peers) >= 2 {
+		actions = append(actions, u.meshButton())
+	}
+
+	rows = append(rows, buttons(actions...))
 
 	note := ""
 	if len(peers) == 0 && !pairing {
@@ -175,6 +182,33 @@ func (u *UI) peersSection(peers []bridge.PeerView, pairing bool) fyne.CanvasObje
 	}
 
 	return kit.Section(titled("Paired instances", len(peers)), note, rows...)
+}
+
+// meshButton introduces the paired machines to each other (decision BV), and
+// says in a toast what it did.
+func (u *UI) meshButton() *kit.Button {
+	var b *kit.Button
+
+	b = kit.NewButton(desktop.MeshButton, kit.ButtonPlain, func() {
+		b.Disable()
+
+		u.Go(func() {
+			pairs, err := u.host.API().Mesh()
+
+			u.do(func() {
+				b.Enable()
+
+				switch {
+				case err != nil:
+					u.toast(sentence(err.Error()))
+				default:
+					u.toast(desktop.MeshDone(len(pairs)))
+				}
+			})
+		})
+	})
+
+	return b
 }
 
 // grantsSection lists the live grants, with Revoke on each that is not

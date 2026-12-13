@@ -290,6 +290,9 @@ func peerView(peer *ladulasv1.PeerStatus) bridge.PeerView {
 		MayUseKeys:  peer.GetAllKeys(),
 		AllowedKeys: peer.GetAllowedKeys(),
 		KeyAccess:   keyAccessWord(peer),
+
+		IntroducedBy:            peer.GetIntroducedBy(),
+		IntroducedByFingerprint: peer.GetIntroducedByFingerprint(),
 	}
 }
 
@@ -361,17 +364,31 @@ const pairingWithdrawTimeout = 15 * time.Second
 // Unlike withdrawing a pairing, nothing here waits on the peer: revoking is
 // unilateral and the peer is not asked, so this is a short local call like the
 // rest of them (§7).
-func (f *Frontend) revokePeer(ctx context.Context, peer string) error {
+func (f *Frontend) revokePeer(ctx context.Context, peer string, cascade bool) error {
 	ctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
 
 	_, err := f.client.RevokePeer(ctx,
-		connect.NewRequest(&ladulasv1.RevokePeerRequest{Peer: peer}))
+		connect.NewRequest(&ladulasv1.RevokePeerRequest{Peer: peer, Cascade: cascade}))
 	if err != nil {
 		return fmt.Errorf("revoke the pairing: %w", err)
 	}
 
 	return nil
+}
+
+// mesh introduces the machines this one is trusted for to each other
+// (decision BV).
+func (f *Frontend) mesh(ctx context.Context) ([]string, error) {
+	ctx, cancel := context.WithTimeout(ctx, callTimeout)
+	defer cancel()
+
+	resp, err := f.client.Mesh(ctx, connect.NewRequest(&ladulasv1.MeshRequest{}))
+	if err != nil {
+		return nil, fmt.Errorf("introduce the machines: %w", err)
+	}
+
+	return resp.Msg.GetPairs(), nil
 }
 
 // renamePeer changes what this side calls a paired machine. The name goes

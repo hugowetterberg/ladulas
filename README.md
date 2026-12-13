@@ -371,6 +371,10 @@ pairs already paired are left as they are. `ladulas peers revoke` tells
 every machine this one is trusted for to forget the revoked one as well.
 `--local-only` keeps it on this machine, and `--cascade` revokes the
 machines it introduced too.
+In the window, **Add a machine** has "Bring in my other machines", ticked;
+the home page has **Introduce them to each other** under the paired
+machines once there are two; a machine's page says who introduced it; and
+revoking a machine that introduced others offers to revoke them too.
 
 **The side displaying the code says which tier the pairing is**, and that
 settles both records (decision BF, keeping AD's one answer on one

@@ -177,7 +177,7 @@ type Pairing interface {
 	// required (decision AD); ErrNoIntent is what a host reports when it is
 	// missing, and the surfaces answer that with the question rather than an
 	// error.
-	Invite(ctx context.Context, intent trust.Tier) (Invitation, error)
+	Invite(ctx context.Context, intent trust.Tier, mesh bool) (Invitation, error)
 	// Invitation is the code on display, and whether there is one. A window
 	// reopened while a code is still live shows that code rather than spending
 	// another one.
@@ -408,7 +408,13 @@ type Options struct {
 	// nothing to fail and nothing to wait for. What it costs is everything that
 	// pairing bought — the keys it lends, the promises it holds, the route that
 	// wakes it — which is why the surface asks twice.
-	RevokePeer func(ctx context.Context, peer string) error
+	//
+	// It also tells the other machines this one is trusted for to forget it
+	// (decision BV), and with cascade revokes the machines it introduced.
+	RevokePeer func(ctx context.Context, peer string, cascade bool) error
+	// Mesh introduces the machines this one is trusted for to each other
+	// (decision BV), and returns the pairs it introduced. Optional.
+	Mesh func(ctx context.Context) ([]string, error)
 	// RenamePeer changes the name a paired machine is known by here. Optional.
 	// The name is this side's own label for the machine and travels nowhere —
 	// which is why it can be a text field rather than a question — and the
@@ -1646,13 +1652,36 @@ func (s *Session) handleRevokePeer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := s.opts.RevokePeer(r.Context(), body.Peer); err != nil {
+	if err := s.opts.RevokePeer(r.Context(), body.Peer, body.Cascade); err != nil {
 		writeError(w, http.StatusNotFound, err.Error())
 
 		return
 	}
 
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+// MeshView is what a mesh did: the pairs it introduced (decision BV).
+type MeshView struct {
+	Pairs []string `json:"pairs"`
+}
+
+// handleMesh introduces the machines this one is trusted for to each other.
+func (s *Session) handleMesh(w http.ResponseWriter, r *http.Request) {
+	if s.opts.Mesh == nil {
+		writeError(w, http.StatusNotImplemented, "this host cannot introduce machines")
+
+		return
+	}
+
+	pairs, err := s.opts.Mesh(r.Context())
+	if err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+
+		return
+	}
+
+	writeJSON(w, http.StatusOK, MeshView{Pairs: pairs})
 }
 
 // handleRenamePeer changes what a paired machine is called here.
@@ -1796,7 +1825,7 @@ func (s *Session) handleInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	invitation, err := s.opts.Pairing.Invite(r.Context(), intent)
+	invitation, err := s.opts.Pairing.Invite(r.Context(), intent, !body.NoMesh)
 	if err != nil {
 		status := http.StatusBadGateway
 		if errors.Is(err, ErrNoIntent) {

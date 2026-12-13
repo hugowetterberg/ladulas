@@ -117,9 +117,30 @@ func reachCard(reach desktop.PeerReach) fyne.CanvasObject {
 func (u *UI) openPairingSheet(peer bridge.PeerView) {
 	held := u.snap.Instance.Keys
 
+	introduced := desktop.IntroducedHere(u.snap.Instance, peer)
+
 	u.openSheet(desktop.PairingSheetTitle(peer), func(s *sheet) []fyne.CanvasObject {
-		end := u.endPairingPress(s, peer)
+		// The machines this one introduced stay paired unless asked
+		// otherwise (decision BV): the usual reason to revoke a machine is
+		// that it was retired, not that it lied.
+		var cascade *kit.Check
+
+		end := u.endPairingPress(s, peer, func() bool {
+			return cascade != nil && cascade.Checked
+		})
 		s.actions(end.said, kit.DangerAction(end.button))
+
+		ending := []fyne.CanvasObject{note(desktop.EndNote)}
+
+		if len(introduced) > 0 {
+			names := make([]string, 0, len(introduced))
+			for _, other := range introduced {
+				names = append(names, other.Name)
+			}
+
+			cascade = kit.NewCheck(desktop.CascadeChoice(names), nil)
+			ending = append(ending, cascade)
+		}
 
 		return []fyne.CanvasObject{
 			panel(factGrid(desktop.PeerFacts(peer)), note(desktop.PeerFactsNote)),
@@ -128,7 +149,7 @@ func (u *UI) openPairingSheet(peer bridge.PeerView) {
 			heading(desktop.AccessHeading),
 			u.newPeerKeysCard(peer, held).obj,
 			heading(desktop.EndHeading),
-			panel(note(desktop.EndNote)),
+			panel(ending...),
 		}
 	})
 }
@@ -294,12 +315,14 @@ func (c *peerKeysCard) draw(u *UI, peer bridge.PeerView, held []bridge.KeyView) 
 // the borrowed keys, the promises made under the pairing and the connection
 // it is holding, and getting any of it back means pairing again. It is the
 // pairing sheet's destructive action, in its footer.
-func (u *UI) endPairingPress(s *sheet, peer bridge.PeerView) *pressButton {
+func (u *UI) endPairingPress(s *sheet, peer bridge.PeerView, cascade func() bool) *pressButton {
 	var end *pressButton
 
 	end = newPressButton(desktop.EndPairingPress(peer.Name), func() {
+		also := cascade()
+
 		u.Go(func() {
-			err := u.host.API().RevokePeer(bridge.PeerBody{Peer: peer.Fingerprint})
+			err := u.host.API().RevokePeer(bridge.PeerBody{Peer: peer.Fingerprint, Cascade: also})
 
 			u.do(func() {
 				if err != nil {

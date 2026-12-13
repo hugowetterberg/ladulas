@@ -60,6 +60,7 @@ var routeTable = []routeEntry{
 	// carries slashes, and a path segment that has to be escaped to hold one is
 	// a trap for whichever host forgets to.
 	{Route{http.MethodPost, "/api/v1/peers/revoke"}, (*Session).handleRevokePeer},
+	{Route{http.MethodPost, "/api/v1/peers/mesh"}, (*Session).handleMesh},
 	{Route{http.MethodPost, "/api/v1/peers/rename"}, (*Session).handleRenamePeer},
 	{Route{http.MethodPost, "/api/v1/peers/keys"}, (*Session).handleSetPeerKeys},
 	{Route{http.MethodGet, "/api/v1/pairings/invitation"}, (*Session).handleInvitation},

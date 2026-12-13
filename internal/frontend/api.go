@@ -264,6 +264,18 @@ func (a *API) Activity(id string) (bridge.ActivityDetailView, error) {
 	return view, nil
 }
 
+// Mesh introduces the machines this one is trusted for to each other
+// (decision BV), and returns the pairs it introduced.
+func (a *API) Mesh() ([]string, error) {
+	var view bridge.MeshView
+
+	if err := a.call(http.MethodPost, "/api/v1/peers/mesh", struct{}{}, &view); err != nil {
+		return nil, err
+	}
+
+	return view.Pairs, nil
+}
+
 // RevokePeer forgets a paired machine, and everything the pairing lent.
 func (a *API) RevokePeer(body bridge.PeerBody) error {
 	return a.call(http.MethodPost, "/api/v1/peers/revoke", body, nil)

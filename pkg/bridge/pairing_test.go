@@ -49,7 +49,7 @@ func (h *pairingHost) Join(
 }
 
 func (h *pairingHost) Invite(
-	_ context.Context, intent trust.Tier,
+	_ context.Context, intent trust.Tier, _ bool,
 ) (bridge.Invitation, error) {
 	if intent == trust.TierUnspecified {
 		return bridge.Invitation{}, bridge.ErrNoIntent
@@ -306,7 +306,7 @@ func TestAPairingIsRevokedByFingerprint(t *testing.T) {
 
 	session := bridge.NewSession(bridge.Options{
 		Name: "workstation",
-		RevokePeer: func(_ context.Context, peer string) error {
+		RevokePeer: func(_ context.Context, peer string, _ bool) error {
 			if peer != "SHA256:a/b+c=" {
 				return errors.New("no such peer")
 			}

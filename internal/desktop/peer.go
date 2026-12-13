@@ -119,7 +119,33 @@ func PeerFacts(peer bridge.PeerView) []Fact {
 		facts = append(facts, Fact{Label: "Tunnel", Value: peer.Tunnel})
 	}
 
+	// Whose word the pairing rests on, when it came from an introduction
+	// rather than a code (decision BV).
+	if peer.IntroducedBy != "" {
+		facts = append(facts, Fact{Label: "Introduced by", Value: peer.IntroducedBy})
+	}
+
 	return facts
+}
+
+// IntroducedHere is the machines a peer introduced to this one (decision BV),
+// which revoking it offers to revoke as well.
+func IntroducedHere(in bridge.InstanceView, peer bridge.PeerView) []bridge.PeerView {
+	var out []bridge.PeerView
+
+	for _, other := range in.Peers {
+		if other.IntroducedByFingerprint == peer.Fingerprint {
+			out = append(out, other)
+		}
+	}
+
+	return out
+}
+
+// CascadeChoice is the checkbox under revoking a machine that introduced
+// others here.
+func CascadeChoice(names []string) string {
+	return "Also revoke what it introduced: " + strings.Join(names, ", ")
 }
 
 // Renaming a peer: this side's own label, which travels nowhere (§7).
@@ -288,8 +314,8 @@ const (
 	EndHeading = "End the pairing"
 	EndNote    = "Revoking takes back everything this pairing granted: the " +
 		"direction, any keys it lends, any promise made under it, and the " +
-		"connection it is holding. What this side lets it do is changed " +
-		"without revoking, above."
+		"connection it is holding, and tells your other machines to forget " +
+		"it too. What this side lets it do is changed without revoking, above."
 )
 
 // EndPairingPress is ending one, asked twice.

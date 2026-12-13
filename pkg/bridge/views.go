@@ -493,6 +493,10 @@ type PeerView struct {
 	// "fallback to direct, because …", and so on.
 	// Empty from a daemon too old to say.
 	Tunnel string `json:"tunnel,omitempty"`
+	// IntroducedBy names the trusted machine whose introduction this pairing
+	// came from, when it did (decision BV).
+	IntroducedBy            string `json:"introducedBy,omitempty"`
+	IntroducedByFingerprint string `json:"introducedByFingerprint,omitempty"`
 	// LastSeen is when there was last a link, for the rows that have not got one
 	// now. It is the absolute time rather than "4m ago" because a screen that
 	// wants a countdown has State for that, and a screen that wants to know

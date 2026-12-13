@@ -104,6 +104,9 @@ func (n *Node) peerStatus(record *storepb.TrustRecord) *ladulasv1.PeerStatus {
 		// predating tiers reads as, and whether it may administer this one.
 		Tier:        trust.TierToWire(trust.RecordTier(record)),
 		Administers: trust.Administers(record),
+		// Who vouched for it, when it was introduced (decision BV).
+		IntroducedBy:            record.GetIntroducedBy().GetName(),
+		IntroducedByFingerprint: record.GetIntroducedBy().GetFingerprint(),
 	}
 
 	// The raised tunnel, if any, and the direct address in use, for the

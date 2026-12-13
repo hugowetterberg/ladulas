@@ -225,8 +225,8 @@ func (r *rig) options() bridge.Options {
 
 			return bridge.PeerView{Name: name, Fingerprint: peer, AllowedKeys: keys, KeyAccess: "1"}, nil
 		},
-		RevokePeer: func(_ context.Context, peer string) error {
-			r.record("revoke peer %s", peer)
+		RevokePeer: func(_ context.Context, peer string, cascade bool) error {
+			r.record("revoke peer %s cascade %v", peer, cascade)
 
 			return nil
 		},
@@ -840,7 +840,7 @@ func TestPeerPageAndItsSheet(t *testing.T) {
 	tap(t, u, onUI, end)
 
 	r.wasCalled(t, "rename "+guppyFP+" laptop", "peer keys "+guppyFP+" false ["+playKey+"]",
-		"revoke peer "+guppyFP)
+		"revoke peer "+guppyFP+" cascade false")
 
 	if sheetOf(u) != nil || u.Route() != desktop.Home {
 		t.Error("ending the pairing did not close the sheet and go Home")

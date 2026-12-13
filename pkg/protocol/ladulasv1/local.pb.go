@@ -5095,9 +5095,13 @@ type PeerStatus struct {
 	Tier PairingTier `protobuf:"varint,16,opt,name=tier,proto3,enum=ladulas.v1.PairingTier" json:"tier,omitempty"`
 	// Whether the peer may administer this instance over the peer channel:
 	// a trusted machine whose record was written with its tier (decision BF).
-	Administers   bool `protobuf:"varint,17,opt,name=administers,proto3" json:"administers,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Administers bool `protobuf:"varint,17,opt,name=administers,proto3" json:"administers,omitempty"`
+	// The trusted machine whose introduction this pairing came from, when it
+	// came from one (decision BV).
+	IntroducedBy            string `protobuf:"bytes,18,opt,name=introduced_by,json=introducedBy,proto3" json:"introduced_by,omitempty"`
+	IntroducedByFingerprint string `protobuf:"bytes,19,opt,name=introduced_by_fingerprint,json=introducedByFingerprint,proto3" json:"introduced_by_fingerprint,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *PeerStatus) Reset() {
@@ -5247,6 +5251,20 @@ func (x *PeerStatus) GetAdministers() bool {
 		return x.Administers
 	}
 	return false
+}
+
+func (x *PeerStatus) GetIntroducedBy() string {
+	if x != nil {
+		return x.IntroducedBy
+	}
+	return ""
+}
+
+func (x *PeerStatus) GetIntroducedByFingerprint() string {
+	if x != nil {
+		return x.IntroducedByFingerprint
+	}
+	return ""
 }
 
 type StatusResponse struct {
@@ -12049,7 +12067,7 @@ const file_ladulas_v1_local_proto_rawDesc = "" +
 	"\rmax_grant_ttl\x18\x06 \x01(\v2\x19.google.protobuf.DurationR\vmaxGrantTtl\"U\n" +
 	"\x15SetSignTimeoutRequest\x12<\n" +
 	"\fsign_timeout\x18\x01 \x01(\v2\x19.google.protobuf.DurationR\vsignTimeout\"\x0f\n" +
-	"\rStatusRequest\"\xdc\x04\n" +
+	"\rStatusRequest\"\xbd\x05\n" +
 	"\n" +
 	"PeerStatus\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
@@ -12073,7 +12091,9 @@ const file_ladulas_v1_local_proto_rawDesc = "" +
 	"\x04path\x18\x0e \x01(\tR\x04path\x12\x16\n" +
 	"\x06tunnel\x18\x0f \x01(\tR\x06tunnel\x12+\n" +
 	"\x04tier\x18\x10 \x01(\x0e2\x17.ladulas.v1.PairingTierR\x04tier\x12 \n" +
-	"\vadministers\x18\x11 \x01(\bR\vadministers\"\xea\x06\n" +
+	"\vadministers\x18\x11 \x01(\bR\vadministers\x12#\n" +
+	"\rintroduced_by\x18\x12 \x01(\tR\fintroducedBy\x12:\n" +
+	"\x19introduced_by_fingerprint\x18\x13 \x01(\tR\x17introducedByFingerprint\"\xea\x06\n" +
 	"\x0eStatusResponse\x12#\n" +
 	"\rinstance_name\x18\x01 \x01(\tR\finstanceName\x12 \n" +
 	"\vfingerprint\x18\x02 \x01(\tR\vfingerprint\x12)\n" +

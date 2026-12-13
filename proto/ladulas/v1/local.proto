@@ -1221,6 +1221,10 @@ message PeerStatus {
   // Whether the peer may administer this instance over the peer channel:
   // a trusted machine whose record was written with its tier (decision BF).
   bool administers = 17;
+  // The trusted machine whose introduction this pairing came from, when it
+  // came from one (decision BV).
+  string introduced_by = 18;
+  string introduced_by_fingerprint = 19;
 }
 
 message StatusResponse {

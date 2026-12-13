@@ -60,6 +60,8 @@ type pairPage struct {
 	chosen  string
 	intents map[string]*kit.Button
 	start   *kit.Button
+	// mesh is "bring in my other machines" (decision BV), ticked by default.
+	mesh *kit.Check
 
 	nearbyCard fyne.CanvasObject
 	nearbyList *fyne.Container
@@ -276,6 +278,14 @@ func (p *pairPage) question() fyne.CanvasObject {
 		rows = append(rows, container.New(kit.TightVBox{}, kit.InsetSides(b), detail))
 	}
 
+	p.mesh = kit.NewCheck(desktop.MeshChoice, nil)
+	p.mesh.SetChecked(true)
+
+	meshNote := kit.Wrapped(desktop.MeshChoiceNote)
+	meshNote.Importance = widget.LowImportance
+
+	rows = append(rows, container.New(kit.TightVBox{}, kit.InsetSides(p.mesh), meshNote))
+
 	note := kit.Wrapped(desktop.IntentNote)
 	note.Importance = widget.LowImportance
 
@@ -310,11 +320,13 @@ func (p *pairPage) invite() {
 		return
 	}
 
+	mesh := p.mesh == nil || p.mesh.Checked
+
 	p.start.Disable()
 	p.say("")
 
 	p.u.Go(func() {
-		err := p.state.Invite(intent)
+		err := p.state.Invite(intent, mesh)
 		view := p.state.View()
 
 		p.u.do(func() {

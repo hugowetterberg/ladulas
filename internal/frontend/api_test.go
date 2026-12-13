@@ -104,6 +104,11 @@ var apiMethods = map[string]func(a *frontend.API) error{
 	"POST /api/v1/peers/revoke": func(a *frontend.API) error {
 		return a.RevokePeer(bridge.PeerBody{})
 	},
+	"POST /api/v1/peers/mesh": func(a *frontend.API) error {
+		_, err := a.Mesh()
+
+		return err
+	},
 	"POST /api/v1/peers/rename": func(a *frontend.API) error {
 		_, err := a.RenamePeer(bridge.RenamePeerBody{})
 

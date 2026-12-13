@@ -156,6 +156,7 @@ func New(opts Options) (*Frontend, error) {
 		Delegations:        front.delegations,
 		Peers:              front.peers,
 		RevokePeer:         front.revokePeer,
+		Mesh:               front.mesh,
 		RenamePeer:         front.renamePeer,
 		SetPeerKeys:        front.setPeerKeys,
 		Pairings:           front.pairings,

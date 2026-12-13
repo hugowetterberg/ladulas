@@ -66,7 +66,7 @@ var _ bridge.Pairing = (*pairingControl)(nil)
 
 // Invite spends a code and holds the window open until somebody stops it.
 func (p *pairingControl) Invite(
-	_ context.Context, intent trust.Tier,
+	_ context.Context, intent trust.Tier, mesh bool,
 ) (bridge.Invitation, error) {
 	if intent == trust.TierUnspecified {
 		return bridge.Invitation{}, bridge.ErrNoIntent
@@ -82,9 +82,9 @@ func (p *pairingControl) Invite(
 	stream, err := p.front.client.BeginPairing(ctx,
 		connect.NewRequest(&ladulasv1.BeginPairingRequest{
 			Tier: trust.TierToWire(intent),
-			// Bring in the other machines, which is the default (decision
-			// BV); the window has no way to say otherwise yet.
-			Mesh: true,
+			// Bring in the other machines (decision BV): the screen's
+			// checkbox, ticked by default.
+			Mesh: mesh,
 		}))
 	if err != nil {
 		cancel()

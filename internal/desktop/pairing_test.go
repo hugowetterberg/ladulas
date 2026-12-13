@@ -24,7 +24,7 @@ type fakePairing struct {
 	stops   int
 }
 
-func (f *fakePairing) Invite(_ context.Context, intent trust.Tier) (bridge.Invitation, error) {
+func (f *fakePairing) Invite(_ context.Context, intent trust.Tier, _ bool) (bridge.Invitation, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
@@ -138,7 +138,7 @@ func TestPairingStages(t *testing.T) {
 		t.Fatalf("nothing on display is stage %v", stage)
 	}
 
-	if err := p.Invite("mutual"); err != nil {
+	if err := p.Invite("mutual", true); err != nil {
 		t.Fatalf("invite: %v", err)
 	}
 
@@ -202,7 +202,7 @@ func TestPairingStages(t *testing.T) {
 	}
 
 	// Withdrawn elsewhere: the next reading goes back to the question.
-	if err := p.Invite("approver"); err != nil {
+	if err := p.Invite("approver", true); err != nil {
 		t.Fatalf("invite: %v", err)
 	}
 
@@ -277,7 +277,7 @@ func TestPairingNearby(t *testing.T) {
 	}
 
 	// A PIN on display takes the list away, and the host stops looking.
-	if err := p.Invite("approver"); err != nil {
+	if err := p.Invite("approver", true); err != nil {
 		t.Fatalf("invite: %v", err)
 	}
 
