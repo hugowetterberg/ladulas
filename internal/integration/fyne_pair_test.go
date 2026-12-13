@@ -185,6 +185,18 @@ func findButton(o fyne.CanvasObject, text string) *widget.Button {
 		if b := c.Base(); b.Text == text && b.Visible() {
 			return b
 		}
+	case fyne.Widget:
+		// Any other widget — the kit's sections and cards are widgets now,
+		// not containers — is looked inside through what it draws.
+		if !c.Visible() {
+			return nil
+		}
+
+		for _, child := range test.WidgetRenderer(c).Objects() {
+			if b := findButton(child, text); b != nil {
+				return b
+			}
+		}
 	}
 
 	return nil
