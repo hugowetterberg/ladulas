@@ -925,7 +925,9 @@ still read, and nothing already paired changes what it may do. **A record
 paired before the tiers** reads its tier from its flags for display and
 for execution, and is **never admitted to administration**: an old
 mutual pairing was not a decision to hand that machine a shell, so
-getting administration means pairing again. What AD settled stands
+getting administration means pairing again — by code, or by an
+introduction, which goes ahead over such a record and replaces it (decision
+BV). What AD settled stands
 unchanged and is the paragraphs below: one answer, on one screen, for
 both sides.
 
@@ -1426,6 +1428,21 @@ chose, and the card says plainly that there is no code and whose word it
 is. Until the second side has its half, its gate refuses the first side's
 identity at the handshake. The first side reads that as unreachable and
 tries again, so the halves may arrive in either order.
+
+**A record from before the tiers does not stop an introduction.** A
+recipient answers "already paired" only for a record with a tier of its
+own. Over one paired before the tiers it writes the pending pairing as for
+a stranger, asks as for a stranger, and `completePending` replaces the old
+record by fingerprint once both sides have said yes; until then the old
+record stands and keeps working. The key is the one already paired, so
+the introducer vouches for nothing about identity here, only for the tier.
+Until 2026-12-13 such a record answered "already paired" like any other,
+and since a pre-tier record can never administer and pairing again was
+the only way to replace it, that pair was stuck: the mesh introduced them
+on every run, each recipient turned it away, and nothing anywhere said so.
+That is how a headless box and a phone paired before the tiers never
+meshed. **Do not reinstate a blanket "already paired"**; an introduction
+over a tiered record still changes nothing.
 
 **Who may introduce is written at pairing**: the sender's record must be
 tier TRUSTED, or THIS_AGENT on an agent machine, which is the same rule
@@ -7816,7 +7833,7 @@ Added 2026-12-13:
 | # | Decision | Resolution |
 |---|----------|------------|
 | BU | How the relay runs without a machine | **A Cloudflare Worker in `contrib/cloudflare-push`, in TypeScript on D1, serving the same `RelayService`.** `ladulas-relay` stays the reference and the way to self-host on a box. Rationale in §11 |
-| BV | How several machines get paired without a PIN each | **A trusted machine introduces the machines it is trusted for to each other.** An introduction is half of a pending pairing, pinned on the introducer's word. Each trusted side's person confirms with no code. An agent machine accepts a trusted machine from its own approvers, and a pairing made with "bring in my other machines" accepts the other side's introductions for an hour. Revocation travels and is remembered; it does not cascade by default. Rationale in §7 |
+| BV | How several machines get paired without a PIN each | **A trusted machine introduces the machines it is trusted for to each other.** An introduction is half of a pending pairing, pinned on the introducer's word. Each trusted side's person confirms with no code. An agent machine accepts a trusted machine from its own approvers, and a pairing made with "bring in my other machines" accepts the other side's introductions for an hour. Revocation travels and is remembered; it does not cascade by default. A pairing from before the tiers does not stop an introduction, which replaces it once both sides confirm (2026-12-13). Rationale in §7 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the

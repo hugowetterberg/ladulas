@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 	"github.com/hugowetterberg/ladulas/pkg/storepb"
@@ -116,6 +117,88 @@ func TestAnIntroductionPairsTwoTrustedMachines(t *testing.T) {
 	if got := len(laptop.store.PendingPairings()); got != 0 {
 		t.Errorf("meshing twice left %d pending pairings on the laptop", got)
 	}
+}
+
+// A pairing made before the tiers does not stop an introduction: it is
+// replaced by a tiered one once both people have confirmed, which is the only
+// way such a record could ever come to administer. Meshing over a record that
+// already has a tier still changes nothing, which the test above covers.
+func TestAnIntroductionReplacesARecordFromBeforeTheTiers(t *testing.T) {
+	desk := newInstance(t, "desk")
+	laptop := newInstance(t, "laptop")
+	tablet := newInstance(t, "tablet")
+
+	pairAs(t, desk, laptop, trust.TierTrusted, false)
+	pairAs(t, desk, tablet, trust.TierTrusted, false)
+	pairAs(t, laptop, tablet, trust.TierTrusted, false)
+
+	// Take the tier out of the laptop's and the tablet's records of each
+	// other, leaving the flags: what a pairing from before the tiers looks
+	// like.
+	untier(t, laptop, tablet.identity.Fingerprint())
+	untier(t, tablet, laptop.identity.Fingerprint())
+
+	if _, err := desk.node.MeshAll(); err != nil {
+		t.Fatalf("mesh: %v", err)
+	}
+
+	onLaptop := waitTier(t, laptop, tablet.identity.Fingerprint())
+	onTablet := waitTier(t, tablet, laptop.identity.Fingerprint())
+
+	if tierOf(onLaptop) != trust.TierTrusted || tierOf(onTablet) != trust.TierTrusted {
+		t.Errorf("tiers %v and %v, want trusted both ways", tierOf(onLaptop), tierOf(onTablet))
+	}
+
+	if !trust.Administers(onLaptop) {
+		t.Error("the replaced record still cannot administer")
+	}
+
+	if by := onLaptop.GetIntroducedBy().GetFingerprint(); by != desk.identity.Fingerprint() {
+		t.Errorf("the laptop's record says it was introduced by %q", by)
+	}
+
+	// Each side's person was asked, as for any introduction.
+	if introductionCards(laptop) == 0 || introductionCards(tablet) == 0 {
+		t.Error("an old pairing was upgraded without asking anybody")
+	}
+}
+
+// untier rewrites a record as one paired before the tiers.
+func untier(t *testing.T, side *instance, fingerprint string) {
+	t.Helper()
+
+	record, ok := side.store.Peer(fingerprint)
+	if !ok {
+		t.Fatalf("%s has no record for %s", side.identity.Name(), fingerprint)
+	}
+
+	// A copy: the store hands out the record it holds, and the node reads it.
+	old := proto.CloneOf(record)
+	old.Tier = trust.TierToWire(trust.TierUnspecified)
+
+	if err := side.store.PutPeer(old); err != nil {
+		t.Fatalf("rewrite the record: %v", err)
+	}
+}
+
+// waitTier waits for a record to carry a tier of its own.
+func waitTier(t *testing.T, side *instance, fingerprint string) *storepb.TrustRecord {
+	t.Helper()
+
+	deadline := time.Now().Add(10 * time.Second)
+
+	for time.Now().Before(deadline) {
+		if record, ok := side.store.Peer(fingerprint); ok &&
+			tierOf(record) != trust.TierUnspecified {
+			return record
+		}
+
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	t.Fatalf("%s's record for %s never got a tier", side.identity.Name(), fingerprint)
+
+	return nil
 }
 
 // An agent machine takes the trusted machines its approvers introduce without

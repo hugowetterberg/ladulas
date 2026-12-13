@@ -367,7 +367,9 @@ machine just paired with bring-in accepts the other side's introductions
 for an hour. `--no-mesh` on the side displaying the code pairs the two
 machines alone. `ladulas mesh` introduces every pair of the machines this
 one is trusted for, for machines that were paired before the mesh existed;
-pairs already paired are left as they are. `ladulas peers revoke` tells
+pairs already paired are left as they are, except a pairing made before
+the tiers, which the introduction replaces with a tiered one once both
+sides confirm. `ladulas peers revoke` tells
 every machine this one is trusted for to forget the revoked one as well.
 `--local-only` keeps it on this machine, and `--cascade` revokes the
 machines it introduced too.

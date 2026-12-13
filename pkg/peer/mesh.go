@@ -532,7 +532,18 @@ func (n *Node) acceptIntroduction(
 		return already, "that is the machine introducing it"
 	}
 
-	if _, paired := n.trust.Peer(fingerprint); paired {
+	// A record paired before the tiers is not a reason to stop. It can never
+	// administer, and pairing again is the only way to make it one that can
+	// (§7), so answering "already paired" left it stuck at that for good: the
+	// mesh offered the pairing again on every run and was turned away every
+	// time, saying nothing. The introduction goes ahead as for a stranger,
+	// with the same confirmation, and completePending replaces the old record
+	// by fingerprint when both sides have said yes. Until then the old record
+	// stands and keeps working. The key is the one already paired, so the
+	// introducer's word adds nothing about identity here; what is decided is
+	// the tier, and that is decided the way any introduction's is.
+	if existing, paired := n.trust.Peer(fingerprint); paired &&
+		trust.TierFromWire(existing.GetTier()) != trust.TierUnspecified {
 		return already, "already paired"
 	}
 
