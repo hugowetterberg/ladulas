@@ -42,7 +42,8 @@ reasoning lives there. These are the differences:
 
 ## Deploying
 
-Run these from this directory. The first deploy needs these steps once:
+Run these from this directory. A first deploy of your own needs these steps
+once:
 
 ```
 npm install
@@ -52,6 +53,10 @@ npx wrangler secret put APNS_KEY_ID
 npx wrangler secret put APNS_TEAM_ID
 npm run deploy                            # applies migrations/, then deploys
 ```
+
+For `ladulas-push.wetterberg.nu`, the database already exists with
+`0001_relay.sql` applied, and `wrangler.jsonc` names it. The other steps
+still apply.
 
 `wrangler.jsonc` sets these:
 

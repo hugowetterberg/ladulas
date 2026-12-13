@@ -17,8 +17,10 @@
     {
       "binding": "DB",
       "database_name": "ladulas-push",
-      // `wrangler d1 create ladulas-push` prints the id to put here.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      // The deployment at ladulas-push.wetterberg.nu. A deployment of your
+      // own creates its database with `wrangler d1 create` and puts its id
+      // here.
+      "database_id": "274ca6b4-4ec1-4b06-b87c-2962dd145f58",
       "migrations_dir": "migrations"
     }
   ]
