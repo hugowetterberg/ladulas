@@ -435,6 +435,14 @@ message PairingRequest {
   // displaying side's announcement of a window tells a neighbour when to try,
   // so the card says what else knocked while the code was up (decision AV).
   repeated PairingAttempt failed_attempts = 12;
+  // The trusted machine whose word this pairing rests on, when it came from
+  // an introduction rather than a code (decision BV). The peer's key is the
+  // one that machine reported, and there is no code to compare.
+  string introduced_by_name = 13;
+  string introduced_by_fingerprint = 14;
+  // Whether completing this pairing brings in the two machines' other
+  // machines (decision BV).
+  bool mesh = 15;
 }
 
 // PairingAttempt is one attempt at a displayed pairing code that did not

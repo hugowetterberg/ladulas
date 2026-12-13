@@ -351,7 +351,26 @@ ladulas pair --code ladulas-pair-v1.…        # or the full code: no address
 ladulas pairings list                        # if the confirmation outlived
                                              # the command that raised it
 ladulas peers allow <peer> --approve --key work
+ladulas mesh                                 # introduce this machine's
+                                             # machines to each other
+ladulas peers revoke <peer>                  # and on every other machine
 ```
+
+**One PIN pairing per machine is enough** (decision BV). By default a
+pairing brings in the two machines' other machines: once it completes,
+each side introduces the other to the machines it is trusted for. Trusted
+machines are introduced to each other, and agent machines to every trusted
+machine. Each trusted machine shows a card naming the machine that made the
+introduction. There is no code to compare, and agreeing is one tap. An agent
+machine accepts the trusted machines its own approvers introduce, and a
+machine just paired with bring-in accepts the other side's introductions
+for an hour. `--no-mesh` on the side displaying the code pairs the two
+machines alone. `ladulas mesh` introduces every pair of the machines this
+one is trusted for, for machines that were paired before the mesh existed;
+pairs already paired are left as they are. `ladulas peers revoke` tells
+every machine this one is trusted for to forget the revoked one as well.
+`--local-only` keeps it on this machine, and `--cascade` revokes the
+machines it introduced too.
 
 **The side displaying the code says which tier the pairing is**, and that
 settles both records (decision BF, keeping AD's one answer on one

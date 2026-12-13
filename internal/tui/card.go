@@ -348,7 +348,14 @@ func renderPairing(b *builder, view bridge.RequestView) {
 	b.fact("Reachable at", strings.Join(pairing.Addresses, ", "), false)
 	b.fact("This pairing", pairing.Direction, false)
 
-	if pairing.KeyFromCode {
+	switch {
+	case pairing.IntroducedBy != "":
+		b.blank()
+		b.wrap(b.st.note, pairing.IntroducedBy+" introduced this machine. "+
+			"There is no code: its fingerprint is the one "+
+			pairing.IntroducedBy+" has for it. Agree only if you expect "+
+			pairing.Name+" to be one of your machines.")
+	case pairing.KeyFromCode:
 		b.blank()
 		b.wrap(b.st.note, "The pairing code carried the other instance's "+
 			"identity, so its fingerprint has already been checked against "+

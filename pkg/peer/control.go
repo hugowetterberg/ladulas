@@ -287,36 +287,61 @@ func (n *Node) RenamePeer(
 	}), nil
 }
 
-// RevokePeer forgets a peer and drops what it was holding.
+// RevokePeer forgets a peer and drops what it was holding, and tells the
+// other machines this one is trusted for to forget it too (decision BV)
+// unless it is asked to keep it here.
 //
-// The two halves are both necessary and neither is sufficient. Forgetting the
-// record is what stops the next call being authorized; dropping the connection
-// is what stops the current one continuing. A revocation that only did the
-// first would take effect at the peer's convenience.
+// The machines the revoked one introduced here stay paired: the usual reason
+// to revoke a machine is that it was retired, not that it lied. They are
+// listed in the answer, and revoked as well when cascade asks for it.
 func (n *Node) RevokePeer(
 	_ context.Context, req *connect.Request[ladulasv1.RevokePeerRequest],
 ) (*connect.Response[ladulasv1.RevokePeerResponse], error) {
-	record, _ := n.trust.Peer(req.Msg.GetPeer())
+	record, ok := n.trust.Peer(req.Msg.GetPeer())
+	if !ok {
+		return nil, connect.NewError(connect.CodeNotFound,
+			fmt.Errorf("%w: %s", trust.ErrNoSuchPeer, req.Msg.GetPeer()))
+	}
 
-	fingerprint, err := n.trust.RemovePeer(req.Msg.GetPeer())
+	resp, err := n.revoke(record, req.Msg.GetLocalOnly())
 	if err != nil {
-		return nil, connect.NewError(connect.CodeNotFound, err)
+		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 
-	if record != nil {
-		n.dropPeerKeys(record)
-		n.dropPeerHandovers(record)
-		n.forgetRecordTunnel(record)
+	for _, introduced := range n.introducedBy(record.GetFingerprint()) {
+		if !req.Msg.GetCascade() {
+			resp.Introduced = append(resp.Introduced, introduced.GetName())
+
+			continue
+		}
+
+		cascaded, err := n.revoke(introduced, req.Msg.GetLocalOnly())
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
+
+		resp.Cascaded = append(resp.Cascaded, introduced.GetName())
+		resp.Told += cascaded.GetTold()
 	}
 
-	n.Disconnect(fingerprint)
-	n.Reconcile()
+	return connect.NewResponse(resp), nil
+}
 
-	n.engine.LogLifecycle("revoked the pairing with " + fingerprint)
+func (n *Node) revoke(
+	record *storepb.TrustRecord, localOnly bool,
+) (*ladulasv1.RevokePeerResponse, error) {
+	if err := n.revokeHere(record,
+		"revoked the pairing with "+record.GetFingerprint()); err != nil {
+		return nil, err
+	}
 
-	return connect.NewResponse(&ladulasv1.RevokePeerResponse{
-		Fingerprint: fingerprint,
-	}), nil
+	resp := &ladulasv1.RevokePeerResponse{Fingerprint: record.GetFingerprint()}
+
+	if !localOnly {
+		resp.Told = int32(n.propagateRevocation(record)) //nolint:gosec // bounded by the peer count
+	}
+
+	return resp, nil
 }
 
 // AnswerPairing settles a confirmation a pairing stream asked for.
@@ -363,7 +388,7 @@ func (n *Node) BeginPairing(
 ) error {
 	intent := trust.TierFromWire(req.Msg.GetTier())
 
-	window, secret, err := n.beginPairing(intent)
+	window, secret, err := n.beginMeshPairing(intent, req.Msg.GetMesh())
 	if err != nil {
 		// A missing intent is the caller's omission and not a failure here
 		// (decision AD), and the surfaces have to be able to tell them apart:

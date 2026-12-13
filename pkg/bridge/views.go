@@ -438,6 +438,11 @@ type PairingView struct {
 	// nothing to compare by hand.
 	KeyFromCode bool     `json:"keyFromCode,omitempty"`
 	Addresses   []string `json:"addresses,omitempty"`
+	// IntroducedBy names the trusted machine whose word this pairing rests on,
+	// when it came from an introduction rather than a code (decision BV). The
+	// key is the one that machine has for the peer, and there is no code.
+	IntroducedBy            string `json:"introducedBy,omitempty"`
+	IntroducedByFingerprint string `json:"introducedByFingerprint,omitempty"`
 	// FailedAttempts are the attempts at the code that failed before this one,
 	// on the side that displayed it (decision AV). A card with any is a card
 	// to read twice: a PIN can be seen across a room.
@@ -1601,12 +1606,14 @@ func attachOperation(view *RequestView, msg *ladulasv1.ApprovalRequest) {
 			// agreeing to a pairing has to know is what the machine is.
 			Direction: trust.TierOf(
 				pairing.GetPeerMayApprove(), pairing.GetPeerMayRequest()).Describe(),
-			LocalName:        pairing.GetLocalName(),
-			LocalFingerprint: pairing.GetLocalFingerprint(),
-			InitiatedLocally: pairing.GetInitiatedLocally(),
-			KeyFromCode:      pairing.GetKeyFromCode(),
-			Addresses:        pairing.GetPeerAddresses(),
-			FailedAttempts:   attemptViews(pairing.GetFailedAttempts()),
+			LocalName:               pairing.GetLocalName(),
+			LocalFingerprint:        pairing.GetLocalFingerprint(),
+			InitiatedLocally:        pairing.GetInitiatedLocally(),
+			KeyFromCode:             pairing.GetKeyFromCode(),
+			Addresses:               pairing.GetPeerAddresses(),
+			IntroducedBy:            pairing.GetIntroducedByName(),
+			IntroducedByFingerprint: pairing.GetIntroducedByFingerprint(),
+			FailedAttempts:          attemptViews(pairing.GetFailedAttempts()),
 		}
 	}
 }

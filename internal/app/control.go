@@ -944,6 +944,20 @@ func (s *controlService) RevokePeer(
 	return node.RevokePeer(ctx, req)
 }
 
+// Mesh introduces the machines this one is trusted for to each other
+// (decision BV). It is a pairing act, so it stays on the socket: the person at
+// this machine starts it, never a peer administering it.
+func (s *controlService) Mesh(
+	ctx context.Context, req *connect.Request[ladulasv1.MeshRequest],
+) (*connect.Response[ladulasv1.MeshResponse], error) {
+	node, err := s.peerControl()
+	if err != nil {
+		return nil, err
+	}
+
+	return node.Mesh(ctx, req)
+}
+
 // The parked keys' verbs (§10, decision AU).
 //
 // Listing is answerable in every state: a sealed instance holds none, because

@@ -2031,8 +2031,16 @@ type PairingRequest struct {
 	// displaying side's announcement of a window tells a neighbour when to try,
 	// so the card says what else knocked while the code was up (decision AV).
 	FailedAttempts []*PairingAttempt `protobuf:"bytes,12,rep,name=failed_attempts,json=failedAttempts,proto3" json:"failed_attempts,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// The trusted machine whose word this pairing rests on, when it came from
+	// an introduction rather than a code (decision BV). The peer's key is the
+	// one that machine reported, and there is no code to compare.
+	IntroducedByName        string `protobuf:"bytes,13,opt,name=introduced_by_name,json=introducedByName,proto3" json:"introduced_by_name,omitempty"`
+	IntroducedByFingerprint string `protobuf:"bytes,14,opt,name=introduced_by_fingerprint,json=introducedByFingerprint,proto3" json:"introduced_by_fingerprint,omitempty"`
+	// Whether completing this pairing brings in the two machines' other
+	// machines (decision BV).
+	Mesh          bool `protobuf:"varint,15,opt,name=mesh,proto3" json:"mesh,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PairingRequest) Reset() {
@@ -2147,6 +2155,27 @@ func (x *PairingRequest) GetFailedAttempts() []*PairingAttempt {
 		return x.FailedAttempts
 	}
 	return nil
+}
+
+func (x *PairingRequest) GetIntroducedByName() string {
+	if x != nil {
+		return x.IntroducedByName
+	}
+	return ""
+}
+
+func (x *PairingRequest) GetIntroducedByFingerprint() string {
+	if x != nil {
+		return x.IntroducedByFingerprint
+	}
+	return ""
+}
+
+func (x *PairingRequest) GetMesh() bool {
+	if x != nil {
+		return x.Mesh
+	}
+	return false
 }
 
 // PairingAttempt is one attempt at a displayed pairing code that did not
@@ -5141,7 +5170,7 @@ const file_ladulas_v1_approval_proto_rawDesc = "" +
 	"\x0epayload_length\x18\x01 \x01(\rR\rpayloadLength\x12%\n" +
 	"\x0epayload_sha256\x18\x02 \x01(\fR\rpayloadSha256\x12\x16\n" +
 	"\x06reason\x18\x03 \x01(\tR\x06reason\x12\x16\n" +
-	"\x06prefix\x18\x04 \x01(\fR\x06prefix\"\xe7\x04\n" +
+	"\x06prefix\x18\x04 \x01(\fR\x06prefix\"\xe5\x05\n" +
 	"\x0ePairingRequest\x12\x1b\n" +
 	"\tpeer_name\x18\x01 \x01(\tR\bpeerName\x12)\n" +
 	"\x10peer_fingerprint\x18\x02 \x01(\tR\x0fpeerFingerprint\x12%\n" +
@@ -5158,7 +5187,10 @@ const file_ladulas_v1_approval_proto_rawDesc = "" +
 	"\x0epeer_addresses\x18\n" +
 	" \x03(\tR\rpeerAddresses\x12\"\n" +
 	"\rkey_from_code\x18\v \x01(\bR\vkeyFromCode\x12C\n" +
-	"\x0ffailed_attempts\x18\f \x03(\v2\x1a.ladulas.v1.PairingAttemptR\x0efailedAttempts\x1a=\n" +
+	"\x0ffailed_attempts\x18\f \x03(\v2\x1a.ladulas.v1.PairingAttemptR\x0efailedAttempts\x12,\n" +
+	"\x12introduced_by_name\x18\r \x01(\tR\x10introducedByName\x12:\n" +
+	"\x19introduced_by_fingerprint\x18\x0e \x01(\tR\x17introducedByFingerprint\x12\x12\n" +
+	"\x04mesh\x18\x0f \x01(\bR\x04mesh\x1a=\n" +
 	"\x0fAttributesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"n\n" +

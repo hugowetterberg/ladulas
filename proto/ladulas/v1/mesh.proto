@@ -1,0 +1,126 @@
+syntax = "proto3";
+
+package ladulas.v1;
+
+import "google/protobuf/timestamp.proto";
+import "ladulas/v1/local.proto";
+import "ladulas/v1/service.proto";
+
+option go_package = "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1;ladulasv1";
+
+// MeshService is how a trusted machine introduces the machines it is paired
+// with to each other, and tells them when it has revoked one (§7, decision
+// BV).
+//
+// An introduction is half of a pairing made by somebody else. Trusted machine
+// T, paired with A and with X, mints one session id and sends A what it knows
+// about X and X what it knows about A. Each writes a pending pairing as if a
+// PIN exchange had just succeeded, and from there it is an ordinary pending
+// pairing: each side's person confirms on that side, SettlePairing converges
+// the two answers, and the records are written where every pairing's are.
+// T's word replaces the PIN, and the card says it was T's word.
+//
+// What T sends waits in an outbox on T until the recipient has taken it.
+// Dialable machines are sent theirs. A phone, which nobody can dial, collects
+// its own whenever it calls.
+service MeshService {
+  // DeliverNotices hands the callee what the caller has queued for it, and
+  // is answered with what became of each. Any answer at all is delivery:
+  // the caller forgets a notice once it has been answered, whatever the
+  // answer was.
+  rpc DeliverNotices(DeliverNoticesRequest) returns (DeliverNoticesResponse);
+
+  // CollectNotices is the same thing the other way round, for a caller that
+  // cannot be dialled: it says what became of the notices it was handed last
+  // time, and is handed what is waiting for it now.
+  rpc CollectNotices(CollectNoticesRequest) returns (CollectNoticesResponse);
+}
+
+// Notice is one thing a trusted machine has to tell another.
+message Notice {
+  // Unique per notice, minted by the sender; what an answer refers to.
+  string id = 1;
+  google.protobuf.Timestamp issued_at = 2;
+
+  oneof body {
+    Introduction introduction = 3;
+    Revocation revocation = 4;
+  }
+}
+
+// Introduction is one half of a pairing between the recipient and the
+// subject, made by the sender.
+message Introduction {
+  // The session both halves share, which SettlePairing refers to.
+  string session_id = 1;
+  // The subject's identity key, SSH wire format. The recipient pins it: the
+  // sender's word stands where a PIN exchange would.
+  bytes identity_public_key = 2;
+  // The name the sender knows the subject by.
+  string name = 3;
+  // The subject's direct addresses, as the sender's record has them.
+  repeated string addresses = 4;
+  // The subject's tunnel offer, so that the recipient admits its client key
+  // and can reach it through the tunnel (decision AX).
+  TunnelOffer tunnel = 5;
+  // The tier as the recipient is to record the subject: TRUSTED between two
+  // trusted machines, PEER_AGENT when the subject is an agent machine,
+  // THIS_AGENT when the recipient is.
+  PairingTier tier = 6;
+  // When the sender paired with the subject. A recipient that has revoked
+  // the subject since then refuses the introduction, so that a machine that
+  // has not yet heard of a revocation cannot undo it.
+  google.protobuf.Timestamp subject_paired_at = 7;
+}
+
+// Revocation says the sender has revoked a machine, and the recipient should
+// forget it too.
+message Revocation {
+  string fingerprint = 1;
+  // The name the sender knew it by, for the recipient's log.
+  string name = 2;
+  google.protobuf.Timestamp revoked_at = 3;
+}
+
+// NoticeOutcome is what became of a notice at its recipient.
+enum NoticeOutcome {
+  NOTICE_OUTCOME_UNSPECIFIED = 0;
+  // An introduction was written down as a pending pairing, waiting for this
+  // side's person.
+  NOTICE_OUTCOME_PENDING = 1;
+  // An introduction was written down and accepted without asking: by an agent
+  // machine, or by a machine whose own pairing with the sender said to.
+  NOTICE_OUTCOME_ACCEPTED = 2;
+  // The introduction's subject is already paired, or already pending; or the
+  // revoked machine was not paired here.
+  NOTICE_OUTCOME_ALREADY = 3;
+  // A revocation was applied.
+  NOTICE_OUTCOME_APPLIED = 4;
+  // Refused, with the reason: a sender that may not introduce, a pair of
+  // agent machines, a machine revoked here since the sender paired with it.
+  NOTICE_OUTCOME_REFUSED = 5;
+}
+
+message NoticeResult {
+  string id = 1;
+  NoticeOutcome outcome = 2;
+  string reason = 3;
+}
+
+message DeliverNoticesRequest {
+  repeated Notice notices = 1;
+}
+
+message DeliverNoticesResponse {
+  repeated NoticeResult results = 1;
+}
+
+message CollectNoticesRequest {
+  // What became of the notices the last collection handed over. The callee
+  // forgets those.
+  repeated NoticeResult results = 1;
+}
+
+message CollectNoticesResponse {
+  repeated Notice notices = 1;
+}

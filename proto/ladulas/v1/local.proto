@@ -336,6 +336,12 @@ service ControlService {
   // RevokePeer forgets a peer and drops any connection it is holding.
   rpc RevokePeer(RevokePeerRequest) returns (RevokePeerResponse);
 
+  // Mesh introduces every pair of the machines this one is trusted for to
+  // each other: trusted machines to each other, and agent machines to every
+  // trusted machine (decision BV). Pairs already paired answer so and
+  // nothing changes.
+  rpc Mesh(MeshRequest) returns (MeshResponse);
+
   // WatchApprovals attaches a front end that answers prompts, and streams it
   // everything a human at this machine is supposed to see (decision Z).
   //
@@ -1960,6 +1966,9 @@ message BeginPairingRequest {
   // guessed is how an instance ends up trusting a machine to approve for it
   // that has nobody to ask (decision AD's history, carried into BF).
   PairingTier tier = 3;
+  // Bring in the other machines once the pairing completes: each side
+  // introduces the other to the machines it is trusted for (decision BV).
+  bool mesh = 4;
 
   // 1 and 2 were the two direction flags this side declared on its own.
   reserved 1, 2;
@@ -2182,10 +2191,30 @@ message RenamePeerResponse {
 
 message RevokePeerRequest {
   string peer = 1;
+  // Revoke it here only, without telling the other machines (decision BV).
+  bool local_only = 2;
+  // Revoke as well the machines this one introduced here.
+  bool cascade = 3;
 }
 
 message RevokePeerResponse {
   string fingerprint = 1;
+  // The machines the revoked one introduced here, which are still paired
+  // unless cascade was asked for.
+  repeated string introduced = 2;
+  // What else was revoked, by cascade.
+  repeated string cascaded = 3;
+  // How many machines the revocation was queued for.
+  int32 told = 4;
+}
+
+message MeshRequest {}
+
+message MeshResponse {
+  // Introductions queued, one per machine told.
+  int32 introductions = 1;
+  // The pairs that were introduced, as "a ↔ b".
+  repeated string pairs = 2;
 }
 
 // WatchApprovalsRequest attaches a front end.

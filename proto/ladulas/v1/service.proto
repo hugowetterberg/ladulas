@@ -757,6 +757,9 @@ message PairFinishResponse {
   repeated string listen_addresses = 6;
   // The listener's tunnel offer (decision AX).
   TunnelOffer tunnel = 7;
+  // Whether the pairing brings in the two machines' other machines once it
+  // completes, chosen on the listener's screen with the tier (decision BV).
+  bool mesh = 8;
 }
 
 message SettlePairingRequest {

@@ -2575,7 +2575,10 @@ type PairFinishResponse struct {
 	MayRequest      bool     `protobuf:"varint,5,opt,name=may_request,json=mayRequest,proto3" json:"may_request,omitempty"`
 	ListenAddresses []string `protobuf:"bytes,6,rep,name=listen_addresses,json=listenAddresses,proto3" json:"listen_addresses,omitempty"`
 	// The listener's tunnel offer (decision AX).
-	Tunnel        *TunnelOffer `protobuf:"bytes,7,opt,name=tunnel,proto3" json:"tunnel,omitempty"`
+	Tunnel *TunnelOffer `protobuf:"bytes,7,opt,name=tunnel,proto3" json:"tunnel,omitempty"`
+	// Whether the pairing brings in the two machines' other machines once it
+	// completes, chosen on the listener's screen with the tier (decision BV).
+	Mesh          bool `protobuf:"varint,8,opt,name=mesh,proto3" json:"mesh,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2657,6 +2660,13 @@ func (x *PairFinishResponse) GetTunnel() *TunnelOffer {
 		return x.Tunnel
 	}
 	return nil
+}
+
+func (x *PairFinishResponse) GetMesh() bool {
+	if x != nil {
+		return x.Mesh
+	}
+	return false
 }
 
 type SettlePairingRequest struct {
@@ -3379,7 +3389,7 @@ const file_ladulas_v1_service_proto_rawDesc = "" +
 	"\fconfirmation\x18\x03 \x01(\fR\fconfirmation\x12#\n" +
 	"\rinstance_name\x18\x04 \x01(\tR\finstanceName\x12)\n" +
 	"\x10listen_addresses\x18\x05 \x03(\tR\x0flistenAddresses\x12/\n" +
-	"\x06tunnel\x18\x06 \x01(\v2\x17.ladulas.v1.TunnelOfferR\x06tunnel\"\x9a\x02\n" +
+	"\x06tunnel\x18\x06 \x01(\v2\x17.ladulas.v1.TunnelOfferR\x06tunnel\"\xae\x02\n" +
 	"\x12PairFinishResponse\x12\"\n" +
 	"\fconfirmation\x18\x01 \x01(\fR\fconfirmation\x12\x1d\n" +
 	"\n" +
@@ -3390,7 +3400,8 @@ const file_ladulas_v1_service_proto_rawDesc = "" +
 	"\vmay_request\x18\x05 \x01(\bR\n" +
 	"mayRequest\x12)\n" +
 	"\x10listen_addresses\x18\x06 \x03(\tR\x0flistenAddresses\x12/\n" +
-	"\x06tunnel\x18\a \x01(\v2\x17.ladulas.v1.TunnelOfferR\x06tunnel\"\x80\x01\n" +
+	"\x06tunnel\x18\a \x01(\v2\x17.ladulas.v1.TunnelOfferR\x06tunnel\x12\x12\n" +
+	"\x04mesh\x18\b \x01(\bR\x04mesh\"\x80\x01\n" +
 	"\x14SettlePairingRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x121\n" +

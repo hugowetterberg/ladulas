@@ -82,6 +82,9 @@ func (p *pairingControl) Invite(
 	stream, err := p.front.client.BeginPairing(ctx,
 		connect.NewRequest(&ladulasv1.BeginPairingRequest{
 			Tier: trust.TierToWire(intent),
+			// Bring in the other machines, which is the default (decision
+			// BV); the window has no way to say otherwise yet.
+			Mesh: true,
 		}))
 	if err != nil {
 		cancel()

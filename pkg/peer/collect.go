@@ -81,6 +81,11 @@ func (n *Node) collectRound(
 			// was about as often as an approval is (decision S).
 			n.collectKeys(ctx, record)
 
+			// And what it has queued for this instance: introductions and
+			// revocations, which a machine nobody dials can only collect
+			// (decision BV).
+			n.collectNotices(ctx, record)
+
 			held, err := n.collectFrom(ctx, record, wait)
 
 			mu.Lock()

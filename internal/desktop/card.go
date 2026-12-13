@@ -748,7 +748,22 @@ func pairingCard(card *Card, view bridge.RequestView) {
 			"displayed the code. Changing it means pairing again."
 	}
 
-	if pairing.KeyFromCode {
+	switch {
+	case pairing.IntroducedBy != "":
+		// No code was displayed or typed: the key is the introducer's word
+		// (decision BV), and what there is to check is that the introducer is
+		// a machine this one trusts and the other machine is one expected.
+		facts.Intro = pairing.IntroducedBy + " introduced this machine. " +
+			"There is no code: its fingerprint is the one " +
+			pairing.IntroducedBy + " has for it."
+		facts.Chosen = pairing.IntroducedBy + " chose what this pairing is " +
+			"for, from what each machine is to it."
+		facts.KeyFromCode = false
+
+		card.Notes = append(card.Notes, "Agree only if you expect "+
+			pairing.Name+" to be one of your machines. Declining changes "+
+			"nothing between "+pairing.IntroducedBy+" and either of them.")
+	case pairing.KeyFromCode:
 		card.Notes = append(card.Notes, "The pairing code carried the other "+
 			"instance's identity, so its fingerprint has already been "+
 			"checked against the code.")

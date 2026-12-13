@@ -475,6 +475,7 @@ func newInstanceOn(t *testing.T, name, listen string) *instance {
 		Keys:        keys,
 		Delegations: ledger,
 		Handovers:   vault,
+		Mesh:        vault,
 		Listen:      listen,
 		// Short enough that a test does not wait on a reconnection, long enough
 		// that it is still a backoff.

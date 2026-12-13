@@ -284,8 +284,27 @@ func (n *Node) completePending(
 		record.TunnelUpdatedAt = timestamppb.Now()
 	}
 
+	// Who vouched for it, when somebody did (decision BV); and, when the
+	// pairing said to bring in the other machines, this side's consent to
+	// the peer's introductions for a while after.
+	record.IntroducedBy = pending.GetIntroducedBy()
+
+	if pending.GetMesh() {
+		record.AcceptIntroductionsUntil = timestamppb.New(
+			time.Now().Add(IntroductionWindow))
+	}
+
 	if err := n.trust.PutPeer(record); err != nil {
 		return nil, fmt.Errorf("store the trust record: %w", err)
+	}
+
+	// A pairing somebody here agreed to undoes a revocation remembered here:
+	// it is the person at this machine deciding to trust it again.
+	if n.mesh != nil {
+		if err := n.mesh.ForgetRevoked(record.GetFingerprint()); err != nil {
+			n.log.Warn("could not forget an old revocation",
+				"peer", record.GetName(), "error", err.Error())
+		}
 	}
 
 	if _, err := n.trust.RemovePendingPairing(pending.GetSessionId()); err != nil {
@@ -305,6 +324,10 @@ func (n *Node) completePending(
 	})
 
 	n.Reconcile()
+
+	if pending.GetMesh() {
+		n.meshNew(record)
+	}
 
 	return record, nil
 }
@@ -670,6 +693,10 @@ func (n *Node) convergeOnce(ctx context.Context) {
 
 	// And a refusal made here that the peer has not heard (refusal.go).
 	n.deliverRefusals(ctx)
+
+	// And what this instance owes the machines it introduces and tells of
+	// revocations (mesh.go).
+	n.deliverNotices(ctx)
 
 	for _, pending := range n.trust.PendingPairings() {
 		if ctx.Err() != nil {

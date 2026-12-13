@@ -47,6 +47,9 @@ type pairingWindow struct {
 	// intent is what this pairing is for, and it settles both sides' records
 	// rather than only this one's (decision AD).
 	intent trust.Tier
+	// mesh is whether the pairing brings in the two machines' other machines
+	// once it completes (decision BV), chosen on the same screen as the tier.
+	mesh bool
 	// arrived carries the session id of the pending pairing a proof produced,
 	// back to whoever is displaying the code.
 	arrived chan string
@@ -411,6 +414,14 @@ var ErrNoIntent = errors.New(
 func (n *Node) beginPairing(
 	intent trust.Tier,
 ) (*pairingWindow, trust.Secret, error) {
+	return n.beginMeshPairing(intent, false)
+}
+
+// beginMeshPairing is beginPairing with the choice of bringing in the other
+// machines (decision BV).
+func (n *Node) beginMeshPairing(
+	intent trust.Tier, mesh bool,
+) (*pairingWindow, trust.Secret, error) {
 	if intent == trust.TierUnspecified {
 		return nil, "", ErrNoIntent
 	}
@@ -429,6 +440,7 @@ func (n *Node) beginPairing(
 	}
 
 	window := newPairingWindow(pin, secret, intent)
+	window.mesh = mesh
 
 	n.mu.Lock()
 	previous := n.window
@@ -687,6 +699,7 @@ func (s *peerService) PairFinish(
 		MayRequest:      window.intent.PeerMayRequest(),
 		ListenAddresses: s.node.Advertised(),
 		Tunnel:          s.node.offer(),
+		Mesh:            window.mesh,
 	}), nil
 }
 
@@ -716,6 +729,7 @@ func (n *Node) recordListened(
 		StartedAt:         timestamppb.Now(),
 		FailedAttempts:    window.failedAttempts(),
 		Tunnel:            n.pendingOffer(name, tunnel),
+		Mesh:              window.mesh,
 	}
 
 	if err := n.recordPending(pending); err != nil {
@@ -935,6 +949,7 @@ func (n *Node) PairWith(
 		// (decision AX): both sides admit the other's client key once the code
 		// is spent, because either may settle and either may dial.
 		Tunnel: n.pendingOffer(answer.name, answer.tunnel),
+		Mesh:   answer.mesh,
 	}
 
 	if err := n.recordPending(pending); err != nil {
@@ -1129,6 +1144,7 @@ type joinAnswer struct {
 	tunnel     *ladulasv1.TunnelOffer
 	mayApprove bool
 	mayRequest bool
+	mesh       bool
 }
 
 // pairByPIN is the joining side of the PIN exchange (decision AV).
@@ -1201,6 +1217,7 @@ func (n *Node) pairByPIN(
 		tunnel:     finish.Msg.GetTunnel(),
 		mayApprove: finish.Msg.GetMayApprove(),
 		mayRequest: finish.Msg.GetMayRequest(),
+		mesh:       finish.Msg.GetMesh(),
 	}, nil
 }
 
@@ -1359,6 +1376,11 @@ func (n *Node) pendingConfirmation(
 				InitiatedLocally: pending.GetWeDialled(),
 				KeyFromCode:      pending.GetKeyFromCode(),
 				FailedAttempts:   pending.GetFailedAttempts(),
+				// Whose word the key rests on, when it came from an
+				// introduction rather than a code (decision BV).
+				IntroducedByName:        pending.GetIntroducedBy().GetName(),
+				IntroducedByFingerprint: pending.GetIntroducedBy().GetFingerprint(),
+				Mesh:                    pending.GetMesh(),
 			},
 		},
 	}

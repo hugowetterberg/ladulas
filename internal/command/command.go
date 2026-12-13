@@ -322,6 +322,7 @@ func Commands() []*cli.Command {
 		listenCommand(),
 		tunnelCommand(),
 		pairCommand(),
+		meshCommand(),
 		pairingsCommand(),
 		peersCommand(),
 		versionCommand(),

@@ -712,6 +712,7 @@ func (a *App) buildPeerNode(built *core) (*peer.Node, error) {
 		Wakeups:      built.vault,
 		Handovers:    built.vault,
 		Endorsements: built.vault,
+		Mesh:         built.vault,
 		Credentials:  credentialsHandler{app: a, vault: built.vault},
 		Strict:       strictMarker{app: a, vault: built.vault},
 		Admin:        a.adminHandler(),

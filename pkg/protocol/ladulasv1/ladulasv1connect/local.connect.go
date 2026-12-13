@@ -158,6 +158,8 @@ const (
 	// ControlServiceRevokePeerProcedure is the fully-qualified name of the ControlService's RevokePeer
 	// RPC.
 	ControlServiceRevokePeerProcedure = "/ladulas.v1.ControlService/RevokePeer"
+	// ControlServiceMeshProcedure is the fully-qualified name of the ControlService's Mesh RPC.
+	ControlServiceMeshProcedure = "/ladulas.v1.ControlService/Mesh"
 	// ControlServiceWatchApprovalsProcedure is the fully-qualified name of the ControlService's
 	// WatchApprovals RPC.
 	ControlServiceWatchApprovalsProcedure = "/ladulas.v1.ControlService/WatchApprovals"
@@ -581,6 +583,11 @@ type ControlServiceClient interface {
 	RenamePeer(context.Context, *connect.Request[ladulasv1.RenamePeerRequest]) (*connect.Response[ladulasv1.RenamePeerResponse], error)
 	// RevokePeer forgets a peer and drops any connection it is holding.
 	RevokePeer(context.Context, *connect.Request[ladulasv1.RevokePeerRequest]) (*connect.Response[ladulasv1.RevokePeerResponse], error)
+	// Mesh introduces every pair of the machines this one is trusted for to
+	// each other: trusted machines to each other, and agent machines to every
+	// trusted machine (decision BV). Pairs already paired answer so and
+	// nothing changes.
+	Mesh(context.Context, *connect.Request[ladulasv1.MeshRequest]) (*connect.Response[ladulasv1.MeshResponse], error)
 	// WatchApprovals attaches a front end that answers prompts, and streams it
 	// everything a human at this machine is supposed to see (decision Z).
 	//
@@ -1054,6 +1061,12 @@ func NewControlServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(controlServiceMethods.ByName("RevokePeer")),
 			connect.WithClientOptions(opts...),
 		),
+		mesh: connect.NewClient[ladulasv1.MeshRequest, ladulasv1.MeshResponse](
+			httpClient,
+			baseURL+ControlServiceMeshProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("Mesh")),
+			connect.WithClientOptions(opts...),
+		),
 		watchApprovals: connect.NewClient[ladulasv1.WatchApprovalsRequest, ladulasv1.ApprovalPrompt](
 			httpClient,
 			baseURL+ControlServiceWatchApprovalsProcedure,
@@ -1351,6 +1364,7 @@ type controlServiceClient struct {
 	setPeerDirections      *connect.Client[ladulasv1.SetPeerDirectionsRequest, ladulasv1.SetPeerDirectionsResponse]
 	renamePeer             *connect.Client[ladulasv1.RenamePeerRequest, ladulasv1.RenamePeerResponse]
 	revokePeer             *connect.Client[ladulasv1.RevokePeerRequest, ladulasv1.RevokePeerResponse]
+	mesh                   *connect.Client[ladulasv1.MeshRequest, ladulasv1.MeshResponse]
 	watchApprovals         *connect.Client[ladulasv1.WatchApprovalsRequest, ladulasv1.ApprovalPrompt]
 	answerApproval         *connect.Client[ladulasv1.AnswerApprovalRequest, ladulasv1.AnswerApprovalResponse]
 	fetchRequestDiff       *connect.Client[ladulasv1.FetchRequestDiffRequest, ladulasv1.FetchRequestDiffResponse]
@@ -1593,6 +1607,11 @@ func (c *controlServiceClient) RenamePeer(ctx context.Context, req *connect.Requ
 // RevokePeer calls ladulas.v1.ControlService.RevokePeer.
 func (c *controlServiceClient) RevokePeer(ctx context.Context, req *connect.Request[ladulasv1.RevokePeerRequest]) (*connect.Response[ladulasv1.RevokePeerResponse], error) {
 	return c.revokePeer.CallUnary(ctx, req)
+}
+
+// Mesh calls ladulas.v1.ControlService.Mesh.
+func (c *controlServiceClient) Mesh(ctx context.Context, req *connect.Request[ladulasv1.MeshRequest]) (*connect.Response[ladulasv1.MeshResponse], error) {
+	return c.mesh.CallUnary(ctx, req)
 }
 
 // WatchApprovals calls ladulas.v1.ControlService.WatchApprovals.
@@ -2017,6 +2036,11 @@ type ControlServiceHandler interface {
 	RenamePeer(context.Context, *connect.Request[ladulasv1.RenamePeerRequest]) (*connect.Response[ladulasv1.RenamePeerResponse], error)
 	// RevokePeer forgets a peer and drops any connection it is holding.
 	RevokePeer(context.Context, *connect.Request[ladulasv1.RevokePeerRequest]) (*connect.Response[ladulasv1.RevokePeerResponse], error)
+	// Mesh introduces every pair of the machines this one is trusted for to
+	// each other: trusted machines to each other, and agent machines to every
+	// trusted machine (decision BV). Pairs already paired answer so and
+	// nothing changes.
+	Mesh(context.Context, *connect.Request[ladulasv1.MeshRequest]) (*connect.Response[ladulasv1.MeshResponse], error)
 	// WatchApprovals attaches a front end that answers prompts, and streams it
 	// everything a human at this machine is supposed to see (decision Z).
 	//
@@ -2486,6 +2510,12 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 		connect.WithSchema(controlServiceMethods.ByName("RevokePeer")),
 		connect.WithHandlerOptions(opts...),
 	)
+	controlServiceMeshHandler := connect.NewUnaryHandler(
+		ControlServiceMeshProcedure,
+		svc.Mesh,
+		connect.WithSchema(controlServiceMethods.ByName("Mesh")),
+		connect.WithHandlerOptions(opts...),
+	)
 	controlServiceWatchApprovalsHandler := connect.NewServerStreamHandler(
 		ControlServiceWatchApprovalsProcedure,
 		svc.WatchApprovals,
@@ -2820,6 +2850,8 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 			controlServiceRenamePeerHandler.ServeHTTP(w, r)
 		case ControlServiceRevokePeerProcedure:
 			controlServiceRevokePeerHandler.ServeHTTP(w, r)
+		case ControlServiceMeshProcedure:
+			controlServiceMeshHandler.ServeHTTP(w, r)
 		case ControlServiceWatchApprovalsProcedure:
 			controlServiceWatchApprovalsHandler.ServeHTTP(w, r)
 		case ControlServiceAnswerApprovalProcedure:
@@ -3071,6 +3103,10 @@ func (UnimplementedControlServiceHandler) RenamePeer(context.Context, *connect.R
 
 func (UnimplementedControlServiceHandler) RevokePeer(context.Context, *connect.Request[ladulasv1.RevokePeerRequest]) (*connect.Response[ladulasv1.RevokePeerResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.RevokePeer is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) Mesh(context.Context, *connect.Request[ladulasv1.MeshRequest]) (*connect.Response[ladulasv1.MeshResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.Mesh is not implemented"))
 }
 
 func (UnimplementedControlServiceHandler) WatchApprovals(context.Context, *connect.Request[ladulasv1.WatchApprovalsRequest], *connect.ServerStream[ladulasv1.ApprovalPrompt]) error {

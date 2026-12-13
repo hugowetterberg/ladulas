@@ -1402,6 +1402,89 @@ has no goodbye, no probing and no live browse; and Avahi over D-Bus, which
 is sound but needs the daemon and the system bus, and announces into
 `docker0` and `tailscale0` by default.
 
+### Introductions and the mesh — **decision BV** (2026-12-13)
+
+**A trusted machine introduces the machines it is paired with to each
+other**, so that a phone, a workstation, a laptop and two agent machines
+take one PIN pairing each rather than one per pair. Trusted machines are
+introduced to each other, and agent machines to every trusted machine.
+Two agent machines are never introduced, by anybody: the introducer does
+not send it, and the recipient refuses it, which is the first place that
+rule is enforced at all.
+
+**An introduction is half of a pairing made by somebody else.**
+Introducer T, paired with A and X, mints one session id and sends A what
+its record says about X — key, name, direct addresses, tunnel offer, the
+tier as A is to record it, and when T paired with X — and X the same
+about A. Each writes a pending pairing as if a PIN exchange had just
+succeeded, with `introduced_by` naming T, and from there it is an
+ordinary pending pairing (above): the person on each side confirms on
+that side, `SettlePairing` converges the two answers, and
+`completePending` writes the records. T's word replaces the PIN, the
+way a scanned code pins a key. A dishonest T can only introduce a key it
+chose, and the card says plainly that there is no code and whose word it
+is. Until the second side has its half, its gate refuses the first side's
+identity at the handshake. The first side reads that as unreachable and
+tries again, so the halves may arrive in either order.
+
+**Who may introduce is written at pairing**: the sender's record must be
+tier TRUSTED, or THIS_AGENT on an agent machine, which is the same rule
+as remote administration (`trust.Administers`). A record from before the
+tiers never qualifies. **The introducer can never answer for the
+recipient**, because the confirmation goes through `confirm` like every
+pairing's, and the engine never offers a peer-origin request to a remote
+approver (`pkg/approval/inflight.go`).
+
+**Two introductions are accepted without a card**, because each is a
+decision somebody has already made:
+
+* An agent machine accepts a trusted machine introduced by one of its own
+  approvers. Everything it does is decided by those approvers already, so
+  one of them adding another adds no new trust. A headless agent machine
+  has no local approver, so asking would mean `ladulas pairings approve`
+  over SSH, which is the chore this exists to remove.
+* A pairing made with **"bring in my other machines"** (`--no-mesh` turns
+  it off, and it is on by default) sets `accept_introductions_until` on
+  both records for `IntroductionWindow`, an hour. The machines then
+  introduce each other to the machines each is trusted for, and each
+  accepts the other's introductions in that hour without asking. The
+  consent was given on the pairing screen, by the person at each machine,
+  choosing it at that moment. Both sides get the window, not only the
+  joining one: the side that displayed the code chose mesh on its own
+  screen.
+
+**Notices wait in an outbox** (`notice_outbox` in the store) until the
+recipient has answered them. A machine that can be dialled is sent its
+notices on the convergence cadence (`MeshService.DeliverNotices`). A
+phone collects its own on every poll (`CollectNotices`). Any answer
+counts as delivery, and a recipient that is no longer paired has its
+notices dropped.
+
+**Revocation travels.** `RevokePeer` on a trusted machine queues a
+revocation notice for every machine it is trusted for, and each removes
+the record without asking. Revoking is the safe direction: an unwanted
+revocation costs a pairing. A recipient does not pass it on, because the
+revoking machine told everyone it is paired with, which in a mesh is
+everyone. `--local-only` keeps a revocation on one machine.
+**A revocation is remembered** (`revoked_peers`). An introduction of a
+machine revoked here, on a pairing the introducer made before the
+revocation, is refused, so a machine that has not heard yet cannot bring
+it back. A pairing completed here clears the memory, because that is the
+person at this machine deciding to trust it again. **Revocation does
+not cascade** to the machines the revoked one introduced, since the
+usual reason to revoke a machine is that it was retired, not that it
+lied. Revoking lists them, and `--cascade` revokes them too.
+
+**What it costs.** A compromised trusted machine can introduce an identity
+of its choosing to every machine it is paired with. On a trusted machine
+that still needs a person to agree. On an agent machine it is accepted,
+and stays after the introducer is revoked. That is what the auto-accept
+costs, and travelling revocation is the answer to it. A pairing is still a
+local act: `Mesh` is on the socket and not on the remote-administration
+list, and an introduction is not a pairing made remotely. It is a notice
+whose only effect is a pending pairing that this machine's person, or an
+agent machine's own rule, answers.
+
 ### Across networks: the pairing server — **decision AZ**
 
 **A full code reaches a machine on another network** since 2026-10-14,
@@ -7733,6 +7816,7 @@ Added 2026-12-13:
 | # | Decision | Resolution |
 |---|----------|------------|
 | BU | How the relay runs without a machine | **A Cloudflare Worker in `contrib/cloudflare-push`, in TypeScript on D1, serving the same `RelayService`.** `ladulas-relay` stays the reference and the way to self-host on a box. Rationale in §11 |
+| BV | How several machines get paired without a PIN each | **A trusted machine introduces the machines it is trusted for to each other.** An introduction is half of a pending pairing, pinned on the introducer's word. Each trusted side's person confirms with no code. An agent machine accepts a trusted machine from its own approvers, and a pairing made with "bring in my other machines" accepts the other side's introductions for an hour. Revocation travels and is remembered; it does not cascade by default. Rationale in §7 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the

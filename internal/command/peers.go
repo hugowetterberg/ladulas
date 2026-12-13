@@ -311,25 +311,98 @@ func peersRenameCommand() *cli.Command {
 func peersRevokeCommand() *cli.Command {
 	return &cli.Command{
 		Name: "revoke",
-		Usage: "forget a peer and drop the connection it is holding; " +
-			"this side alone decides, and the peer is not asked",
+		Usage: "forget a peer and drop the connection it is holding, and tell " +
+			"the other machines this one is trusted for to forget it too; " +
+			"the peer is not asked",
 		ArgsUsage: "<name or fingerprint>",
+		Flags: []cli.Flag{
+			&cli.BoolFlag{
+				Name:  "local-only",
+				Usage: "revoke it on this machine only, without telling the others",
+			},
+			&cli.BoolFlag{
+				Name:  "cascade",
+				Usage: "revoke as well the machines it introduced here",
+			},
+		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			ref := cmd.Args().First()
 			if ref == "" {
-				return cli.Exit("Usage: ladulas peers revoke <name or fingerprint>", 1)
+				return cli.Exit("Usage: ladulas peers revoke [--local-only] "+
+					"[--cascade] <name or fingerprint>", 1)
 			}
 
 			client := controlClient(cmd)
 
 			resp, err := client.Control().RevokePeer(ctx,
-				connect.NewRequest(&ladulasv1.RevokePeerRequest{Peer: ref}))
+				connect.NewRequest(&ladulasv1.RevokePeerRequest{
+					Peer:      ref,
+					LocalOnly: cmd.Bool("local-only"),
+					Cascade:   cmd.Bool("cascade"),
+				}))
 			if err != nil {
 				return requireInstance(cmd, err)
 			}
 
 			fmt.Printf("Revoked %s and dropped its connections.\n",
 				resp.Msg.GetFingerprint())
+
+			if cascaded := resp.Msg.GetCascaded(); len(cascaded) > 0 {
+				fmt.Printf("Also revoked what it introduced: %s.\n",
+					strings.Join(cascaded, ", "))
+			}
+
+			if told := resp.Msg.GetTold(); told > 0 {
+				fmt.Printf("Told %d other machines to forget it; a machine that "+
+					"cannot be reached now is told when it next is.\n", told)
+			}
+
+			if introduced := resp.Msg.GetIntroduced(); len(introduced) > 0 {
+				fmt.Printf("It introduced %s here, which are still paired. "+
+					"`ladulas peers revoke --cascade` revokes those too.\n",
+					strings.Join(introduced, ", "))
+			}
+
+			return nil
+		},
+	}
+}
+
+// meshCommand introduces the machines this one is trusted for to each other
+// (decision BV).
+func meshCommand() *cli.Command {
+	return &cli.Command{
+		Name: "mesh",
+		Usage: "introduce the machines this one is trusted for to each other: " +
+			"trusted machines to each other, and agent machines to every " +
+			"trusted machine. Each trusted machine's person confirms on " +
+			"that machine; agent machines accept",
+		Action: func(ctx context.Context, cmd *cli.Command) error {
+			client := controlClient(cmd)
+
+			resp, err := client.Control().Mesh(ctx,
+				connect.NewRequest(&ladulasv1.MeshRequest{}))
+			if err != nil {
+				return requireInstance(cmd, err)
+			}
+
+			pairs := resp.Msg.GetPairs()
+			if len(pairs) == 0 {
+				fmt.Println("Nothing to introduce: this machine is trusted for " +
+					"fewer than two machines that may be paired with each other.")
+
+				return nil
+			}
+
+			fmt.Printf("Introduced %d pairs:\n", len(pairs))
+
+			for _, pair := range pairs {
+				fmt.Printf("  %s\n", pair)
+			}
+
+			fmt.Println("Pairs that are already paired change nothing. A " +
+				"machine that cannot be reached now is told when it next is; " +
+				"`ladulas pairings list` on each shows what is waiting.")
 
 			return nil
 		},
@@ -387,6 +460,13 @@ func pairCommand() *cli.Command {
 					"sides; changing it later means removing the peer and " +
 					"pairing again. AD's approver, requester and mutual are " +
 					"still read",
+			},
+			&cli.BoolFlag{
+				Name: "no-mesh",
+				Usage: "on the side displaying the code: do not bring in the " +
+					"two machines' other machines once they are paired " +
+					"(decision BV). Without it each side introduces the other " +
+					"to the machines it is trusted for",
 			},
 			&cli.BoolFlag{
 				Name:  "yes",
@@ -468,6 +548,7 @@ func runPair(ctx context.Context, cmd *cli.Command) error {
 		stream, err = client.Control().BeginPairing(ctx,
 			connect.NewRequest(&ladulasv1.BeginPairingRequest{
 				Tier: trust.TierToWire(tier),
+				Mesh: !cmd.Bool("no-mesh"),
 			}))
 	case code != "":
 		stream, err = client.Control().PairWithPeer(ctx,
@@ -663,7 +744,11 @@ func answerConfirmation(
 	fmt.Println()
 	fmt.Println("  Both machines should be showing these two fingerprints.")
 
-	if pairing.GetKeyFromCode() {
+	switch by := pairing.GetIntroducedByName(); {
+	case by != "":
+		fmt.Printf("  %s introduced this machine. There is no code: its "+
+			"fingerprint is the one %s has for it.\n", by, by)
+	case pairing.GetKeyFromCode():
 		fmt.Println("  The code carried the other instance's identity, " +
 			"so it has already been checked.")
 	}

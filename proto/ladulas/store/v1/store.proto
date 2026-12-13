@@ -11,6 +11,7 @@ package ladulas.store.v1;
 import "google/protobuf/timestamp.proto";
 import "ladulas/v1/approval.proto";
 import "ladulas/v1/local.proto";
+import "ladulas/v1/mesh.proto";
 import "ladulas/v1/service.proto";
 import "ladulas/v1/wakeup.proto";
 
@@ -221,6 +222,20 @@ message TrustRecord {
   // administration is the one thing the tier grants that the flags never did,
   // and an old mutual pairing was not a decision to hand that machine a shell.
   ladulas.v1.PairingTier tier = 15;
+  // The trusted machine whose word this pairing was made on, when it was made
+  // by an introduction rather than a PIN (decision BV). Unset for a PIN
+  // pairing.
+  IntroducedBy introduced_by = 16;
+  // Until when introductions from this peer are accepted without asking:
+  // set when the pairing with it said to bring in its other machines, which
+  // is this side's person's consent to them (decision BV).
+  google.protobuf.Timestamp accept_introductions_until = 17;
+}
+
+// IntroducedBy is the machine that made an introduction.
+message IntroducedBy {
+  string fingerprint = 1;
+  string name = 2;
 }
 
 // PendingPairing is a pairing whose code has been proven and whose two humans
@@ -281,6 +296,13 @@ message PendingPairing {
   // this instance's long-lived tunnel server — for SettlePairing on its own
   // session, and nothing else.
   ladulas.v1.TunnelOffer tunnel = 19;
+  // The machine that introduced this one, when the pairing came from an
+  // introduction rather than a code (decision BV).
+  IntroducedBy introduced_by = 20;
+  // Whether this pairing brings in the two machines' other machines once it
+  // completes: each side introduces the other to the machines it is trusted
+  // for, and accepts the other's introductions for a while (decision BV).
+  bool mesh = 21;
 
   // 8 and 9 were what the peer said it would grant us, shown on the prompt and
   // believed by nobody. There is nothing left for the peer to say (decision
@@ -531,6 +553,13 @@ message StoreDocument {
   // token that may list Vault. Capped, oldest first out.
   repeated SeenVaultPath seen_vault_paths = 30;
 
+  // Notices this instance has queued for paired machines and they have not
+  // yet taken: introductions and revocations (decision BV).
+  repeated QueuedNotice notice_outbox = 31;
+  // Machines revoked here, remembered so that an introduction from a machine
+  // that has not heard yet cannot bring one back (decision BV).
+  repeated RevokedPeer revoked_peers = 32;
+
   // 8 and 14 were project publishing (§6): the projects this instance
   // published to its approvers, and whether one was published automatically
   // when a signature was asked for in it. A store written before publishing
@@ -640,4 +669,22 @@ message HeldDelegation {
   // How many times it has been used in total, which is the number worth
   // showing and does not shrink when a report is acknowledged.
   uint32 use_count = 5;
+}
+
+// QueuedNotice is a notice waiting for its recipient (decision BV).
+message QueuedNotice {
+  // The recipient's fingerprint.
+  string recipient = 1;
+  ladulas.v1.Notice notice = 2;
+  google.protobuf.Timestamp queued_at = 3;
+}
+
+// RevokedPeer is a machine revoked here (decision BV).
+message RevokedPeer {
+  string fingerprint = 1;
+  string name = 2;
+  google.protobuf.Timestamp revoked_at = 3;
+  // The machine whose revocation this one followed; empty when it was
+  // revoked here.
+  string revoked_by = 4;
 }
