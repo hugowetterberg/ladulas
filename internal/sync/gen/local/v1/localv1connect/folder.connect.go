@@ -53,6 +53,26 @@ const (
 	// FolderServiceResumeProjectProcedure is the fully-qualified name of the FolderService's
 	// ResumeProject RPC.
 	FolderServiceResumeProjectProcedure = "/ladulas.sync.local.v1.FolderService/ResumeProject"
+	// FolderServiceGetFolderSharingProcedure is the fully-qualified name of the FolderService's
+	// GetFolderSharing RPC.
+	FolderServiceGetFolderSharingProcedure = "/ladulas.sync.local.v1.FolderService/GetFolderSharing"
+	// FolderServiceShareFolderProcedure is the fully-qualified name of the FolderService's ShareFolder
+	// RPC.
+	FolderServiceShareFolderProcedure = "/ladulas.sync.local.v1.FolderService/ShareFolder"
+	// FolderServiceWithdrawInviteProcedure is the fully-qualified name of the FolderService's
+	// WithdrawInvite RPC.
+	FolderServiceWithdrawInviteProcedure = "/ladulas.sync.local.v1.FolderService/WithdrawInvite"
+	// FolderServiceListInvitesProcedure is the fully-qualified name of the FolderService's ListInvites
+	// RPC.
+	FolderServiceListInvitesProcedure = "/ladulas.sync.local.v1.FolderService/ListInvites"
+	// FolderServiceAcceptInviteProcedure is the fully-qualified name of the FolderService's
+	// AcceptInvite RPC.
+	FolderServiceAcceptInviteProcedure = "/ladulas.sync.local.v1.FolderService/AcceptInvite"
+	// FolderServiceDeclineInviteProcedure is the fully-qualified name of the FolderService's
+	// DeclineInvite RPC.
+	FolderServiceDeclineInviteProcedure = "/ladulas.sync.local.v1.FolderService/DeclineInvite"
+	// FolderServiceEndSeedProcedure is the fully-qualified name of the FolderService's EndSeed RPC.
+	FolderServiceEndSeedProcedure = "/ladulas.sync.local.v1.FolderService/EndSeed"
 )
 
 // FolderServiceClient is a client for the ladulas.sync.local.v1.FolderService service.
@@ -78,6 +98,27 @@ type FolderServiceClient interface {
 	// ResumeProject syncs a paused project again: changes made on either side
 	// meanwhile are exchanged, and edits to the same file become conflicts.
 	ResumeProject(context.Context, *v1.ResumeProjectRequest) (*v1.ResumeProjectResponse, error)
+	// GetFolderSharing lists the paired machines a parent folder could be
+	// shared with, and how each one stands with it.
+	GetFolderSharing(context.Context, *v1.GetFolderSharingRequest) (*v1.GetFolderSharingResponse, error)
+	// ShareFolder shares a parent folder with a paired machine: an agent
+	// machine joins it at once, through remote admin; a trusted machine is
+	// sent an invitation. Refused when the call itself came through remote
+	// admin: it makes calls to other machines as this one, and a machine
+	// that administers this one does not thereby administer those.
+	ShareFolder(context.Context, *v1.ShareFolderRequest) (*v1.ShareFolderResponse, error)
+	// WithdrawInvite takes back an invitation this machine sent.
+	WithdrawInvite(context.Context, *v1.WithdrawInviteRequest) (*v1.WithdrawInviteResponse, error)
+	// ListInvites lists the invitations this machine has received.
+	ListInvites(context.Context, *v1.ListInvitesRequest) (*v1.ListInvitesResponse, error)
+	// AcceptInvite joins the folder an invitation names, at the path given
+	// or the one suggested, seeding as the inviter asked.
+	AcceptInvite(context.Context, *v1.AcceptInviteRequest) (*v1.AcceptInviteResponse, error)
+	// DeclineInvite drops an invitation and tells the inviter.
+	DeclineInvite(context.Context, *v1.DeclineInviteRequest) (*v1.DeclineInviteResponse, error)
+	// EndSeed ends a parent folder's seed now, without the mirror pass:
+	// the folder syncs as any other from here on.
+	EndSeed(context.Context, *v1.EndSeedRequest) (*v1.EndSeedResponse, error)
 }
 
 // NewFolderServiceClient constructs a client for the ladulas.sync.local.v1.FolderService service.
@@ -133,18 +174,67 @@ func NewFolderServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(folderServiceMethods.ByName("ResumeProject")),
 			connect.WithClientOptions(opts...),
 		),
+		getFolderSharing: connect.NewClient[v1.GetFolderSharingRequest, v1.GetFolderSharingResponse](
+			httpClient,
+			baseURL+FolderServiceGetFolderSharingProcedure,
+			connect.WithSchema(folderServiceMethods.ByName("GetFolderSharing")),
+			connect.WithClientOptions(opts...),
+		),
+		shareFolder: connect.NewClient[v1.ShareFolderRequest, v1.ShareFolderResponse](
+			httpClient,
+			baseURL+FolderServiceShareFolderProcedure,
+			connect.WithSchema(folderServiceMethods.ByName("ShareFolder")),
+			connect.WithClientOptions(opts...),
+		),
+		withdrawInvite: connect.NewClient[v1.WithdrawInviteRequest, v1.WithdrawInviteResponse](
+			httpClient,
+			baseURL+FolderServiceWithdrawInviteProcedure,
+			connect.WithSchema(folderServiceMethods.ByName("WithdrawInvite")),
+			connect.WithClientOptions(opts...),
+		),
+		listInvites: connect.NewClient[v1.ListInvitesRequest, v1.ListInvitesResponse](
+			httpClient,
+			baseURL+FolderServiceListInvitesProcedure,
+			connect.WithSchema(folderServiceMethods.ByName("ListInvites")),
+			connect.WithClientOptions(opts...),
+		),
+		acceptInvite: connect.NewClient[v1.AcceptInviteRequest, v1.AcceptInviteResponse](
+			httpClient,
+			baseURL+FolderServiceAcceptInviteProcedure,
+			connect.WithSchema(folderServiceMethods.ByName("AcceptInvite")),
+			connect.WithClientOptions(opts...),
+		),
+		declineInvite: connect.NewClient[v1.DeclineInviteRequest, v1.DeclineInviteResponse](
+			httpClient,
+			baseURL+FolderServiceDeclineInviteProcedure,
+			connect.WithSchema(folderServiceMethods.ByName("DeclineInvite")),
+			connect.WithClientOptions(opts...),
+		),
+		endSeed: connect.NewClient[v1.EndSeedRequest, v1.EndSeedResponse](
+			httpClient,
+			baseURL+FolderServiceEndSeedProcedure,
+			connect.WithSchema(folderServiceMethods.ByName("EndSeed")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // folderServiceClient implements FolderServiceClient.
 type folderServiceClient struct {
-	addFolder     *connect.Client[v1.AddFolderRequest, v1.AddFolderResponse]
-	joinFolder    *connect.Client[v1.JoinFolderRequest, v1.JoinFolderResponse]
-	listFolders   *connect.Client[v1.ListFoldersRequest, v1.ListFoldersResponse]
-	optOutProject *connect.Client[v1.OptOutProjectRequest, v1.OptOutProjectResponse]
-	optInProject  *connect.Client[v1.OptInProjectRequest, v1.OptInProjectResponse]
-	pauseProject  *connect.Client[v1.PauseProjectRequest, v1.PauseProjectResponse]
-	resumeProject *connect.Client[v1.ResumeProjectRequest, v1.ResumeProjectResponse]
+	addFolder        *connect.Client[v1.AddFolderRequest, v1.AddFolderResponse]
+	joinFolder       *connect.Client[v1.JoinFolderRequest, v1.JoinFolderResponse]
+	listFolders      *connect.Client[v1.ListFoldersRequest, v1.ListFoldersResponse]
+	optOutProject    *connect.Client[v1.OptOutProjectRequest, v1.OptOutProjectResponse]
+	optInProject     *connect.Client[v1.OptInProjectRequest, v1.OptInProjectResponse]
+	pauseProject     *connect.Client[v1.PauseProjectRequest, v1.PauseProjectResponse]
+	resumeProject    *connect.Client[v1.ResumeProjectRequest, v1.ResumeProjectResponse]
+	getFolderSharing *connect.Client[v1.GetFolderSharingRequest, v1.GetFolderSharingResponse]
+	shareFolder      *connect.Client[v1.ShareFolderRequest, v1.ShareFolderResponse]
+	withdrawInvite   *connect.Client[v1.WithdrawInviteRequest, v1.WithdrawInviteResponse]
+	listInvites      *connect.Client[v1.ListInvitesRequest, v1.ListInvitesResponse]
+	acceptInvite     *connect.Client[v1.AcceptInviteRequest, v1.AcceptInviteResponse]
+	declineInvite    *connect.Client[v1.DeclineInviteRequest, v1.DeclineInviteResponse]
+	endSeed          *connect.Client[v1.EndSeedRequest, v1.EndSeedResponse]
 }
 
 // AddFolder calls ladulas.sync.local.v1.FolderService.AddFolder.
@@ -210,6 +300,69 @@ func (c *folderServiceClient) ResumeProject(ctx context.Context, req *v1.ResumeP
 	return nil, err
 }
 
+// GetFolderSharing calls ladulas.sync.local.v1.FolderService.GetFolderSharing.
+func (c *folderServiceClient) GetFolderSharing(ctx context.Context, req *v1.GetFolderSharingRequest) (*v1.GetFolderSharingResponse, error) {
+	response, err := c.getFolderSharing.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
+// ShareFolder calls ladulas.sync.local.v1.FolderService.ShareFolder.
+func (c *folderServiceClient) ShareFolder(ctx context.Context, req *v1.ShareFolderRequest) (*v1.ShareFolderResponse, error) {
+	response, err := c.shareFolder.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
+// WithdrawInvite calls ladulas.sync.local.v1.FolderService.WithdrawInvite.
+func (c *folderServiceClient) WithdrawInvite(ctx context.Context, req *v1.WithdrawInviteRequest) (*v1.WithdrawInviteResponse, error) {
+	response, err := c.withdrawInvite.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
+// ListInvites calls ladulas.sync.local.v1.FolderService.ListInvites.
+func (c *folderServiceClient) ListInvites(ctx context.Context, req *v1.ListInvitesRequest) (*v1.ListInvitesResponse, error) {
+	response, err := c.listInvites.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
+// AcceptInvite calls ladulas.sync.local.v1.FolderService.AcceptInvite.
+func (c *folderServiceClient) AcceptInvite(ctx context.Context, req *v1.AcceptInviteRequest) (*v1.AcceptInviteResponse, error) {
+	response, err := c.acceptInvite.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
+// DeclineInvite calls ladulas.sync.local.v1.FolderService.DeclineInvite.
+func (c *folderServiceClient) DeclineInvite(ctx context.Context, req *v1.DeclineInviteRequest) (*v1.DeclineInviteResponse, error) {
+	response, err := c.declineInvite.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
+// EndSeed calls ladulas.sync.local.v1.FolderService.EndSeed.
+func (c *folderServiceClient) EndSeed(ctx context.Context, req *v1.EndSeedRequest) (*v1.EndSeedResponse, error) {
+	response, err := c.endSeed.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
 // FolderServiceHandler is an implementation of the ladulas.sync.local.v1.FolderService service.
 type FolderServiceHandler interface {
 	// AddFolder makes a directory a new parent folder, with a new shared ID
@@ -233,6 +386,27 @@ type FolderServiceHandler interface {
 	// ResumeProject syncs a paused project again: changes made on either side
 	// meanwhile are exchanged, and edits to the same file become conflicts.
 	ResumeProject(context.Context, *v1.ResumeProjectRequest) (*v1.ResumeProjectResponse, error)
+	// GetFolderSharing lists the paired machines a parent folder could be
+	// shared with, and how each one stands with it.
+	GetFolderSharing(context.Context, *v1.GetFolderSharingRequest) (*v1.GetFolderSharingResponse, error)
+	// ShareFolder shares a parent folder with a paired machine: an agent
+	// machine joins it at once, through remote admin; a trusted machine is
+	// sent an invitation. Refused when the call itself came through remote
+	// admin: it makes calls to other machines as this one, and a machine
+	// that administers this one does not thereby administer those.
+	ShareFolder(context.Context, *v1.ShareFolderRequest) (*v1.ShareFolderResponse, error)
+	// WithdrawInvite takes back an invitation this machine sent.
+	WithdrawInvite(context.Context, *v1.WithdrawInviteRequest) (*v1.WithdrawInviteResponse, error)
+	// ListInvites lists the invitations this machine has received.
+	ListInvites(context.Context, *v1.ListInvitesRequest) (*v1.ListInvitesResponse, error)
+	// AcceptInvite joins the folder an invitation names, at the path given
+	// or the one suggested, seeding as the inviter asked.
+	AcceptInvite(context.Context, *v1.AcceptInviteRequest) (*v1.AcceptInviteResponse, error)
+	// DeclineInvite drops an invitation and tells the inviter.
+	DeclineInvite(context.Context, *v1.DeclineInviteRequest) (*v1.DeclineInviteResponse, error)
+	// EndSeed ends a parent folder's seed now, without the mirror pass:
+	// the folder syncs as any other from here on.
+	EndSeed(context.Context, *v1.EndSeedRequest) (*v1.EndSeedResponse, error)
 }
 
 // NewFolderServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -284,6 +458,48 @@ func NewFolderServiceHandler(svc FolderServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(folderServiceMethods.ByName("ResumeProject")),
 		connect.WithHandlerOptions(opts...),
 	)
+	folderServiceGetFolderSharingHandler := connect.NewUnaryHandlerSimple(
+		FolderServiceGetFolderSharingProcedure,
+		svc.GetFolderSharing,
+		connect.WithSchema(folderServiceMethods.ByName("GetFolderSharing")),
+		connect.WithHandlerOptions(opts...),
+	)
+	folderServiceShareFolderHandler := connect.NewUnaryHandlerSimple(
+		FolderServiceShareFolderProcedure,
+		svc.ShareFolder,
+		connect.WithSchema(folderServiceMethods.ByName("ShareFolder")),
+		connect.WithHandlerOptions(opts...),
+	)
+	folderServiceWithdrawInviteHandler := connect.NewUnaryHandlerSimple(
+		FolderServiceWithdrawInviteProcedure,
+		svc.WithdrawInvite,
+		connect.WithSchema(folderServiceMethods.ByName("WithdrawInvite")),
+		connect.WithHandlerOptions(opts...),
+	)
+	folderServiceListInvitesHandler := connect.NewUnaryHandlerSimple(
+		FolderServiceListInvitesProcedure,
+		svc.ListInvites,
+		connect.WithSchema(folderServiceMethods.ByName("ListInvites")),
+		connect.WithHandlerOptions(opts...),
+	)
+	folderServiceAcceptInviteHandler := connect.NewUnaryHandlerSimple(
+		FolderServiceAcceptInviteProcedure,
+		svc.AcceptInvite,
+		connect.WithSchema(folderServiceMethods.ByName("AcceptInvite")),
+		connect.WithHandlerOptions(opts...),
+	)
+	folderServiceDeclineInviteHandler := connect.NewUnaryHandlerSimple(
+		FolderServiceDeclineInviteProcedure,
+		svc.DeclineInvite,
+		connect.WithSchema(folderServiceMethods.ByName("DeclineInvite")),
+		connect.WithHandlerOptions(opts...),
+	)
+	folderServiceEndSeedHandler := connect.NewUnaryHandlerSimple(
+		FolderServiceEndSeedProcedure,
+		svc.EndSeed,
+		connect.WithSchema(folderServiceMethods.ByName("EndSeed")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/ladulas.sync.local.v1.FolderService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case FolderServiceAddFolderProcedure:
@@ -300,6 +516,20 @@ func NewFolderServiceHandler(svc FolderServiceHandler, opts ...connect.HandlerOp
 			folderServicePauseProjectHandler.ServeHTTP(w, r)
 		case FolderServiceResumeProjectProcedure:
 			folderServiceResumeProjectHandler.ServeHTTP(w, r)
+		case FolderServiceGetFolderSharingProcedure:
+			folderServiceGetFolderSharingHandler.ServeHTTP(w, r)
+		case FolderServiceShareFolderProcedure:
+			folderServiceShareFolderHandler.ServeHTTP(w, r)
+		case FolderServiceWithdrawInviteProcedure:
+			folderServiceWithdrawInviteHandler.ServeHTTP(w, r)
+		case FolderServiceListInvitesProcedure:
+			folderServiceListInvitesHandler.ServeHTTP(w, r)
+		case FolderServiceAcceptInviteProcedure:
+			folderServiceAcceptInviteHandler.ServeHTTP(w, r)
+		case FolderServiceDeclineInviteProcedure:
+			folderServiceDeclineInviteHandler.ServeHTTP(w, r)
+		case FolderServiceEndSeedProcedure:
+			folderServiceEndSeedHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -335,4 +565,32 @@ func (UnimplementedFolderServiceHandler) PauseProject(context.Context, *v1.Pause
 
 func (UnimplementedFolderServiceHandler) ResumeProject(context.Context, *v1.ResumeProjectRequest) (*v1.ResumeProjectResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.sync.local.v1.FolderService.ResumeProject is not implemented"))
+}
+
+func (UnimplementedFolderServiceHandler) GetFolderSharing(context.Context, *v1.GetFolderSharingRequest) (*v1.GetFolderSharingResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.sync.local.v1.FolderService.GetFolderSharing is not implemented"))
+}
+
+func (UnimplementedFolderServiceHandler) ShareFolder(context.Context, *v1.ShareFolderRequest) (*v1.ShareFolderResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.sync.local.v1.FolderService.ShareFolder is not implemented"))
+}
+
+func (UnimplementedFolderServiceHandler) WithdrawInvite(context.Context, *v1.WithdrawInviteRequest) (*v1.WithdrawInviteResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.sync.local.v1.FolderService.WithdrawInvite is not implemented"))
+}
+
+func (UnimplementedFolderServiceHandler) ListInvites(context.Context, *v1.ListInvitesRequest) (*v1.ListInvitesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.sync.local.v1.FolderService.ListInvites is not implemented"))
+}
+
+func (UnimplementedFolderServiceHandler) AcceptInvite(context.Context, *v1.AcceptInviteRequest) (*v1.AcceptInviteResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.sync.local.v1.FolderService.AcceptInvite is not implemented"))
+}
+
+func (UnimplementedFolderServiceHandler) DeclineInvite(context.Context, *v1.DeclineInviteRequest) (*v1.DeclineInviteResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.sync.local.v1.FolderService.DeclineInvite is not implemented"))
+}
+
+func (UnimplementedFolderServiceHandler) EndSeed(context.Context, *v1.EndSeedRequest) (*v1.EndSeedResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.sync.local.v1.FolderService.EndSeed is not implemented"))
 }

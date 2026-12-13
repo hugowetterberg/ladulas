@@ -228,6 +228,7 @@ type SyncMessage struct {
 	//	*SyncMessage_Progress
 	//	*SyncMessage_ReconcileReport
 	//	*SyncMessage_Keepalive
+	//	*SyncMessage_RoundDone
 	Message       isSyncMessage_Message `protobuf_oneof:"message"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -360,6 +361,15 @@ func (x *SyncMessage) GetKeepalive() *Keepalive {
 	return nil
 }
 
+func (x *SyncMessage) GetRoundDone() *RoundDone {
+	if x != nil {
+		if x, ok := x.Message.(*SyncMessage_RoundDone); ok {
+			return x.RoundDone
+		}
+	}
+	return nil
+}
+
 type isSyncMessage_Message interface {
 	isSyncMessage_Message()
 }
@@ -404,6 +414,10 @@ type SyncMessage_Keepalive struct {
 	Keepalive *Keepalive `protobuf:"bytes,10,opt,name=keepalive,proto3,oneof"`
 }
 
+type SyncMessage_RoundDone struct {
+	RoundDone *RoundDone `protobuf:"bytes,11,opt,name=round_done,json=roundDone,proto3,oneof"`
+}
+
 func (*SyncMessage_Hello) isSyncMessage_Message() {}
 
 func (*SyncMessage_IndexUpdate) isSyncMessage_Message() {}
@@ -423,6 +437,8 @@ func (*SyncMessage_Progress) isSyncMessage_Message() {}
 func (*SyncMessage_ReconcileReport) isSyncMessage_Message() {}
 
 func (*SyncMessage_Keepalive) isSyncMessage_Message() {}
+
+func (*SyncMessage_RoundDone) isSyncMessage_Message() {}
 
 // SyncHello opens the stream in each direction.
 type SyncHello struct {
@@ -449,7 +465,13 @@ type SyncHello struct {
 	// ends it, which is how a stream whose end was lost on the way (one side
 	// closed it, and the other never heard) is found. Zero, as from a sender
 	// that predates the field, promises nothing and asks for nothing.
-	KeepaliveMs   uint32 `protobuf:"varint,5,opt,name=keepalive_ms,json=keepaliveMs,proto3" json:"keepalive_ms,omitempty"`
+	KeepaliveMs uint32 `protobuf:"varint,5,opt,name=keepalive_ms,json=keepaliveMs,proto3" json:"keepalive_ms,omitempty"`
+	// The sender serves a seeding peer (FolderState.seeding): it sends it the
+	// paths it withholds (IndexUpdate.withheld) and a RoundDone once the
+	// first round of announcements is out. A seeding receiver ends its seed
+	// from a sender that does not set it only by hand, and never mirrors
+	// from it.
+	ServesSeeds   bool `protobuf:"varint,6,opt,name=serves_seeds,json=servesSeeds,proto3" json:"serves_seeds,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -519,6 +541,81 @@ func (x *SyncHello) GetKeepaliveMs() uint32 {
 	return 0
 }
 
+func (x *SyncHello) GetServesSeeds() bool {
+	if x != nil {
+		return x.ServesSeeds
+	}
+	return false
+}
+
+// RoundDone says that everything the sender had in the listed folders when
+// the stream opened has been announced: every IndexUpdate of that round was
+// sent before it. It is sent only to a peer that is seeding one of them.
+type RoundDone struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	FolderIds []string               `protobuf:"bytes,1,rep,name=folder_ids,json=folderIds,proto3" json:"folder_ids,omitempty"`
+	// The sender's rule index and how far it went when the round ended
+	// (RuleSyncService). A receiver that removes files no peer has (the
+	// mirror of a seed) waits until it has followed the sender's rules this
+	// far, so that it never mistakes a path the sender ignores for one it
+	// does not have.
+	RuleIndexId   string `protobuf:"bytes,2,opt,name=rule_index_id,json=ruleIndexId,proto3" json:"rule_index_id,omitempty"`
+	RuleSeq       uint64 `protobuf:"varint,3,opt,name=rule_seq,json=ruleSeq,proto3" json:"rule_seq,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RoundDone) Reset() {
+	*x = RoundDone{}
+	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RoundDone) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RoundDone) ProtoMessage() {}
+
+func (x *RoundDone) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RoundDone.ProtoReflect.Descriptor instead.
+func (*RoundDone) Descriptor() ([]byte, []int) {
+	return file_ladulas_sync_peer_v1_sync_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *RoundDone) GetFolderIds() []string {
+	if x != nil {
+		return x.FolderIds
+	}
+	return nil
+}
+
+func (x *RoundDone) GetRuleIndexId() string {
+	if x != nil {
+		return x.RuleIndexId
+	}
+	return ""
+}
+
+func (x *RoundDone) GetRuleSeq() uint64 {
+	if x != nil {
+		return x.RuleSeq
+	}
+	return 0
+}
+
 // Keepalive says nothing but that the sender is still there. It is sent only
 // to a peer whose hello set keepalive_ms; a peer that does not know the
 // message ignores it.
@@ -530,7 +627,7 @@ type Keepalive struct {
 
 func (x *Keepalive) Reset() {
 	*x = Keepalive{}
-	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[4]
+	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -542,7 +639,7 @@ func (x *Keepalive) String() string {
 func (*Keepalive) ProtoMessage() {}
 
 func (x *Keepalive) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[4]
+	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -555,7 +652,7 @@ func (x *Keepalive) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Keepalive.ProtoReflect.Descriptor instead.
 func (*Keepalive) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_peer_v1_sync_proto_rawDescGZIP(), []int{4}
+	return file_ladulas_sync_peer_v1_sync_proto_rawDescGZIP(), []int{5}
 }
 
 // Replica is what a read-only replica asks to be sent. The side serving it
@@ -574,7 +671,7 @@ type Replica struct {
 
 func (x *Replica) Reset() {
 	*x = Replica{}
-	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[5]
+	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -586,7 +683,7 @@ func (x *Replica) String() string {
 func (*Replica) ProtoMessage() {}
 
 func (x *Replica) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[5]
+	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -599,7 +696,7 @@ func (x *Replica) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Replica.ProtoReflect.Descriptor instead.
 func (*Replica) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_peer_v1_sync_proto_rawDescGZIP(), []int{5}
+	return file_ladulas_sync_peer_v1_sync_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *Replica) GetInclude() []string {
@@ -616,14 +713,20 @@ type FolderState struct {
 	Projects []*ProjectState        `protobuf:"bytes,2,rep,name=projects,proto3" json:"projects,omitempty"`
 	// A name to show for the folder: the base name of its path on the sender.
 	// For display only; folders are matched by ID.
-	Label         string `protobuf:"bytes,3,opt,name=label,proto3" json:"label,omitempty"`
+	Label string `protobuf:"bytes,3,opt,name=label,proto3" json:"label,omitempty"`
+	// The sender is seeding the folder: it joined it with "our copy wins"
+	// and has not caught up yet. It announces nothing for the folder, and
+	// takes the receiver's versions over its own, so the receiver sends as
+	// to any peer and expects no index from it. A sender that predates the
+	// field never seeds.
+	Seeding       bool `protobuf:"varint,4,opt,name=seeding,proto3" json:"seeding,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *FolderState) Reset() {
 	*x = FolderState{}
-	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[6]
+	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -635,7 +738,7 @@ func (x *FolderState) String() string {
 func (*FolderState) ProtoMessage() {}
 
 func (x *FolderState) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[6]
+	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -648,7 +751,7 @@ func (x *FolderState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FolderState.ProtoReflect.Descriptor instead.
 func (*FolderState) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_peer_v1_sync_proto_rawDescGZIP(), []int{6}
+	return file_ladulas_sync_peer_v1_sync_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *FolderState) GetFolderId() string {
@@ -670,6 +773,13 @@ func (x *FolderState) GetLabel() string {
 		return x.Label
 	}
 	return ""
+}
+
+func (x *FolderState) GetSeeding() bool {
+	if x != nil {
+		return x.Seeding
+	}
+	return false
 }
 
 // ProjectState says where the sender is with the receiver's index of one
@@ -700,7 +810,7 @@ type ProjectState struct {
 
 func (x *ProjectState) Reset() {
 	*x = ProjectState{}
-	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[7]
+	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -712,7 +822,7 @@ func (x *ProjectState) String() string {
 func (*ProjectState) ProtoMessage() {}
 
 func (x *ProjectState) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[7]
+	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -725,7 +835,7 @@ func (x *ProjectState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProjectState.ProtoReflect.Descriptor instead.
 func (*ProjectState) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_peer_v1_sync_proto_rawDescGZIP(), []int{7}
+	return file_ladulas_sync_peer_v1_sync_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ProjectState) GetName() string {
@@ -798,7 +908,7 @@ type Entry struct {
 
 func (x *Entry) Reset() {
 	*x = Entry{}
-	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[8]
+	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -810,7 +920,7 @@ func (x *Entry) String() string {
 func (*Entry) ProtoMessage() {}
 
 func (x *Entry) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[8]
+	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -823,7 +933,7 @@ func (x *Entry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Entry.ProtoReflect.Descriptor instead.
 func (*Entry) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_peer_v1_sync_proto_rawDescGZIP(), []int{8}
+	return file_ladulas_sync_peer_v1_sync_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *Entry) GetPath() string {
@@ -916,14 +1026,20 @@ type IndexUpdate struct {
 	// deleted as a whole, not emptied. A receiver that has nothing in the
 	// project the sender has not seen moves its own to the trash in one
 	// piece.
-	ProjectGone   bool `protobuf:"varint,5,opt,name=project_gone,json=projectGone,proto3" json:"project_gone,omitempty"`
+	ProjectGone bool `protobuf:"varint,5,opt,name=project_gone,json=projectGone,proto3" json:"project_gone,omitempty"`
+	// Paths of live files the sender holds back for want of a large-file
+	// approval, among the sequence numbers this update covers. Sent only to
+	// a peer that is seeding the folder, which keeps its own copies of them
+	// rather than take their absence for a deletion. Names only: no content
+	// goes with them.
+	Withheld      []string `protobuf:"bytes,6,rep,name=withheld,proto3" json:"withheld,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *IndexUpdate) Reset() {
 	*x = IndexUpdate{}
-	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[9]
+	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -935,7 +1051,7 @@ func (x *IndexUpdate) String() string {
 func (*IndexUpdate) ProtoMessage() {}
 
 func (x *IndexUpdate) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[9]
+	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -948,7 +1064,7 @@ func (x *IndexUpdate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IndexUpdate.ProtoReflect.Descriptor instead.
 func (*IndexUpdate) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_peer_v1_sync_proto_rawDescGZIP(), []int{9}
+	return file_ladulas_sync_peer_v1_sync_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *IndexUpdate) GetFolderId() string {
@@ -986,6 +1102,13 @@ func (x *IndexUpdate) GetProjectGone() bool {
 	return false
 }
 
+func (x *IndexUpdate) GetWithheld() []string {
+	if x != nil {
+		return x.Withheld
+	}
+	return nil
+}
+
 // FileRef names a file's content: the path it is read from and the hash it
 // must have.
 type FileRef struct {
@@ -998,7 +1121,7 @@ type FileRef struct {
 
 func (x *FileRef) Reset() {
 	*x = FileRef{}
-	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[10]
+	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1010,7 +1133,7 @@ func (x *FileRef) String() string {
 func (*FileRef) ProtoMessage() {}
 
 func (x *FileRef) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[10]
+	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1023,7 +1146,7 @@ func (x *FileRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileRef.ProtoReflect.Descriptor instead.
 func (*FileRef) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_peer_v1_sync_proto_rawDescGZIP(), []int{10}
+	return file_ladulas_sync_peer_v1_sync_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *FileRef) GetPath() string {
@@ -1053,7 +1176,7 @@ type GetFiles struct {
 
 func (x *GetFiles) Reset() {
 	*x = GetFiles{}
-	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[11]
+	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1065,7 +1188,7 @@ func (x *GetFiles) String() string {
 func (*GetFiles) ProtoMessage() {}
 
 func (x *GetFiles) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[11]
+	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1078,7 +1201,7 @@ func (x *GetFiles) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetFiles.ProtoReflect.Descriptor instead.
 func (*GetFiles) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_peer_v1_sync_proto_rawDescGZIP(), []int{11}
+	return file_ladulas_sync_peer_v1_sync_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *GetFiles) GetRequestId() uint64 {
@@ -1127,7 +1250,7 @@ type FileData struct {
 
 func (x *FileData) Reset() {
 	*x = FileData{}
-	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[12]
+	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1139,7 +1262,7 @@ func (x *FileData) String() string {
 func (*FileData) ProtoMessage() {}
 
 func (x *FileData) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[12]
+	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1152,7 +1275,7 @@ func (x *FileData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileData.ProtoReflect.Descriptor instead.
 func (*FileData) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_peer_v1_sync_proto_rawDescGZIP(), []int{12}
+	return file_ladulas_sync_peer_v1_sync_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *FileData) GetIndex() uint32 {
@@ -1204,7 +1327,7 @@ type FileBatch struct {
 
 func (x *FileBatch) Reset() {
 	*x = FileBatch{}
-	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[13]
+	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1216,7 +1339,7 @@ func (x *FileBatch) String() string {
 func (*FileBatch) ProtoMessage() {}
 
 func (x *FileBatch) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[13]
+	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1229,7 +1352,7 @@ func (x *FileBatch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileBatch.ProtoReflect.Descriptor instead.
 func (*FileBatch) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_peer_v1_sync_proto_rawDescGZIP(), []int{13}
+	return file_ladulas_sync_peer_v1_sync_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *FileBatch) GetRequestId() uint64 {
@@ -1266,7 +1389,7 @@ type GetChunkList struct {
 
 func (x *GetChunkList) Reset() {
 	*x = GetChunkList{}
-	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[14]
+	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1278,7 +1401,7 @@ func (x *GetChunkList) String() string {
 func (*GetChunkList) ProtoMessage() {}
 
 func (x *GetChunkList) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[14]
+	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1291,7 +1414,7 @@ func (x *GetChunkList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetChunkList.ProtoReflect.Descriptor instead.
 func (*GetChunkList) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_peer_v1_sync_proto_rawDescGZIP(), []int{14}
+	return file_ladulas_sync_peer_v1_sync_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetChunkList) GetRequestId() uint64 {
@@ -1333,7 +1456,7 @@ type Chunk struct {
 
 func (x *Chunk) Reset() {
 	*x = Chunk{}
-	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[15]
+	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1345,7 +1468,7 @@ func (x *Chunk) String() string {
 func (*Chunk) ProtoMessage() {}
 
 func (x *Chunk) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[15]
+	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1358,7 +1481,7 @@ func (x *Chunk) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Chunk.ProtoReflect.Descriptor instead.
 func (*Chunk) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_peer_v1_sync_proto_rawDescGZIP(), []int{15}
+	return file_ladulas_sync_peer_v1_sync_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *Chunk) GetOffset() int64 {
@@ -1396,7 +1519,7 @@ type ChunkList struct {
 
 func (x *ChunkList) Reset() {
 	*x = ChunkList{}
-	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[16]
+	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1408,7 +1531,7 @@ func (x *ChunkList) String() string {
 func (*ChunkList) ProtoMessage() {}
 
 func (x *ChunkList) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[16]
+	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1421,7 +1544,7 @@ func (x *ChunkList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChunkList.ProtoReflect.Descriptor instead.
 func (*ChunkList) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_peer_v1_sync_proto_rawDescGZIP(), []int{16}
+	return file_ladulas_sync_peer_v1_sync_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ChunkList) GetRequestId() uint64 {
@@ -1462,7 +1585,7 @@ type Range struct {
 
 func (x *Range) Reset() {
 	*x = Range{}
-	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[17]
+	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1474,7 +1597,7 @@ func (x *Range) String() string {
 func (*Range) ProtoMessage() {}
 
 func (x *Range) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[17]
+	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1487,7 +1610,7 @@ func (x *Range) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Range.ProtoReflect.Descriptor instead.
 func (*Range) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_peer_v1_sync_proto_rawDescGZIP(), []int{17}
+	return file_ladulas_sync_peer_v1_sync_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *Range) GetOffset() int64 {
@@ -1519,7 +1642,7 @@ type GetRanges struct {
 
 func (x *GetRanges) Reset() {
 	*x = GetRanges{}
-	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[18]
+	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1531,7 +1654,7 @@ func (x *GetRanges) String() string {
 func (*GetRanges) ProtoMessage() {}
 
 func (x *GetRanges) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[18]
+	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1544,7 +1667,7 @@ func (x *GetRanges) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRanges.ProtoReflect.Descriptor instead.
 func (*GetRanges) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_peer_v1_sync_proto_rawDescGZIP(), []int{18}
+	return file_ladulas_sync_peer_v1_sync_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *GetRanges) GetRequestId() uint64 {
@@ -1597,7 +1720,7 @@ type Progress struct {
 
 func (x *Progress) Reset() {
 	*x = Progress{}
-	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[19]
+	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1609,7 +1732,7 @@ func (x *Progress) String() string {
 func (*Progress) ProtoMessage() {}
 
 func (x *Progress) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[19]
+	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1622,7 +1745,7 @@ func (x *Progress) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Progress.ProtoReflect.Descriptor instead.
 func (*Progress) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_peer_v1_sync_proto_rawDescGZIP(), []int{19}
+	return file_ladulas_sync_peer_v1_sync_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *Progress) GetFolderId() string {
@@ -1674,7 +1797,7 @@ type ReconcileReport struct {
 
 func (x *ReconcileReport) Reset() {
 	*x = ReconcileReport{}
-	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[20]
+	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1686,7 +1809,7 @@ func (x *ReconcileReport) String() string {
 func (*ReconcileReport) ProtoMessage() {}
 
 func (x *ReconcileReport) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[20]
+	mi := &file_ladulas_sync_peer_v1_sync_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1699,7 +1822,7 @@ func (x *ReconcileReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReconcileReport.ProtoReflect.Descriptor instead.
 func (*ReconcileReport) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_peer_v1_sync_proto_rawDescGZIP(), []int{20}
+	return file_ladulas_sync_peer_v1_sync_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ReconcileReport) GetFolderId() string {
@@ -1745,7 +1868,7 @@ const file_ladulas_sync_peer_v1_sync_proto_rawDesc = "" +
 	"\vSyncRequest\x12;\n" +
 	"\amessage\x18\x01 \x01(\v2!.ladulas.sync.peer.v1.SyncMessageR\amessage\"K\n" +
 	"\fSyncResponse\x12;\n" +
-	"\amessage\x18\x01 \x01(\v2!.ladulas.sync.peer.v1.SyncMessageR\amessage\"\xb6\x05\n" +
+	"\amessage\x18\x01 \x01(\v2!.ladulas.sync.peer.v1.SyncMessageR\amessage\"\xf8\x05\n" +
 	"\vSyncMessage\x127\n" +
 	"\x05hello\x18\x01 \x01(\v2\x1f.ladulas.sync.peer.v1.SyncHelloH\x00R\x05hello\x12F\n" +
 	"\findex_update\x18\x02 \x01(\v2!.ladulas.sync.peer.v1.IndexUpdateH\x00R\vindexUpdate\x12=\n" +
@@ -1759,21 +1882,30 @@ const file_ladulas_sync_peer_v1_sync_proto_rawDesc = "" +
 	"\bprogress\x18\b \x01(\v2\x1e.ladulas.sync.peer.v1.ProgressH\x00R\bprogress\x12R\n" +
 	"\x10reconcile_report\x18\t \x01(\v2%.ladulas.sync.peer.v1.ReconcileReportH\x00R\x0freconcileReport\x12?\n" +
 	"\tkeepalive\x18\n" +
-	" \x01(\v2\x1f.ladulas.sync.peer.v1.KeepaliveH\x00R\tkeepaliveB\t\n" +
-	"\amessage\"\xed\x01\n" +
+	" \x01(\v2\x1f.ladulas.sync.peer.v1.KeepaliveH\x00R\tkeepalive\x12@\n" +
+	"\n" +
+	"round_done\x18\v \x01(\v2\x1f.ladulas.sync.peer.v1.RoundDoneH\x00R\troundDoneB\t\n" +
+	"\amessage\"\x90\x02\n" +
 	"\tSyncHello\x12\x19\n" +
 	"\bindex_id\x18\x01 \x01(\tR\aindexId\x12;\n" +
 	"\afolders\x18\x02 \x03(\v2!.ladulas.sync.peer.v1.FolderStateR\afolders\x12,\n" +
 	"\x12first_scan_folders\x18\x03 \x03(\tR\x10firstScanFolders\x127\n" +
 	"\areplica\x18\x04 \x01(\v2\x1d.ladulas.sync.peer.v1.ReplicaR\areplica\x12!\n" +
-	"\fkeepalive_ms\x18\x05 \x01(\rR\vkeepaliveMs\"\v\n" +
+	"\fkeepalive_ms\x18\x05 \x01(\rR\vkeepaliveMs\x12!\n" +
+	"\fserves_seeds\x18\x06 \x01(\bR\vservesSeeds\"i\n" +
+	"\tRoundDone\x12\x1d\n" +
+	"\n" +
+	"folder_ids\x18\x01 \x03(\tR\tfolderIds\x12\"\n" +
+	"\rrule_index_id\x18\x02 \x01(\tR\vruleIndexId\x12\x19\n" +
+	"\brule_seq\x18\x03 \x01(\x04R\aruleSeq\"\v\n" +
 	"\tKeepalive\"#\n" +
 	"\aReplica\x12\x18\n" +
-	"\ainclude\x18\x01 \x03(\tR\ainclude\"\x80\x01\n" +
+	"\ainclude\x18\x01 \x03(\tR\ainclude\"\x9a\x01\n" +
 	"\vFolderState\x12\x1b\n" +
 	"\tfolder_id\x18\x01 \x01(\tR\bfolderId\x12>\n" +
 	"\bprojects\x18\x02 \x03(\v2\".ladulas.sync.peer.v1.ProjectStateR\bprojects\x12\x14\n" +
-	"\x05label\x18\x03 \x01(\tR\x05label\"\xb2\x01\n" +
+	"\x05label\x18\x03 \x01(\tR\x05label\x12\x18\n" +
+	"\aseeding\x18\x04 \x01(\bR\aseeding\"\xb2\x01\n" +
 	"\fProjectState\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1b\n" +
 	"\topted_out\x18\x02 \x01(\bR\boptedOut\x12&\n" +
@@ -1798,13 +1930,14 @@ const file_ladulas_sync_peer_v1_sync_proto_rawDesc = "" +
 	"\x03seq\x18\v \x01(\x04R\x03seq\x1a:\n" +
 	"\fVersionEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\x04R\x05value:\x028\x01\"\xba\x01\n" +
+	"\x05value\x18\x02 \x01(\x04R\x05value:\x028\x01\"\xd6\x01\n" +
 	"\vIndexUpdate\x12\x1b\n" +
 	"\tfolder_id\x18\x01 \x01(\tR\bfolderId\x12\x18\n" +
 	"\aproject\x18\x02 \x01(\tR\aproject\x125\n" +
 	"\aentries\x18\x03 \x03(\v2\x1b.ladulas.sync.peer.v1.EntryR\aentries\x12\x1a\n" +
 	"\tup_to_seq\x18\x04 \x01(\x04R\aupToSeq\x12!\n" +
-	"\fproject_gone\x18\x05 \x01(\bR\vprojectGone\"1\n" +
+	"\fproject_gone\x18\x05 \x01(\bR\vprojectGone\x12\x1a\n" +
+	"\bwithheld\x18\x06 \x03(\tR\bwithheld\"1\n" +
 	"\aFileRef\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
 	"\x04hash\x18\x02 \x01(\fR\x04hash\"\x95\x01\n" +
@@ -1890,7 +2023,7 @@ func file_ladulas_sync_peer_v1_sync_proto_rawDescGZIP() []byte {
 }
 
 var file_ladulas_sync_peer_v1_sync_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_ladulas_sync_peer_v1_sync_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
+var file_ladulas_sync_peer_v1_sync_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_ladulas_sync_peer_v1_sync_proto_goTypes = []any{
 	(EntryKind)(0),          // 0: ladulas.sync.peer.v1.EntryKind
 	(FileStatus)(0),         // 1: ladulas.sync.peer.v1.FileStatus
@@ -1898,59 +2031,61 @@ var file_ladulas_sync_peer_v1_sync_proto_goTypes = []any{
 	(*SyncResponse)(nil),    // 3: ladulas.sync.peer.v1.SyncResponse
 	(*SyncMessage)(nil),     // 4: ladulas.sync.peer.v1.SyncMessage
 	(*SyncHello)(nil),       // 5: ladulas.sync.peer.v1.SyncHello
-	(*Keepalive)(nil),       // 6: ladulas.sync.peer.v1.Keepalive
-	(*Replica)(nil),         // 7: ladulas.sync.peer.v1.Replica
-	(*FolderState)(nil),     // 8: ladulas.sync.peer.v1.FolderState
-	(*ProjectState)(nil),    // 9: ladulas.sync.peer.v1.ProjectState
-	(*Entry)(nil),           // 10: ladulas.sync.peer.v1.Entry
-	(*IndexUpdate)(nil),     // 11: ladulas.sync.peer.v1.IndexUpdate
-	(*FileRef)(nil),         // 12: ladulas.sync.peer.v1.FileRef
-	(*GetFiles)(nil),        // 13: ladulas.sync.peer.v1.GetFiles
-	(*FileData)(nil),        // 14: ladulas.sync.peer.v1.FileData
-	(*FileBatch)(nil),       // 15: ladulas.sync.peer.v1.FileBatch
-	(*GetChunkList)(nil),    // 16: ladulas.sync.peer.v1.GetChunkList
-	(*Chunk)(nil),           // 17: ladulas.sync.peer.v1.Chunk
-	(*ChunkList)(nil),       // 18: ladulas.sync.peer.v1.ChunkList
-	(*Range)(nil),           // 19: ladulas.sync.peer.v1.Range
-	(*GetRanges)(nil),       // 20: ladulas.sync.peer.v1.GetRanges
-	(*Progress)(nil),        // 21: ladulas.sync.peer.v1.Progress
-	(*ReconcileReport)(nil), // 22: ladulas.sync.peer.v1.ReconcileReport
-	nil,                     // 23: ladulas.sync.peer.v1.Entry.VersionEntry
+	(*RoundDone)(nil),       // 6: ladulas.sync.peer.v1.RoundDone
+	(*Keepalive)(nil),       // 7: ladulas.sync.peer.v1.Keepalive
+	(*Replica)(nil),         // 8: ladulas.sync.peer.v1.Replica
+	(*FolderState)(nil),     // 9: ladulas.sync.peer.v1.FolderState
+	(*ProjectState)(nil),    // 10: ladulas.sync.peer.v1.ProjectState
+	(*Entry)(nil),           // 11: ladulas.sync.peer.v1.Entry
+	(*IndexUpdate)(nil),     // 12: ladulas.sync.peer.v1.IndexUpdate
+	(*FileRef)(nil),         // 13: ladulas.sync.peer.v1.FileRef
+	(*GetFiles)(nil),        // 14: ladulas.sync.peer.v1.GetFiles
+	(*FileData)(nil),        // 15: ladulas.sync.peer.v1.FileData
+	(*FileBatch)(nil),       // 16: ladulas.sync.peer.v1.FileBatch
+	(*GetChunkList)(nil),    // 17: ladulas.sync.peer.v1.GetChunkList
+	(*Chunk)(nil),           // 18: ladulas.sync.peer.v1.Chunk
+	(*ChunkList)(nil),       // 19: ladulas.sync.peer.v1.ChunkList
+	(*Range)(nil),           // 20: ladulas.sync.peer.v1.Range
+	(*GetRanges)(nil),       // 21: ladulas.sync.peer.v1.GetRanges
+	(*Progress)(nil),        // 22: ladulas.sync.peer.v1.Progress
+	(*ReconcileReport)(nil), // 23: ladulas.sync.peer.v1.ReconcileReport
+	nil,                     // 24: ladulas.sync.peer.v1.Entry.VersionEntry
 }
 var file_ladulas_sync_peer_v1_sync_proto_depIdxs = []int32{
 	4,  // 0: ladulas.sync.peer.v1.SyncRequest.message:type_name -> ladulas.sync.peer.v1.SyncMessage
 	4,  // 1: ladulas.sync.peer.v1.SyncResponse.message:type_name -> ladulas.sync.peer.v1.SyncMessage
 	5,  // 2: ladulas.sync.peer.v1.SyncMessage.hello:type_name -> ladulas.sync.peer.v1.SyncHello
-	11, // 3: ladulas.sync.peer.v1.SyncMessage.index_update:type_name -> ladulas.sync.peer.v1.IndexUpdate
-	13, // 4: ladulas.sync.peer.v1.SyncMessage.get_files:type_name -> ladulas.sync.peer.v1.GetFiles
-	15, // 5: ladulas.sync.peer.v1.SyncMessage.file_batch:type_name -> ladulas.sync.peer.v1.FileBatch
-	16, // 6: ladulas.sync.peer.v1.SyncMessage.get_chunk_list:type_name -> ladulas.sync.peer.v1.GetChunkList
-	18, // 7: ladulas.sync.peer.v1.SyncMessage.chunks:type_name -> ladulas.sync.peer.v1.ChunkList
-	20, // 8: ladulas.sync.peer.v1.SyncMessage.get_ranges:type_name -> ladulas.sync.peer.v1.GetRanges
-	21, // 9: ladulas.sync.peer.v1.SyncMessage.progress:type_name -> ladulas.sync.peer.v1.Progress
-	22, // 10: ladulas.sync.peer.v1.SyncMessage.reconcile_report:type_name -> ladulas.sync.peer.v1.ReconcileReport
-	6,  // 11: ladulas.sync.peer.v1.SyncMessage.keepalive:type_name -> ladulas.sync.peer.v1.Keepalive
-	8,  // 12: ladulas.sync.peer.v1.SyncHello.folders:type_name -> ladulas.sync.peer.v1.FolderState
-	7,  // 13: ladulas.sync.peer.v1.SyncHello.replica:type_name -> ladulas.sync.peer.v1.Replica
-	9,  // 14: ladulas.sync.peer.v1.FolderState.projects:type_name -> ladulas.sync.peer.v1.ProjectState
-	0,  // 15: ladulas.sync.peer.v1.Entry.kind:type_name -> ladulas.sync.peer.v1.EntryKind
-	23, // 16: ladulas.sync.peer.v1.Entry.version:type_name -> ladulas.sync.peer.v1.Entry.VersionEntry
-	10, // 17: ladulas.sync.peer.v1.IndexUpdate.entries:type_name -> ladulas.sync.peer.v1.Entry
-	12, // 18: ladulas.sync.peer.v1.GetFiles.files:type_name -> ladulas.sync.peer.v1.FileRef
-	1,  // 19: ladulas.sync.peer.v1.FileData.status:type_name -> ladulas.sync.peer.v1.FileStatus
-	14, // 20: ladulas.sync.peer.v1.FileBatch.files:type_name -> ladulas.sync.peer.v1.FileData
-	12, // 21: ladulas.sync.peer.v1.GetChunkList.file:type_name -> ladulas.sync.peer.v1.FileRef
-	1,  // 22: ladulas.sync.peer.v1.ChunkList.status:type_name -> ladulas.sync.peer.v1.FileStatus
-	17, // 23: ladulas.sync.peer.v1.ChunkList.chunks:type_name -> ladulas.sync.peer.v1.Chunk
-	12, // 24: ladulas.sync.peer.v1.GetRanges.file:type_name -> ladulas.sync.peer.v1.FileRef
-	19, // 25: ladulas.sync.peer.v1.GetRanges.ranges:type_name -> ladulas.sync.peer.v1.Range
-	2,  // 26: ladulas.sync.peer.v1.SyncService.Sync:input_type -> ladulas.sync.peer.v1.SyncRequest
-	3,  // 27: ladulas.sync.peer.v1.SyncService.Sync:output_type -> ladulas.sync.peer.v1.SyncResponse
-	27, // [27:28] is the sub-list for method output_type
-	26, // [26:27] is the sub-list for method input_type
-	26, // [26:26] is the sub-list for extension type_name
-	26, // [26:26] is the sub-list for extension extendee
-	0,  // [0:26] is the sub-list for field type_name
+	12, // 3: ladulas.sync.peer.v1.SyncMessage.index_update:type_name -> ladulas.sync.peer.v1.IndexUpdate
+	14, // 4: ladulas.sync.peer.v1.SyncMessage.get_files:type_name -> ladulas.sync.peer.v1.GetFiles
+	16, // 5: ladulas.sync.peer.v1.SyncMessage.file_batch:type_name -> ladulas.sync.peer.v1.FileBatch
+	17, // 6: ladulas.sync.peer.v1.SyncMessage.get_chunk_list:type_name -> ladulas.sync.peer.v1.GetChunkList
+	19, // 7: ladulas.sync.peer.v1.SyncMessage.chunks:type_name -> ladulas.sync.peer.v1.ChunkList
+	21, // 8: ladulas.sync.peer.v1.SyncMessage.get_ranges:type_name -> ladulas.sync.peer.v1.GetRanges
+	22, // 9: ladulas.sync.peer.v1.SyncMessage.progress:type_name -> ladulas.sync.peer.v1.Progress
+	23, // 10: ladulas.sync.peer.v1.SyncMessage.reconcile_report:type_name -> ladulas.sync.peer.v1.ReconcileReport
+	7,  // 11: ladulas.sync.peer.v1.SyncMessage.keepalive:type_name -> ladulas.sync.peer.v1.Keepalive
+	6,  // 12: ladulas.sync.peer.v1.SyncMessage.round_done:type_name -> ladulas.sync.peer.v1.RoundDone
+	9,  // 13: ladulas.sync.peer.v1.SyncHello.folders:type_name -> ladulas.sync.peer.v1.FolderState
+	8,  // 14: ladulas.sync.peer.v1.SyncHello.replica:type_name -> ladulas.sync.peer.v1.Replica
+	10, // 15: ladulas.sync.peer.v1.FolderState.projects:type_name -> ladulas.sync.peer.v1.ProjectState
+	0,  // 16: ladulas.sync.peer.v1.Entry.kind:type_name -> ladulas.sync.peer.v1.EntryKind
+	24, // 17: ladulas.sync.peer.v1.Entry.version:type_name -> ladulas.sync.peer.v1.Entry.VersionEntry
+	11, // 18: ladulas.sync.peer.v1.IndexUpdate.entries:type_name -> ladulas.sync.peer.v1.Entry
+	13, // 19: ladulas.sync.peer.v1.GetFiles.files:type_name -> ladulas.sync.peer.v1.FileRef
+	1,  // 20: ladulas.sync.peer.v1.FileData.status:type_name -> ladulas.sync.peer.v1.FileStatus
+	15, // 21: ladulas.sync.peer.v1.FileBatch.files:type_name -> ladulas.sync.peer.v1.FileData
+	13, // 22: ladulas.sync.peer.v1.GetChunkList.file:type_name -> ladulas.sync.peer.v1.FileRef
+	1,  // 23: ladulas.sync.peer.v1.ChunkList.status:type_name -> ladulas.sync.peer.v1.FileStatus
+	18, // 24: ladulas.sync.peer.v1.ChunkList.chunks:type_name -> ladulas.sync.peer.v1.Chunk
+	13, // 25: ladulas.sync.peer.v1.GetRanges.file:type_name -> ladulas.sync.peer.v1.FileRef
+	20, // 26: ladulas.sync.peer.v1.GetRanges.ranges:type_name -> ladulas.sync.peer.v1.Range
+	2,  // 27: ladulas.sync.peer.v1.SyncService.Sync:input_type -> ladulas.sync.peer.v1.SyncRequest
+	3,  // 28: ladulas.sync.peer.v1.SyncService.Sync:output_type -> ladulas.sync.peer.v1.SyncResponse
+	28, // [28:29] is the sub-list for method output_type
+	27, // [27:28] is the sub-list for method input_type
+	27, // [27:27] is the sub-list for extension type_name
+	27, // [27:27] is the sub-list for extension extendee
+	0,  // [0:27] is the sub-list for field type_name
 }
 
 func init() { file_ladulas_sync_peer_v1_sync_proto_init() }
@@ -1969,6 +2104,7 @@ func file_ladulas_sync_peer_v1_sync_proto_init() {
 		(*SyncMessage_Progress)(nil),
 		(*SyncMessage_ReconcileReport)(nil),
 		(*SyncMessage_Keepalive)(nil),
+		(*SyncMessage_RoundDone)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -1976,7 +2112,7 @@ func file_ladulas_sync_peer_v1_sync_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ladulas_sync_peer_v1_sync_proto_rawDesc), len(file_ladulas_sync_peer_v1_sync_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   22,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

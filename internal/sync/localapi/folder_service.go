@@ -19,7 +19,9 @@ import (
 	localv1 "github.com/hugowetterberg/ladulas/internal/sync/gen/local/v1"
 	"github.com/hugowetterberg/ladulas/internal/sync/gen/local/v1/localv1connect"
 	"github.com/hugowetterberg/ladulas/internal/sync/index"
+	"github.com/hugowetterberg/ladulas/internal/sync/peering"
 	"github.com/hugowetterberg/ladulas/internal/sync/scanner"
+	"github.com/hugowetterberg/ladulas/internal/sync/sharing"
 )
 
 var folderIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
@@ -30,6 +32,8 @@ type FolderService struct {
 	scanner  *scanner.Scanner
 	activity *activity.Manager
 	sync     *filesync.Engine
+	sharing  *sharing.Service
+	peers    *peering.Service
 	logger   *slog.Logger
 }
 
@@ -38,10 +42,10 @@ var _ localv1connect.FolderServiceHandler = (*FolderService)(nil)
 // NewFolderService creates the service.
 func NewFolderService(
 	ix *index.Index, sc *scanner.Scanner, act *activity.Manager, engine *filesync.Engine,
-	logger *slog.Logger,
+	sh *sharing.Service, peers *peering.Service, logger *slog.Logger,
 ) *FolderService {
 	return &FolderService{
-		ix: ix, scanner: sc, activity: act, sync: engine, logger: logger,
+		ix: ix, scanner: sc, activity: act, sync: engine, sharing: sh, peers: peers, logger: logger,
 	}
 }
 
@@ -63,7 +67,7 @@ func (s *FolderService) AddFolder(
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 
-	f, err := s.register(ctx, id, dir)
+	f, _, err := s.register(ctx, id, dir, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -75,71 +79,137 @@ func (s *FolderService) AddFolder(
 func (s *FolderService) JoinFolder(
 	ctx context.Context, req *localv1.JoinFolderRequest,
 ) (*localv1.JoinFolderResponse, error) {
-	id := req.GetFolderId()
+	f, err := s.join(ctx, req.GetFolderId(), req.GetPath(), req.GetSeedFrom(), req.GetMirror())
+	if err != nil {
+		return nil, err
+	}
+
+	return &localv1.JoinFolderResponse{Folder: f}, nil
+}
+
+// seedRequest is a seed to start as a folder is joined.
+type seedRequest struct {
+	from   string
+	mirror bool
+}
+
+// join joins a folder, seeding from a peer when from is set. A seed is
+// started only with a folder this machine did not have: once a folder has
+// been announced, its versions are no longer this machine's alone, and
+// letting every peer's version win would undo changes peers have seen.
+func (s *FolderService) join(ctx context.Context, id, path, from string, mirror bool) (*localv1.Folder, error) {
 	if !folderIDPattern.MatchString(id) {
 		return nil, connect.NewError(connect.CodeInvalidArgument,
 			fmt.Errorf("%q is not a folder ID", id))
 	}
 
-	dir, err := resolveDir(req.GetPath(), true)
+	expanded, err := sharing.ExpandHome(path)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+	}
+
+	dir, err := resolveDir(expanded, true)
 	if err != nil {
 		return nil, err
 	}
 
-	f, err := s.register(ctx, id, dir)
+	var seed *seedRequest
+
+	if from != "" {
+		_, err := s.sharing.Peer(ctx, from)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeFailedPrecondition,
+				fmt.Errorf("seed from %s: %w", from, err))
+		}
+
+		seed = &seedRequest{from: from, mirror: mirror}
+	}
+
+	f, created, err := s.register(ctx, id, dir, seed)
 	if err != nil {
 		return nil, err
 	}
 
-	return &localv1.JoinFolderResponse{Folder: folderProto(f)}, nil
+	if seed != nil && !created {
+		return nil, connect.NewError(connect.CodeAlreadyExists, fmt.Errorf(
+			"this machine already has the folder %s at %s, so it cannot seed it: "+
+				"what it has may already be on other machines", id, f.Path))
+	}
+
+	return s.folderProto(ctx, f)
+}
+
+// folderProto describes a folder with its seed.
+func (s *FolderService) folderProto(ctx context.Context, f index.Folder) (*localv1.Folder, error) {
+	out := folderProto(f)
+
+	seed, err := s.seedProto(ctx, f.FolderID)
+	if err != nil {
+		return nil, err
+	}
+
+	out.Seed = seed
+
+	return out, nil
 }
 
 // register adds the folder, unless it overlaps one that exists, and tells
-// the daemon about it.
-func (s *FolderService) register(ctx context.Context, id, dir string) (index.Folder, error) {
+// the daemon about it. created is false when the folder was already there
+// at the same path. A seed is started before the engine hears of the
+// folder, so that nothing of it is announced before the seed applies.
+func (s *FolderService) register(ctx context.Context, id, dir string, seed *seedRequest) (_ index.Folder, created bool, _ error) {
 	folders, err := s.ix.Folders(ctx)
 	if err != nil {
-		return index.Folder{}, connect.NewError(connect.CodeInternal, err)
+		return index.Folder{}, false, connect.NewError(connect.CodeInternal, err)
 	}
 
 	for _, f := range folders {
 		switch {
 		case f.FolderID == id && f.Path == dir:
-			return f, nil
+			return f, false, nil
 		case f.FolderID == id:
-			return index.Folder{}, connect.NewError(connect.CodeAlreadyExists,
+			return index.Folder{}, false, connect.NewError(connect.CodeAlreadyExists,
 				fmt.Errorf("folder %s is already at %s", id, f.Path))
 		case within(f.Path, dir) || within(dir, f.Path):
-			return index.Folder{}, connect.NewError(connect.CodeAlreadyExists,
+			return index.Folder{}, false, connect.NewError(connect.CodeAlreadyExists,
 				fmt.Errorf("%s overlaps the parent folder %s", dir, f.Path))
 		}
 	}
 
 	err = checkSyncthing(dir)
 	if err != nil {
-		return index.Folder{}, err
+		return index.Folder{}, false, err
 	}
 
 	err = scanner.PrepareFolder(dir)
 	if err != nil {
-		return index.Folder{}, connect.NewError(connect.CodeFailedPrecondition, err)
+		return index.Folder{}, false, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
 
 	f, err := s.ix.AddFolder(ctx, id, dir)
 	if err != nil {
-		return index.Folder{}, connect.NewError(connect.CodeInternal, err)
+		return index.Folder{}, false, connect.NewError(connect.CodeInternal, err)
+	}
+
+	if seed != nil {
+		// The folder takes part in sync only after its first scan,
+		// which has not started: the engine is woken below.
+		err = s.sync.StartSeed(ctx, id, seed.from, seed.mirror)
+		if err != nil {
+			return index.Folder{}, false, connect.NewError(connect.CodeInternal, err)
+		}
 	}
 
 	err = s.activity.SyncFolders(ctx)
 	if err != nil {
-		return index.Folder{}, connect.NewError(connect.CodeInternal, err)
+		return index.Folder{}, false, connect.NewError(connect.CodeInternal, err)
 	}
 
 	// The engine scans a new folder at once, and syncs it once the
 	// scan is done (see filesync.Engine.FolderReady).
 	s.sync.Wake()
 
-	return f, nil
+	return f, true, nil
 }
 
 // SyncthingMarker is the file or directory Syncthing keeps at the root of
@@ -222,7 +292,12 @@ func (s *FolderService) ListFolders(
 	var res localv1.ListFoldersResponse
 
 	for _, f := range folders {
-		res.Folders = append(res.Folders, folderProto(f))
+		fp, err := s.folderProto(ctx, f)
+		if err != nil {
+			return nil, err
+		}
+
+		res.Folders = append(res.Folders, fp)
 	}
 
 	return &res, nil

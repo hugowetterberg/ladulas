@@ -1261,6 +1261,42 @@ machine's update to git configuration". Nothing is listed when the agent
 machine was unreachable at the moment of the answer: the report is not
 retried, and the trusted machine's `git_hold` row is the record then.
 
+### A shared folder never reaches the other machine
+
+Sharing (decision BW) joins an agent machine at once and invites a trusted
+one. **An agent machine** that does not show the folder: `ShareFolder`
+reports the agent machine's own refusal — a path that overlaps a folder it
+has, or `.stfolder` from Syncthing — or "needs an upgrade" for a build
+without remote admin. Its audit log has the call: `ladulas --on <machine>
+sync audit`. **A trusted machine** has to accept the invitation:
+`ladulas --on <machine> sync folder invites` shows whether it arrived.
+Sharing is refused through remote admin ("a folder is shared from the
+machine that has it") by design; share from that machine's own window or
+CLI.
+
+### A folder stays "seeding"
+
+A folder joined with "our copy wins" announces nothing until the machine it
+seeds from has sent everything it had (decision BW), so nothing written
+there reaches the other machines meanwhile. `ladulas sync folder sharing
+<folder>` says what the seed is waiting for. **"the machine it seeds from
+to connect"**: that machine is offline, sealed, or reachable only over a
+relay. **"an end by hand: the machine it seeds from cannot end a seed"**:
+it runs a build from before decision BW, which sends no `RoundDone`.
+**"the rules of the machine it seeds from"**: a mirror waits until rule
+sync has caught up with that machine, which needs a rule stream with it.
+**"an end by hand: the mirror pass failed"**: the journal says why
+("seed's mirror pass failed"). In every case `ladulas sync folder end-seed
+<folder>` ends it now, without the mirror pass, and the folder syncs as any
+other from then on.
+
+What a seed settled is in the conflict list with reason `seed` (the local
+copy, kept as the loser) and in the trash as `seed-deleted` (a local file
+the other machine had deleted) or `seed-mirror` (a file no machine had,
+moved by the mirror pass). The conflict list picks a loser back, and the
+folder's Recently deleted tab, or sync's `restore_trash` MCP tool, restores
+from the trash.
+
 ### Moving a machine from psync to `ladulas-sync`
 
 Stop psync first (`systemctl --user stop psync`), then run `ladulasd sync

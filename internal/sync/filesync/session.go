@@ -108,6 +108,14 @@ type session struct {
 	// remoteFirstScan holds the parent folders the peer's hello said it
 	// is still scanning for the first time.
 	remoteFirstScan map[string]bool
+	// remoteSeeding holds the parent folders the peer's hello said it is
+	// seeding: it announces nothing for them, and is sent the paths held
+	// back and a RoundDone. remoteServesSeeds: the peer sends those to a
+	// machine seeding from it.
+	remoteSeeding     map[string]bool
+	remoteServesSeeds bool
+	// remoteLabels is what the peer calls each folder it listed.
+	remoteLabels map[string]string
 	// replica is what the peer's hello asked for as a read-only replica
 	// (a phone, decision BL), or nil for an ordinary peer. A replica is
 	// announced and served only what its filter matches, and may send no
@@ -141,10 +149,17 @@ type session struct {
 	serveQueue  []*peerv1.SyncMessage
 	serveSignal chan struct{}
 
+	// seedWithheld collects, for a folder this machine is seeding, the
+	// paths the peer said it holds back, by project. Under mu.
+	seedWithheld map[projectKey]map[string]bool
+
 	// Sender state, owned by the announcer.
 	cursor   int64
 	sent     map[int64]int64
 	prepared map[int64]bool
+	// roundDone: the first round of announcements is out, and a seeding
+	// peer has been told.
+	roundDone bool
 }
 
 type projectKey struct {
@@ -172,6 +187,8 @@ func (e *Engine) newSession(peer string, dialed bool) *session {
 		serveSignal: make(chan struct{}, 1),
 		sent:        make(map[int64]int64),
 		prepared:    make(map[int64]bool),
+
+		seedWithheld: make(map[projectKey]map[string]bool),
 	}
 }
 
@@ -384,9 +401,15 @@ func (s *session) hello() (*peerv1.SyncHello, error) {
 		return nil, err //nolint:wrapcheck // already descriptive
 	}
 
+	seeding, err := e.st.seedingFolders(s.ctx)
+	if err != nil {
+		return nil, err
+	}
+
 	hello := peerv1.SyncHello{
 		IndexId:     e.indexID,
 		KeepaliveMs: keepaliveMillis(e.opts.KeepaliveInterval),
+		ServesSeeds: true,
 	}
 	listed := make(map[string]bool)
 
@@ -407,7 +430,7 @@ func (s *session) hello() (*peerv1.SyncHello, error) {
 		}
 
 		listed[f.FolderID] = true
-		fs := peerv1.FolderState{FolderId: f.FolderID, Label: filepath.Base(f.Path)}
+		fs := peerv1.FolderState{FolderId: f.FolderID, Label: filepath.Base(f.Path), Seeding: seeding[f.ID]}
 
 		projects, err := e.ix.Projects(s.ctx, f.ID)
 		if err != nil {
@@ -479,6 +502,9 @@ func (s *session) onHello(h *peerv1.SyncHello) error {
 	s.remoteFolders = make(map[string]bool)
 	s.remote = make(map[projectKey]*peerv1.ProjectState)
 	s.remoteFirstScan = make(map[string]bool)
+	s.remoteSeeding = make(map[string]bool)
+	s.remoteLabels = make(map[string]string)
+	s.remoteServesSeeds = h.GetServesSeeds()
 	s.replica = h.GetReplica()
 	s.keepalive = min(time.Duration(h.GetKeepaliveMs())*time.Millisecond, maxKeepalive)
 
@@ -492,6 +518,11 @@ func (s *session) onHello(h *peerv1.SyncHello) error {
 
 	for _, f := range h.GetFolders() {
 		s.remoteFolders[f.GetFolderId()] = true
+		s.remoteLabels[f.GetFolderId()] = f.GetLabel()
+
+		if f.GetSeeding() {
+			s.remoteSeeding[f.GetFolderId()] = true
+		}
 
 		for _, p := range f.GetProjects() {
 			s.remote[projectKey{f.GetFolderId(), p.GetName()}] = p
@@ -596,7 +627,12 @@ func (s *session) prepare(f index.Folder, p index.Project) (send bool, _ error) 
 // whenever the index changes.
 func (s *session) announcer() {
 	for {
-		err := s.announce()
+		announced, err := s.announce()
+		if err == nil && !s.roundDone {
+			s.roundDone = true
+			err = s.sendRoundDone(announced)
+		}
+
 		if err != nil {
 			if s.ctx.Err() == nil {
 				s.fail(fmt.Errorf("announce: %w", err))
@@ -613,31 +649,51 @@ func (s *session) announcer() {
 	}
 }
 
-func (s *session) announce() error {
+// announce sends what the peer has not been sent of every folder both
+// sides list, and returns the folders it went through whole: those it
+// held back from (an unmounted disk) or that this machine is seeding are
+// left out.
+func (s *session) announce() ([]string, error) {
 	e := s.e
 	ctx := s.ctx
 
 	current, err := e.st.currentSeq(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	changed, err := e.st.changedProjects(ctx, s.cursor)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	folders, err := e.ix.Folders(ctx)
 	if err != nil {
-		return err //nolint:wrapcheck // already descriptive
+		return nil, err //nolint:wrapcheck // already descriptive
+	}
+
+	seeding, err := e.st.seedingFolders(ctx)
+	if err != nil {
+		return nil, err
 	}
 
 	// held: a folder's changes were left for a later round, so the
 	// cursor stays where it is.
 	held := false
 
+	var announced []string
+
 	for _, f := range folders {
 		if !s.remoteFolders[f.FolderID] || !s.listed(f.FolderID) {
+			continue
+		}
+
+		// A seeding folder announces nothing until its seed ends (see
+		// seed.go); the streams are reopened then, and its changes are
+		// sent from the start.
+		if seeding[f.ID] {
+			held = true
+
 			continue
 		}
 
@@ -653,7 +709,7 @@ func (s *session) announce() error {
 
 		projects, err := e.ix.Projects(ctx, f.ID)
 		if err != nil {
-			return err //nolint:wrapcheck // already descriptive
+			return nil, err //nolint:wrapcheck // already descriptive
 		}
 
 		for _, p := range projects {
@@ -666,7 +722,7 @@ func (s *session) announce() error {
 			if !done {
 				send, err = s.prepare(f, p)
 				if err != nil {
-					return err
+					return nil, err
 				}
 
 				s.prepared[p.ID] = send
@@ -681,7 +737,7 @@ func (s *session) announce() error {
 				}
 
 				if err != nil {
-					return err
+					return nil, err
 				}
 
 				continue
@@ -689,16 +745,18 @@ func (s *session) announce() error {
 
 			err = s.announceProject(f, p, maxSeq)
 			if err != nil {
-				return err
+				return nil, err
 			}
 		}
+
+		announced = append(announced, f.FolderID)
 	}
 
 	if !held {
 		s.cursor = current
 	}
 
-	return nil
+	return announced, nil
 }
 
 func (s *session) announceProject(f index.Folder, p index.Project, maxSeq int64) error {
@@ -775,6 +833,7 @@ func (s *session) announceProject(f index.Folder, p index.Project, maxSeq int64)
 		recent := time.Now().Add(-reconcileWindow).UnixNano()
 		own := sentChanges{upTo: upTo, base: recent}
 		filter := s.replicaFilter(f.FolderID, p.Name)
+		seedingPeer := s.remoteSeeding[f.FolderID]
 
 		for _, en := range entries {
 			if gitLocal(en.Path, en.Kind) {
@@ -784,6 +843,12 @@ func (s *session) announceProject(f index.Folder, p index.Project, maxSeq int64)
 			// A large file without an approval is held back; an
 			// approval gives it a new sequence number.
 			if en.Kind == index.File && !en.Deleted && gate.Withheld(en.Path, en.Size) {
+				// A seeding peer is told the name, so that it does
+				// not take the file's absence for a deletion.
+				if seedingPeer {
+					u.Withheld = append(u.Withheld, en.Path)
+				}
+
 				continue
 			}
 
@@ -951,6 +1016,8 @@ func (s *session) dispatch(m *peerv1.SyncMessage) error {
 		return s.deliver(m.GetChunks().GetRequestId(), m)
 	case *peerv1.SyncMessage_ReconcileReport:
 		return s.onReconcileReport(msg.ReconcileReport)
+	case *peerv1.SyncMessage_RoundDone:
+		return s.onRoundDone(msg.RoundDone)
 	case *peerv1.SyncMessage_Keepalive:
 		// Its arrival is the whole message: the reader's deadline
 		// has been put back already.
@@ -1143,6 +1210,20 @@ func (s *session) onIndexUpdate(u *peerv1.IndexUpdate) error {
 	s.mu.Lock()
 	b.ackSnapshot = s.acks[project.ID]
 
+	if len(u.GetWithheld()) > 0 {
+		key := projectKey{folder.FolderID, project.Name}
+
+		w := s.seedWithheld[key]
+		if w == nil {
+			w = make(map[string]bool)
+			s.seedWithheld[key] = w
+		}
+
+		for _, p := range u.GetWithheld() {
+			w[p] = true
+		}
+	}
+
 	w := s.workers[project.ID]
 	if w == nil {
 		w = &projectWorker{s: s, signal: make(chan struct{}, 1), optedOut: out, paused: paused}
@@ -1197,6 +1278,12 @@ func (w *projectWorker) run() {
 			case <-s.ctx.Done():
 				return
 			}
+		}
+
+		if b.barrier != nil {
+			b.barrier()
+
+			continue
 		}
 
 		err := w.apply(b)

@@ -125,6 +125,15 @@ type Options struct {
 	// has nothing else to send. A peer that announced keepalives and is
 	// silent for keepaliveMisses of its intervals has its stream ended.
 	KeepaliveInterval time.Duration
+
+	// RulePosition, if set, returns this machine's rule index and how far
+	// it goes, which a seeding peer waits to have followed before its
+	// mirror pass (RoundDone).
+	RulePosition func(ctx context.Context) (indexID string, seq int64, err error)
+	// RulesReached, if set, reports whether this machine has followed a
+	// peer's rules up to a position the peer gave in a RoundDone. Without
+	// it the mirror pass does not wait for rules.
+	RulesReached func(ctx context.Context, peer, indexID string, seq int64) (bool, error)
 }
 
 // Stats counts what the engine has transferred since it started.
@@ -180,6 +189,9 @@ type Engine struct {
 	changed chan struct{}
 	// xfers holds the transfers not yet written to sync_transfer.
 	xfers *transferLog
+	// seedWaiting says, by parent folder row, what a seed that has had
+	// its first round is waiting for.
+	seedWaiting map[int64]string
 }
 
 type appliedKey struct {
@@ -236,24 +248,25 @@ func New(ctx context.Context, opts Options) (*Engine, error) {
 	self := opts.Peers.ID()
 
 	e := Engine{
-		opts:       opts,
-		st:         &store{db: opts.DB, self: self},
-		ix:         opts.Index,
-		rules:      opts.Rules,
-		peers:      opts.Peers,
-		log:        opts.Logger,
-		self:       self,
-		dq:         newDurabilityQueue(opts.Durability),
-		wake:       make(chan struct{}, 1),
-		sessions:   make(map[string]*session),
-		locks:      make(map[int64]*sync.Mutex),
-		floors:     make(map[int64]int64),
-		firstScans: make(map[int64]bool),
-		redialed:   make(map[string]time.Time),
-		applied:    make(map[appliedKey]treefs.Stat),
-		progress:   make(chan struct{}),
-		changed:    make(chan struct{}),
-		xfers:      newTransferLog(),
+		opts:        opts,
+		st:          &store{db: opts.DB, self: self},
+		ix:          opts.Index,
+		rules:       opts.Rules,
+		peers:       opts.Peers,
+		log:         opts.Logger,
+		self:        self,
+		dq:          newDurabilityQueue(opts.Durability),
+		wake:        make(chan struct{}, 1),
+		sessions:    make(map[string]*session),
+		locks:       make(map[int64]*sync.Mutex),
+		floors:      make(map[int64]int64),
+		firstScans:  make(map[int64]bool),
+		seedWaiting: make(map[int64]string),
+		redialed:    make(map[string]time.Time),
+		applied:     make(map[appliedKey]treefs.Stat),
+		progress:    make(chan struct{}),
+		changed:     make(chan struct{}),
+		xfers:       newTransferLog(),
 	}
 
 	// Not derived from ctx: the engine lives until Close.

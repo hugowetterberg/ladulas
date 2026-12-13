@@ -39,6 +39,7 @@ import (
 	"github.com/hugowetterberg/ladulas/internal/sync/rules"
 	"github.com/hugowetterberg/ladulas/internal/sync/rulesync"
 	"github.com/hugowetterberg/ladulas/internal/sync/scanner"
+	"github.com/hugowetterberg/ladulas/internal/sync/sharing"
 	"github.com/hugowetterberg/ladulas/internal/sync/status"
 	"github.com/hugowetterberg/ladulas/internal/sync/version"
 	peerv1 "github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1"
@@ -132,6 +133,7 @@ type Daemon struct {
 	scanner  *scanner.Scanner
 	sync     *filesync.Engine
 	ruleSync *rulesync.Engine
+	sharing  *sharing.Service
 	// git is nil when the git binary is missing.
 	git *gitsync.Engine
 	// holds asks about agent machines' updates to git configuration; nil
@@ -341,6 +343,16 @@ func Open(ctx context.Context, opts Options) (_ *Daemon, outErr error) {
 		}
 	}
 
+	// A seed's mirror pass waits until this machine has the rules of the
+	// machine it seeds from. Rule sync is set up below; these are called
+	// only once streams are open, which is after Serve starts.
+	syncOpts.RulePosition = func(ctx context.Context) (string, int64, error) {
+		return d.ruleSync.Position(ctx)
+	}
+	syncOpts.RulesReached = func(ctx context.Context, peer, indexID string, seq int64) (bool, error) {
+		return d.ruleSync.Reached(ctx, peer, indexID, seq)
+	}
+
 	d.sync, err = filesync.New(ctx, syncOpts)
 	if err != nil {
 		return nil, fmt.Errorf("set up file sync: %w", err)
@@ -383,6 +395,10 @@ func Open(ctx context.Context, opts Options) (_ *Daemon, outErr error) {
 	}
 
 	d.peers.HandleApproved(d.ruleSync.Handler())
+
+	// Invitations to share a parent folder, between trusted machines.
+	d.sharing = sharing.New(conn, d.peers, logger)
+	d.peers.HandleApproved(d.sharing.Handler())
 
 	// A rule that changed, here or on a peer, takes effect at once: the
 	// projects it covers are rescanned and watched by the new rules, and
@@ -745,10 +761,12 @@ func (d *Daemon) listen(ctx context.Context) error {
 		history.NewStore(d.db), d.peers, d.rules)
 	statusSvc.SetActivity(d.sync)
 	statusSvc.SetChanges(func() []<-chan struct{} {
-		return []<-chan struct{}{d.sync.Changed(), d.rules.Changed(), d.peers.Store().Changed()}
+		return []<-chan struct{}{
+			d.sync.Changed(), d.rules.Changed(), d.peers.Store().Changed(), d.sharing.Changed(),
+		}
 	})
 
-	d.folders = localapi.NewFolderService(d.index, d.scanner, d.activity, d.sync, d.logger)
+	d.folders = localapi.NewFolderService(d.index, d.scanner, d.activity, d.sync, d.sharing, d.peers, d.logger)
 	adminSvc := localapi.NewAdminService(d.peers, d.audit)
 	conflictSvc := localapi.NewConflictService(d.sync, d.index, d.db)
 	trashSvc := localapi.NewTrashService(d.sync, d.index)

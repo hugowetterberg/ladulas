@@ -42,6 +42,8 @@ type peer struct {
 	scanOpts []scanner.Option
 	// holds answers the daemon's git holds, when set.
 	holds githold.Decider
+	// extra are further daemon options, after the harness's.
+	extra []daemontest.Option
 }
 
 // startPeer starts a daemon with an empty parent folder.
@@ -72,13 +74,14 @@ func startPeerAt(
 func (p *peer) start(cfg config.Config) {
 	p.t.Helper()
 
-	p.Instance = daemontest.Start(p.t, p.name,
+	p.Instance = daemontest.Start(p.t, p.name, append([]daemontest.Option{
 		daemontest.WithHolds(p.holds),
 		daemontest.WithSync(p.sync),
 		daemontest.WithActivity(p.act),
 		daemontest.WithScanner(p.scanOpts...),
 		daemontest.WithLogLevel(logLevel()),
-		daemontest.WithConfig(cfg))
+		daemontest.WithConfig(cfg),
+	}, p.extra...)...)
 
 	err := scanner.PrepareFolder(p.root)
 	if err != nil {

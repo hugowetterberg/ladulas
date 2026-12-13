@@ -76,6 +76,9 @@ type batch struct {
 	ackSnapshot int64
 	// projectGone: the peer's project directory no longer exists.
 	projectGone bool
+	// barrier, when set, makes this no batch at all but a mark in the
+	// queue: the worker calls it once everything before it is applied.
+	barrier barrier
 }
 
 // fetchItem is a file whose content has to come from the peer.
@@ -147,6 +150,8 @@ type action struct {
 	stat treefs.Stat
 	// rescan: something untracked was found; the scanner should look.
 	rescan bool
+	// seed: a seeding folder's local version lost to the peer's.
+	seed bool
 
 	trash     []TrashItem
 	conflicts []Conflict
@@ -361,6 +366,9 @@ type applier struct {
 	renamed bool
 	// unitTrashed: the whole project went to the trash.
 	unitTrashed bool
+	// seeding: the folder is seeding (seed.go), so a peer's version wins
+	// every conflict with a local one.
+	seeding bool
 }
 
 // applyBatch brings a project up to a peer's index for the entries in b.
@@ -396,6 +404,11 @@ func (e *Engine) applyBatch(
 	}
 
 	ap := applier{e: e, b: b, dirs: dirs, rules: eng, remote: make(map[string]*Entry, len(b.entries))}
+
+	_, ap.seeding, err = e.st.seed(ctx, b.ref.Folder.ID)
+	if err != nil {
+		return err
+	}
 
 	for i := range b.entries {
 		ap.remote[b.entries[i].Path] = &b.entries[i]
@@ -744,6 +757,16 @@ func (ap *applier) classifyOne(ctx context.Context, r Entry) (*action, error) {
 
 		a.op = opApply
 	case Concurrent:
+		if ap.seeding {
+			ap.seedWins(a, local)
+
+			if a.op == opVersion {
+				return a, nil
+			}
+
+			break
+		}
+
 		a.version = lv.Merge(r.Version)
 
 		switch {
@@ -822,6 +845,29 @@ func (ap *applier) classifyOne(ctx context.Context, r Entry) (*action, error) {
 	}
 
 	return a, nil
+}
+
+// seedWins decides a conflict in a seeding folder: the peer's version
+// wins, as it stands. The local version was never announced, so no
+// machine has it to be superseded, and merging it in would only make the
+// peer's version come back as a change of this machine's when the seed
+// ends. The local content, if any, is kept as a conflict loser; a local
+// file the peer deleted goes to the trash.
+func (ap *applier) seedWins(a *action, local *Entry) {
+	r := a.remote
+
+	a.version = r.Version
+	a.modifiedBy = r.ModifiedBy
+	a.seed = true
+
+	if r.SameContent(*local) {
+		a.op = opVersion
+
+		return
+	}
+
+	a.op = opApply
+	a.loser = !local.Deleted && !r.Deleted
 }
 
 // peerHasSeen reports whether the peer the batch came from has seen a
@@ -1554,6 +1600,9 @@ func (ap *applier) settleDisplaced(a *action, name, rel string, local *Entry, lo
 	}
 
 	switch {
+	case a.seed:
+		c.Reason = ConflictSeed
+		c.LoserPeer = ap.e.self
 	case !loser || !expected:
 		c.Reason = ConflictLocalEdit
 	case a.remote.Kind == index.Dir:
@@ -1655,6 +1704,8 @@ func (ap *applier) applyDelete(a *action) error {
 
 	if a.force {
 		item.Reason = trashRecovered
+	} else if a.seed && item.Reason == "deleted" {
+		item.Reason = trashSeedDeleted
 	}
 
 	err = treefs.Rename(parent, base, ap.dirs.trash, id)

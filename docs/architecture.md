@@ -2884,6 +2884,117 @@ The rejected alternative was a fallback per item, new things written to
 trashes and two conflict stores alive per folder indefinitely, for a
 rename that one `rename(2)` does atomically.
 
+### Sharing a parent folder, and the seed — **Decision BW** (2026-12-13)
+
+Until now a folder reached another machine by its ID: copied by hand, or
+looked up on a machine this one administers, and joined there with
+`JoinFolder`. **A folder is now shared from the machine that has it**: the
+folder page's Sharing tab and `ladulas sync folder share` list every paired
+machine that syncs (a phone does not: it takes every folder as a replica,
+decision BL), say which have the folder, and share it with the others.
+
+**An agent machine joins at once; a trusted machine is invited.** The
+sharing machine administers an agent machine (decision BF), so it calls
+`JoinFolder` on the agent machine's admin mount, as its own window could,
+and the call is in the agent machine's audit log. Where a trusted machine
+keeps its files is for whoever sits at it, so it is sent an invitation
+over the peer API (`FolderInviteService.Invite`), stored there
+(`folder_invite`) and shown on Sync's Home, to be accepted at the path
+suggested or another, or declined; the inviter keeps `folder_invite_sent`
+and shows the machine as invited until it has the folder, declines (the
+decliner calls `Declined` back) or the invitation is withdrawn. Only a
+trusted machine invites, and only a trusted machine is invited: an
+agent machine asking a trusted one to take its files would be a request
+for agent-written content in a trusted tree, which is what decision BJ's
+holds are for. An agent machine shares nothing.
+
+**`ShareFolder` refuses a call that came through remote admin.** It calls
+other machines as this one, and a machine that administers this one does
+not thereby administer the machines this one does: a trusted machine
+managing a second one's sync could otherwise have the second join its
+agent machines to anything. So a folder is shared from its own machine's
+window, and the tab says so when it is managing another.
+
+**The suggested path mirrors the home**: the folder's path relative to
+this machine's home, sent as `~/Projects` and expanded by the receiving
+sync process against its own home (`JoinFolderRequest.path` takes a
+leading `~/`), since the sending side cannot see the other home. A folder
+outside the home is suggested at the same absolute path.
+
+**The seed: "our copy wins" until the first sync is done.** Sharing can
+start the other machine off seeding, which a stale checkout there needs:
+otherwise its newer mtimes win the first sync and its leftovers come back
+everywhere. A seed is a row on the joining machine (`folder_seed`: the
+machine it seeds from, and whether to mirror), written as the folder is
+registered and before its first scan starts, and only for a folder the
+machine did not have: once a folder's versions have been announced, a seed
+would let peers' versions undo changes they have already seen. While it
+seeds:
+
+* **the joining machine announces nothing for the folder** and says so in
+  its hello (`FolderState.seeding`), so no peer waits for an index from it.
+  Every version it has of the folder is then one no other machine has seen;
+* **a peer's version concurrent with a local one wins, as it stands**
+  (`applier.seedWins`): not merged, since the local version was never
+  announced and merging it would only send the peer's version back as a
+  change of this machine's. The local content is kept as an ordinary
+  conflict loser (reason `seed`), open in the conflict list so that it can
+  be picked back; a local file a peer deleted goes to the trash
+  (`seed-deleted`) instead of winning as an edit;
+* **the machine it seeds from ends it**: a sender whose hello sets
+  `serves_seeds` sends `RoundDone` once everything it had when the stream
+  opened is announced, and the seeding machine, once its project workers
+  have applied what came before it, ends the seed, reopens its streams and
+  announces what it has left — identical files under the peer's version,
+  edits made since, files only it has.
+
+**No other machine decides anything differently.** The rejected design
+was a symmetric rule in `remoteWins`, "a seeding peer's version loses":
+every peer, third machines included, would have to know who is seeding,
+and one on an older build would decide the other way and the two would
+diverge. Receive-only keeps the decision on the one machine whose versions
+nobody has. A sharer on a build before this one sends no `RoundDone`, so
+the seed then waits to be ended by hand (`ladulas sync folder end-seed`,
+"End seed now"), which skips the mirror pass. So does a seed whose sharer
+never connects.
+
+**What it costs**: an edit made on the seeding machine during the seed,
+to a path a peer then sends, loses to the peer's version. It is kept as a
+conflict loser, but it is a surprise, and the folder page says the folder
+is seeding.
+
+**The mirror pass trashes what no peer has, and nothing a peer may have
+without announcing it.** With mirror, at the end of the seed the joining
+machine moves to the trash the files and symlinks whose version is its own
+alone (`onlyOurs`: no peer contributed to it, so no peer announced it),
+then the directories left empty. A sharer's index updates leave things out,
+and the absence of an announcement is not the absence of the file, so the
+pass keeps:
+
+* **ignored paths**: rules replicate, so the joining machine applies the
+  same ones, but only once it has them. `RoundDone` carries the sharer's
+  rule position, and the pass waits until rule sync has followed the
+  sharer that far (`rulesync.Engine.Reached`), or a freshly joined machine
+  with none of the folder's rules would trash its `node_modules`;
+* **large files held back** (`Gate.Withheld`) by either side: the sharer
+  holds a file back by the size of its own copy, which the joiner cannot
+  see, so to a seeding peer it sends the names it withholds
+  (`IndexUpdate.withheld`, no content), and the joiner also keeps what its
+  own gate would hold back;
+* **anything with a `.git` component**: git sync carries refs and packs;
+* **projects the sharer paused, opted out of, or does not have**: their
+  entries are never announced, and the pass would otherwise delete every
+  project only the joiner has. Those are synced as new projects after the
+  seed;
+* **the state directory**, never a project (decision BN).
+
+A file edited since its last scan is left to the scanner, as an edit. The
+pass runs between "caught up" and "announce", so nothing it removes was
+ever sent, and the scanner records the removals as it records any local
+deletion. Mirror is offered unchecked: a wrong exclusion deletes a file,
+into the trash, where keeping the joiner's files costs only stale files
+reappearing everywhere.
+
 ## 9. Approval engine and policies
 
 One engine serves both local prompts and remote requests; local GUI
@@ -7834,6 +7945,7 @@ Added 2026-12-13:
 |---|----------|------------|
 | BU | How the relay runs without a machine | **A Cloudflare Worker in `contrib/cloudflare-push`, in TypeScript on D1, serving the same `RelayService`.** `ladulas-relay` stays the reference and the way to self-host on a box. Rationale in §11 |
 | BV | How several machines get paired without a PIN each | **A trusted machine introduces the machines it is trusted for to each other.** An introduction is half of a pending pairing, pinned on the introducer's word. Each trusted side's person confirms with no code. An agent machine accepts a trusted machine from its own approvers, and a pairing made with "bring in my other machines" accepts the other side's introductions for an hour. Revocation travels and is remembered; it does not cascade by default. A pairing from before the tiers does not stop an introduction, which replaces it once both sides confirm (2026-12-13). Rationale in §7 |
+| BW | How a parent folder reaches another machine | **It is shared from the machine that has it.** An agent machine joins at once through remote admin, at the path mirrored from the sharer's home; a trusted machine gets an invitation it accepts, at that path or another, or declines; only trusted machines invite or are invited, and sharing through remote admin is refused. Sharing can start the machine seeding: until the sharer's `RoundDone` has been applied it announces nothing and takes every peer's version over its own, kept as a conflict loser; with mirror, the files no peer has then go to its trash, except what is ignored, held back as large, under `.git` or in a project the sharer does not announce. Rationale in §8 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the

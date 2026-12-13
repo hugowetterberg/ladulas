@@ -314,6 +314,10 @@ type snapshot struct {
 	peers     []*localv1.Peer
 	self      string
 	connected map[string]bool
+	// invites are the invitations to parent folders the machine received,
+	// and folders its parent folders, with their seeds.
+	invites []*localv1.Invite
+	folders []*localv1.Folder
 }
 
 func loadSnapshot(ctx context.Context, s *app.Session) (*snapshot, error) {
@@ -337,9 +341,20 @@ func loadSnapshot(ctx context.Context, s *app.Session) (*snapshot, error) {
 		return nil, err //nolint:wrapcheck // described by app.Describe
 	}
 
+	invites, err := s.Invites(ctx)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // described by app.Describe
+	}
+
+	folders, err := s.Folders(ctx)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // described by app.Describe
+	}
+
 	snap := snapshot{
 		target: s.Target(), now: time.Now(), report: st.Report, demoted: st.Demoted, summary: sum,
 		large: large, limit: limit, peers: peers, self: self, connected: make(map[string]bool),
+		invites: invites, folders: folders,
 	}
 
 	for _, p := range st.Report.GetPeers() {

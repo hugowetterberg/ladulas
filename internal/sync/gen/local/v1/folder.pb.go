@@ -9,6 +9,7 @@ package localv1
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -21,10 +22,75 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type ShareState int32
+
+const (
+	ShareState_SHARE_STATE_UNSPECIFIED ShareState = 0
+	// Paired, and has nothing to do with the folder.
+	ShareState_SHARE_STATE_NOT_SHARED ShareState = 1
+	// Sent an invitation it has not answered.
+	ShareState_SHARE_STATE_INVITED ShareState = 2
+	// Has the folder and is in its first scan of it.
+	ShareState_SHARE_STATE_FIRST_SCAN ShareState = 3
+	// Has the folder and is seeding it.
+	ShareState_SHARE_STATE_SEEDING ShareState = 4
+	// Has the folder.
+	ShareState_SHARE_STATE_SHARED ShareState = 5
+)
+
+// Enum value maps for ShareState.
+var (
+	ShareState_name = map[int32]string{
+		0: "SHARE_STATE_UNSPECIFIED",
+		1: "SHARE_STATE_NOT_SHARED",
+		2: "SHARE_STATE_INVITED",
+		3: "SHARE_STATE_FIRST_SCAN",
+		4: "SHARE_STATE_SEEDING",
+		5: "SHARE_STATE_SHARED",
+	}
+	ShareState_value = map[string]int32{
+		"SHARE_STATE_UNSPECIFIED": 0,
+		"SHARE_STATE_NOT_SHARED":  1,
+		"SHARE_STATE_INVITED":     2,
+		"SHARE_STATE_FIRST_SCAN":  3,
+		"SHARE_STATE_SEEDING":     4,
+		"SHARE_STATE_SHARED":      5,
+	}
+)
+
+func (x ShareState) Enum() *ShareState {
+	p := new(ShareState)
+	*p = x
+	return p
+}
+
+func (x ShareState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ShareState) Descriptor() protoreflect.EnumDescriptor {
+	return file_ladulas_sync_local_v1_folder_proto_enumTypes[0].Descriptor()
+}
+
+func (ShareState) Type() protoreflect.EnumType {
+	return &file_ladulas_sync_local_v1_folder_proto_enumTypes[0]
+}
+
+func (x ShareState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ShareState.Descriptor instead.
+func (ShareState) EnumDescriptor() ([]byte, []int) {
+	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{0}
+}
+
 type Folder struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	FolderId      string                 `protobuf:"bytes,1,opt,name=folder_id,json=folderId,proto3" json:"folder_id,omitempty"`
-	Path          string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	FolderId string                 `protobuf:"bytes,1,opt,name=folder_id,json=folderId,proto3" json:"folder_id,omitempty"`
+	Path     string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	// Set while the folder is seeding.
+	Seed          *Seed `protobuf:"bytes,3,opt,name=seed,proto3" json:"seed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -73,6 +139,95 @@ func (x *Folder) GetPath() string {
 	return ""
 }
 
+func (x *Folder) GetSeed() *Seed {
+	if x != nil {
+		return x.Seed
+	}
+	return nil
+}
+
+// Seed is a folder joined with "our copy wins": until it has caught up with
+// the machine it seeds from, it announces nothing and takes every peer's
+// version over its own, keeping its own as a conflict loser.
+type Seed struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The machine whose copy wins, and its name here.
+	FromPeer string `protobuf:"bytes,1,opt,name=from_peer,json=fromPeer,proto3" json:"from_peer,omitempty"`
+	FromName string `protobuf:"bytes,2,opt,name=from_name,json=fromName,proto3" json:"from_name,omitempty"`
+	// Files only this machine has go to the trash when the seed ends.
+	Mirror  bool                   `protobuf:"varint,3,opt,name=mirror,proto3" json:"mirror,omitempty"`
+	Started *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=started,proto3" json:"started,omitempty"`
+	// What the seed is waiting for, in a few words.
+	Waiting       string `protobuf:"bytes,5,opt,name=waiting,proto3" json:"waiting,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Seed) Reset() {
+	*x = Seed{}
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Seed) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Seed) ProtoMessage() {}
+
+func (x *Seed) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Seed.ProtoReflect.Descriptor instead.
+func (*Seed) Descriptor() ([]byte, []int) {
+	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *Seed) GetFromPeer() string {
+	if x != nil {
+		return x.FromPeer
+	}
+	return ""
+}
+
+func (x *Seed) GetFromName() string {
+	if x != nil {
+		return x.FromName
+	}
+	return ""
+}
+
+func (x *Seed) GetMirror() bool {
+	if x != nil {
+		return x.Mirror
+	}
+	return false
+}
+
+func (x *Seed) GetStarted() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Started
+	}
+	return nil
+}
+
+func (x *Seed) GetWaiting() string {
+	if x != nil {
+		return x.Waiting
+	}
+	return ""
+}
+
 type AddFolderRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Absolute path of an existing directory.
@@ -83,7 +238,7 @@ type AddFolderRequest struct {
 
 func (x *AddFolderRequest) Reset() {
 	*x = AddFolderRequest{}
-	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[1]
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -95,7 +250,7 @@ func (x *AddFolderRequest) String() string {
 func (*AddFolderRequest) ProtoMessage() {}
 
 func (x *AddFolderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[1]
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -108,7 +263,7 @@ func (x *AddFolderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddFolderRequest.ProtoReflect.Descriptor instead.
 func (*AddFolderRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{1}
+	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *AddFolderRequest) GetPath() string {
@@ -127,7 +282,7 @@ type AddFolderResponse struct {
 
 func (x *AddFolderResponse) Reset() {
 	*x = AddFolderResponse{}
-	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[2]
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -139,7 +294,7 @@ func (x *AddFolderResponse) String() string {
 func (*AddFolderResponse) ProtoMessage() {}
 
 func (x *AddFolderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[2]
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -152,7 +307,7 @@ func (x *AddFolderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddFolderResponse.ProtoReflect.Descriptor instead.
 func (*AddFolderResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{2}
+	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *AddFolderResponse) GetFolder() *Folder {
@@ -165,15 +320,22 @@ func (x *AddFolderResponse) GetFolder() *Folder {
 type JoinFolderRequest struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	FolderId string                 `protobuf:"bytes,1,opt,name=folder_id,json=folderId,proto3" json:"folder_id,omitempty"`
-	// Absolute path of the directory; created if it does not exist.
-	Path          string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	// Absolute path of the directory; created if it does not exist. A path
+	// that starts with "~/" is relative to this machine's home.
+	Path string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	// Seed from this machine (a fingerprint): its copy wins until this one
+	// has caught up with it. Empty joins as before.
+	SeedFrom string `protobuf:"bytes,3,opt,name=seed_from,json=seedFrom,proto3" json:"seed_from,omitempty"`
+	// With seed_from: move files no peer has to the trash when the seed
+	// ends.
+	Mirror        bool `protobuf:"varint,4,opt,name=mirror,proto3" json:"mirror,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *JoinFolderRequest) Reset() {
 	*x = JoinFolderRequest{}
-	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[3]
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -185,7 +347,7 @@ func (x *JoinFolderRequest) String() string {
 func (*JoinFolderRequest) ProtoMessage() {}
 
 func (x *JoinFolderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[3]
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -198,7 +360,7 @@ func (x *JoinFolderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JoinFolderRequest.ProtoReflect.Descriptor instead.
 func (*JoinFolderRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{3}
+	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *JoinFolderRequest) GetFolderId() string {
@@ -215,6 +377,20 @@ func (x *JoinFolderRequest) GetPath() string {
 	return ""
 }
 
+func (x *JoinFolderRequest) GetSeedFrom() string {
+	if x != nil {
+		return x.SeedFrom
+	}
+	return ""
+}
+
+func (x *JoinFolderRequest) GetMirror() bool {
+	if x != nil {
+		return x.Mirror
+	}
+	return false
+}
+
 type JoinFolderResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Folder        *Folder                `protobuf:"bytes,1,opt,name=folder,proto3" json:"folder,omitempty"`
@@ -224,7 +400,7 @@ type JoinFolderResponse struct {
 
 func (x *JoinFolderResponse) Reset() {
 	*x = JoinFolderResponse{}
-	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[4]
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -236,7 +412,7 @@ func (x *JoinFolderResponse) String() string {
 func (*JoinFolderResponse) ProtoMessage() {}
 
 func (x *JoinFolderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[4]
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -249,7 +425,7 @@ func (x *JoinFolderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JoinFolderResponse.ProtoReflect.Descriptor instead.
 func (*JoinFolderResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{4}
+	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *JoinFolderResponse) GetFolder() *Folder {
@@ -267,7 +443,7 @@ type ListFoldersRequest struct {
 
 func (x *ListFoldersRequest) Reset() {
 	*x = ListFoldersRequest{}
-	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[5]
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -279,7 +455,7 @@ func (x *ListFoldersRequest) String() string {
 func (*ListFoldersRequest) ProtoMessage() {}
 
 func (x *ListFoldersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[5]
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -292,7 +468,7 @@ func (x *ListFoldersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListFoldersRequest.ProtoReflect.Descriptor instead.
 func (*ListFoldersRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{5}
+	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{6}
 }
 
 type ListFoldersResponse struct {
@@ -304,7 +480,7 @@ type ListFoldersResponse struct {
 
 func (x *ListFoldersResponse) Reset() {
 	*x = ListFoldersResponse{}
-	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[6]
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -316,7 +492,7 @@ func (x *ListFoldersResponse) String() string {
 func (*ListFoldersResponse) ProtoMessage() {}
 
 func (x *ListFoldersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[6]
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -329,7 +505,7 @@ func (x *ListFoldersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListFoldersResponse.ProtoReflect.Descriptor instead.
 func (*ListFoldersResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{6}
+	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListFoldersResponse) GetFolders() []*Folder {
@@ -349,7 +525,7 @@ type OptOutProjectRequest struct {
 
 func (x *OptOutProjectRequest) Reset() {
 	*x = OptOutProjectRequest{}
-	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[7]
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -361,7 +537,7 @@ func (x *OptOutProjectRequest) String() string {
 func (*OptOutProjectRequest) ProtoMessage() {}
 
 func (x *OptOutProjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[7]
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -374,7 +550,7 @@ func (x *OptOutProjectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OptOutProjectRequest.ProtoReflect.Descriptor instead.
 func (*OptOutProjectRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{7}
+	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *OptOutProjectRequest) GetFolderId() string {
@@ -399,7 +575,7 @@ type OptOutProjectResponse struct {
 
 func (x *OptOutProjectResponse) Reset() {
 	*x = OptOutProjectResponse{}
-	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[8]
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -411,7 +587,7 @@ func (x *OptOutProjectResponse) String() string {
 func (*OptOutProjectResponse) ProtoMessage() {}
 
 func (x *OptOutProjectResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[8]
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -424,7 +600,7 @@ func (x *OptOutProjectResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OptOutProjectResponse.ProtoReflect.Descriptor instead.
 func (*OptOutProjectResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{8}
+	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{9}
 }
 
 type OptInProjectRequest struct {
@@ -437,7 +613,7 @@ type OptInProjectRequest struct {
 
 func (x *OptInProjectRequest) Reset() {
 	*x = OptInProjectRequest{}
-	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[9]
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -449,7 +625,7 @@ func (x *OptInProjectRequest) String() string {
 func (*OptInProjectRequest) ProtoMessage() {}
 
 func (x *OptInProjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[9]
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -462,7 +638,7 @@ func (x *OptInProjectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OptInProjectRequest.ProtoReflect.Descriptor instead.
 func (*OptInProjectRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{9}
+	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *OptInProjectRequest) GetFolderId() string {
@@ -487,7 +663,7 @@ type OptInProjectResponse struct {
 
 func (x *OptInProjectResponse) Reset() {
 	*x = OptInProjectResponse{}
-	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[10]
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -499,7 +675,7 @@ func (x *OptInProjectResponse) String() string {
 func (*OptInProjectResponse) ProtoMessage() {}
 
 func (x *OptInProjectResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[10]
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -512,7 +688,7 @@ func (x *OptInProjectResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OptInProjectResponse.ProtoReflect.Descriptor instead.
 func (*OptInProjectResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{10}
+	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{11}
 }
 
 type PauseProjectRequest struct {
@@ -525,7 +701,7 @@ type PauseProjectRequest struct {
 
 func (x *PauseProjectRequest) Reset() {
 	*x = PauseProjectRequest{}
-	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[11]
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -537,7 +713,7 @@ func (x *PauseProjectRequest) String() string {
 func (*PauseProjectRequest) ProtoMessage() {}
 
 func (x *PauseProjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[11]
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -550,7 +726,7 @@ func (x *PauseProjectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PauseProjectRequest.ProtoReflect.Descriptor instead.
 func (*PauseProjectRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{11}
+	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *PauseProjectRequest) GetFolderId() string {
@@ -575,7 +751,7 @@ type PauseProjectResponse struct {
 
 func (x *PauseProjectResponse) Reset() {
 	*x = PauseProjectResponse{}
-	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[12]
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -587,7 +763,7 @@ func (x *PauseProjectResponse) String() string {
 func (*PauseProjectResponse) ProtoMessage() {}
 
 func (x *PauseProjectResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[12]
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -600,7 +776,7 @@ func (x *PauseProjectResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PauseProjectResponse.ProtoReflect.Descriptor instead.
 func (*PauseProjectResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{12}
+	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{13}
 }
 
 type ResumeProjectRequest struct {
@@ -613,7 +789,7 @@ type ResumeProjectRequest struct {
 
 func (x *ResumeProjectRequest) Reset() {
 	*x = ResumeProjectRequest{}
-	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[13]
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -625,7 +801,7 @@ func (x *ResumeProjectRequest) String() string {
 func (*ResumeProjectRequest) ProtoMessage() {}
 
 func (x *ResumeProjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[13]
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -638,7 +814,7 @@ func (x *ResumeProjectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResumeProjectRequest.ProtoReflect.Descriptor instead.
 func (*ResumeProjectRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{13}
+	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ResumeProjectRequest) GetFolderId() string {
@@ -663,7 +839,7 @@ type ResumeProjectResponse struct {
 
 func (x *ResumeProjectResponse) Reset() {
 	*x = ResumeProjectResponse{}
-	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[14]
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -675,7 +851,7 @@ func (x *ResumeProjectResponse) String() string {
 func (*ResumeProjectResponse) ProtoMessage() {}
 
 func (x *ResumeProjectResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[14]
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -688,24 +864,929 @@ func (x *ResumeProjectResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResumeProjectResponse.ProtoReflect.Descriptor instead.
 func (*ResumeProjectResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{14}
+	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{15}
+}
+
+type GetFolderSharingRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	FolderId      string                 `protobuf:"bytes,1,opt,name=folder_id,json=folderId,proto3" json:"folder_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetFolderSharingRequest) Reset() {
+	*x = GetFolderSharingRequest{}
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetFolderSharingRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetFolderSharingRequest) ProtoMessage() {}
+
+func (x *GetFolderSharingRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetFolderSharingRequest.ProtoReflect.Descriptor instead.
+func (*GetFolderSharingRequest) Descriptor() ([]byte, []int) {
+	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *GetFolderSharingRequest) GetFolderId() string {
+	if x != nil {
+		return x.FolderId
+	}
+	return ""
+}
+
+type FolderMember struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	PeerId string                 `protobuf:"bytes,1,opt,name=peer_id,json=peerId,proto3" json:"peer_id,omitempty"`
+	Name   string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// A trusted machine; false is an agent machine.
+	Trusted bool       `protobuf:"varint,3,opt,name=trusted,proto3" json:"trusted,omitempty"`
+	State   ShareState `protobuf:"varint,4,opt,name=state,proto3,enum=ladulas.sync.local.v1.ShareState" json:"state,omitempty"`
+	// A sync stream with the machine is open now. An offline machine is
+	// shown as shared when it took part in one of the folder's projects.
+	Connected bool `protobuf:"varint,5,opt,name=connected,proto3" json:"connected,omitempty"`
+	// What the machine calls the folder, from its hello.
+	Label string `protobuf:"bytes,6,opt,name=label,proto3" json:"label,omitempty"`
+	// When the invitation went out, for SHARE_STATE_INVITED.
+	Invited       *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=invited,proto3" json:"invited,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FolderMember) Reset() {
+	*x = FolderMember{}
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FolderMember) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FolderMember) ProtoMessage() {}
+
+func (x *FolderMember) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FolderMember.ProtoReflect.Descriptor instead.
+func (*FolderMember) Descriptor() ([]byte, []int) {
+	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *FolderMember) GetPeerId() string {
+	if x != nil {
+		return x.PeerId
+	}
+	return ""
+}
+
+func (x *FolderMember) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *FolderMember) GetTrusted() bool {
+	if x != nil {
+		return x.Trusted
+	}
+	return false
+}
+
+func (x *FolderMember) GetState() ShareState {
+	if x != nil {
+		return x.State
+	}
+	return ShareState_SHARE_STATE_UNSPECIFIED
+}
+
+func (x *FolderMember) GetConnected() bool {
+	if x != nil {
+		return x.Connected
+	}
+	return false
+}
+
+func (x *FolderMember) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *FolderMember) GetInvited() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Invited
+	}
+	return nil
+}
+
+type GetFolderSharingResponse struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	FolderId string                 `protobuf:"bytes,1,opt,name=folder_id,json=folderId,proto3" json:"folder_id,omitempty"`
+	Path     string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	// Where an agent machine joins the folder by default, and what a
+	// trusted machine is invited to: the path mirrored from this machine's
+	// home, or the same absolute path.
+	SuggestedPath string `protobuf:"bytes,3,opt,name=suggested_path,json=suggestedPath,proto3" json:"suggested_path,omitempty"`
+	// Every paired machine that can sync, phones left out.
+	Members       []*FolderMember `protobuf:"bytes,4,rep,name=members,proto3" json:"members,omitempty"`
+	Seed          *Seed           `protobuf:"bytes,5,opt,name=seed,proto3" json:"seed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetFolderSharingResponse) Reset() {
+	*x = GetFolderSharingResponse{}
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetFolderSharingResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetFolderSharingResponse) ProtoMessage() {}
+
+func (x *GetFolderSharingResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetFolderSharingResponse.ProtoReflect.Descriptor instead.
+func (*GetFolderSharingResponse) Descriptor() ([]byte, []int) {
+	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *GetFolderSharingResponse) GetFolderId() string {
+	if x != nil {
+		return x.FolderId
+	}
+	return ""
+}
+
+func (x *GetFolderSharingResponse) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *GetFolderSharingResponse) GetSuggestedPath() string {
+	if x != nil {
+		return x.SuggestedPath
+	}
+	return ""
+}
+
+func (x *GetFolderSharingResponse) GetMembers() []*FolderMember {
+	if x != nil {
+		return x.Members
+	}
+	return nil
+}
+
+func (x *GetFolderSharingResponse) GetSeed() *Seed {
+	if x != nil {
+		return x.Seed
+	}
+	return nil
+}
+
+type ShareFolderRequest struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	FolderId string                 `protobuf:"bytes,1,opt,name=folder_id,json=folderId,proto3" json:"folder_id,omitempty"`
+	PeerId   string                 `protobuf:"bytes,2,opt,name=peer_id,json=peerId,proto3" json:"peer_id,omitempty"`
+	// Where the machine keeps the folder. Empty is the suggested path.
+	Path string `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
+	// The machine seeds from this one: this copy wins until it has caught up.
+	Seed bool `protobuf:"varint,4,opt,name=seed,proto3" json:"seed,omitempty"`
+	// With seed: files only the machine has go to its trash.
+	Mirror        bool `protobuf:"varint,5,opt,name=mirror,proto3" json:"mirror,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ShareFolderRequest) Reset() {
+	*x = ShareFolderRequest{}
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ShareFolderRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ShareFolderRequest) ProtoMessage() {}
+
+func (x *ShareFolderRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ShareFolderRequest.ProtoReflect.Descriptor instead.
+func (*ShareFolderRequest) Descriptor() ([]byte, []int) {
+	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *ShareFolderRequest) GetFolderId() string {
+	if x != nil {
+		return x.FolderId
+	}
+	return ""
+}
+
+func (x *ShareFolderRequest) GetPeerId() string {
+	if x != nil {
+		return x.PeerId
+	}
+	return ""
+}
+
+func (x *ShareFolderRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *ShareFolderRequest) GetSeed() bool {
+	if x != nil {
+		return x.Seed
+	}
+	return false
+}
+
+func (x *ShareFolderRequest) GetMirror() bool {
+	if x != nil {
+		return x.Mirror
+	}
+	return false
+}
+
+type ShareFolderResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The machine joined at once (an agent machine); false means it was
+	// invited.
+	Joined bool `protobuf:"varint,1,opt,name=joined,proto3" json:"joined,omitempty"`
+	// Where it joined, for joined.
+	Path          string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ShareFolderResponse) Reset() {
+	*x = ShareFolderResponse{}
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ShareFolderResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ShareFolderResponse) ProtoMessage() {}
+
+func (x *ShareFolderResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ShareFolderResponse.ProtoReflect.Descriptor instead.
+func (*ShareFolderResponse) Descriptor() ([]byte, []int) {
+	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *ShareFolderResponse) GetJoined() bool {
+	if x != nil {
+		return x.Joined
+	}
+	return false
+}
+
+func (x *ShareFolderResponse) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+type WithdrawInviteRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	FolderId      string                 `protobuf:"bytes,1,opt,name=folder_id,json=folderId,proto3" json:"folder_id,omitempty"`
+	PeerId        string                 `protobuf:"bytes,2,opt,name=peer_id,json=peerId,proto3" json:"peer_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WithdrawInviteRequest) Reset() {
+	*x = WithdrawInviteRequest{}
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WithdrawInviteRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WithdrawInviteRequest) ProtoMessage() {}
+
+func (x *WithdrawInviteRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WithdrawInviteRequest.ProtoReflect.Descriptor instead.
+func (*WithdrawInviteRequest) Descriptor() ([]byte, []int) {
+	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *WithdrawInviteRequest) GetFolderId() string {
+	if x != nil {
+		return x.FolderId
+	}
+	return ""
+}
+
+func (x *WithdrawInviteRequest) GetPeerId() string {
+	if x != nil {
+		return x.PeerId
+	}
+	return ""
+}
+
+type WithdrawInviteResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WithdrawInviteResponse) Reset() {
+	*x = WithdrawInviteResponse{}
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WithdrawInviteResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WithdrawInviteResponse) ProtoMessage() {}
+
+func (x *WithdrawInviteResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WithdrawInviteResponse.ProtoReflect.Descriptor instead.
+func (*WithdrawInviteResponse) Descriptor() ([]byte, []int) {
+	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{22}
+}
+
+type Invite struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	FolderId      string                 `protobuf:"bytes,1,opt,name=folder_id,json=folderId,proto3" json:"folder_id,omitempty"`
+	FromPeer      string                 `protobuf:"bytes,2,opt,name=from_peer,json=fromPeer,proto3" json:"from_peer,omitempty"`
+	FromName      string                 `protobuf:"bytes,3,opt,name=from_name,json=fromName,proto3" json:"from_name,omitempty"`
+	Label         string                 `protobuf:"bytes,4,opt,name=label,proto3" json:"label,omitempty"`
+	SuggestedPath string                 `protobuf:"bytes,5,opt,name=suggested_path,json=suggestedPath,proto3" json:"suggested_path,omitempty"`
+	Seed          bool                   `protobuf:"varint,6,opt,name=seed,proto3" json:"seed,omitempty"`
+	Mirror        bool                   `protobuf:"varint,7,opt,name=mirror,proto3" json:"mirror,omitempty"`
+	Received      *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=received,proto3" json:"received,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Invite) Reset() {
+	*x = Invite{}
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Invite) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Invite) ProtoMessage() {}
+
+func (x *Invite) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Invite.ProtoReflect.Descriptor instead.
+func (*Invite) Descriptor() ([]byte, []int) {
+	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *Invite) GetFolderId() string {
+	if x != nil {
+		return x.FolderId
+	}
+	return ""
+}
+
+func (x *Invite) GetFromPeer() string {
+	if x != nil {
+		return x.FromPeer
+	}
+	return ""
+}
+
+func (x *Invite) GetFromName() string {
+	if x != nil {
+		return x.FromName
+	}
+	return ""
+}
+
+func (x *Invite) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *Invite) GetSuggestedPath() string {
+	if x != nil {
+		return x.SuggestedPath
+	}
+	return ""
+}
+
+func (x *Invite) GetSeed() bool {
+	if x != nil {
+		return x.Seed
+	}
+	return false
+}
+
+func (x *Invite) GetMirror() bool {
+	if x != nil {
+		return x.Mirror
+	}
+	return false
+}
+
+func (x *Invite) GetReceived() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Received
+	}
+	return nil
+}
+
+type ListInvitesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListInvitesRequest) Reset() {
+	*x = ListInvitesRequest{}
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListInvitesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListInvitesRequest) ProtoMessage() {}
+
+func (x *ListInvitesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListInvitesRequest.ProtoReflect.Descriptor instead.
+func (*ListInvitesRequest) Descriptor() ([]byte, []int) {
+	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{24}
+}
+
+type ListInvitesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Invites       []*Invite              `protobuf:"bytes,1,rep,name=invites,proto3" json:"invites,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListInvitesResponse) Reset() {
+	*x = ListInvitesResponse{}
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListInvitesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListInvitesResponse) ProtoMessage() {}
+
+func (x *ListInvitesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListInvitesResponse.ProtoReflect.Descriptor instead.
+func (*ListInvitesResponse) Descriptor() ([]byte, []int) {
+	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *ListInvitesResponse) GetInvites() []*Invite {
+	if x != nil {
+		return x.Invites
+	}
+	return nil
+}
+
+type AcceptInviteRequest struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	FolderId string                 `protobuf:"bytes,1,opt,name=folder_id,json=folderId,proto3" json:"folder_id,omitempty"`
+	FromPeer string                 `protobuf:"bytes,2,opt,name=from_peer,json=fromPeer,proto3" json:"from_peer,omitempty"`
+	// Empty is the suggested path.
+	Path          string `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AcceptInviteRequest) Reset() {
+	*x = AcceptInviteRequest{}
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AcceptInviteRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AcceptInviteRequest) ProtoMessage() {}
+
+func (x *AcceptInviteRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AcceptInviteRequest.ProtoReflect.Descriptor instead.
+func (*AcceptInviteRequest) Descriptor() ([]byte, []int) {
+	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *AcceptInviteRequest) GetFolderId() string {
+	if x != nil {
+		return x.FolderId
+	}
+	return ""
+}
+
+func (x *AcceptInviteRequest) GetFromPeer() string {
+	if x != nil {
+		return x.FromPeer
+	}
+	return ""
+}
+
+func (x *AcceptInviteRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+type AcceptInviteResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Folder        *Folder                `protobuf:"bytes,1,opt,name=folder,proto3" json:"folder,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AcceptInviteResponse) Reset() {
+	*x = AcceptInviteResponse{}
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AcceptInviteResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AcceptInviteResponse) ProtoMessage() {}
+
+func (x *AcceptInviteResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AcceptInviteResponse.ProtoReflect.Descriptor instead.
+func (*AcceptInviteResponse) Descriptor() ([]byte, []int) {
+	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *AcceptInviteResponse) GetFolder() *Folder {
+	if x != nil {
+		return x.Folder
+	}
+	return nil
+}
+
+type DeclineInviteRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	FolderId      string                 `protobuf:"bytes,1,opt,name=folder_id,json=folderId,proto3" json:"folder_id,omitempty"`
+	FromPeer      string                 `protobuf:"bytes,2,opt,name=from_peer,json=fromPeer,proto3" json:"from_peer,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeclineInviteRequest) Reset() {
+	*x = DeclineInviteRequest{}
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeclineInviteRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeclineInviteRequest) ProtoMessage() {}
+
+func (x *DeclineInviteRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeclineInviteRequest.ProtoReflect.Descriptor instead.
+func (*DeclineInviteRequest) Descriptor() ([]byte, []int) {
+	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *DeclineInviteRequest) GetFolderId() string {
+	if x != nil {
+		return x.FolderId
+	}
+	return ""
+}
+
+func (x *DeclineInviteRequest) GetFromPeer() string {
+	if x != nil {
+		return x.FromPeer
+	}
+	return ""
+}
+
+type DeclineInviteResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeclineInviteResponse) Reset() {
+	*x = DeclineInviteResponse{}
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeclineInviteResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeclineInviteResponse) ProtoMessage() {}
+
+func (x *DeclineInviteResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeclineInviteResponse.ProtoReflect.Descriptor instead.
+func (*DeclineInviteResponse) Descriptor() ([]byte, []int) {
+	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{29}
+}
+
+type EndSeedRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	FolderId      string                 `protobuf:"bytes,1,opt,name=folder_id,json=folderId,proto3" json:"folder_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EndSeedRequest) Reset() {
+	*x = EndSeedRequest{}
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EndSeedRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EndSeedRequest) ProtoMessage() {}
+
+func (x *EndSeedRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EndSeedRequest.ProtoReflect.Descriptor instead.
+func (*EndSeedRequest) Descriptor() ([]byte, []int) {
+	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *EndSeedRequest) GetFolderId() string {
+	if x != nil {
+		return x.FolderId
+	}
+	return ""
+}
+
+type EndSeedResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EndSeedResponse) Reset() {
+	*x = EndSeedResponse{}
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EndSeedResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EndSeedResponse) ProtoMessage() {}
+
+func (x *EndSeedResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_sync_local_v1_folder_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EndSeedResponse.ProtoReflect.Descriptor instead.
+func (*EndSeedResponse) Descriptor() ([]byte, []int) {
+	return file_ladulas_sync_local_v1_folder_proto_rawDescGZIP(), []int{31}
 }
 
 var File_ladulas_sync_local_v1_folder_proto protoreflect.FileDescriptor
 
 const file_ladulas_sync_local_v1_folder_proto_rawDesc = "" +
 	"\n" +
-	"\"ladulas/sync/local/v1/folder.proto\x12\x15ladulas.sync.local.v1\"9\n" +
+	"\"ladulas/sync/local/v1/folder.proto\x12\x15ladulas.sync.local.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"j\n" +
 	"\x06Folder\x12\x1b\n" +
 	"\tfolder_id\x18\x01 \x01(\tR\bfolderId\x12\x12\n" +
-	"\x04path\x18\x02 \x01(\tR\x04path\"&\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\x12/\n" +
+	"\x04seed\x18\x03 \x01(\v2\x1b.ladulas.sync.local.v1.SeedR\x04seed\"\xa8\x01\n" +
+	"\x04Seed\x12\x1b\n" +
+	"\tfrom_peer\x18\x01 \x01(\tR\bfromPeer\x12\x1b\n" +
+	"\tfrom_name\x18\x02 \x01(\tR\bfromName\x12\x16\n" +
+	"\x06mirror\x18\x03 \x01(\bR\x06mirror\x124\n" +
+	"\astarted\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\astarted\x12\x18\n" +
+	"\awaiting\x18\x05 \x01(\tR\awaiting\"&\n" +
 	"\x10AddFolderRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\"J\n" +
 	"\x11AddFolderResponse\x125\n" +
-	"\x06folder\x18\x01 \x01(\v2\x1d.ladulas.sync.local.v1.FolderR\x06folder\"D\n" +
+	"\x06folder\x18\x01 \x01(\v2\x1d.ladulas.sync.local.v1.FolderR\x06folder\"y\n" +
 	"\x11JoinFolderRequest\x12\x1b\n" +
 	"\tfolder_id\x18\x01 \x01(\tR\bfolderId\x12\x12\n" +
-	"\x04path\x18\x02 \x01(\tR\x04path\"K\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\x12\x1b\n" +
+	"\tseed_from\x18\x03 \x01(\tR\bseedFrom\x12\x16\n" +
+	"\x06mirror\x18\x04 \x01(\bR\x06mirror\"K\n" +
 	"\x12JoinFolderResponse\x125\n" +
 	"\x06folder\x18\x01 \x01(\v2\x1d.ladulas.sync.local.v1.FolderR\x06folder\"\x14\n" +
 	"\x12ListFoldersRequest\"N\n" +
@@ -726,7 +1807,69 @@ const file_ladulas_sync_local_v1_folder_proto_rawDesc = "" +
 	"\x14ResumeProjectRequest\x12\x1b\n" +
 	"\tfolder_id\x18\x01 \x01(\tR\bfolderId\x12\x18\n" +
 	"\aproject\x18\x02 \x01(\tR\aproject\"\x17\n" +
-	"\x15ResumeProjectResponse2\xe2\x05\n" +
+	"\x15ResumeProjectResponse\"6\n" +
+	"\x17GetFolderSharingRequest\x12\x1b\n" +
+	"\tfolder_id\x18\x01 \x01(\tR\bfolderId\"\xf8\x01\n" +
+	"\fFolderMember\x12\x17\n" +
+	"\apeer_id\x18\x01 \x01(\tR\x06peerId\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
+	"\atrusted\x18\x03 \x01(\bR\atrusted\x127\n" +
+	"\x05state\x18\x04 \x01(\x0e2!.ladulas.sync.local.v1.ShareStateR\x05state\x12\x1c\n" +
+	"\tconnected\x18\x05 \x01(\bR\tconnected\x12\x14\n" +
+	"\x05label\x18\x06 \x01(\tR\x05label\x124\n" +
+	"\ainvited\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\ainvited\"\xe2\x01\n" +
+	"\x18GetFolderSharingResponse\x12\x1b\n" +
+	"\tfolder_id\x18\x01 \x01(\tR\bfolderId\x12\x12\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\x12%\n" +
+	"\x0esuggested_path\x18\x03 \x01(\tR\rsuggestedPath\x12=\n" +
+	"\amembers\x18\x04 \x03(\v2#.ladulas.sync.local.v1.FolderMemberR\amembers\x12/\n" +
+	"\x04seed\x18\x05 \x01(\v2\x1b.ladulas.sync.local.v1.SeedR\x04seed\"\x8a\x01\n" +
+	"\x12ShareFolderRequest\x12\x1b\n" +
+	"\tfolder_id\x18\x01 \x01(\tR\bfolderId\x12\x17\n" +
+	"\apeer_id\x18\x02 \x01(\tR\x06peerId\x12\x12\n" +
+	"\x04path\x18\x03 \x01(\tR\x04path\x12\x12\n" +
+	"\x04seed\x18\x04 \x01(\bR\x04seed\x12\x16\n" +
+	"\x06mirror\x18\x05 \x01(\bR\x06mirror\"A\n" +
+	"\x13ShareFolderResponse\x12\x16\n" +
+	"\x06joined\x18\x01 \x01(\bR\x06joined\x12\x12\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\"M\n" +
+	"\x15WithdrawInviteRequest\x12\x1b\n" +
+	"\tfolder_id\x18\x01 \x01(\tR\bfolderId\x12\x17\n" +
+	"\apeer_id\x18\x02 \x01(\tR\x06peerId\"\x18\n" +
+	"\x16WithdrawInviteResponse\"\x80\x02\n" +
+	"\x06Invite\x12\x1b\n" +
+	"\tfolder_id\x18\x01 \x01(\tR\bfolderId\x12\x1b\n" +
+	"\tfrom_peer\x18\x02 \x01(\tR\bfromPeer\x12\x1b\n" +
+	"\tfrom_name\x18\x03 \x01(\tR\bfromName\x12\x14\n" +
+	"\x05label\x18\x04 \x01(\tR\x05label\x12%\n" +
+	"\x0esuggested_path\x18\x05 \x01(\tR\rsuggestedPath\x12\x12\n" +
+	"\x04seed\x18\x06 \x01(\bR\x04seed\x12\x16\n" +
+	"\x06mirror\x18\a \x01(\bR\x06mirror\x126\n" +
+	"\breceived\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\breceived\"\x14\n" +
+	"\x12ListInvitesRequest\"N\n" +
+	"\x13ListInvitesResponse\x127\n" +
+	"\ainvites\x18\x01 \x03(\v2\x1d.ladulas.sync.local.v1.InviteR\ainvites\"c\n" +
+	"\x13AcceptInviteRequest\x12\x1b\n" +
+	"\tfolder_id\x18\x01 \x01(\tR\bfolderId\x12\x1b\n" +
+	"\tfrom_peer\x18\x02 \x01(\tR\bfromPeer\x12\x12\n" +
+	"\x04path\x18\x03 \x01(\tR\x04path\"M\n" +
+	"\x14AcceptInviteResponse\x125\n" +
+	"\x06folder\x18\x01 \x01(\v2\x1d.ladulas.sync.local.v1.FolderR\x06folder\"P\n" +
+	"\x14DeclineInviteRequest\x12\x1b\n" +
+	"\tfolder_id\x18\x01 \x01(\tR\bfolderId\x12\x1b\n" +
+	"\tfrom_peer\x18\x02 \x01(\tR\bfromPeer\"\x17\n" +
+	"\x15DeclineInviteResponse\"-\n" +
+	"\x0eEndSeedRequest\x12\x1b\n" +
+	"\tfolder_id\x18\x01 \x01(\tR\bfolderId\"\x11\n" +
+	"\x0fEndSeedResponse*\xab\x01\n" +
+	"\n" +
+	"ShareState\x12\x1b\n" +
+	"\x17SHARE_STATE_UNSPECIFIED\x10\x00\x12\x1a\n" +
+	"\x16SHARE_STATE_NOT_SHARED\x10\x01\x12\x17\n" +
+	"\x13SHARE_STATE_INVITED\x10\x02\x12\x1a\n" +
+	"\x16SHARE_STATE_FIRST_SCAN\x10\x03\x12\x17\n" +
+	"\x13SHARE_STATE_SEEDING\x10\x04\x12\x16\n" +
+	"\x12SHARE_STATE_SHARED\x10\x052\xc1\v\n" +
 	"\rFolderService\x12^\n" +
 	"\tAddFolder\x12'.ladulas.sync.local.v1.AddFolderRequest\x1a(.ladulas.sync.local.v1.AddFolderResponse\x12a\n" +
 	"\n" +
@@ -735,7 +1878,14 @@ const file_ladulas_sync_local_v1_folder_proto_rawDesc = "" +
 	"\rOptOutProject\x12+.ladulas.sync.local.v1.OptOutProjectRequest\x1a,.ladulas.sync.local.v1.OptOutProjectResponse\x12g\n" +
 	"\fOptInProject\x12*.ladulas.sync.local.v1.OptInProjectRequest\x1a+.ladulas.sync.local.v1.OptInProjectResponse\x12g\n" +
 	"\fPauseProject\x12*.ladulas.sync.local.v1.PauseProjectRequest\x1a+.ladulas.sync.local.v1.PauseProjectResponse\x12j\n" +
-	"\rResumeProject\x12+.ladulas.sync.local.v1.ResumeProjectRequest\x1a,.ladulas.sync.local.v1.ResumeProjectResponseBFZDgithub.com/hugowetterberg/ladulas/internal/sync/gen/local/v1;localv1b\x06proto3"
+	"\rResumeProject\x12+.ladulas.sync.local.v1.ResumeProjectRequest\x1a,.ladulas.sync.local.v1.ResumeProjectResponse\x12s\n" +
+	"\x10GetFolderSharing\x12..ladulas.sync.local.v1.GetFolderSharingRequest\x1a/.ladulas.sync.local.v1.GetFolderSharingResponse\x12d\n" +
+	"\vShareFolder\x12).ladulas.sync.local.v1.ShareFolderRequest\x1a*.ladulas.sync.local.v1.ShareFolderResponse\x12m\n" +
+	"\x0eWithdrawInvite\x12,.ladulas.sync.local.v1.WithdrawInviteRequest\x1a-.ladulas.sync.local.v1.WithdrawInviteResponse\x12d\n" +
+	"\vListInvites\x12).ladulas.sync.local.v1.ListInvitesRequest\x1a*.ladulas.sync.local.v1.ListInvitesResponse\x12g\n" +
+	"\fAcceptInvite\x12*.ladulas.sync.local.v1.AcceptInviteRequest\x1a+.ladulas.sync.local.v1.AcceptInviteResponse\x12j\n" +
+	"\rDeclineInvite\x12+.ladulas.sync.local.v1.DeclineInviteRequest\x1a,.ladulas.sync.local.v1.DeclineInviteResponse\x12X\n" +
+	"\aEndSeed\x12%.ladulas.sync.local.v1.EndSeedRequest\x1a&.ladulas.sync.local.v1.EndSeedResponseBFZDgithub.com/hugowetterberg/ladulas/internal/sync/gen/local/v1;localv1b\x06proto3"
 
 var (
 	file_ladulas_sync_local_v1_folder_proto_rawDescOnce sync.Once
@@ -749,47 +1899,90 @@ func file_ladulas_sync_local_v1_folder_proto_rawDescGZIP() []byte {
 	return file_ladulas_sync_local_v1_folder_proto_rawDescData
 }
 
-var file_ladulas_sync_local_v1_folder_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_ladulas_sync_local_v1_folder_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_ladulas_sync_local_v1_folder_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
 var file_ladulas_sync_local_v1_folder_proto_goTypes = []any{
-	(*Folder)(nil),                // 0: ladulas.sync.local.v1.Folder
-	(*AddFolderRequest)(nil),      // 1: ladulas.sync.local.v1.AddFolderRequest
-	(*AddFolderResponse)(nil),     // 2: ladulas.sync.local.v1.AddFolderResponse
-	(*JoinFolderRequest)(nil),     // 3: ladulas.sync.local.v1.JoinFolderRequest
-	(*JoinFolderResponse)(nil),    // 4: ladulas.sync.local.v1.JoinFolderResponse
-	(*ListFoldersRequest)(nil),    // 5: ladulas.sync.local.v1.ListFoldersRequest
-	(*ListFoldersResponse)(nil),   // 6: ladulas.sync.local.v1.ListFoldersResponse
-	(*OptOutProjectRequest)(nil),  // 7: ladulas.sync.local.v1.OptOutProjectRequest
-	(*OptOutProjectResponse)(nil), // 8: ladulas.sync.local.v1.OptOutProjectResponse
-	(*OptInProjectRequest)(nil),   // 9: ladulas.sync.local.v1.OptInProjectRequest
-	(*OptInProjectResponse)(nil),  // 10: ladulas.sync.local.v1.OptInProjectResponse
-	(*PauseProjectRequest)(nil),   // 11: ladulas.sync.local.v1.PauseProjectRequest
-	(*PauseProjectResponse)(nil),  // 12: ladulas.sync.local.v1.PauseProjectResponse
-	(*ResumeProjectRequest)(nil),  // 13: ladulas.sync.local.v1.ResumeProjectRequest
-	(*ResumeProjectResponse)(nil), // 14: ladulas.sync.local.v1.ResumeProjectResponse
+	(ShareState)(0),                  // 0: ladulas.sync.local.v1.ShareState
+	(*Folder)(nil),                   // 1: ladulas.sync.local.v1.Folder
+	(*Seed)(nil),                     // 2: ladulas.sync.local.v1.Seed
+	(*AddFolderRequest)(nil),         // 3: ladulas.sync.local.v1.AddFolderRequest
+	(*AddFolderResponse)(nil),        // 4: ladulas.sync.local.v1.AddFolderResponse
+	(*JoinFolderRequest)(nil),        // 5: ladulas.sync.local.v1.JoinFolderRequest
+	(*JoinFolderResponse)(nil),       // 6: ladulas.sync.local.v1.JoinFolderResponse
+	(*ListFoldersRequest)(nil),       // 7: ladulas.sync.local.v1.ListFoldersRequest
+	(*ListFoldersResponse)(nil),      // 8: ladulas.sync.local.v1.ListFoldersResponse
+	(*OptOutProjectRequest)(nil),     // 9: ladulas.sync.local.v1.OptOutProjectRequest
+	(*OptOutProjectResponse)(nil),    // 10: ladulas.sync.local.v1.OptOutProjectResponse
+	(*OptInProjectRequest)(nil),      // 11: ladulas.sync.local.v1.OptInProjectRequest
+	(*OptInProjectResponse)(nil),     // 12: ladulas.sync.local.v1.OptInProjectResponse
+	(*PauseProjectRequest)(nil),      // 13: ladulas.sync.local.v1.PauseProjectRequest
+	(*PauseProjectResponse)(nil),     // 14: ladulas.sync.local.v1.PauseProjectResponse
+	(*ResumeProjectRequest)(nil),     // 15: ladulas.sync.local.v1.ResumeProjectRequest
+	(*ResumeProjectResponse)(nil),    // 16: ladulas.sync.local.v1.ResumeProjectResponse
+	(*GetFolderSharingRequest)(nil),  // 17: ladulas.sync.local.v1.GetFolderSharingRequest
+	(*FolderMember)(nil),             // 18: ladulas.sync.local.v1.FolderMember
+	(*GetFolderSharingResponse)(nil), // 19: ladulas.sync.local.v1.GetFolderSharingResponse
+	(*ShareFolderRequest)(nil),       // 20: ladulas.sync.local.v1.ShareFolderRequest
+	(*ShareFolderResponse)(nil),      // 21: ladulas.sync.local.v1.ShareFolderResponse
+	(*WithdrawInviteRequest)(nil),    // 22: ladulas.sync.local.v1.WithdrawInviteRequest
+	(*WithdrawInviteResponse)(nil),   // 23: ladulas.sync.local.v1.WithdrawInviteResponse
+	(*Invite)(nil),                   // 24: ladulas.sync.local.v1.Invite
+	(*ListInvitesRequest)(nil),       // 25: ladulas.sync.local.v1.ListInvitesRequest
+	(*ListInvitesResponse)(nil),      // 26: ladulas.sync.local.v1.ListInvitesResponse
+	(*AcceptInviteRequest)(nil),      // 27: ladulas.sync.local.v1.AcceptInviteRequest
+	(*AcceptInviteResponse)(nil),     // 28: ladulas.sync.local.v1.AcceptInviteResponse
+	(*DeclineInviteRequest)(nil),     // 29: ladulas.sync.local.v1.DeclineInviteRequest
+	(*DeclineInviteResponse)(nil),    // 30: ladulas.sync.local.v1.DeclineInviteResponse
+	(*EndSeedRequest)(nil),           // 31: ladulas.sync.local.v1.EndSeedRequest
+	(*EndSeedResponse)(nil),          // 32: ladulas.sync.local.v1.EndSeedResponse
+	(*timestamppb.Timestamp)(nil),    // 33: google.protobuf.Timestamp
 }
 var file_ladulas_sync_local_v1_folder_proto_depIdxs = []int32{
-	0,  // 0: ladulas.sync.local.v1.AddFolderResponse.folder:type_name -> ladulas.sync.local.v1.Folder
-	0,  // 1: ladulas.sync.local.v1.JoinFolderResponse.folder:type_name -> ladulas.sync.local.v1.Folder
-	0,  // 2: ladulas.sync.local.v1.ListFoldersResponse.folders:type_name -> ladulas.sync.local.v1.Folder
-	1,  // 3: ladulas.sync.local.v1.FolderService.AddFolder:input_type -> ladulas.sync.local.v1.AddFolderRequest
-	3,  // 4: ladulas.sync.local.v1.FolderService.JoinFolder:input_type -> ladulas.sync.local.v1.JoinFolderRequest
-	5,  // 5: ladulas.sync.local.v1.FolderService.ListFolders:input_type -> ladulas.sync.local.v1.ListFoldersRequest
-	7,  // 6: ladulas.sync.local.v1.FolderService.OptOutProject:input_type -> ladulas.sync.local.v1.OptOutProjectRequest
-	9,  // 7: ladulas.sync.local.v1.FolderService.OptInProject:input_type -> ladulas.sync.local.v1.OptInProjectRequest
-	11, // 8: ladulas.sync.local.v1.FolderService.PauseProject:input_type -> ladulas.sync.local.v1.PauseProjectRequest
-	13, // 9: ladulas.sync.local.v1.FolderService.ResumeProject:input_type -> ladulas.sync.local.v1.ResumeProjectRequest
-	2,  // 10: ladulas.sync.local.v1.FolderService.AddFolder:output_type -> ladulas.sync.local.v1.AddFolderResponse
-	4,  // 11: ladulas.sync.local.v1.FolderService.JoinFolder:output_type -> ladulas.sync.local.v1.JoinFolderResponse
-	6,  // 12: ladulas.sync.local.v1.FolderService.ListFolders:output_type -> ladulas.sync.local.v1.ListFoldersResponse
-	8,  // 13: ladulas.sync.local.v1.FolderService.OptOutProject:output_type -> ladulas.sync.local.v1.OptOutProjectResponse
-	10, // 14: ladulas.sync.local.v1.FolderService.OptInProject:output_type -> ladulas.sync.local.v1.OptInProjectResponse
-	12, // 15: ladulas.sync.local.v1.FolderService.PauseProject:output_type -> ladulas.sync.local.v1.PauseProjectResponse
-	14, // 16: ladulas.sync.local.v1.FolderService.ResumeProject:output_type -> ladulas.sync.local.v1.ResumeProjectResponse
-	10, // [10:17] is the sub-list for method output_type
-	3,  // [3:10] is the sub-list for method input_type
-	3,  // [3:3] is the sub-list for extension type_name
-	3,  // [3:3] is the sub-list for extension extendee
-	0,  // [0:3] is the sub-list for field type_name
+	2,  // 0: ladulas.sync.local.v1.Folder.seed:type_name -> ladulas.sync.local.v1.Seed
+	33, // 1: ladulas.sync.local.v1.Seed.started:type_name -> google.protobuf.Timestamp
+	1,  // 2: ladulas.sync.local.v1.AddFolderResponse.folder:type_name -> ladulas.sync.local.v1.Folder
+	1,  // 3: ladulas.sync.local.v1.JoinFolderResponse.folder:type_name -> ladulas.sync.local.v1.Folder
+	1,  // 4: ladulas.sync.local.v1.ListFoldersResponse.folders:type_name -> ladulas.sync.local.v1.Folder
+	0,  // 5: ladulas.sync.local.v1.FolderMember.state:type_name -> ladulas.sync.local.v1.ShareState
+	33, // 6: ladulas.sync.local.v1.FolderMember.invited:type_name -> google.protobuf.Timestamp
+	18, // 7: ladulas.sync.local.v1.GetFolderSharingResponse.members:type_name -> ladulas.sync.local.v1.FolderMember
+	2,  // 8: ladulas.sync.local.v1.GetFolderSharingResponse.seed:type_name -> ladulas.sync.local.v1.Seed
+	33, // 9: ladulas.sync.local.v1.Invite.received:type_name -> google.protobuf.Timestamp
+	24, // 10: ladulas.sync.local.v1.ListInvitesResponse.invites:type_name -> ladulas.sync.local.v1.Invite
+	1,  // 11: ladulas.sync.local.v1.AcceptInviteResponse.folder:type_name -> ladulas.sync.local.v1.Folder
+	3,  // 12: ladulas.sync.local.v1.FolderService.AddFolder:input_type -> ladulas.sync.local.v1.AddFolderRequest
+	5,  // 13: ladulas.sync.local.v1.FolderService.JoinFolder:input_type -> ladulas.sync.local.v1.JoinFolderRequest
+	7,  // 14: ladulas.sync.local.v1.FolderService.ListFolders:input_type -> ladulas.sync.local.v1.ListFoldersRequest
+	9,  // 15: ladulas.sync.local.v1.FolderService.OptOutProject:input_type -> ladulas.sync.local.v1.OptOutProjectRequest
+	11, // 16: ladulas.sync.local.v1.FolderService.OptInProject:input_type -> ladulas.sync.local.v1.OptInProjectRequest
+	13, // 17: ladulas.sync.local.v1.FolderService.PauseProject:input_type -> ladulas.sync.local.v1.PauseProjectRequest
+	15, // 18: ladulas.sync.local.v1.FolderService.ResumeProject:input_type -> ladulas.sync.local.v1.ResumeProjectRequest
+	17, // 19: ladulas.sync.local.v1.FolderService.GetFolderSharing:input_type -> ladulas.sync.local.v1.GetFolderSharingRequest
+	20, // 20: ladulas.sync.local.v1.FolderService.ShareFolder:input_type -> ladulas.sync.local.v1.ShareFolderRequest
+	22, // 21: ladulas.sync.local.v1.FolderService.WithdrawInvite:input_type -> ladulas.sync.local.v1.WithdrawInviteRequest
+	25, // 22: ladulas.sync.local.v1.FolderService.ListInvites:input_type -> ladulas.sync.local.v1.ListInvitesRequest
+	27, // 23: ladulas.sync.local.v1.FolderService.AcceptInvite:input_type -> ladulas.sync.local.v1.AcceptInviteRequest
+	29, // 24: ladulas.sync.local.v1.FolderService.DeclineInvite:input_type -> ladulas.sync.local.v1.DeclineInviteRequest
+	31, // 25: ladulas.sync.local.v1.FolderService.EndSeed:input_type -> ladulas.sync.local.v1.EndSeedRequest
+	4,  // 26: ladulas.sync.local.v1.FolderService.AddFolder:output_type -> ladulas.sync.local.v1.AddFolderResponse
+	6,  // 27: ladulas.sync.local.v1.FolderService.JoinFolder:output_type -> ladulas.sync.local.v1.JoinFolderResponse
+	8,  // 28: ladulas.sync.local.v1.FolderService.ListFolders:output_type -> ladulas.sync.local.v1.ListFoldersResponse
+	10, // 29: ladulas.sync.local.v1.FolderService.OptOutProject:output_type -> ladulas.sync.local.v1.OptOutProjectResponse
+	12, // 30: ladulas.sync.local.v1.FolderService.OptInProject:output_type -> ladulas.sync.local.v1.OptInProjectResponse
+	14, // 31: ladulas.sync.local.v1.FolderService.PauseProject:output_type -> ladulas.sync.local.v1.PauseProjectResponse
+	16, // 32: ladulas.sync.local.v1.FolderService.ResumeProject:output_type -> ladulas.sync.local.v1.ResumeProjectResponse
+	19, // 33: ladulas.sync.local.v1.FolderService.GetFolderSharing:output_type -> ladulas.sync.local.v1.GetFolderSharingResponse
+	21, // 34: ladulas.sync.local.v1.FolderService.ShareFolder:output_type -> ladulas.sync.local.v1.ShareFolderResponse
+	23, // 35: ladulas.sync.local.v1.FolderService.WithdrawInvite:output_type -> ladulas.sync.local.v1.WithdrawInviteResponse
+	26, // 36: ladulas.sync.local.v1.FolderService.ListInvites:output_type -> ladulas.sync.local.v1.ListInvitesResponse
+	28, // 37: ladulas.sync.local.v1.FolderService.AcceptInvite:output_type -> ladulas.sync.local.v1.AcceptInviteResponse
+	30, // 38: ladulas.sync.local.v1.FolderService.DeclineInvite:output_type -> ladulas.sync.local.v1.DeclineInviteResponse
+	32, // 39: ladulas.sync.local.v1.FolderService.EndSeed:output_type -> ladulas.sync.local.v1.EndSeedResponse
+	26, // [26:40] is the sub-list for method output_type
+	12, // [12:26] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_ladulas_sync_local_v1_folder_proto_init() }
@@ -802,13 +1995,14 @@ func file_ladulas_sync_local_v1_folder_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ladulas_sync_local_v1_folder_proto_rawDesc), len(file_ladulas_sync_local_v1_folder_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   15,
+			NumEnums:      1,
+			NumMessages:   32,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_ladulas_sync_local_v1_folder_proto_goTypes,
 		DependencyIndexes: file_ladulas_sync_local_v1_folder_proto_depIdxs,
+		EnumInfos:         file_ladulas_sync_local_v1_folder_proto_enumTypes,
 		MessageInfos:      file_ladulas_sync_local_v1_folder_proto_msgTypes,
 	}.Build()
 	File_ladulas_sync_local_v1_folder_proto = out.File

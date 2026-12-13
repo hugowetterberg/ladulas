@@ -215,6 +215,8 @@ func (h *homePage) attentionRows(snap *snapshot) []fyne.CanvasObject {
 			secondary(widget.NewButton("Show", func() { h.u.ShowFolder(id) }))))
 	}
 
+	rows = append(rows, h.inviteRows(snap)...)
+
 	return append(rows, h.largeRows(snap)...)
 }
 

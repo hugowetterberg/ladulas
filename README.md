@@ -867,12 +867,28 @@ keeps parent folders of projects in sync between paired machines
 
 ```
 ladulas sync folder add ~/Projects           # prints the folder's ID
-ladulas sync folder join <id> ~/Projects     # on the other machines
+ladulas sync folder share ~/Projects lazlo   # from here: lazlo joins or is invited
+ladulas sync folder sharing ~/Projects       # who has it
+ladulas sync folder invites                  # on a trusted machine that was invited
+ladulas sync folder accept <id> [path]
+ladulas sync folder join <id> ~/Projects     # or join by hand, on the other machine
 ladulas sync status
 ladulas sync rules add 'node_modules/'
 ladulas sync rules protect <id>              # make an agent's rule a person's
 ladulas --on lazlo sync status               # lazlo's sync, through this one's
 ```
+
+A folder is shared from the machine that has it (decision BW), on the
+folder page's Sharing tab or with `folder share`: an agent machine joins at
+once, a trusted machine is invited and accepts with `folder accept` or on
+Sync's Home, and both keep it at the same place under their home unless
+`--path` says otherwise. `--ours-wins` starts the machine off seeding:
+until it has caught up, this machine's copy wins every conflict there and
+the other's is kept as a conflict loser; `--mirror` also moves the files
+only that machine has to its trash, sparing what is ignored, held back as
+large, under `.git`, or in a project this machine does not have. `folder
+end-seed` ends a seed by hand. Sharing needs `ladulasd sync migrate` on
+both machines first, for the `folder_seed` and `folder_invite` tables.
 
 Every sync rule is a person's or an agent's (decision BM), shown in the
 `OWNER` column of `ladulas sync rules list`. An agent cannot edit, move

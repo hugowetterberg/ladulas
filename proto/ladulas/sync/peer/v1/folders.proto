@@ -1,0 +1,52 @@
+syntax = "proto3";
+
+package ladulas.sync.peer.v1;
+
+option go_package = "github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1;peerv1";
+
+// FolderInviteService carries invitations to share a parent folder between
+// trusted machines. An agent machine is never invited: a trusted machine
+// that shares a folder with one joins it there through remote admin. Where
+// a trusted machine keeps a folder is for whoever sits at it to decide, so
+// it is asked, never joined.
+service FolderInviteService {
+  // Invite asks the receiver to join a parent folder the caller has. The
+  // receiver admits it only from a trusted machine, and only when it is a
+  // trusted machine itself. Inviting again replaces the earlier invitation.
+  rpc Invite(InviteRequest) returns (InviteResponse);
+  // Withdraw takes back an invitation the caller sent.
+  rpc Withdraw(WithdrawRequest) returns (WithdrawResponse);
+  // Declined tells the caller's inviter, the receiver, that the caller
+  // declined its invitation to a folder.
+  rpc Declined(DeclinedRequest) returns (DeclinedResponse);
+}
+
+message InviteRequest {
+  string folder_id = 1;
+  // The base name of the folder on the caller, for display.
+  string label = 2;
+  // Where the caller suggests the receiver keeps it: "~/" and a path
+  // relative to the receiver's home when the folder is under the caller's
+  // home, an absolute path otherwise.
+  string suggested_path = 3;
+  // The receiver seeds from the caller: until it has caught up, the
+  // caller's copy wins.
+  bool seed = 4;
+  // And files only the receiver has are moved to its trash at the end of
+  // the seed.
+  bool mirror = 5;
+}
+
+message InviteResponse {}
+
+message WithdrawRequest {
+  string folder_id = 1;
+}
+
+message WithdrawResponse {}
+
+message DeclinedRequest {
+  string folder_id = 1;
+}
+
+message DeclinedResponse {}

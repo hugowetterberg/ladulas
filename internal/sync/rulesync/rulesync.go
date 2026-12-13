@@ -747,3 +747,35 @@ func wireSeq(seq int64) uint64 {
 
 	return uint64(seq)
 }
+
+// Position is this machine's rule index and how far it goes: what a peer
+// that follows it must have reached to have every rule this machine has.
+func (e *Engine) Position(ctx context.Context) (string, int64, error) {
+	seq, err := e.rules.MaxSeq(ctx)
+	if err != nil {
+		return "", 0, err //nolint:wrapcheck // already descriptive
+	}
+
+	return e.indexID, seq, nil
+}
+
+// Reached reports whether this machine has followed a peer's rules up to a
+// position the peer gave (Position). A position in an index the peer no
+// longer has is taken as reached once this machine follows the new one:
+// the peer starts it from the beginning.
+func (e *Engine) Reached(ctx context.Context, peer, indexID string, seq int64) (bool, error) {
+	if indexID == "" {
+		return true, nil
+	}
+
+	c, err := e.cursor(ctx, peer)
+	if err != nil {
+		return false, err
+	}
+
+	if c.indexID != indexID {
+		return false, nil
+	}
+
+	return c.seq >= seq, nil
+}

@@ -379,3 +379,101 @@ func Age(d time.Duration) string {
 		return fmt.Sprintf("%dd", int(d.Hours()/24))
 	}
 }
+
+// --- Sharing -------------------------------------------------------------
+
+// FolderSharing lists the machines a parent folder could be shared with,
+// and how each stands with it.
+func (s *Session) FolderSharing(ctx context.Context, folderID string) (*localv1.GetFolderSharingResponse, error) {
+	res, err := s.c.Folders.GetFolderSharing(ctx, &localv1.GetFolderSharingRequest{FolderId: folderID})
+	if err != nil {
+		return nil, fmt.Errorf("get sharing: %w", err)
+	}
+
+	return res, nil
+}
+
+// ShareFolder shares a parent folder with a paired machine: an agent
+// machine joins at once, a trusted machine is invited. path is the
+// machine's, "~/" being its home; empty is the suggested path.
+func (s *Session) ShareFolder(
+	ctx context.Context, folderID, peerID, path string, seed, mirror bool,
+) (*localv1.ShareFolderResponse, error) {
+	res, err := s.c.Folders.ShareFolder(ctx, &localv1.ShareFolderRequest{
+		FolderId: folderID, PeerId: peerID, Path: strings.TrimSpace(path),
+		Seed: seed, Mirror: seed && mirror,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("share folder: %w", err)
+	}
+
+	return res, nil
+}
+
+// WithdrawInvite takes back an invitation the target sent.
+func (s *Session) WithdrawInvite(ctx context.Context, folderID, peerID string) error {
+	_, err := s.c.Folders.WithdrawInvite(ctx, &localv1.WithdrawInviteRequest{FolderId: folderID, PeerId: peerID})
+	if err != nil {
+		return fmt.Errorf("withdraw invitation: %w", err)
+	}
+
+	return nil
+}
+
+// Invites lists the invitations to parent folders the target received.
+func (s *Session) Invites(ctx context.Context) ([]*localv1.Invite, error) {
+	res, err := s.c.Folders.ListInvites(ctx, &localv1.ListInvitesRequest{})
+	if err != nil {
+		return nil, fmt.Errorf("list invitations: %w", err)
+	}
+
+	return res.GetInvites(), nil
+}
+
+// AcceptInvite joins the folder an invitation names. path is the target's;
+// empty is the path the inviter suggested.
+func (s *Session) AcceptInvite(ctx context.Context, folderID, from, path string) (*localv1.Folder, error) {
+	path = strings.TrimSpace(path)
+	if path != "" && !strings.HasPrefix(path, "~/") && !filepath.IsAbs(path) {
+		return nil, fmt.Errorf("%q is not an absolute path, or one under ~/", path)
+	}
+
+	res, err := s.c.Folders.AcceptInvite(ctx, &localv1.AcceptInviteRequest{
+		FolderId: folderID, FromPeer: from, Path: path,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("accept invitation: %w", err)
+	}
+
+	return res.GetFolder(), nil
+}
+
+// DeclineInvite drops an invitation, and tells the machine that sent it.
+func (s *Session) DeclineInvite(ctx context.Context, folderID, from string) error {
+	_, err := s.c.Folders.DeclineInvite(ctx, &localv1.DeclineInviteRequest{FolderId: folderID, FromPeer: from})
+	if err != nil {
+		return fmt.Errorf("decline invitation: %w", err)
+	}
+
+	return nil
+}
+
+// EndSeed ends a parent folder's seed now, without the mirror pass.
+func (s *Session) EndSeed(ctx context.Context, folderID string, ask Confirmer) error {
+	err := confirm(ctx, ask, Confirmation{
+		Title: "End the seed now",
+		Message: "The folder stops taking the other machine's copy over this one's, and syncs as any other " +
+			"from now on. What only this machine has is sent to the others; nothing is moved to the trash.",
+		Action: "End seed",
+	})
+	if err != nil {
+		return err
+	}
+
+	_, err = s.c.Folders.EndSeed(ctx, &localv1.EndSeedRequest{FolderId: folderID})
+	if err != nil {
+		return fmt.Errorf("end seed: %w", err)
+	}
+
+	return nil
+}

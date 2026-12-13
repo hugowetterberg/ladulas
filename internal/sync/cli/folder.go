@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"strings"
 
 	localv1 "github.com/hugowetterberg/ladulas/internal/sync/gen/local/v1"
 	"github.com/hugowetterberg/ladulas/internal/sync/localapi"
@@ -18,12 +19,13 @@ func folderCommand() *cli.Command {
 		Description: "A parent folder is a directory whose immediate subdirectories are\n" +
 			"projects. 'ladulas sync folder add <path>' makes a new one and prints its ID;\n" +
 			"on the other machines, 'ladulas sync folder join <id> <path>' makes the\n" +
-			"directory there the same folder.",
-		Commands: []*cli.Command{
+			"directory there the same folder. 'ladulas sync folder share' does that from\n" +
+			"here: an agent machine joins at once, a trusted machine is invited.",
+		Commands: append([]*cli.Command{
 			folderAddCommand(),
 			folderJoinCommand(),
 			folderListCommand(),
-		},
+		}, folderSharingCommands()...),
 	}
 }
 
@@ -68,9 +70,16 @@ func folderJoinCommand() *cli.Command {
 				return errors.New("usage: ladulas sync folder join <folder ID> <path>")
 			}
 
-			p, err := filepath.Abs(cmd.Args().Get(1))
-			if err != nil {
-				return fmt.Errorf("resolve path: %w", err)
+			// A path under "~/" is the home of the machine that joins,
+			// which with --on is not this one.
+			p := cmd.Args().Get(1)
+			if !strings.HasPrefix(p, "~/") {
+				abs, err := filepath.Abs(p)
+				if err != nil {
+					return fmt.Errorf("resolve path: %w", err)
+				}
+
+				p = abs
 			}
 
 			c, err := clients(cmd)

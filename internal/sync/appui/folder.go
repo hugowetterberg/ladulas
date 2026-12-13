@@ -15,6 +15,7 @@ import (
 // Tabs of the folder and project pages.
 const (
 	tabProjects = "Projects"
+	tabSharing  = "Sharing"
 	tabRules    = "Rules"
 	tabDetails  = "Details"
 	tabOverview = "Overview"
@@ -32,6 +33,7 @@ type folderPage struct {
 	title, path *widget.Label
 	tabs        *tabs
 	projects    *fyne.Container
+	sharing     *sharingPanel
 	rules       *rulesPanel
 	details     *fyne.Container
 }
@@ -39,7 +41,8 @@ type folderPage struct {
 func newFolderPage(u *UI) *folderPage {
 	f := folderPage{
 		u: u, title: heading(""), path: muted(""), projects: container.NewVBox(), details: container.NewVBox(),
-		rules: newRulesPanel(u, localv1.RuleTier_RULE_TIER_PARENT),
+		rules:   newRulesPanel(u, localv1.RuleTier_RULE_TIER_PARENT),
+		sharing: newSharingPanel(u),
 	}
 
 	history := u.iconButton("history", "History", func() {
@@ -55,6 +58,7 @@ func newFolderPage(u *UI) *folderPage {
 
 	f.tabs = newTabs(
 		&tabItem{tabProjects, pageScroll(f.projects)},
+		&tabItem{tabSharing, pageScroll(f.sharing.obj)},
 		&tabItem{tabRules, pageScroll(f.rules.obj)},
 		&tabItem{tabDetails, pageScroll(f.details)},
 	)
@@ -76,6 +80,7 @@ func (f *folderPage) set(folderID string) {
 
 	f.folderID = folderID
 	f.rules.setScope(folderID, "")
+	f.sharing.setFolder(folderID)
 }
 
 func (f *folderPage) content() fyne.CanvasObject {
@@ -83,12 +88,20 @@ func (f *folderPage) content() fyne.CanvasObject {
 }
 
 func (f *folderPage) load(ctx context.Context, s *app.Session, snap *snapshot) (func(), error) {
-	var applyRules func()
+	var applyTab func()
 
-	if f.tabs.Selected().Text == tabRules {
+	switch f.tabs.Selected().Text {
+	case tabRules:
 		var err error
 
-		applyRules, err = f.rules.load(ctx, s, snap)
+		applyTab, err = f.rules.load(ctx, s, snap)
+		if err != nil {
+			return nil, err
+		}
+	case tabSharing:
+		var err error
+
+		applyTab, err = f.sharing.load(ctx, s)
 		if err != nil {
 			return nil, err
 		}
@@ -97,8 +110,8 @@ func (f *folderPage) load(ctx context.Context, s *app.Session, snap *snapshot) (
 	return func() {
 		f.show(snap)
 
-		if applyRules != nil {
-			applyRules()
+		if applyTab != nil {
+			applyTab()
 		}
 	}, nil
 }
@@ -155,8 +168,8 @@ func (f *folderPage) show(snap *snapshot) {
 			row([]fyne.CanvasObject{muted("Path")}, widget.NewLabel(folder.GetPath())),
 			row([]fyne.CanvasObject{muted("Folder ID")},
 				widget.NewLabelWithStyle(id, fyne.TextAlignLeading, fyne.TextStyle{Monospace: true}), secondary(copyID)),
-			wrapped("Other machines join this folder with its ID, under Parent folders on Sync's Home, or with "+
-				"ladulas sync folder join."),
+			wrapped("Share the folder with another machine under Sharing, or with ladulas sync folder share. "+
+				"A machine can also join it with its ID, with ladulas sync folder join."),
 		),
 	}
 	f.details.Refresh()

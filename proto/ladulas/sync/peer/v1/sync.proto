@@ -36,6 +36,7 @@ message SyncMessage {
     Progress progress = 8;
     ReconcileReport reconcile_report = 9;
     Keepalive keepalive = 10;
+    RoundDone round_done = 11;
   }
 }
 
@@ -64,6 +65,26 @@ message SyncHello {
   // closed it, and the other never heard) is found. Zero, as from a sender
   // that predates the field, promises nothing and asks for nothing.
   uint32 keepalive_ms = 5;
+  // The sender serves a seeding peer (FolderState.seeding): it sends it the
+  // paths it withholds (IndexUpdate.withheld) and a RoundDone once the
+  // first round of announcements is out. A seeding receiver ends its seed
+  // from a sender that does not set it only by hand, and never mirrors
+  // from it.
+  bool serves_seeds = 6;
+}
+
+// RoundDone says that everything the sender had in the listed folders when
+// the stream opened has been announced: every IndexUpdate of that round was
+// sent before it. It is sent only to a peer that is seeding one of them.
+message RoundDone {
+  repeated string folder_ids = 1;
+  // The sender's rule index and how far it went when the round ended
+  // (RuleSyncService). A receiver that removes files no peer has (the
+  // mirror of a seed) waits until it has followed the sender's rules this
+  // far, so that it never mistakes a path the sender ignores for one it
+  // does not have.
+  string rule_index_id = 2;
+  uint64 rule_seq = 3;
 }
 
 // Keepalive says nothing but that the sender is still there. It is sent only
@@ -89,6 +110,12 @@ message FolderState {
   // A name to show for the folder: the base name of its path on the sender.
   // For display only; folders are matched by ID.
   string label = 3;
+  // The sender is seeding the folder: it joined it with "our copy wins"
+  // and has not caught up yet. It announces nothing for the folder, and
+  // takes the receiver's versions over its own, so the receiver sends as
+  // to any peer and expects no index from it. A sender that predates the
+  // field never seeds.
+  bool seeding = 4;
 }
 
 // ProjectState says where the sender is with the receiver's index of one
@@ -157,6 +184,12 @@ message IndexUpdate {
   // project the sender has not seen moves its own to the trash in one
   // piece.
   bool project_gone = 5;
+  // Paths of live files the sender holds back for want of a large-file
+  // approval, among the sequence numbers this update covers. Sent only to
+  // a peer that is seeding the folder, which keeps its own copies of them
+  // rather than take their absence for a deletion. Names only: no content
+  // goes with them.
+  repeated string withheld = 6;
 }
 
 // FileRef names a file's content: the path it is read from and the hash it

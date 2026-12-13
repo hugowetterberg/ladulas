@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package ladulas.sync.local.v1;
 
+import "google/protobuf/timestamp.proto";
+
 option go_package = "github.com/hugowetterberg/ladulas/internal/sync/gen/local/v1;localv1";
 
 // FolderService manages this machine's parent folders and which of their
@@ -28,11 +30,49 @@ service FolderService {
   // ResumeProject syncs a paused project again: changes made on either side
   // meanwhile are exchanged, and edits to the same file become conflicts.
   rpc ResumeProject(ResumeProjectRequest) returns (ResumeProjectResponse);
+
+  // GetFolderSharing lists the paired machines a parent folder could be
+  // shared with, and how each one stands with it.
+  rpc GetFolderSharing(GetFolderSharingRequest) returns (GetFolderSharingResponse);
+  // ShareFolder shares a parent folder with a paired machine: an agent
+  // machine joins it at once, through remote admin; a trusted machine is
+  // sent an invitation. Refused when the call itself came through remote
+  // admin: it makes calls to other machines as this one, and a machine
+  // that administers this one does not thereby administer those.
+  rpc ShareFolder(ShareFolderRequest) returns (ShareFolderResponse);
+  // WithdrawInvite takes back an invitation this machine sent.
+  rpc WithdrawInvite(WithdrawInviteRequest) returns (WithdrawInviteResponse);
+  // ListInvites lists the invitations this machine has received.
+  rpc ListInvites(ListInvitesRequest) returns (ListInvitesResponse);
+  // AcceptInvite joins the folder an invitation names, at the path given
+  // or the one suggested, seeding as the inviter asked.
+  rpc AcceptInvite(AcceptInviteRequest) returns (AcceptInviteResponse);
+  // DeclineInvite drops an invitation and tells the inviter.
+  rpc DeclineInvite(DeclineInviteRequest) returns (DeclineInviteResponse);
+  // EndSeed ends a parent folder's seed now, without the mirror pass:
+  // the folder syncs as any other from here on.
+  rpc EndSeed(EndSeedRequest) returns (EndSeedResponse);
 }
 
 message Folder {
   string folder_id = 1;
   string path = 2;
+  // Set while the folder is seeding.
+  Seed seed = 3;
+}
+
+// Seed is a folder joined with "our copy wins": until it has caught up with
+// the machine it seeds from, it announces nothing and takes every peer's
+// version over its own, keeping its own as a conflict loser.
+message Seed {
+  // The machine whose copy wins, and its name here.
+  string from_peer = 1;
+  string from_name = 2;
+  // Files only this machine has go to the trash when the seed ends.
+  bool mirror = 3;
+  google.protobuf.Timestamp started = 4;
+  // What the seed is waiting for, in a few words.
+  string waiting = 5;
 }
 
 message AddFolderRequest {
@@ -46,8 +86,15 @@ message AddFolderResponse {
 
 message JoinFolderRequest {
   string folder_id = 1;
-  // Absolute path of the directory; created if it does not exist.
+  // Absolute path of the directory; created if it does not exist. A path
+  // that starts with "~/" is relative to this machine's home.
   string path = 2;
+  // Seed from this machine (a fingerprint): its copy wins until this one
+  // has caught up with it. Empty joins as before.
+  string seed_from = 3;
+  // With seed_from: move files no peer has to the trash when the seed
+  // ends.
+  bool mirror = 4;
 }
 
 message JoinFolderResponse {
@@ -87,3 +134,115 @@ message ResumeProjectRequest {
 }
 
 message ResumeProjectResponse {}
+
+message GetFolderSharingRequest {
+  string folder_id = 1;
+}
+
+enum ShareState {
+  SHARE_STATE_UNSPECIFIED = 0;
+  // Paired, and has nothing to do with the folder.
+  SHARE_STATE_NOT_SHARED = 1;
+  // Sent an invitation it has not answered.
+  SHARE_STATE_INVITED = 2;
+  // Has the folder and is in its first scan of it.
+  SHARE_STATE_FIRST_SCAN = 3;
+  // Has the folder and is seeding it.
+  SHARE_STATE_SEEDING = 4;
+  // Has the folder.
+  SHARE_STATE_SHARED = 5;
+}
+
+message FolderMember {
+  string peer_id = 1;
+  string name = 2;
+  // A trusted machine; false is an agent machine.
+  bool trusted = 3;
+  ShareState state = 4;
+  // A sync stream with the machine is open now. An offline machine is
+  // shown as shared when it took part in one of the folder's projects.
+  bool connected = 5;
+  // What the machine calls the folder, from its hello.
+  string label = 6;
+  // When the invitation went out, for SHARE_STATE_INVITED.
+  google.protobuf.Timestamp invited = 7;
+}
+
+message GetFolderSharingResponse {
+  string folder_id = 1;
+  string path = 2;
+  // Where an agent machine joins the folder by default, and what a
+  // trusted machine is invited to: the path mirrored from this machine's
+  // home, or the same absolute path.
+  string suggested_path = 3;
+  // Every paired machine that can sync, phones left out.
+  repeated FolderMember members = 4;
+  Seed seed = 5;
+}
+
+message ShareFolderRequest {
+  string folder_id = 1;
+  string peer_id = 2;
+  // Where the machine keeps the folder. Empty is the suggested path.
+  string path = 3;
+  // The machine seeds from this one: this copy wins until it has caught up.
+  bool seed = 4;
+  // With seed: files only the machine has go to its trash.
+  bool mirror = 5;
+}
+
+message ShareFolderResponse {
+  // The machine joined at once (an agent machine); false means it was
+  // invited.
+  bool joined = 1;
+  // Where it joined, for joined.
+  string path = 2;
+}
+
+message WithdrawInviteRequest {
+  string folder_id = 1;
+  string peer_id = 2;
+}
+
+message WithdrawInviteResponse {}
+
+message Invite {
+  string folder_id = 1;
+  string from_peer = 2;
+  string from_name = 3;
+  string label = 4;
+  string suggested_path = 5;
+  bool seed = 6;
+  bool mirror = 7;
+  google.protobuf.Timestamp received = 8;
+}
+
+message ListInvitesRequest {}
+
+message ListInvitesResponse {
+  repeated Invite invites = 1;
+}
+
+message AcceptInviteRequest {
+  string folder_id = 1;
+  string from_peer = 2;
+  // Empty is the suggested path.
+  string path = 3;
+}
+
+message AcceptInviteResponse {
+  Folder folder = 1;
+}
+
+message DeclineInviteRequest {
+  string folder_id = 1;
+  string from_peer = 2;
+}
+
+message DeclineInviteResponse {}
+
+message EndSeedRequest {
+  string folder_id = 1;
+}
+
+message EndSeedResponse {}
