@@ -396,20 +396,6 @@ func (u *UI) now() time.Time {
 	return time.Now()
 }
 
-// refocused is the application getting the focus back from another one:
-// whatever answer is on screen arms again (decision BT), since a key meant
-// for the window that just lost the focus is what arming is for. Call it
-// on the UI goroutine.
-func (u *UI) refocused() {
-	if u.popup != nil && u.popup.view != nil {
-		u.popup.view.rearm()
-	}
-
-	if u.req != nil && u.req.view != nil {
-		u.req.view.rearm()
-	}
-}
-
 // sentence capitalises the first letter of an error for a toast, which is
 // where an error stops being a clause and becomes something said.
 func sentence(text string) string {

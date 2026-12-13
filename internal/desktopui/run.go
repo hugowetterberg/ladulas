@@ -124,9 +124,9 @@ func Start(ctx context.Context, a fyne.App, opts Options) (*UI, error) {
 	// package; the window coming to the front is how it finds out.
 	a.Lifecycle().SetOnEnteredForeground(func() {
 		u.do(func() {
-			// Coming back from another application is what an answer
-			// arms again for (decision BT), whichever window it was.
-			u.refocused()
+			// An answer does not arm again here (decision BT): the
+			// lifecycle says this on every focus change, so the fill
+			// replayed each time the window was clicked into or out of.
 
 			// A popup taking the focus says nothing about the main
 			// window, which the lifecycle cannot tell apart from it. So

@@ -622,18 +622,6 @@ func (v *answerView) early() {
 	}
 }
 
-// rearm is the window getting the focus back from another application: the
-// default arms again over desktop.RearmTime, since a key meant for the
-// window that just lost the focus is the very thing arming is for.
-func (v *answerView) rearm() {
-	now := v.u.now()
-	v.arm.Rearm(now)
-
-	for _, b := range v.armed {
-		b.Arm(v.arm.ArmedAt().Sub(now))
-	}
-}
-
 // showAnswered is the footer saying what was decided, for the moment before
 // the window goes.
 func (v *answerView) showAnswered(body bridge.AnswerBody) {

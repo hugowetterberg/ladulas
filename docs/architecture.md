@@ -6653,8 +6653,9 @@ pixels and the footer says "Enter works once the button fills" ("With a
 warning, Enter waits longer" on the slower card), and the fill carries on
 rather than starting again. A click is held back for `desktop.ClickGuard`
 (300 ms) after the card is drawn and is an answer after that, armed or not,
-because a click has to be aimed. When the application gets the focus back
-from another one, the default arms again over `desktop.RearmTime` (400 ms),
+because a click has to be aimed. The desktop fills once per card and does
+not arm again when its window gets the focus back; the terminal does, over
+`desktop.RearmTime` (400 ms), on the focus event its terminal reports,
 never sooner than the sweep in progress would have. Escape, Deny and
 closing the window are never delayed. A pairing is never agreed to with a
 key at all: Pair is off until "*‹peer›* shows the same two fingerprints" is
@@ -6673,6 +6674,19 @@ appears is within a few hundred milliseconds, and reading the four facts a
 card leads with (decision W) takes longer than 900. A warned card is the one
 whose words must be read, and its slower fill is the one place that says so
 without another sentence.
+
+**The desktop no longer arms again on focus** (2026-12-13). It used to,
+from Fyne's `Lifecycle().SetOnEnteredForeground`, but that hook fires on
+every focus change within the application as well as on coming back from
+another one, and the compositor sends those freely: the fill replayed each
+time the window was clicked into or out of, so the button looked as though
+it never finished arming. What re-arming guarded against is mostly covered
+already. The first fill covers a card that takes the focus from a shell,
+and getting the focus back means clicking into the window, which is aimed.
+Do not bring it back from the lifecycle hook. A re-arm that fires only when
+focus comes back from another application, and not on every focus change
+inside this one, would be a different proposal. The terminal keeps its
+re-arm, because its focus event means what it says.
 
 **What counts as a press.** The key going down, through Fyne's
 `desktop.Keyable.KeyDown`, never `TypedKey`. GLFW's driver sends an
@@ -7680,7 +7694,7 @@ Added 2026-12-12:
 | # | Decision | Resolution |
 |---|----------|------------|
 | BS | How a card on another machine marks a requester's secrets strict | **It asks the requester, by label, and the requester marks only what its own copy of the request offers.** `ApprovalService.MakeStrict` carries a request id and the labels the card showed; the requester works the offers out again from the request it has out to that approver, at its own Vault address, and refuses the whole call over one that is not on offer. Only a paired approver the request is out to may ask; it only tightens, a lift staying a `STRICT_LIFT` request; it answers nothing. The phones' cards use it through `POST /api/v1/requests/{id}/strict`; the desktop's card still marks only its own instance's requests. Rationale in §10 |
-| BT | When Enter may answer a card | **Once the default button has filled, and only with a key that went down after that.** 900 ms, 1600 ms on a warned card, 400 ms again when the application gets the focus back; clicks held back for 300 ms; Escape and Deny never delayed; a pairing waits for its fingerprints to be ticked as matching and takes a click, never Enter. The terminal arms `enter` and `a` the same way, with a bar for the fill, and takes a key close behind an ignored one for the same key held. Rationale in §12 |
+| BT | When Enter may answer a card | **Once the default button has filled, and only with a key that went down after that.** 900 ms, 1600 ms on a warned card, once per card on the desktop and 400 ms again when the terminal gets the focus back; clicks held back for 300 ms; Escape and Deny never delayed; a pairing waits for its fingerprints to be ticked as matching and takes a click, never Enter. The terminal arms `enter` and `a` the same way, with a bar for the fill, and takes a key close behind an ignored one for the same key held. Rationale in §12 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the

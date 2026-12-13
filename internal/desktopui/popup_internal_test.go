@@ -456,29 +456,6 @@ func TestClickGuard(t *testing.T) {
 	}
 }
 
-// TestRefocusRearms: the application coming back from another one arms the
-// answer again, so a key meant for the window it came from answers nothing.
-func TestRefocusRearms(t *testing.T) {
-	u, h, onUI := newUI(t, bridge.Options{})
-	clock := standStill(onUI, u)
-
-	first := present(t, h, sshAuthRequest("refocus-1", false))
-	p := drawn(t, u, onUI, "refocus-1")
-
-	clock.advance(time.Minute)
-	onUI(u.refocused)
-
-	focusedKey(onUI, p, fyne.KeyReturn)
-	undecided(t, first, "an Enter on coming back")
-
-	clock.advance(desktop.RearmTime)
-	focusedKey(onUI, p, fyne.KeyReturn)
-
-	if d := await(t, first); d.decision() != ladulasv1.Decision_DECISION_APPROVE {
-		t.Errorf("Enter after re-arming decided %+v", d.answer)
-	}
-}
-
 // TestWarnedCardArmsLonger: a card with a warning on it takes the longer
 // time to arm.
 func TestWarnedCardArmsLonger(t *testing.T) {
