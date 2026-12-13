@@ -49,6 +49,9 @@ cmd/
                   broker as its children (decision BO)
   ladulas-sign/   git's signing program: rich commit prompts
   ladulas-relay/  the optional wake-up relay (APNs)
+contrib/
+  cloudflare-push/  the same relay as a Cloudflare Worker, in TypeScript,
+                  on D1 (decision BU)
 pkg/              what a mobile core binds against, and so what is
                   public: an import path anybody can name, with no
                   compatibility promise attached to it (§18, §21)
@@ -1310,6 +1313,11 @@ Apple project.
 APNS_KEY_FILE=AuthKey_XXXX.p8 APNS_KEY_ID=… APNS_TEAM_ID=… \
   APNS_TOPIC=nu.wetterberg.ladulas ladulas-relay
 ```
+
+The same relay also runs as a Cloudflare Worker. A phone or requester can't
+tell it from `ladulas-relay`, and there is no machine to run it on.
+[`contrib/cloudflare-push/README.md`](contrib/cloudflare-push/README.md) has
+how to deploy it and where it differs.
 
 ## Configuration reference
 

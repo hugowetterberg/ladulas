@@ -2,6 +2,10 @@ module github.com/hugowetterberg/ladulas
 
 go 1.27.1
 
+// The Worker's npm dependencies are not Go, but some npm packages ship .go
+// files, and `./...` would walk into them.
+ignore ./contrib/cloudflare-push/node_modules
+
 require (
 	charm.land/bubbles/v2 v2.2.1
 	charm.land/bubbletea/v2 v2.0.9

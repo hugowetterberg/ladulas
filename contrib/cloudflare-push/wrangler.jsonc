@@ -1,0 +1,25 @@
+// The Ladulås wake-up relay on Cloudflare Workers. See README.md.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ladulas-push",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "routes": [
+    { "pattern": "ladulas-push.wetterberg.nu", "custom_domain": true }
+  ],
+  "observability": { "enabled": true },
+  "vars": {
+    "APNS_TOPIC": "nu.wetterberg.ladulas",
+    "APNS_HOST": "https://api.push.apple.com"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "ladulas-push",
+      // `wrangler d1 create ladulas-push` prints the id to put here.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

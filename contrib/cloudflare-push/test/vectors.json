@@ -1,0 +1,60 @@
+{
+  "issuedAt": "2026-12-13T12:00:00Z",
+  "vectors": [
+    {
+      "name": "phone-register",
+      "valid": true,
+      "signed": "Ci0KBgjAkfrYBhINbm9uY2UtcGhvbmUtMRoHcGhvbmUtMSILCAESB3Rva2VuLTESaAAAABNlY2RzYS1zaGEyLW5pc3RwMjU2AAAACG5pc3RwMjU2AAAAQQQLgYq0jLKr/PTvdTG1hOO1nN1W0724yMWDOOUP+LrgWmYDB3l5eStARAzc/9gNXPuOGdJf0N4TB3zS6+F5zOpjGhNlY2RzYS1zaGEyLW5pc3RwMjU2ImMAAAATZWNkc2Etc2hhMi1uaXN0cDI1NgAAAEgAAAAgCunleqB4fBlU82QdoOVt22Xyu/++4t8zkKrvLNQu5RsAAAAgM4d9JFDfn/h7v5Z2rBvefy/nvy/txQWnyi+Ek/n9KrQ="
+    },
+    {
+      "name": "phone-register-new-token",
+      "valid": true,
+      "signed": "Ci0KBgjAkfrYBhINbm9uY2UtcGhvbmUtMRoHcGhvbmUtMSILCAESB3Rva2VuLTISaAAAABNlY2RzYS1zaGEyLW5pc3RwMjU2AAAACG5pc3RwMjU2AAAAQQQLgYq0jLKr/PTvdTG1hOO1nN1W0724yMWDOOUP+LrgWmYDB3l5eStARAzc/9gNXPuOGdJf0N4TB3zS6+F5zOpjGhNlY2RzYS1zaGEyLW5pc3RwMjU2ImQAAAATZWNkc2Etc2hhMi1uaXN0cDI1NgAAAEkAAAAhAMbMzOZeYBXZbZk27a3WZW41M73npELfD7YVIyeK7YK/AAAAIAjh7EFPdXJcZdqZiriYSTSbQ+5Jvk3WGwIdtSVcgTZm"
+    },
+    {
+      "name": "phone-register-fcm",
+      "valid": true,
+      "signed": "CjEKBgjAkfrYBhIPbm9uY2UtcGhvbmUtZmNtGglwaG9uZS1mY20iCwgCEgd0b2tlbi1mEmgAAAATZWNkc2Etc2hhMi1uaXN0cDI1NgAAAAhuaXN0cDI1NgAAAEEEC4GKtIyyq/z073UxtYTjtZzdVtO9uMjFgzjlD/i64FpmAwd5eXkrQEQM3P/YDVz7jhnSX9DeEwd80uvheczqYxoTZWNkc2Etc2hhMi1uaXN0cDI1NiJkAAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAABJAAAAIGkQMphNQDGQRARFK6V2qF+dJ4e9wvmDu6nV6siutlUEAAAAIQCMH2bPk03VD/YEiBswzocsI3UMWhAHXslJjKRZe135SQ=="
+    },
+    {
+      "name": "other-claims-phone",
+      "valid": true,
+      "signed": "CjAKBgjAkfrYBhINbm9uY2UtcGhvbmUtMRoHcGhvbmUtMSIOCAESCnRva2VuLWV2aWwSMwAAAAtzc2gtZWQyNTUxOQAAACDgwFIRl76ByyLOz2MYdtLnGnd+QGfiHAsjv3ABvsbc2BoLc3NoLWVkMjU1MTkiUwAAAAtzc2gtZWQyNTUxOQAAAEDWkQnjLhfTctoWghGL2wDh70CMd5tKuAxjnbPTPN7lndOPiCp9ImkuOFJsbXGnhC2xSNWosvsooJ8eVFUFr6kI"
+    },
+    {
+      "name": "desktop-register",
+      "valid": true,
+      "signed": "CjEKBgjAkfrYBhIPbm9uY2UtZGVza3RvcC0xGglkZXNrdG9wLTEiCwgBEgd0b2tlbi1kEjMAAAALc3NoLWVkMjU1MTkAAAAgBkvWq08j6vC0bNLobbEyqAuflKLOz0eMtXBvzObBuAgaC3NzaC1lZDI1NTE5IlMAAAALc3NoLWVkMjU1MTkAAABAuKFz/iyvT5Yl3Z8dQZQRvs7uumd/JgqhbRdLot5ne9Qx4WhDJoW8RrepWS2Nsdp4onciJDNVAECMWxiPvtVSDA=="
+    },
+    {
+      "name": "desktop-wake-phone",
+      "valid": true,
+      "signed": "CiUKBgjAkfrYBhIMd2FrZS1waG9uZS0xGgdwaG9uZS0xKgQIARABEjMAAAALc3NoLWVkMjU1MTkAAAAgBkvWq08j6vC0bNLobbEyqAuflKLOz0eMtXBvzObBuAgaC3NzaC1lZDI1NTE5IlMAAAALc3NoLWVkMjU1MTkAAABAvzGgrNpwK0cqxqaOa9N9LQIAZ5KB4fcUTJnVDNmYYTQfcIo6fe02970z1i4q0l5BDW1eGNbXE+1dLDXcPLweCg=="
+    },
+    {
+      "name": "desktop-wake-phone-silent",
+      "valid": true,
+      "signed": "CiUKBgjAkfrYBhIMd2FrZS1waG9uZS0xGgdwaG9uZS0xKgQIAhABEjMAAAALc3NoLWVkMjU1MTkAAAAgBkvWq08j6vC0bNLobbEyqAuflKLOz0eMtXBvzObBuAgaC3NzaC1lZDI1NTE5IlMAAAALc3NoLWVkMjU1MTkAAABAbP5akm4KFf5hUD77TgckRmEyqy7CrrSqdp9HHUvsIPA+RCMcl7QwLYgFjPx+qqZ5sBnFhU04mV7PZEnY0zMkDQ=="
+    },
+    {
+      "name": "phone-wake-unknown",
+      "valid": true,
+      "signed": "CiMKBgjAkfrYBhILd2FrZS1ub2JvZHkaBm5vYm9keSoECAEQARJoAAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBAuBirSMsqv89O91MbWE47Wc3VbTvbjIxYM45Q/4uuBaZgMHeXl5K0BEDNz/2A1c+44Z0l/Q3hMHfNLr4XnM6mMaE2VjZHNhLXNoYTItbmlzdHAyNTYiYwAAABNlY2RzYS1zaGEyLW5pc3RwMjU2AAAASAAAACBDEgTEnw5i7DMike49ZXm06MjCQQx2SdH4WeQhlVdI6QAAACBsyGtYZ3zf2gGoWwRPbFQ4TgK8Aae1QJ5MIT9Ynkw1iw=="
+    },
+    {
+      "name": "tampered-call",
+      "valid": false,
+      "signed": "CiUKBgjAkfrYBhIMd2FrZS1waG9uZS0xGgdwaG9uZS0xKgQIARAAEjMAAAALc3NoLWVkMjU1MTkAAAAgBkvWq08j6vC0bNLobbEyqAuflKLOz0eMtXBvzObBuAgaC3NzaC1lZDI1NTE5IlMAAAALc3NoLWVkMjU1MTkAAABAvzGgrNpwK0cqxqaOa9N9LQIAZ5KB4fcUTJnVDNmYYTQfcIo6fe02970z1i4q0l5BDW1eGNbXE+1dLDXcPLweCg=="
+    },
+    {
+      "name": "tampered-signature-p256",
+      "valid": false,
+      "signed": "Ci0KBgjAkfrYBhINbm9uY2UtcGhvbmUtMRoHcGhvbmUtMSILCAESB3Rva2VuLTESaAAAABNlY2RzYS1zaGEyLW5pc3RwMjU2AAAACG5pc3RwMjU2AAAAQQQLgYq0jLKr/PTvdTG1hOO1nN1W0724yMWDOOUP+LrgWmYDB3l5eStARAzc/9gNXPuOGdJf0N4TB3zS6+F5zOpjGhNlY2RzYS1zaGEyLW5pc3RwMjU2ImMAAAATZWNkc2Etc2hhMi1uaXN0cDI1NgAAAEgAAAAgTCxDdWpMZa3EWMC0SssntKaAy3hxm5vkBr8ZpZiAKZEAAAAgNBWkw72ffS+3ppSw3rvLaj1k8u1YhAAAUTfUAm3eQt0="
+    },
+    {
+      "name": "key-swapped",
+      "valid": false,
+      "signed": "CiUKBgjAkfrYBhIMd2FrZS1waG9uZS0xGgdwaG9uZS0xKgQIARABEjMAAAALc3NoLWVkMjU1MTkAAAAg4MBSEZe+gcsizs9jGHbS5xp3fkBn4hwLI79wAb7G3NgaC3NzaC1lZDI1NTE5IlMAAAALc3NoLWVkMjU1MTkAAABAvzGgrNpwK0cqxqaOa9N9LQIAZ5KB4fcUTJnVDNmYYTQfcIo6fe02970z1i4q0l5BDW1eGNbXE+1dLDXcPLweCg=="
+    }
+  ]
+}

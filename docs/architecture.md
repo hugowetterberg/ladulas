@@ -5496,6 +5496,38 @@ on a wake-up — the fast path this section already described, which turned
 out to be a return value rather than a presence check. Only when nobody
 was polling is the relay called.
 
+**The relay also runs as a Cloudflare Worker — decision BU**
+(2026-12-13). `contrib/cloudflare-push` serves the same `RelayService` in
+TypeScript. It keeps its state in D1: the registrations, the throttle and the
+APNs provider token. The throttle and the token move out of memory because a
+Worker runs in many isolates that share none. Each check that `pkg/relay`
+makes under its mutex becomes a single SQL statement:
+
+* the first-use claim is an upsert whose update only happens when the key
+  matches;
+* the throttle is an upsert whose update only happens once the gap has
+  passed.
+
+Two isolates therefore can't both let through what one process would have
+let through once. It verifies only the two key types an identity can be,
+ed25519 and P-256, and has no Prometheus. The Go relay stays the reference,
+and the Worker is checked against it in two ways. Its tests verify calls
+signed by `pkg/identity` (`testdata/vectors`), and it was run under
+`wrangler dev` against the Go `relay.Client`.
+
+*Rejected: compiling `pkg/relay` to WebAssembly.* Standard Go produced
+18.7 MB, 4.2 MB gzipped, which needs a paid Workers plan and starts slowly.
+TinyGo produced 1.1 MB gzipped, but at the time of the decision it had not
+been shown to run protobuf reflection at all. Either way, the store, the
+throttle and the push would have been rewritten against JavaScript bindings.
+What would have stayed shared is the signature check and the Connect
+plumbing, and those are the parts the test vectors pin down.
+
+APNs from a Worker depends on one thing the documentation doesn't promise.
+APNs speaks only HTTP/2. A deployed Worker's fetch reaches Apple over HTTP/2
+through Cloudflare's network, but local `workerd` has no HTTP/2 client, so
+nothing short of a deployed Worker shows a push working.
+
 **A requester will only dial an `https` relay, or a loopback one.** A
 paired approver announcing a URL is a paired approver choosing an address
 the daemon will make requests to, and a headless box on a network with
@@ -7695,6 +7727,12 @@ Added 2026-12-12:
 |---|----------|------------|
 | BS | How a card on another machine marks a requester's secrets strict | **It asks the requester, by label, and the requester marks only what its own copy of the request offers.** `ApprovalService.MakeStrict` carries a request id and the labels the card showed; the requester works the offers out again from the request it has out to that approver, at its own Vault address, and refuses the whole call over one that is not on offer. Only a paired approver the request is out to may ask; it only tightens, a lift staying a `STRICT_LIFT` request; it answers nothing. The phones' cards use it through `POST /api/v1/requests/{id}/strict`; the desktop's card still marks only its own instance's requests. Rationale in §10 |
 | BT | When Enter may answer a card | **Once the default button has filled, and only with a key that went down after that.** 900 ms, 1600 ms on a warned card, once per card on the desktop and 400 ms again when the terminal gets the focus back; clicks held back for 300 ms; Escape and Deny never delayed; a pairing waits for its fingerprints to be ticked as matching and takes a click, never Enter. The terminal arms `enter` and `a` the same way, with a bar for the fill, and takes a key close behind an ignored one for the same key held. Rationale in §12 |
+
+Added 2026-12-13:
+
+| # | Decision | Resolution |
+|---|----------|------------|
+| BU | How the relay runs without a machine | **A Cloudflare Worker in `contrib/cloudflare-push`, in TypeScript on D1, serving the same `RelayService`.** `ladulas-relay` stays the reference and the way to self-host on a box. Rationale in §11 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the
