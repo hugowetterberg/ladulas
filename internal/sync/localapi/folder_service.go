@@ -356,7 +356,7 @@ func projectError(err error) error {
 		return connect.NewError(connect.CodeNotFound, err)
 	}
 
-	if errors.Is(err, filesync.ErrOptedOut) {
+	if errors.Is(err, filesync.ErrOptedOut) || errors.Is(err, filesync.ErrRootProject) {
 		return connect.NewError(connect.CodeFailedPrecondition, err)
 	}
 

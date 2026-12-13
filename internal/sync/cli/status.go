@@ -9,6 +9,7 @@ import (
 	"time"
 
 	localv1 "github.com/hugowetterberg/ladulas/internal/sync/gen/local/v1"
+	"github.com/hugowetterberg/ladulas/internal/sync/pathsafe"
 	"github.com/urfave/cli/v3"
 )
 
@@ -198,6 +199,11 @@ func writeStatus(w io.Writer, res *localv1.GetStatusResponse, now time.Time) err
 		_, _ = fmt.Fprintln(tw, "  PROJECT\tSTATE\tSINCE\tNEXT SCAN\tPEERS\tCONFLICTS")
 
 		for _, p := range f.GetProjects() {
+			// The folder's own files, project ".", only while it has some.
+			if p.GetEmpty() {
+				continue
+			}
+
 			writeProject(tw, p, now)
 		}
 	}
@@ -250,8 +256,13 @@ func writeProject(w io.Writer, p *localv1.ProjectStatus, now time.Time) {
 		peers = append(peers, peerLabel(pp.GetId(), pp.GetName())+" ("+projectPeerStateName(pp)+")")
 	}
 
+	name := p.GetName()
+	if pathsafe.IsRoot(name) {
+		name = ". (files in the folder)"
+	}
+
 	_, _ = fmt.Fprintf(w, "  %s\t%s\t%s\t%s\t%s\t%d\n",
-		p.GetName(), projectStateName(p.GetState()), since, next,
+		name, projectStateName(p.GetState()), since, next,
 		orDash(strings.Join(peers, ", ")), p.GetOpenConflicts())
 
 	for _, d := range p.GetDemoted() {

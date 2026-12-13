@@ -876,6 +876,11 @@ ladulas sync rules protect <id>              # make an agent's rule a person's
 ladulas --on lazlo sync status               # lazlo's sync, through this one's
 ```
 
+The files lying directly in a parent folder sync too, as its root project
+(decision BX): "Files in the folder" in the window, `.` on the command
+line, paused rather than opted out of. Moving a folder from Syncthing is in
+[ops](docs/ops.md#moving-a-folder-from-syncthing).
+
 A folder is shared from the machine that has it (decision BW), on the
 folder page's Sharing tab or with `folder share`: an agent machine joins at
 once, a trusted machine is invited and accepts with `folder accept` or on

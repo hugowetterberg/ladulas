@@ -253,7 +253,7 @@ func (h *homePage) largeRows(snap *snapshot) []fyne.CanvasObject {
 	for _, g := range groups {
 		rows = append(rows, row(
 			[]fyne.CanvasObject{
-				dot(colorWarn), bold(g.project),
+				dot(colorWarn), bold(app.ProjectLabel(g.project)),
 				muted(folderName(snap.folder(g.folderID).GetPath())),
 			},
 			muted(fmt.Sprintf("%s waiting · %s", plural(g.n, "large file", "large files"), size(g.bytes))),
@@ -295,7 +295,8 @@ func (h *homePage) activeRows(snap *snapshot) []fyne.CanvasObject {
 		rows = append(rows, row(
 			[]fyne.CanvasObject{
 				ringDot(projectDot(snap, a.folder, a.p)),
-				newTapLabel(name, fyne.TextStyle{Bold: true}, func() { h.u.ShowProject(folderID, name, false) }),
+				newTapLabel(app.ProjectLabel(name), fyne.TextStyle{Bold: true},
+					func() { h.u.ShowProject(folderID, name, false) }),
 				muted(folderName(a.folder.GetPath())),
 			},
 			muted("changed "+clock(a.p.GetLastActivity().AsTime(), snap.now))))

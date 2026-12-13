@@ -153,9 +153,10 @@ SELECT id, folder_id, path FROM parent_folder ORDER BY id`)
 	return out, nil
 }
 
-// Project returns a project, creating it if it does not exist yet.
+// Project returns a project, creating it if it does not exist yet. The
+// root project (pathsafe.RootProject) is a project like any other here.
 func (ix *Index) Project(ctx context.Context, folder int64, name string) (Project, error) {
-	err := pathsafe.CheckProjectName(name)
+	err := pathsafe.CheckProjectRef(name)
 	if err != nil {
 		return Project{}, fmt.Errorf("add project: %w", err)
 	}

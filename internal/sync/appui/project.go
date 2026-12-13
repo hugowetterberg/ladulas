@@ -14,6 +14,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 	"github.com/hugowetterberg/ladulas/internal/sync/app"
 	localv1 "github.com/hugowetterberg/ladulas/internal/sync/gen/local/v1"
+	"github.com/hugowetterberg/ladulas/internal/sync/pathsafe"
 )
 
 // projectPage is one project: how it and each peer are doing, its rules
@@ -93,9 +94,16 @@ func newProjectPage(u *UI) *projectPage {
 	})
 
 	p.more = u.iconButton("more", "", func() {
-		menu := fyne.NewMenu("", p.pause, p.resume, fyne.NewMenuItemSeparator(), p.optOut, p.optIn,
-			fyne.NewMenuItemSeparator(),
-			fyne.NewMenuItem("Show the folder", func() { u.ShowFolder(p.folderID) }))
+		items := []*fyne.MenuItem{p.pause, p.resume, fyne.NewMenuItemSeparator()}
+
+		// The folder's own files cannot be opted out of: that would take
+		// every one of them out of the folder. Pausing keeps them local.
+		if !pathsafe.IsRoot(p.name) {
+			items = append(items, p.optOut, p.optIn, fyne.NewMenuItemSeparator())
+		}
+
+		items = append(items, fyne.NewMenuItem("Show the folder", func() { u.ShowFolder(p.folderID) }))
+		menu := fyne.NewMenu("", items...)
 		widget.ShowPopUpMenuAtRelativePosition(menu, u.Window.Canvas(), fyne.NewPos(0, p.more.Size().Height), p.more)
 	})
 
@@ -196,7 +204,7 @@ func (p *projectPage) show(snap *snapshot) {
 	proj := snap.project(p.folderID, p.name)
 
 	p.folderLink.SetText(folderName(folder.GetPath()))
-	p.title.SetText(p.name)
+	p.title.SetText(app.ProjectLabel(p.name))
 
 	if proj == nil {
 		p.status.SetText("This machine has no project of that name.")

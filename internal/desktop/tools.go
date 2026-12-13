@@ -790,10 +790,13 @@ func ProjectEntry(name string) string {
 }
 
 // ProjectNames is project names as a picker offers them: sorted, each once,
-// since a project: entry names a project wherever it is kept.
+// since a project: entry names a project wherever it is kept. The root
+// project, ".", the files lying directly in a parent folder, is never one:
+// as a directory it is the whole parent folder, every project in it
+// included.
 func ProjectNames(names []string) []string {
 	out := slices.Clone(names)
-	out = slices.DeleteFunc(out, func(n string) bool { return n == "" })
+	out = slices.DeleteFunc(out, func(n string) bool { return n == "" || n == "." })
 	slices.Sort(out)
 
 	return slices.Compact(out)

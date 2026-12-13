@@ -668,7 +668,11 @@ type ProjectStatus struct {
 	Peers         []*ProjectPeer `protobuf:"bytes,8,rep,name=peers,proto3" json:"peers,omitempty"`
 	OpenConflicts int32          `protobuf:"varint,9,opt,name=open_conflicts,json=openConflicts,proto3" json:"open_conflicts,omitempty"`
 	// When the last complete scan finished.
-	Scanned       *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=scanned,proto3" json:"scanned,omitempty"`
+	Scanned *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=scanned,proto3" json:"scanned,omitempty"`
+	// The root project (name "."), the files lying directly in the parent
+	// folder, has none: the window hides it while it is empty. Never set for
+	// any other project.
+	Empty         bool `protobuf:"varint,11,opt,name=empty,proto3" json:"empty,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -771,6 +775,13 @@ func (x *ProjectStatus) GetScanned() *timestamppb.Timestamp {
 		return x.Scanned
 	}
 	return nil
+}
+
+func (x *ProjectStatus) GetEmpty() bool {
+	if x != nil {
+		return x.Empty
+	}
+	return false
 }
 
 type DemotedDirectory struct {
@@ -2343,7 +2354,7 @@ const file_ladulas_sync_local_v1_status_proto_rawDesc = "" +
 	"\bprepared\x18\x03 \x01(\bR\bprepared\x12@\n" +
 	"\bprojects\x18\x04 \x03(\v2$.ladulas.sync.local.v1.ProjectStatusR\bprojects\x12\x1d\n" +
 	"\n" +
-	"first_scan\x18\x05 \x01(\bR\tfirstScan\"\xfe\x03\n" +
+	"first_scan\x18\x05 \x01(\bR\tfirstScan\"\x94\x04\n" +
 	"\rProjectStatus\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x129\n" +
 	"\x05state\x18\x02 \x01(\x0e2#.ladulas.sync.local.v1.ProjectStateR\x05state\x120\n" +
@@ -2355,7 +2366,8 @@ const file_ladulas_sync_local_v1_status_proto_rawDesc = "" +
 	"\x05peers\x18\b \x03(\v2\".ladulas.sync.local.v1.ProjectPeerR\x05peers\x12%\n" +
 	"\x0eopen_conflicts\x18\t \x01(\x05R\ropenConflicts\x124\n" +
 	"\ascanned\x18\n" +
-	" \x01(\v2\x1a.google.protobuf.TimestampR\ascanned\"q\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\ascanned\x12\x14\n" +
+	"\x05empty\x18\v \x01(\bR\x05empty\"q\n" +
 	"\x10DemotedDirectory\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\x12\x12\n" +

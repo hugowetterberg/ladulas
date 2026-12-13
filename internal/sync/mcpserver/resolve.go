@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -70,7 +71,7 @@ func (s *Server) resolve(ctx context.Context, t Target) (location, error) {
 		return location{}, err
 	}
 
-	err = pathsafe.CheckProjectName(t.Project)
+	err = pathsafe.CheckProjectRef(t.Project)
 	if err != nil {
 		return location{}, fmt.Errorf("project: %w", err)
 	}
@@ -126,13 +127,28 @@ func locate(folders []index.Folder, p string) (location, error) {
 		return location{}, fmt.Errorf("%s is not in a parent folder ladulas-sync syncs", p)
 	}
 
+	// The parent folder itself is the root project's directory: its
+	// loose files are that project.
 	if bestRel == "." {
-		return location{}, fmt.Errorf(
-			"%s is the parent folder %s itself; give a project inside it", p, best.FolderID)
+		return location{Folder: best, Project: pathsafe.RootProject}, nil
 	}
 
 	rel := filepath.ToSlash(bestRel)
 	project, rest, _ := strings.Cut(rel, "/")
+
+	// A file lying directly in the parent folder is the root project's,
+	// not a project named after it.
+	if rest == "" {
+		info, err := os.Lstat(p)
+		if err == nil && !info.IsDir() {
+			err := pathsafe.CheckRootEntry(project)
+			if err != nil {
+				return location{}, fmt.Errorf("%s: %w", p, err)
+			}
+
+			return location{Folder: best, Project: pathsafe.RootProject, Rel: project}, nil
+		}
+	}
 
 	err := pathsafe.CheckProjectName(project)
 	if err != nil {

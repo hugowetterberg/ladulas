@@ -3,10 +3,13 @@ package daemon_test
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/hugowetterberg/ladulas/internal/sync/daemontest"
+	"github.com/hugowetterberg/ladulas/internal/sync/index"
+	"github.com/hugowetterberg/ladulas/internal/sync/pathsafe"
 	"github.com/hugowetterberg/ladulas/internal/sync/scanner"
 )
 
@@ -69,6 +72,11 @@ func TestDaemonsScanTheirOwnFolders(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+
+		// The project, and the root project (the folder's loose files).
+		projects = slices.DeleteFunc(projects, func(p index.Project) bool {
+			return pathsafe.IsRoot(p.Name)
+		})
 
 		if len(projects) != 1 || projects[0].Name != "proj" {
 			t.Fatalf("%s: projects %+v", name, projects)

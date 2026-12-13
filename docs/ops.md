@@ -1297,6 +1297,29 @@ moved by the mirror pass). The conflict list picks a loser back, and the
 folder's Recently deleted tab, or sync's `restore_trash` MCP tool, restores
 from the trash.
 
+### Moving a folder from Syncthing
+
+Sync refuses a folder Syncthing still manages, and two syncers on one tree
+undo each other, so Syncthing lets go first:
+
+1. Remove the folder in Syncthing on **every** machine that has it, then
+   delete its `.stfolder` marker on each (`ladulas sync folder add` says
+   which marker it found, if one is left).
+2. `ladulas sync folder add <path>` on the machine whose copy is the one to
+   keep, then share it from there (decision BW): the Sharing tab, or
+   `ladulas sync folder share <path> <machine> --ours-wins`. `--ours-wins`
+   is for a machine whose copy may be stale; without it, identical files
+   merge without a transfer and the newer edit wins as always.
+3. `.stignore` is ignored, not read: add its patterns as rules
+   (`ladulas sync rules add`). `.stversions/`, `.stfolder` and Syncthing's
+   conflict and temporary files are ignored by default and can be deleted.
+
+The files lying directly in the folder sync as its root project (decision
+BX), "Files in the folder" in the window and `.` on the command line
+(`ladulas sync project pause <folder> .` keeps them on one machine). A
+peer on a build from before it neither sends nor gets them, and its
+stream is unaffected; a phone never gets them yet.
+
 ### Moving a machine from psync to `ladulas-sync`
 
 Stop psync first (`systemctl --user stop psync`), then run `ladulasd sync

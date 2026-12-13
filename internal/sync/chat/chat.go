@@ -27,6 +27,7 @@ import (
 	"unicode/utf8"
 
 	"connectrpc.com/connect"
+	"github.com/hugowetterberg/ladulas/internal/sync/pathsafe"
 	"github.com/hugowetterberg/ladulas/internal/sync/peering"
 	peerv1 "github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1"
 	"github.com/hugowetterberg/ladulas/pkg/protocol/syncpeerv1/peerv1connect"
@@ -549,6 +550,12 @@ func (h peerHandler) Deliver(ctx context.Context, req *peerv1.DeliverRequest) (*
 	caller, ok := peering.CallerFromContext(ctx)
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("no caller"))
+	}
+
+	// A room is a project; the root project, the parent folder's own
+	// files, has none.
+	if pathsafe.CheckProjectName(req.GetProject()) != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, ErrNotMember)
 	}
 
 	shares, err := h.e.opts.Members.Shares(ctx, caller.ID, req.GetFolderId(), req.GetProject())

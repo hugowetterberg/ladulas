@@ -15,6 +15,7 @@ import (
 	"github.com/hugowetterberg/ladulas/internal/sync/app"
 	localv1 "github.com/hugowetterberg/ladulas/internal/sync/gen/local/v1"
 	"github.com/hugowetterberg/ladulas/internal/sync/localapi"
+	"github.com/hugowetterberg/ladulas/internal/sync/pathsafe"
 )
 
 // chatProjectFlag names the room by its project instead of the directory.
@@ -100,7 +101,9 @@ func chatRoom(ctx context.Context, cmd *cli.Command, c localapi.Clients) (*local
 
 		for _, f := range st.GetFolders() {
 			for _, p := range f.GetProjects() {
-				if p.GetName() == name {
+				// The root project has no room: its files are no
+				// project anybody works in together.
+				if p.GetName() == name && !pathsafe.IsRoot(name) {
 					found = append(found, &localv1.Room{FolderId: f.GetFolderId(), Project: name})
 				}
 			}

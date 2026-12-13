@@ -82,6 +82,9 @@ func TestReplicaTakesWhatItsFilterMatches(t *testing.T) {
 	a.write("docs/main.go", "package main\n")
 	a.write("docs/blob.bin", big)
 	a.write("docs/.git/config", "[core]\n")
+	// A loose file of the parent folder: the root project, which a
+	// replica is never sent (its name would end the stream).
+	a.write("TOP.md", "loose\n")
 	a.scan()
 
 	phone := daemontest.PairPhone(t, a.Instance, "phone")

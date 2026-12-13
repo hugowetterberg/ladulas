@@ -10,7 +10,10 @@
 // than ".git" itself (".GIT/hooks", ".gi\u200ct"), which a case-insensitive
 // or normalising filesystem would resolve to the repository directory.
 // Project names are single components and may not be one of the names the
-// parent folder reserves (.ladulas-sync, .psync, .stfolder, .stversions).
+// parent folder reserves (.ladulas-sync, .psync, .stfolder, .stversions,
+// .git). The root project, RootProject, holds the files lying directly in
+// the parent folder; it is a project reference (CheckProjectRef) and never
+// a project name.
 package pathsafe
 
 import (
@@ -84,11 +87,31 @@ func FolderPresent(parent string) bool {
 	return FolderStateDir(parent) != ""
 }
 
-// ReservedProjectNames cannot be project names: the state directory under
-// both its names, and Syncthing's folder marker and versions directory.
-// psync's name stays reserved after the rename: a folder that was never
-// migrated still has it, and a machine on an older build still uses it.
-var ReservedProjectNames = []string{StateDir, LegacyStateDir, ".stfolder", ".stversions"}
+// ReservedProjectNames cannot be project names, nor names of the root
+// project's entries: the state directory under both its names, Syncthing's
+// folder marker and versions directory, and .git. psync's name stays
+// reserved after the rename: a folder that was never migrated still has
+// it, and a machine on an older build still uses it.
+//
+// .git was added 2026-12-13. Before, a parent folder that was itself a git
+// repository synced its .git as an ordinary project, in which no path has
+// a .git component: objects, refs and lock files went as plain files,
+// around git sync, and hooks and config around decision BJ's hold.
+var ReservedProjectNames = []string{StateDir, LegacyStateDir, ".stfolder", ".stversions", ".git"}
+
+// RootProject is the project that holds the files and symlinks lying
+// directly in a parent folder: every directory there is a project of its
+// own, so its tree is flat. Its directory is the parent folder itself,
+// which filepath.Join(folder, RootProject) already names.
+const RootProject = "."
+
+// IsRoot reports whether a project reference is the root project.
+func IsRoot(project string) bool {
+	return project == RootProject
+}
+
+// ErrRootEntry is wrapped by CheckRootEntry's refusals.
+var ErrRootEntry = errors.New("not an entry the root project can have")
 
 type pathError struct {
 	path   string
@@ -180,11 +203,55 @@ func CheckProjectName(name string) error {
 	// The reserved names are refused in every case and normalisation
 	// variant too, so that a macOS peer cannot be handed a project that
 	// lands on its state directory.
+	if IsReservedName(name) {
+		return reject(name, ErrReserved)
+	}
+
+	return nil
+}
+
+// CheckProjectRef validates a reference to a project: a project name, or
+// RootProject. Use it where the root project is handled; everywhere else
+// CheckProjectName keeps refusing it.
+func CheckProjectRef(name string) error {
+	if IsRoot(name) {
+		return nil
+	}
+
+	return CheckProjectName(name)
+}
+
+// IsReservedName reports whether a name is one of the parent folder's
+// reserved names, in any case or normalisation variant.
+func IsReservedName(name string) bool {
 	key := FoldKey(name)
+
 	for _, r := range ReservedProjectNames {
 		if key == FoldKey(r) {
-			return reject(name, ErrReserved)
+			return true
 		}
+	}
+
+	return false
+}
+
+// CheckRootEntry validates a path of the root project: a single component,
+// safe as any path, and not a reserved name. That it is not a directory is
+// for the caller to check against the entry's kind or the tree, since the
+// root project's directory is the parent folder, where every directory is
+// a project.
+func CheckRootEntry(p string) error {
+	if strings.Contains(p, "/") {
+		return reject(p, fmt.Errorf("%w: more than one component", ErrRootEntry))
+	}
+
+	err := CheckName(p)
+	if err != nil {
+		return err
+	}
+
+	if IsReservedName(p) {
+		return reject(p, fmt.Errorf("%w: %w", ErrRootEntry, ErrReserved))
 	}
 
 	return nil

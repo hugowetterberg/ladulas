@@ -9,6 +9,7 @@ import (
 	"github.com/hugowetterberg/ladulas/internal/sync/chat"
 	localv1 "github.com/hugowetterberg/ladulas/internal/sync/gen/local/v1"
 	"github.com/hugowetterberg/ladulas/internal/sync/gen/local/v1/localv1connect"
+	"github.com/hugowetterberg/ladulas/internal/sync/pathsafe"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -30,9 +31,10 @@ func NewChatService(engine *chat.Engine, self string) *ChatService {
 }
 
 func roomOf(r *localv1.Room) (chat.Room, error) {
-	if r.GetFolderId() == "" || r.GetProject() == "" {
+	if r.GetFolderId() == "" || pathsafe.CheckProjectName(r.GetProject()) != nil {
 		return chat.Room{}, connect.NewError(connect.CodeInvalidArgument,
-			errors.New("a room is a project: its parent folder's ID and its name"))
+			errors.New("a room is a project: its parent folder's ID and its name; "+
+				"the folder's own files have none"))
 	}
 
 	return chat.Room{FolderID: r.GetFolderId(), Project: r.GetProject()}, nil

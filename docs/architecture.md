@@ -3010,6 +3010,85 @@ deletion. Mirror is offered unchecked: a wrong exclusion deletes a file,
 into the trash, where keeping the joiner's files costs only stale files
 reappearing everywhere.
 
+### The files at the top of a parent folder — **Decision BX** (2026-12-13)
+
+A parent folder's directories are its projects, and until now anything
+else lying in it — a notes file, a script, a symlink — was skipped without
+a word: it looked synced, like everything around it, and never left the
+machine. Moving Syncthing's folders across, which have such files, would
+have left them behind. **They are the root project**, `.`
+(`pathsafe.RootProject`), one per parent folder: flat, since every
+directory there is a project of its own, and never holding a reserved
+name. Everything a project has applies to it — index, versions,
+conflicts, trash, history, rules, pause, status — and the window calls it
+"Files in the folder", listed first and hidden while it has none.
+
+`.` because joining it to the folder's path is the folder, no directory
+can be called that, and `CheckProjectName` refuses it already: every
+place that takes a project name from outside stays closed to it unless it
+was changed to take `CheckProjectRef`.
+
+**Its directory is the parent folder, and nothing may reach through it.**
+A peer's entry for it must be a single unreserved name and never a
+directory (`pathsafe.CheckRootEntry`), and is skipped otherwise; a file is
+served from it only under such a name, so that a peer cannot read a
+project through it — one this machine opted out of or paused included —
+or the state directory. It is never gone as a whole: a peer's
+`project_gone` for it is ignored, since moving it to the trash would take
+the folder. Opting out is refused (`ErrRootProject`), for the same
+reason; pausing keeps the loose files on one machine. The scanner reads
+one level and skips directories and reserved names; activity gives it no
+watch of its own — the parent folder's watch reports a file event to it
+and a directory event to the projects, as before — and no scheduled
+scans either: that watch sees every change to a flat tree, resting or
+not, so it is scanned at every start instead.
+
+**A name that is a file on one machine and a project on another: the
+directory wins**, on both. A peer's project arriving where a loose file
+has its name moves the file aside under a conflict name, where it stays a
+root entry and syncs on, and records a resolved conflict; a peer's loose
+file arriving where a directory has its name is not written, and is
+recorded the same way.
+
+**It reaches only a peer that knows it.** A build from before this ends
+the stream over an index update for a project named `.`, and a phone's
+replica would too, and would delete its whole copy of the folder on
+`project_gone`. So the root project's state travels in its own field of
+the hello, `FolderState.root`, never among the folder's projects, and is
+announced only to a peer whose hello set it. Setting it also says the
+sender has scanned it, which is the upgrade's first-scan gate: on a
+folder scanned before this build, the loose files already exist on
+several machines that never exchanged them, and must merge by hash as a
+first sync does, which needs them indexed before a peer's arrive. No
+protocol version was spent on it, as decision BW's `serves_seeds` was not.
+
+**It is no project anywhere else.** `ladulas-sign`, `ladulas exec` and
+chat ask `app.ProjectAt`, which reports no project for a loose file or the
+parent folder: a card or a run there names none, as outside every folder.
+That also fixes what it did before, which was to name a loose file as a
+project called after the file. A chat room is a real project
+(`CheckProjectName`, locally and from peers), and `project:.` is not
+offered as a `cwd_allow` entry, since as a directory it is the whole
+folder, every project in it included. Sync's MCP tools take a loose file,
+or the parent folder itself, as the root project.
+
+**Fixed on the way: `.git` is a reserved project name.** A parent folder
+that was itself a git repository synced its `.git` as a project named
+`.git`, in which no path has a `.git` component: objects, refs, the index
+and lock files went as plain files around git sync, and hooks and config
+around decision BJ's hold. Such a project's rows are dropped by a
+migration, the directory left alone; a peer on an older build that still
+announces one has its updates acknowledged and dropped, rather than its
+stream ended. **And the default ignores cover OS and editor droppings**
+(`.DS_Store`, `._*`, `Thumbs.db`, `desktop.ini`, `.*.sw?`, `*~`, `.#*`),
+in every project: they matter most at the top of a folder, and are wanted
+nowhere.
+
+What is left out: a phone gets no loose files yet, which needs the
+replica to map the root project to a directory name of its own; and a
+Syncthing folder's `.stignore` is ignored by default rather than read, so
+its patterns are rules to add by hand.
+
 ## 9. Approval engine and policies
 
 One engine serves both local prompts and remote requests; local GUI
@@ -7961,6 +8040,7 @@ Added 2026-12-13:
 | BU | How the relay runs without a machine | **A Cloudflare Worker in `contrib/cloudflare-push`, in TypeScript on D1, serving the same `RelayService`.** `ladulas-relay` stays the reference and the way to self-host on a box. Rationale in §11 |
 | BV | How several machines get paired without a PIN each | **A trusted machine introduces the machines it is trusted for to each other.** An introduction is half of a pending pairing, pinned on the introducer's word. Each trusted side's person confirms with no code. An agent machine accepts a trusted machine from its own approvers, and a pairing made with "bring in my other machines" accepts the other side's introductions for an hour. Revocation travels and is remembered; it does not cascade by default. A pairing from before the tiers does not stop an introduction, which replaces it once both sides confirm (2026-12-13). Rationale in §7 |
 | BW | How a parent folder reaches another machine | **It is shared from the machine that has it.** An agent machine joins at once through remote admin, at the path mirrored from the sharer's home; a trusted machine gets an invitation it accepts, at that path or another, or declines; only trusted machines invite or are invited, and sharing through remote admin is refused. Sharing can start the machine seeding: until the sharer's `RoundDone` has been applied it announces nothing and takes every peer's version over its own, kept as a conflict loser; with mirror, the files no peer has then go to its trash, except what is ignored, held back as large, under `.git` or in a project the sharer does not announce. Rationale in §8 |
+| BX | What becomes of the files lying directly in a parent folder | **They are the root project, `.`: flat, never a directory or a reserved name, and synced like a project.** Nothing reaches through it into the folder, applying or serving; it is never gone, never opted out of, and paused instead; the directory wins over a loose file of the same name; it travels in `FolderState.root`, so only a peer that knows it, and has scanned it, is sent it, and never a phone; it is no project to git cards, runs, chat or `cwd_allow`. `.git` became a reserved project name, and the default ignores cover OS and editor droppings. Rationale in §8 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the

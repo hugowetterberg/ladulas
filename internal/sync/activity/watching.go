@@ -109,6 +109,13 @@ func (m *Manager) rewatch(ctx context.Context, p *project) {
 	p.demoted = nil
 	p.limited = false
 
+	// The root project's directory is the parent folder, which has its
+	// own watch; a tree watch there would take it over, and walk into
+	// every project.
+	if pathsafe.IsRoot(p.name) {
+		return
+	}
+
 	seen := make(map[string]bool)
 
 	root, err := os.OpenRoot(p.root())
@@ -255,6 +262,11 @@ func readDir(root *os.Root, name string) ([]fs.DirEntry, error) {
 // setSentinels gives a resting project its two sentinel watches, on its
 // root and on its .git directory, in place of whatever it had.
 func (m *Manager) setSentinels(ctx context.Context, p *project) {
+	// The parent folder's watch is the root project's sentinel too.
+	if pathsafe.IsRoot(p.name) {
+		return
+	}
+
 	seen := make(map[string]bool)
 
 	add := func(rel string) {
@@ -350,6 +362,14 @@ func (m *Manager) parentEvent(ctx context.Context, fo *folder, name, abs string,
 	exists := err == nil && info.IsDir()
 	p := fo.byName[name]
 
+	// Anything there that is not a directory, and anything gone that was
+	// not a project, is a loose file: the root project's.
+	if !exists && (err == nil || p == nil) {
+		m.rootEvent(ctx, fo)
+
+		return
+	}
+
 	switch {
 	case exists && p == nil:
 		p, err := m.projectFor(ctx, fo, name)
@@ -379,6 +399,22 @@ func (m *Manager) parentEvent(ctx context.Context, fo *folder, name, abs string,
 }
 
 // sentinelEvent wakes a resting project.
+// rootEvent is an event on a loose file of a parent folder: the root
+// project is active, and scanned whole, which for a flat tree is as cheap as
+// scanning the one path.
+func (m *Manager) rootEvent(ctx context.Context, fo *folder) {
+	p, err := m.projectFor(ctx, fo, pathsafe.RootProject)
+	if err != nil {
+		m.logger.WarnContext(ctx, "could not register the root project",
+			"folder_id", fo.f.FolderID, "err", err)
+
+		return
+	}
+
+	m.touch(ctx, p, ReasonEvent)
+	m.enqueue(p, "", m.opts.Settle)
+}
+
 func (m *Manager) sentinelEvent(ctx context.Context, ref *watchRef, name, abs string) {
 	p := ref.project
 

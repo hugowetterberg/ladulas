@@ -116,6 +116,9 @@ type session struct {
 	remoteServesSeeds bool
 	// remoteLabels is what the peer calls each folder it listed.
 	remoteLabels map[string]string
+	// remoteRoot holds the folders whose root project the peer's hello
+	// listed (FolderState.root): it takes part in it and has scanned it.
+	remoteRoot map[string]bool
 	// replica is what the peer's hello asked for as a read-only replica
 	// (a phone, decision BL), or nil for an ordinary peer. A replica is
 	// announced and served only what its filter matches, and may send no
@@ -132,6 +135,9 @@ type session struct {
 	// helloFolders are the parent folders this machine's hello listed:
 	// those that had had their first scan. Nil until the hello is made.
 	helloFolders map[string]bool
+	// helloRoot are the folders whose root project this machine's hello
+	// listed: those whose root project it had scanned.
+	helloRoot map[string]bool
 	// acks is how far the peer has applied this machine's index, by
 	// project.
 	acks map[int64]int64
@@ -412,6 +418,7 @@ func (s *session) hello() (*peerv1.SyncHello, error) {
 		ServesSeeds: true,
 	}
 	listed := make(map[string]bool)
+	rootListed := make(map[string]bool)
 
 	for _, f := range folders {
 		// A folder that has not had its first scan is left out, so
@@ -438,6 +445,13 @@ func (s *session) hello() (*peerv1.SyncHello, error) {
 		}
 
 		for _, p := range projects {
+			root := pathsafe.IsRoot(p.Name)
+			if root && p.Scanned.IsZero() {
+				// Not indexed yet: its files would meet the peer's
+				// unmerged, so it waits for its first scan.
+				continue
+			}
+
 			ps := peerv1.ProjectState{Name: p.Name}
 
 			ps.OptedOut, _, err = e.st.optedOut(s.ctx, p.ID)
@@ -458,6 +472,13 @@ func (s *session) hello() (*peerv1.SyncHello, error) {
 			ps.ResumeIndexId = pp.RecvIndexID
 			ps.ResumeSeq = counter(pp.RecvSeq)
 
+			if root {
+				fs.Root = &ps
+				rootListed[f.FolderID] = true
+
+				continue
+			}
+
 			fs.Projects = append(fs.Projects, &ps)
 		}
 
@@ -466,6 +487,7 @@ func (s *session) hello() (*peerv1.SyncHello, error) {
 
 	s.mu.Lock()
 	s.helloFolders = listed
+	s.helloRoot = rootListed
 	s.mu.Unlock()
 
 	return &hello, nil
@@ -493,6 +515,16 @@ func (s *session) listed(folderID string) bool {
 	return s.helloFolders[folderID]
 }
 
+// rootShared reports whether a folder's root project is synced with the
+// peer: both hellos listed it, so both take part in it and have scanned it.
+// The peer's side is set before anything that asks.
+func (s *session) rootShared(folderID string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.helloRoot[folderID] && s.remoteRoot[folderID]
+}
+
 func (s *session) onHello(h *peerv1.SyncHello) error {
 	s.remoteIndexID = h.GetIndexId()
 	if s.remoteIndexID == "" {
@@ -504,6 +536,7 @@ func (s *session) onHello(h *peerv1.SyncHello) error {
 	s.remoteFirstScan = make(map[string]bool)
 	s.remoteSeeding = make(map[string]bool)
 	s.remoteLabels = make(map[string]string)
+	s.remoteRoot = make(map[string]bool)
 	s.remoteServesSeeds = h.GetServesSeeds()
 	s.replica = h.GetReplica()
 	s.keepalive = min(time.Duration(h.GetKeepaliveMs())*time.Millisecond, maxKeepalive)
@@ -525,7 +558,18 @@ func (s *session) onHello(h *peerv1.SyncHello) error {
 		}
 
 		for _, p := range f.GetProjects() {
+			// A project named like the root project in projects is not
+			// the root project: that comes only in root.
+			if pathsafe.IsRoot(p.GetName()) {
+				continue
+			}
+
 			s.remote[projectKey{f.GetFolderId(), p.GetName()}] = p
+		}
+
+		if r := f.GetRoot(); r != nil {
+			s.remoteRoot[f.GetFolderId()] = true
+			s.remote[projectKey{f.GetFolderId(), pathsafe.RootProject}] = r
 		}
 	}
 
@@ -548,6 +592,10 @@ func (s *session) onHello(h *peerv1.SyncHello) error {
 		}
 
 		for _, p := range projects {
+			if pathsafe.IsRoot(p.Name) && !s.rootShared(f.FolderID) {
+				continue
+			}
+
 			s.prepared[p.ID], err = s.prepare(f, p)
 			if err != nil {
 				return err
@@ -715,6 +763,13 @@ func (s *session) announce() ([]string, error) {
 		for _, p := range projects {
 			maxSeq, ok := changed[p.ID]
 			if !ok {
+				continue
+			}
+
+			// The root project goes only to a peer that listed it, and
+			// only once this machine listed it: an older build would
+			// end the stream over its name.
+			if pathsafe.IsRoot(p.Name) && !s.rootShared(f.FolderID) {
 				continue
 			}
 
@@ -1165,9 +1220,26 @@ func (s *session) onIndexUpdate(u *peerv1.IndexUpdate) error {
 			folder.FolderID)
 	}
 
-	err = pathsafe.CheckProjectName(u.GetProject())
+	err = pathsafe.CheckProjectRef(u.GetProject())
+	if errors.Is(err, pathsafe.ErrReserved) {
+		// A name reserved since the peer's build (.git, 2026-12-13): not
+		// a project here. Acknowledged, so that the peer does not wait on
+		// it, and dropped.
+		return s.send(&peerv1.SyncMessage{Message: &peerv1.SyncMessage_Progress{
+			Progress: &peerv1.Progress{
+				FolderId: u.GetFolderId(), Project: u.GetProject(),
+				AppliedSeq: u.GetUpToSeq(), DurableSeq: u.GetUpToSeq(),
+			},
+		}})
+	}
+
 	if err != nil {
 		return fmt.Errorf("peer sent an index for a bad project name: %w", err)
+	}
+
+	if pathsafe.IsRoot(u.GetProject()) && !s.rootShared(folder.FolderID) {
+		return fmt.Errorf("peer sent the root project of folder %q, which the hellos did not both list",
+			folder.FolderID)
 	}
 
 	project, err := e.ix.Project(s.ctx, folder.ID, u.GetProject())

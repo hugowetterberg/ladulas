@@ -231,6 +231,17 @@ var defaultIgnore = []string{
 	".stfolder",
 	".stversions/",
 	"~syncthing~*.tmp",
+	// What operating systems and editors leave beside the files they
+	// touch, which matter most among the loose files at the top of a
+	// parent folder (the root project) and are never wanted elsewhere
+	// either. Added 2026-12-13.
+	".DS_Store",
+	"._*",
+	"Thumbs.db",
+	"desktop.ini",
+	".*.sw?",
+	"*~",
+	".#*",
 }
 
 // defaultDemote covers directories that are expensive to watch: vendored

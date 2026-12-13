@@ -3,17 +3,34 @@ package app
 import (
 	"context"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 
 	localv1 "github.com/hugowetterberg/ladulas/internal/sync/gen/local/v1"
+	"github.com/hugowetterberg/ladulas/internal/sync/pathsafe"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 )
+
+// RootLabel is what the root project — the files lying directly in a parent
+// folder, project "." — is called where a person reads it.
+const RootLabel = "Files in the folder"
+
+// ProjectLabel is a project's name as a person reads it: RootLabel for the
+// root project, the name itself for every other.
+func ProjectLabel(name string) string {
+	if pathsafe.IsRoot(name) {
+		return RootLabel
+	}
+
+	return name
+}
 
 // ProjectAt resolves a path on this machine to the synced project it is in
 // (decision BK): the parent folder whose path holds it, and the directory
 // directly inside that folder. It reports false for a path in no parent
-// folder, or one that is a parent folder itself. The machines it names are
+// folder, one that is a parent folder itself, or a file lying directly in a
+// parent folder (the root project's). The machines it names are
 // the peers that take part in the project; an opted-out project is still
 // the project, synced with nobody.
 func ProjectAt(report *localv1.GetStatusResponse, path string) (*ladulasv1.SyncedProject, bool) {
@@ -28,6 +45,15 @@ func ProjectAt(report *localv1.GetStatusResponse, path string) (*ladulasv1.Synce
 		}
 
 		name, inside, _ := strings.Cut(filepath.ToSlash(rel), "/")
+
+		// A file lying directly in the parent folder is the root
+		// project's, which is no project to a git card, a run or a chat
+		// room: it names no repository and no directory of its own. A
+		// directory the status does not list yet is a project all the
+		// same, and so is a path that is not there.
+		if inside == "" && !hasProject(f, name) && isFile(path) {
+			return nil, false
+		}
 
 		out := ladulasv1.SyncedProject{Name: name, FolderId: f.GetFolderId(), Path: inside}
 
@@ -47,6 +73,22 @@ func ProjectAt(report *localv1.GetStatusResponse, path string) (*ladulasv1.Synce
 	}
 
 	return nil, false
+}
+
+func isFile(path string) bool {
+	info, err := os.Lstat(path)
+
+	return err == nil && !info.IsDir()
+}
+
+func hasProject(f *localv1.FolderStatus, name string) bool {
+	for _, p := range f.GetProjects() {
+		if p.GetName() == name {
+			return true
+		}
+	}
+
+	return false
 }
 
 // ProjectOf asks the sync process behind b which synced project path is in,

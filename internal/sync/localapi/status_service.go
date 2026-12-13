@@ -135,6 +135,7 @@ func projectStatusProto(p status.ProjectStatus, names map[string]string) *localv
 		Name:          p.Name,
 		Watches:       int32(p.Watches),       //nolint:gosec // a count of watches
 		OpenConflicts: int32(p.OpenConflicts), //nolint:gosec // a count of conflicts
+		Empty:         p.Empty,
 	}
 
 	switch p.State {
@@ -456,6 +457,11 @@ func summarize(rep *status.Report, pendingLarge int, ours peering.ProtocolRange)
 
 		for _, p := range f.Projects {
 			demoted += len(p.Demoted)
+
+			// An empty root project has nothing to be in sync with.
+			if p.Empty {
+				continue
+			}
 
 			for _, pp := range p.Peers {
 				if pp.Connected && pp.Shares && !pp.InSync {

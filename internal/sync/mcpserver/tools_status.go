@@ -93,6 +93,12 @@ func (s *Server) status(
 		}
 
 		for _, p := range f.Projects {
+			// The root project, ".", is the folder's loose files:
+			// left out while there are none.
+			if p.Empty {
+				continue
+			}
+
 			ps := ProjectSummary{
 				Name:          p.Name,
 				State:         string(p.State),

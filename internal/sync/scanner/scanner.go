@@ -286,9 +286,9 @@ type FolderScan struct {
 }
 
 // ScanFolder scans every project of a parent folder: every immediate child
-// directory, except the reserved ones (pathsafe.ReservedProjectNames), and
-// every indexed project that has since disappeared. Files lying directly in
-// the parent folder are not synced and are skipped.
+// directory, except the reserved ones (pathsafe.ReservedProjectNames), every
+// indexed project that has since disappeared, and the root project, which
+// holds the files and symlinks lying directly in the parent folder.
 func (s *Scanner) ScanFolder(ctx context.Context, f index.Folder) (*FolderResult, error) {
 	return s.ScanFolderWith(ctx, f, FolderScan{})
 }
@@ -340,6 +340,8 @@ func (s *Scanner) ScanFolderWith(ctx context.Context, f index.Folder, opts Folde
 	if err != nil {
 		return nil, fmt.Errorf("list known projects: %w", err)
 	}
+
+	names = append(names, pathsafe.RootProject)
 
 	for _, p := range known {
 		if !slices.Contains(names, p.Name) {
@@ -397,9 +399,15 @@ func (s *Scanner) ScanDir(ctx context.Context, f index.Folder, name, dir string)
 func (s *Scanner) scanDir(
 	ctx context.Context, f index.Folder, name, dir string, lim limits, hashed *atomic.Int64,
 ) (_ *Result, outErr error) {
-	err := pathsafe.CheckProjectName(name)
+	err := pathsafe.CheckProjectRef(name)
 	if err != nil {
 		return nil, fmt.Errorf("check project name: %w", err)
+	}
+
+	// The root project is one level deep: a directory under it names a
+	// file in it at most, and the whole of it is as cheap to scan.
+	if pathsafe.IsRoot(name) {
+		dir = ""
 	}
 
 	if dir != "" {
@@ -494,6 +502,7 @@ func (s *Scanner) scanOnce(
 		lim:     lim,
 		hashed:  hashed,
 		ctx:     ctx,
+		flat:    pathsafe.IsRoot(name),
 		project: project.ID,
 		engine:  engine,
 		old:     old,
@@ -724,6 +733,10 @@ type walker struct {
 	project int64
 	engine  *rules.Engine
 	clock   int64
+	// flat: the root project, whose directory is the parent folder.
+	// Every directory there is a project of its own and is skipped, and
+	// so are the reserved names.
+	flat bool
 
 	old  map[string]index.Entry
 	seen map[string]bool
@@ -818,6 +831,12 @@ func (w *walker) visitDir(rel string, demoted bool) error {
 
 		p := path.Join(rel, de.Name())
 
+		// The root project's directories are projects, reported by the
+		// folder scan if anything is wrong with them.
+		if w.flat && de.IsDir() {
+			continue
+		}
+
 		err = pathsafe.CheckName(de.Name())
 		if err != nil {
 			w.res.Rejected = append(w.res.Rejected, Problem{Path: p, Err: err})
@@ -835,7 +854,7 @@ func (w *walker) visitDir(rel string, demoted bool) error {
 		}
 	}
 
-	if !demoted && dataFiles > w.s.dataThreshold {
+	if !demoted && !w.flat && dataFiles > w.s.dataThreshold {
 		w.res.Demoted = append(w.res.Demoted, Demotion{
 			Path:      rel,
 			Reason:    DemotedByDataFiles,
@@ -875,6 +894,10 @@ func (w *walker) visit(p string, demoted bool) error {
 	}
 
 	isDir := info.IsDir()
+
+	if w.flat && (isDir || pathsafe.IsReservedName(p)) {
+		return nil
+	}
 
 	if w.engine.Ignore.Self(p, isDir).Matched {
 		return nil

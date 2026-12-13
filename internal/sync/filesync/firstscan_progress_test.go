@@ -105,10 +105,13 @@ func TestFirstScanLogsProgress(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 	}
 
+	// The root project, the folder's loose files, comes first, with none.
 	projects := logs.records(t, "first scan of a project done")
-	if len(projects) != 3 {
-		t.Fatalf("%d project lines, want 3: %v", len(projects), projects)
+	if len(projects) != 4 || projects[0]["project"] != "." || projects[0]["files"] != float64(0) {
+		t.Fatalf("%d project lines, want the root project's and 3: %v", len(projects), projects)
 	}
+
+	projects = projects[1:]
 
 	for i, rec := range projects {
 		if rec["level"] != "INFO" || rec["folder_id"] != folderID ||
@@ -126,7 +129,7 @@ func TestFirstScanLogsProgress(t *testing.T) {
 
 	for _, rec := range progress {
 		if rec["level"] != "INFO" || rec["folder_id"] != folderID ||
-			rec["projects"] != float64(3) || rec["projects_done"] == nil ||
+			rec["projects"] != float64(4) || rec["projects_done"] == nil ||
 			rec["hashed_bytes"] == nil || rec["rate"] == nil {
 			t.Errorf("progress line = %v", rec)
 		}

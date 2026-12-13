@@ -523,7 +523,7 @@ func (m *Manager) Evaluate(ctx context.Context) {
 	var due *project
 
 	for _, p := range m.sortedProjects() {
-		if !p.state.Resting() || now.Before(p.nextScan) {
+		if !p.state.Resting() || now.Before(p.nextScan) || pathsafe.IsRoot(p.name) {
 			continue
 		}
 
@@ -615,7 +615,9 @@ func (m *Manager) setupFolder(ctx context.Context, f index.Folder) error {
 			"folder_id", f.FolderID, "err", err)
 	}
 
-	for _, name := range projectDirs(f.Path) {
+	// The root project, the folder's loose files, is always there. It has
+	// no watches of its own: the parent folder's watch reports its events.
+	for _, name := range append(projectDirs(f.Path), pathsafe.RootProject) {
 		_, err := m.ix.Project(ctx, f.ID, name)
 		if err != nil {
 			return fmt.Errorf("register project %q: %w", name, err)
@@ -655,6 +657,16 @@ func (m *Manager) setupFolder(ctx context.Context, f index.Folder) error {
 			m.enqueue(p, "", m.opts.Settle)
 		} else {
 			m.setSentinels(ctx, p)
+		}
+
+		// The root project is scanned at every start, for what happened
+		// while the daemon was down, and never on a schedule: the parent
+		// folder's watch sees every change to a flat tree, resting or
+		// not. On a folder scanned before the root project existed this
+		// is also its first scan, which its loose files wait for to take
+		// part in sync (filesync's hello lists the root project only then).
+		if pathsafe.IsRoot(p.name) {
+			m.enqueue(p, "", 0)
 		}
 	}
 
@@ -740,7 +752,7 @@ func projectDirs(parent string) []string {
 // already is: a peer sent a change, or an agent asked for it. A project
 // directory not seen before is registered.
 func (m *Manager) MarkActive(ctx context.Context, folderID int64, name string, reason Reason) error {
-	if !checkProjectName(name) {
+	if pathsafe.CheckProjectRef(name) != nil {
 		return fmt.Errorf("invalid project name %q", name)
 	}
 

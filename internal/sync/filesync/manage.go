@@ -416,6 +416,10 @@ func cleanTmp(dirs *folderDirs) error {
 // copy moves into the trash as a unit, with a single rename; the peers
 // keep theirs.
 func (e *Engine) OptOut(ctx context.Context, folderID, project string) error {
+	if pathsafe.IsRoot(project) {
+		return ErrRootProject
+	}
+
 	f, ok, err := e.folder(ctx, folderID)
 	if err != nil {
 		return err
@@ -507,6 +511,10 @@ INSERT INTO project_optout(project, trash_id, opted_out_ns) VALUES (?, ?, ?)`,
 // with what the peers have: identical files are in sync as they are, and
 // files that differ become ordinary conflicts.
 func (e *Engine) OptIn(ctx context.Context, folderID, project string) error {
+	if pathsafe.IsRoot(project) {
+		return ErrRootProject
+	}
+
 	ref, ok, err := e.lookup(ctx, folderID, project)
 	if err != nil {
 		return err

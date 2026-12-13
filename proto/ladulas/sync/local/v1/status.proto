@@ -112,6 +112,10 @@ message ProjectStatus {
   int32 open_conflicts = 9;
   // When the last complete scan finished.
   google.protobuf.Timestamp scanned = 10;
+  // The root project (name "."), the files lying directly in the parent
+  // folder, has none: the window hides it while it is empty. Never set for
+  // any other project.
+  bool empty = 11;
 }
 
 message DemotedDirectory {

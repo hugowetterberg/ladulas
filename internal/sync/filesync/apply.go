@@ -369,6 +369,9 @@ type applier struct {
 	// seeding: the folder is seeding (seed.go), so a peer's version wins
 	// every conflict with a local one.
 	seeding bool
+	// root: the batch is the root project's, whose directory is the
+	// parent folder (root.go).
+	root bool
 }
 
 // applyBatch brings a project up to a peer's index for the entries in b.
@@ -408,6 +411,21 @@ func (e *Engine) applyBatch(
 	_, ap.seeding, err = e.st.seed(ctx, b.ref.Folder.ID)
 	if err != nil {
 		return err
+	}
+
+	ap.root = pathsafe.IsRoot(b.ref.Project.Name)
+
+	if ap.root {
+		// The root project is never gone as a whole: its directory is
+		// the parent folder, which moving to the trash would take every
+		// project with it.
+		b.projectGone = false
+	} else {
+		// A directory wins over a loose file of the same name (root.go).
+		err = ap.fileInPlaceOfProject(ctx)
+		if err != nil {
+			return err
+		}
 	}
 
 	for i := range b.entries {
@@ -702,6 +720,17 @@ func (ap *applier) classifyOne(ctx context.Context, r Entry) (*action, error) {
 		// An unsafe path is an entry nothing is done with, not a failure of
 		// the batch.
 		return a, nil //nolint:nilerr // skipping the entry is the answer
+	}
+
+	if ap.root {
+		skip, conflict := ap.rootRefuses(r)
+		if conflict != nil {
+			a.conflicts = append(a.conflicts, *conflict)
+		}
+
+		if skip {
+			return a, nil
+		}
 	}
 
 	local := ap.locals[r.Path]

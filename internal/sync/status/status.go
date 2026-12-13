@@ -127,6 +127,8 @@ type ProjectStatus struct {
 	Watches       int
 	Peers         []ProjectPeer
 	OpenConflicts int
+	// Empty: the root project, which has no live entries.
+	Empty bool
 }
 
 // StaleLock is a lock file that has been lying around too long.
@@ -235,6 +237,13 @@ func (c *Collector) folder(
 			OpenConflicts: open[[2]string{f.FolderID, p.Name}],
 		}
 
+		if pathsafe.IsRoot(p.Name) {
+			ps.Empty, err = c.rootEmpty(ctx, p.ID)
+			if err != nil {
+				return out, nil, err
+			}
+		}
+
 		if a, ok := activities[[2]any{f.ID, p.Name}]; ok {
 			ps.State = State(a.State)
 			ps.Since = a.Since
@@ -259,7 +268,11 @@ func (c *Collector) folder(
 			ps.Peers = projectPeers(pst.Peers)
 
 			if out.Prepared && withLocks {
-				locks = append(locks, c.staleLocks(f, p.Name)...)
+				// The root project is flat: no repository, and the
+				// parent folder's own .git is no project's.
+				if !pathsafe.IsRoot(p.Name) {
+					locks = append(locks, c.staleLocks(f, p.Name)...)
+				}
 			}
 		}
 
@@ -342,4 +355,21 @@ func (c *Collector) staleLocks(f index.Folder, project string) []StaleLock {
 	})
 
 	return out
+}
+
+// rootEmpty reports whether a root project has no live entries. It is flat,
+// so reading its index is cheap.
+func (c *Collector) rootEmpty(ctx context.Context, project int64) (bool, error) {
+	entries, err := c.ix.EntriesUnder(ctx, project, "")
+	if err != nil {
+		return false, fmt.Errorf("read the root project's index: %w", err)
+	}
+
+	for _, e := range entries {
+		if !e.Deleted {
+			return false, nil
+		}
+	}
+
+	return true, nil
 }

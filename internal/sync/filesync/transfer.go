@@ -136,6 +136,11 @@ func (s *session) openSource(folderID, project string) (*source, error) {
 		return nil, errNoSource
 	}
 
+	// The root project is served only to a peer it is synced with.
+	if pathsafe.IsRoot(ref.Project.Name) && !s.rootShared(ref.Folder.FolderID) {
+		return nil, errNoSource
+	}
+
 	parent, err := treefs.Open(ref.Folder.Path)
 	if err != nil {
 		return nil, errNoSource
@@ -177,6 +182,13 @@ func (src *source) open(p string) (*os.File, treefs.Stat, error) {
 	}
 
 	if pathsafe.CheckPath(p) != nil || gitLocal(p, index.File) {
+		return nil, treefs.Stat{}, fs.ErrNotExist
+	}
+
+	// The root project's directory is the parent folder: anything but a
+	// single unreserved name would reach into a project, one this machine
+	// opted out of or paused included, or into the state directory.
+	if pathsafe.IsRoot(src.ref.Project.Name) && pathsafe.CheckRootEntry(p) != nil {
 		return nil, treefs.Stat{}, fs.ErrNotExist
 	}
 

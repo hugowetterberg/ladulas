@@ -116,6 +116,15 @@ message FolderState {
   // to any peer and expects no index from it. A sender that predates the
   // field never seeds.
   bool seeding = 4;
+  // The sender takes part in the folder's root project — the files and
+  // symlinks lying directly in the parent folder, project "." — and has
+  // scanned it: this is where it is with the receiver's index of it, as
+  // projects says for the others. Only a sender that sets it is sent the
+  // root project, and only one that set it is taken it from. A sender
+  // that predates the field, or a replica, never does; the root project
+  // never appears in projects, where an older build would end the stream
+  // over its name.
+  ProjectState root = 5;
 }
 
 // ProjectState says where the sender is with the receiver's index of one

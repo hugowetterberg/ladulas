@@ -705,10 +705,17 @@ func TestScanFolder(t *testing.T) {
 
 	e.write("alpha/a.txt", "a")
 	e.write("beta/b.txt", "b")
-	e.write("loose.txt", "not synced")
+	e.write("loose.txt", "a file of the root project")
 	e.write(".stfolder/x", "")
 	e.write(".stversions/x", "")
 	e.write(".GIT/x", "")
+	e.write(".git/HEAD", "the parent folder's own repository")
+
+	// A loose symlink is the root project's too, also one to a project.
+	err := os.Symlink("alpha", e.path("to-alpha"))
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	res, err := e.sc.ScanFolder(t.Context(), e.folder)
 	if err != nil {
@@ -720,9 +727,13 @@ func TestScanFolder(t *testing.T) {
 		names = append(names, p.Project)
 	}
 
-	if !slices.Equal(names, []string{"alpha", "beta"}) {
+	if !slices.Equal(names, []string{".", "alpha", "beta"}) {
 		t.Errorf("projects = %v", names)
 	}
+
+	// The root project holds the loose file and the symlink, and nothing
+	// else: no project, no reserved name, no .git.
+	wantChanges(t, res.Projects[0], map[string]Op{"loose.txt": Created, "to-alpha": Created})
 
 	if len(res.Rejected) != 1 || res.Rejected[0].Path != ".GIT" {
 		t.Errorf("rejected = %+v", res.Rejected)
@@ -745,11 +756,11 @@ func TestScanFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if len(res.Projects) != 2 {
+	if len(res.Projects) != 3 {
 		t.Fatalf("projects = %+v", res.Projects)
 	}
 
-	wantChanges(t, res.Projects[1], map[string]Op{"b.txt": Deleted})
+	wantChanges(t, res.Projects[2], map[string]Op{"b.txt": Deleted})
 
 	// A folder without .ladulas-sync, an unmounted disk perhaps, is refused
 	// rather than turned into tombstones.
@@ -810,7 +821,7 @@ func TestLegacyStateDir(t *testing.T) {
 		t.Fatalf("scan from psync's directory: %v", err)
 	}
 
-	if len(res.Projects) != 1 || res.Projects[0].Project != "alpha" {
+	if len(res.Projects) != 2 || res.Projects[1].Project != "alpha" {
 		t.Errorf("projects = %+v", res.Projects)
 	}
 
@@ -1072,7 +1083,7 @@ func TestFirstScanIsNotThrottled(t *testing.T) {
 		t.Errorf("the first scan took %v; at the scanner's %d B/s it would take 2.5 s", d, rate)
 	}
 
-	if total != 1 || !slices.Equal(projects, []string{"p1"}) || len(res.Projects) != 1 {
+	if total != 2 || !slices.Equal(projects, []string{".", "p1"}) || len(res.Projects) != 2 {
 		t.Errorf("total %d, projects %v, result %+v", total, projects, res)
 	}
 

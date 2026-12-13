@@ -24,6 +24,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/hugowetterberg/ladulas/internal/sync/history"
 	"github.com/hugowetterberg/ladulas/internal/sync/index"
+	"github.com/hugowetterberg/ladulas/internal/sync/pathsafe"
 	"github.com/hugowetterberg/ladulas/internal/sync/peering"
 	"github.com/hugowetterberg/ladulas/internal/sync/rules"
 	"github.com/hugowetterberg/ladulas/internal/sync/scanner"
@@ -421,6 +422,11 @@ func (e *Engine) peerShares(peer string, ref projectRef) (connected, shares, pau
 
 	state := s.remote[projectKey{ref.Folder.FolderID, ref.Project.Name}]
 	has := s.remoteFolders[ref.Folder.FolderID] && !state.GetOptedOut()
+
+	// The root project is shared only with a peer whose hello listed it.
+	if pathsafe.IsRoot(ref.Project.Name) {
+		has = has && s.remoteRoot[ref.Folder.FolderID]
+	}
 
 	return true, has && !state.GetPaused(), has && state.GetPaused(), false
 }

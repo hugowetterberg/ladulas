@@ -719,7 +719,16 @@ type FolderState struct {
 	// takes the receiver's versions over its own, so the receiver sends as
 	// to any peer and expects no index from it. A sender that predates the
 	// field never seeds.
-	Seeding       bool `protobuf:"varint,4,opt,name=seeding,proto3" json:"seeding,omitempty"`
+	Seeding bool `protobuf:"varint,4,opt,name=seeding,proto3" json:"seeding,omitempty"`
+	// The sender takes part in the folder's root project — the files and
+	// symlinks lying directly in the parent folder, project "." — and has
+	// scanned it: this is where it is with the receiver's index of it, as
+	// projects says for the others. Only a sender that sets it is sent the
+	// root project, and only one that set it is taken it from. A sender
+	// that predates the field, or a replica, never does; the root project
+	// never appears in projects, where an older build would end the stream
+	// over its name.
+	Root          *ProjectState `protobuf:"bytes,5,opt,name=root,proto3" json:"root,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -780,6 +789,13 @@ func (x *FolderState) GetSeeding() bool {
 		return x.Seeding
 	}
 	return false
+}
+
+func (x *FolderState) GetRoot() *ProjectState {
+	if x != nil {
+		return x.Root
+	}
+	return nil
 }
 
 // ProjectState says where the sender is with the receiver's index of one
@@ -1900,12 +1916,13 @@ const file_ladulas_sync_peer_v1_sync_proto_rawDesc = "" +
 	"\brule_seq\x18\x03 \x01(\x04R\aruleSeq\"\v\n" +
 	"\tKeepalive\"#\n" +
 	"\aReplica\x12\x18\n" +
-	"\ainclude\x18\x01 \x03(\tR\ainclude\"\x9a\x01\n" +
+	"\ainclude\x18\x01 \x03(\tR\ainclude\"\xd2\x01\n" +
 	"\vFolderState\x12\x1b\n" +
 	"\tfolder_id\x18\x01 \x01(\tR\bfolderId\x12>\n" +
 	"\bprojects\x18\x02 \x03(\v2\".ladulas.sync.peer.v1.ProjectStateR\bprojects\x12\x14\n" +
 	"\x05label\x18\x03 \x01(\tR\x05label\x12\x18\n" +
-	"\aseeding\x18\x04 \x01(\bR\aseeding\"\xb2\x01\n" +
+	"\aseeding\x18\x04 \x01(\bR\aseeding\x126\n" +
+	"\x04root\x18\x05 \x01(\v2\".ladulas.sync.peer.v1.ProjectStateR\x04root\"\xb2\x01\n" +
 	"\fProjectState\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1b\n" +
 	"\topted_out\x18\x02 \x01(\bR\boptedOut\x12&\n" +
@@ -2068,24 +2085,25 @@ var file_ladulas_sync_peer_v1_sync_proto_depIdxs = []int32{
 	9,  // 13: ladulas.sync.peer.v1.SyncHello.folders:type_name -> ladulas.sync.peer.v1.FolderState
 	8,  // 14: ladulas.sync.peer.v1.SyncHello.replica:type_name -> ladulas.sync.peer.v1.Replica
 	10, // 15: ladulas.sync.peer.v1.FolderState.projects:type_name -> ladulas.sync.peer.v1.ProjectState
-	0,  // 16: ladulas.sync.peer.v1.Entry.kind:type_name -> ladulas.sync.peer.v1.EntryKind
-	24, // 17: ladulas.sync.peer.v1.Entry.version:type_name -> ladulas.sync.peer.v1.Entry.VersionEntry
-	11, // 18: ladulas.sync.peer.v1.IndexUpdate.entries:type_name -> ladulas.sync.peer.v1.Entry
-	13, // 19: ladulas.sync.peer.v1.GetFiles.files:type_name -> ladulas.sync.peer.v1.FileRef
-	1,  // 20: ladulas.sync.peer.v1.FileData.status:type_name -> ladulas.sync.peer.v1.FileStatus
-	15, // 21: ladulas.sync.peer.v1.FileBatch.files:type_name -> ladulas.sync.peer.v1.FileData
-	13, // 22: ladulas.sync.peer.v1.GetChunkList.file:type_name -> ladulas.sync.peer.v1.FileRef
-	1,  // 23: ladulas.sync.peer.v1.ChunkList.status:type_name -> ladulas.sync.peer.v1.FileStatus
-	18, // 24: ladulas.sync.peer.v1.ChunkList.chunks:type_name -> ladulas.sync.peer.v1.Chunk
-	13, // 25: ladulas.sync.peer.v1.GetRanges.file:type_name -> ladulas.sync.peer.v1.FileRef
-	20, // 26: ladulas.sync.peer.v1.GetRanges.ranges:type_name -> ladulas.sync.peer.v1.Range
-	2,  // 27: ladulas.sync.peer.v1.SyncService.Sync:input_type -> ladulas.sync.peer.v1.SyncRequest
-	3,  // 28: ladulas.sync.peer.v1.SyncService.Sync:output_type -> ladulas.sync.peer.v1.SyncResponse
-	28, // [28:29] is the sub-list for method output_type
-	27, // [27:28] is the sub-list for method input_type
-	27, // [27:27] is the sub-list for extension type_name
-	27, // [27:27] is the sub-list for extension extendee
-	0,  // [0:27] is the sub-list for field type_name
+	10, // 16: ladulas.sync.peer.v1.FolderState.root:type_name -> ladulas.sync.peer.v1.ProjectState
+	0,  // 17: ladulas.sync.peer.v1.Entry.kind:type_name -> ladulas.sync.peer.v1.EntryKind
+	24, // 18: ladulas.sync.peer.v1.Entry.version:type_name -> ladulas.sync.peer.v1.Entry.VersionEntry
+	11, // 19: ladulas.sync.peer.v1.IndexUpdate.entries:type_name -> ladulas.sync.peer.v1.Entry
+	13, // 20: ladulas.sync.peer.v1.GetFiles.files:type_name -> ladulas.sync.peer.v1.FileRef
+	1,  // 21: ladulas.sync.peer.v1.FileData.status:type_name -> ladulas.sync.peer.v1.FileStatus
+	15, // 22: ladulas.sync.peer.v1.FileBatch.files:type_name -> ladulas.sync.peer.v1.FileData
+	13, // 23: ladulas.sync.peer.v1.GetChunkList.file:type_name -> ladulas.sync.peer.v1.FileRef
+	1,  // 24: ladulas.sync.peer.v1.ChunkList.status:type_name -> ladulas.sync.peer.v1.FileStatus
+	18, // 25: ladulas.sync.peer.v1.ChunkList.chunks:type_name -> ladulas.sync.peer.v1.Chunk
+	13, // 26: ladulas.sync.peer.v1.GetRanges.file:type_name -> ladulas.sync.peer.v1.FileRef
+	20, // 27: ladulas.sync.peer.v1.GetRanges.ranges:type_name -> ladulas.sync.peer.v1.Range
+	2,  // 28: ladulas.sync.peer.v1.SyncService.Sync:input_type -> ladulas.sync.peer.v1.SyncRequest
+	3,  // 29: ladulas.sync.peer.v1.SyncService.Sync:output_type -> ladulas.sync.peer.v1.SyncResponse
+	29, // [29:30] is the sub-list for method output_type
+	28, // [28:29] is the sub-list for method input_type
+	28, // [28:28] is the sub-list for extension type_name
+	28, // [28:28] is the sub-list for extension extendee
+	0,  // [0:28] is the sub-list for field type_name
 }
 
 func init() { file_ladulas_sync_peer_v1_sync_proto_init() }

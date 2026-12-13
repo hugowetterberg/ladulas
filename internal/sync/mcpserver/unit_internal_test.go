@@ -17,7 +17,7 @@ func TestLocate(t *testing.T) {
 		"/home/u/Projects/ladulas/":            "projects ladulas ",
 		"/home/u/Projects/ladulas/cmd/main.go": "projects ladulas cmd/main.go",
 		"/home/u/Projects/big/sub/inner/x":     "nested inner x",
-		"/home/u/Projects":                     "error",
+		"/home/u/Projects":                     "projects . ",
 		"/home/u/Projects/.ladulas-sync/trash": "error",
 		"/home/u/Projects/.psync/trash":        "error",
 		"/home/u/Projectsx/a":                  "error",

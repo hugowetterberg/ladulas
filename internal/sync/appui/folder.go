@@ -138,12 +138,18 @@ func (f *folderPage) show(snap *snapshot) {
 	var rows []fyne.CanvasObject
 
 	for _, p := range folder.GetProjects() {
+		// The folder's own files are listed only while there are any.
+		if p.GetEmpty() {
+			continue
+		}
+
 		name := p.GetName()
 
 		rows = append(rows, row(
 			[]fyne.CanvasObject{
 				ringDot(projectDot(snap, folder, p)),
-				newTapLabel(name, fyne.TextStyle{Bold: true}, func() { f.u.ShowProject(f.folderID, name, false) }),
+				newTapLabel(app.ProjectLabel(name), fyne.TextStyle{Bold: true},
+					func() { f.u.ShowProject(f.folderID, name, false) }),
 			},
 			muted(projectSummary(snap, p))))
 	}
