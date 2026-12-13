@@ -38,8 +38,6 @@ type daemonBox struct {
 	askedPID string
 	logPath  string
 	env      []string
-	// daemonBinary is the ladulasd it runs, for `ladulasd sync migrate`.
-	daemonBinary string
 }
 
 // startDaemonBox creates a store, then hands it to a `ladulasd run` started the
@@ -68,8 +66,6 @@ func startDaemonBoxWith(t *testing.T, unlock string, env ...string) *daemonBox {
 		agent:     filepath.Join(runtime, "agent.sock"),
 		askedPID:  filepath.Join(runtime, "ask-password.pid"),
 		logPath:   filepath.Join(runtime, "daemon.log"),
-
-		daemonBinary: daemon,
 	}
 
 	createStore(t, box)

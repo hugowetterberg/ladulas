@@ -33,6 +33,7 @@ import (
 	"github.com/hugowetterberg/ladulas/internal/sync/index"
 	"github.com/hugowetterberg/ladulas/internal/sync/localapi"
 	"github.com/hugowetterberg/ladulas/internal/sync/mcpserver"
+	"github.com/hugowetterberg/ladulas/internal/sync/pathsafe"
 	"github.com/hugowetterberg/ladulas/internal/sync/peering"
 	"github.com/hugowetterberg/ladulas/internal/sync/psyncimport"
 	"github.com/hugowetterberg/ladulas/internal/sync/remoteadmin"
@@ -202,13 +203,15 @@ func Open(ctx context.Context, opts Options) (_ *Daemon, outErr error) {
 		return nil, err
 	}
 
+	// The schema is brought up to this build's at every start, after a
+	// backup (decision BI, amended 2026-12-13): this process is the only
+	// one that ever opens the database, so there is no other reader to
+	// keep in step and nothing a deploy step adds.
 	conn, res, err := db.Open(ctx, cfg.DatabasePath(), db.OpenOptions{
 		Migrations: opts.Migrations,
 		MigrateOptions: db.MigrateOptions{
 			BackupDir: cfg.BackupDir(),
 			Logger:    logger,
-			// Never at start-up: Migrate is the deliberate step.
-			CheckOnly: true,
 		},
 	})
 	if err != nil {
@@ -216,6 +219,21 @@ func Open(ctx context.Context, opts Options) (_ *Daemon, outErr error) {
 	}
 
 	d.db = conn
+
+	if len(res.Applied) > 0 {
+		logger.InfoContext(ctx, "migrated the sync database",
+			"applied", len(res.Applied), "schema_version", res.SchemaVersion, "backup", res.BackupPath)
+	}
+
+	// psync's per-folder directory takes Ladulås's name (decision BN),
+	// under this daemon's locks and before anything scans or writes into
+	// the folders.
+	moved, err := moveStateDirs(ctx, conn)
+	if err != nil {
+		return nil, err
+	}
+
+	logStateDirs(ctx, logger, moved)
 	d.index = index.New(conn)
 	d.audit = remoteadmin.NewAudit(conn)
 
@@ -614,10 +632,12 @@ func flockFile(path string) (*os.File, error) {
 	return f, nil
 }
 
-// Migrate applies the schema migrations this binary has to the database,
-// under the same locks the daemon takes, so it cannot run under a daemon
-// that is serving. It is the deliberate step the daemon never takes itself
-// (Open fails with db.ErrMigrationsPending instead).
+// Migrate does what Open does to the database and the folders — the schema
+// migrations and the rename of psync's per-folder directories — under the
+// same locks, so it cannot run under a daemon that is serving, and imports
+// psync's configuration when opts.Import asks for it. The import is the one
+// thing Open never does: it copies parent folders that then start syncing,
+// and stops and disables psync's and docat's units.
 func Migrate(ctx context.Context, opts Options) (*MigrateResult, error) {
 	cfg := opts.Config
 
@@ -697,6 +717,29 @@ type MigrateResult struct {
 	// entry for each parent folder that had it or had no state directory
 	// at all; a folder already on Ladulås's name is left out.
 	StateDirs []StateDirResult
+}
+
+// logStateDirs logs what moveStateDirs found: a rename, or a folder that
+// is left on the name it has, which is logged at every start until it is
+// settled.
+func logStateDirs(ctx context.Context, logger *slog.Logger, moved []StateDirResult) {
+	for _, r := range moved {
+		switch {
+		case r.Err != nil:
+			logger.WarnContext(ctx, "could not rename the parent folder's .psync directory; it goes on using it",
+				"path", r.Path, "err", r.Err)
+		case r.Move == scanner.StateDirMoved:
+			logger.InfoContext(ctx, "renamed the parent folder's state directory",
+				"path", r.Path, "from", pathsafe.LegacyStateDir, "to", pathsafe.StateDir)
+		case r.Move == scanner.StateDirBoth:
+			logger.WarnContext(ctx, "parent folder has both state directories; the old one is no longer managed",
+				"path", r.Path, "used", pathsafe.StateDir, "left", pathsafe.LegacyStateDir)
+		case r.Move == scanner.StateDirAbsent:
+			logger.WarnContext(ctx, "parent folder has no state directory; is its disk mounted?",
+				"path", r.Path)
+		case r.Move == scanner.StateDirCurrent:
+		}
+	}
 }
 
 // StateDirResult is the rename of one parent folder's state directory

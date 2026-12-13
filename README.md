@@ -173,8 +173,6 @@ systemctl --user enable --now ladulas.service
 
 ladulas status          # says uninitialised, and what to do about it
 ladulas init            # creates the store; asks for a passphrase twice
-ladulasd sync migrate   # the sync database, which nothing migrates at start-up
-ladulas child start sync
 ladulas keys generate work
 ladulas keys list
 ```
@@ -887,8 +885,7 @@ until it has caught up, this machine's copy wins every conflict there and
 the other's is kept as a conflict loser; `--mirror` also moves the files
 only that machine has to its trash, sparing what is ignored, held back as
 large, under `.git`, or in a project this machine does not have. `folder
-end-seed` ends a seed by hand. Sharing needs `ladulasd sync migrate` on
-both machines first, for the `folder_seed` and `folder_invite` tables.
+end-seed` ends a seed by hand.
 
 Every sync rule is a person's or an agent's (decision BM), shown in the
 `OWNER` column of `ladulas sync rules list`. An agent cannot edit, move
@@ -907,9 +904,9 @@ the agent runs `ladulas sync mcp`, a stdio shim to the daemon's MCP
 socket (psync's loopback HTTP server is gone; `claude mcp remove psync`
 drops its old entry). Its peers are the paired machines; there is no
 pairing of its own. The
-daemon is `ladulasd`'s child, `ladulas child` says how it is, and the one
-step run by hand is `ladulasd sync migrate`, when the child is blocked on
-it. `--sync-socket` (or `LADULAS_SYNC_SOCK`) points the commands at
+daemon is `ladulasd`'s child, `ladulas child` says how it is, and it
+migrates its own database as it starts, after a backup; `ladulasd sync
+migrate` is left for bringing psync's configuration across. `--sync-socket` (or `LADULAS_SYNC_SOCK`) points the commands at
 another instance. There is no `psync` alias.
 
 ### ladulasd's children: `ladulas child`
@@ -1539,11 +1536,11 @@ the whole project when asked (decision BL). The `ladulas projects` verbs are
 gone.
 
 **Sync is half moved in.** The sync process runs behind `ladulasd`
-(decision BI), as its child (decision BO), with `ladulasd sync migrate`
-as its schema step, and `ladulas sync` drives it. The first
+(decision BI), as its child (decision BO), migrating its own database
+as it starts, and `ladulas sync` drives it. The first
 `ladulasd sync migrate` imports psync's configuration
 ([ops](docs/ops.md#moving-a-machine-from-psync-to-ladulas-sync)), and
-every migrate renames a parent folder's `.psync/` to `.ladulas-sync/`
+every start renames a parent folder's `.psync/` to `.ladulas-sync/`
 (decision BN). psync's window is the **Sync** page of `ladulas gui`, and
 its preferences come across at the first start. psync itself keeps running
 until a machine migrates, and the sync process refuses to start beside it.

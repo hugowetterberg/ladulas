@@ -60,10 +60,6 @@ func startSync(t *testing.T, inst *peerInstance) *syncBox {
 		t.Fatal(err)
 	}
 
-	if _, err := daemon.Migrate(t.Context(), daemon.Options{Config: cfg}); err != nil {
-		t.Fatalf("%s: migrate sync: %v", inst.name, err)
-	}
-
 	opts := daemon.Options{
 		Config: cfg,
 		// The intervals daemontest uses: production's dial every fifteen

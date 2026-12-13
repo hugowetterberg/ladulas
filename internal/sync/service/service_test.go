@@ -169,24 +169,12 @@ func TestTheChildServesItsClients(t *testing.T) {
 	}
 }
 
-// TestAnUnmigratedDatabaseBlocks: the daemon does not migrate its own
-// schema, so a database that needs it is a blocked child that says what to
-// run, and is started again once somebody has.
-func TestAnUnmigratedDatabaseBlocks(t *testing.T) {
+// TestANewDatabaseIsMigrated: the child migrates its own database as it
+// opens it, a new one included, and comes up with nobody running a step.
+func TestANewDatabaseIsMigrated(t *testing.T) {
 	cfg := daemontest.NewConfig(t)
 
 	sup := startChild(t, cfg, nil)
-
-	st := waitFor(t, sup, ladulasv1.ChildState_CHILD_BLOCKED)
-	if !strings.Contains(st.GetReason(), "ladulasd sync migrate") {
-		t.Errorf("blocked because %q", st.GetReason())
-	}
-
-	migrate(t, cfg)
-
-	if _, err := sup.Control(child.Sync, ladulasv1.ChildAction_CHILD_ACTION_START); err != nil {
-		t.Fatal(err)
-	}
 
 	waitFor(t, sup, ladulasv1.ChildState_CHILD_READY)
 }

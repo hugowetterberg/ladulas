@@ -41,9 +41,9 @@ func peerListener(t *testing.T) net.Listener {
 	return l
 }
 
-// TestNoMigrationAtStartUp: the daemon refuses a database that needs
-// migrating, a new one included, and opens once the deliberate step ran.
-func TestNoMigrationAtStartUp(t *testing.T) {
+// TestMigrationAtStartUp: the daemon migrates its database when it opens
+// it, a new one included, and Migrate is refused while it holds the locks.
+func TestMigrationAtStartUp(t *testing.T) {
 	cfg, err := daemontest.NewConfig(t).Resolve()
 	if err != nil {
 		t.Fatal(err)
@@ -56,23 +56,17 @@ func TestNoMigrationAtStartUp(t *testing.T) {
 		PeerListener: peerListener(t),
 	}
 
-	_, err = daemon.Open(t.Context(), opts)
-	if !errors.Is(err, db.ErrMigrationsPending) {
-		t.Fatalf("open before migrating: %v, want ErrMigrationsPending", err)
-	}
-
-	res, err := daemon.Migrate(t.Context(), opts)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if len(res.Applied) == 0 {
-		t.Fatal("migrate applied nothing to a new database")
-	}
-
 	d, err := daemon.Open(t.Context(), opts)
 	if err != nil {
-		t.Fatalf("open after migrating: %v", err)
+		t.Fatalf("open a new database: %v", err)
+	}
+
+	var version string
+
+	err = d.DB().QueryRowContext(t.Context(),
+		`SELECT max(id) FROM schema_migrations`).Scan(&version)
+	if err != nil || version == "" {
+		t.Fatalf("the new database was not migrated: %q, %v", version, err)
 	}
 
 	// Migrating under a daemon that holds the locks is refused.

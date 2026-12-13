@@ -13,8 +13,8 @@ import (
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
-	localv1 "github.com/hugowetterberg/ladulas/internal/sync/gen/local/v1"
 	"github.com/hugowetterberg/ladulas/internal/sync/daemontest"
+	localv1 "github.com/hugowetterberg/ladulas/internal/sync/gen/local/v1"
 )
 
 // textsIn collects the text of labels, buttons and checks through

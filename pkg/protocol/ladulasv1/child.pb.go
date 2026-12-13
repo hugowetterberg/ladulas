@@ -46,7 +46,7 @@ const (
 	// says what.
 	ChildState_CHILD_DEGRADED ChildState = 4
 	// CHILD_BLOCKED: restarting cannot fix this, and a person has to act —
-	// a database that needs migrating or is newer than this binary, psync
+	// a database newer than this binary, psync
 	// still running, an old unit still running beside ladulasd. The reason
 	// says what to run. The parent does not restart a blocked child until
 	// somebody asks it to.

@@ -154,8 +154,8 @@ func ChildCommand() *cli.Command {
 // the daemon's, less what the link provides: the route, the identity it
 // reports and the listener for peers' calls.
 //
-// A state restarting cannot fix — a database that needs migrating or is
-// newer than this build, psync still running — is reported as blocked, with
+// A state restarting cannot fix — a database newer than this build, psync
+// still running — is reported as blocked, with
 // what to run, and the child waits to be stopped: ladulasd does not start
 // it again until somebody asks it to.
 func RunChild(ctx context.Context, link *child.Link, logger *slog.Logger, opts daemon.Options) (outErr error) {
@@ -223,9 +223,6 @@ func blockedReason(err error) string {
 	switch {
 	case err == nil:
 		return ""
-	case errors.Is(err, db.ErrMigrationsPending):
-		return "the sync database needs migrating: run `ladulasd sync migrate`, " +
-			"then `ladulas child start sync`"
 	case errors.Is(err, db.ErrSchemaTooNew):
 		return "the sync database was written by a newer Ladulås than this one: " +
 			"install that version or a later one"
@@ -240,15 +237,15 @@ func blockedReason(err error) string {
 func migrateCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "migrate",
-		Usage: "bring the sync database's schema up to this version, with the sync process stopped",
-		Description: "The daemon never migrates its own schema: a migration can take a while, and\n" +
-			"one at start-up turns every restart into a schema change. Run this when\n" +
-			"`ladulas status` says the sync process is blocked on a migration, and then\n" +
-			"`ladulas child start sync`. It takes the daemon's locks, so it refuses while\n" +
-			"the sync process is running; `ladulas child stop sync` stops it without\n" +
-			"stopping ladulasd, which would seal the store.\n" +
-			"An existing database is backed up first.\n\n" +
-			"The first time, it also brings psync's configuration across from\n" +
+		Usage: "import psync's configuration, and migrate the sync database, with the sync process stopped",
+		Description: "The sync process migrates its own database when it starts, after a\n" +
+			"backup, and renames each parent folder's .psync directory to\n" +
+			".ladulas-sync. This does the same with the sync process stopped, and is\n" +
+			"what brings psync's configuration across, which the sync process never\n" +
+			"does by itself. It takes the daemon's locks, so it refuses while the sync\n" +
+			"process is running; `ladulas child stop sync` stops it without stopping\n" +
+			"ladulasd, which would seal the store.\n\n" +
+			"The first time, it brings psync's configuration across from\n" +
 			"psync's state directory — parent folders, rules, opt-outs and pauses,\n" +
 			"not history — lists the machines psync was paired with so they can be\n" +
 			"re-paired, and stops and disables psync.service and docat.service.\n" +
@@ -322,7 +319,7 @@ func writeStateDirs(w io.Writer, dirs []daemon.StateDirResult) error {
 			fmt.Fprintf(&b, "%s: renamed %s to %s.\n", d.Path, pathsafe.LegacyStateDir, pathsafe.StateDir)
 		case d.Move == scanner.StateDirAbsent:
 			fmt.Fprintf(&b, "%s: has neither %s nor %s; is its disk mounted? "+
-				"Run migrate again once it is.\n",
+				"It is renamed at the next start of sync once it is.\n",
 				d.Path, pathsafe.StateDir, pathsafe.LegacyStateDir)
 		case d.Move == scanner.StateDirBoth:
 			fmt.Fprintf(&b, "%s: has both %s and %s; %s is used, and what is in %s "+

@@ -44,7 +44,7 @@ this, and `ladulas status` says so in one line.
 
 | Repository path | What it is to us |
 |---|---|
-| `cmd/ladulasd` | The daemon. What runs under `ladulas.service`, and what it starts beside itself (decision BO): the sync process as `ladulasd child sync` and the broker as `ladulasd child broker`, on every machine. `ladulasd sync migrate` is sync's schema step, never taken at start-up. |
+| `cmd/ladulasd` | The daemon. What runs under `ladulas.service`, and what it starts beside itself (decision BO): the sync process as `ladulasd child sync` and the broker as `ladulasd child broker`, on every machine. The sync process migrates its database as it starts; `ladulasd sync migrate` is what imports psync's configuration. |
 | `cmd/ladulas` | The management CLI, and — in a build with `-tags gui` — the desktop application, `ladulas gui`. Both are clients of a running daemon; neither opens the store (decision Z). |
 | `cmd/ladulas-sign` | The git signer, run by git as `gpg.ssh.program`. Not a service. |
 | `cmd/ladulas-relay` | The wake-up relay. One instance, on guppy, on the tailnet. |
@@ -58,7 +58,7 @@ this, and `ladulas status` says so in one line.
 | Desktop application | `contrib/nu.wetterberg.ladulas.desktop`, started at login by the session's autostart and attached to the daemon over the control socket. Not a unit | Zero or one per session, `~/go/bin/ladulas gui` |
 | Headless instance | `contrib/ladulas.service` with `LADULAS_CONSOLE=off`; approvals come from a paired peer | One per account on the box |
 | Broker | Not a unit: `ladulasd` starts it as its child on every machine, trusted or agent (decision BO). On an agent machine it is where `ladulas exec` and `ladulas mcp serve` arrive before going to a trusted machine | One per instance, `ladulasd child broker` |
-| Sync | Not a unit: `ladulasd` starts it as its child (decision BO). `ladulasd sync migrate` when `ladulas child` says it is blocked on a migration, then `ladulas child start sync` | One per instance, `ladulasd child sync` |
+| Sync | Not a unit: `ladulasd` starts it as its child (decision BO). Nothing: it migrates its own database at start. `ladulas child start sync` after `ladulas child` says it is blocked and the cause is fixed | One per instance, `ladulasd child sync` |
 | Relay | `~/.local/bin/ladulas-relay` under a user unit bound to guppy's tailnet address, APNs key through systemd `LoadCredential=` | Exactly one |
 
 **There is one unit on a desktop too, and the window is not it.** Until
@@ -228,7 +228,7 @@ rotation that works while the phone is in a drawer.
 | The tool rules | `~/.local/share/ladulas/rules.db` (SQLite, WAL) | Rules for tool-use and secret-resolution requests, and read-only auto-approval (decision BC), each row signed with a key derived from the store's data key (decision BP). Written by the daemon for the desktop, the terminal and `ladulas rules`; loaded at the unlock and on `Reload`, empty while sealed. `~/.config/ladulas/tools.json.imported` is the file they were kept in before, kept after its one import |
 | Env-file configuration | `~/.config/ladulas/secrets/config.json`, `profiles.yaml` | ttrun's Vault address, cache setting, `api://` template and profiles, in ttrun's format (decision BD). Read per resolution |
 | Broker configuration | `~/.config/ladulas/broker/commands.json`, `mcp.json` | The published commands and MCP servers, in docat's format, brought in by the first-unlock import (decision BD). Values may reference secrets, resolved by `ladulasd` per approved run or session (decision BQ); never resolved values |
-| Sync's database | `~/.local/state/ladulas/sync/sync.db`, backups beside it in `backups/` | Parent folders, the index, rules and their history, peers' watermarks, conflicts and trash rows, chat. Migrated only by `ladulasd sync migrate` (decision BI) |
+| Sync's database | `~/.local/state/ladulas/sync/sync.db`, backups beside it in `backups/` | Parent folders, the index, rules and their history, peers' watermarks, conflicts and trash rows, chat. Migrated by the sync process as it opens it, after a backup (decision BI) |
 | Sync's per-folder directory | `<parent folder>/.ladulas-sync/` (`.psync/` until migrated, decision BN) | Temporary files, conflict losers and the trash of one parent folder; its presence says the folder's disk is there |
 | Relay registrations | `%S/ladulas-relay/devices.json` | Device tokens by opaque instance id. The whole of the relay's state |
 
@@ -265,10 +265,11 @@ changed or removed in the middle, not rows missing from the end
 2. **`ladulas init`** — creates the store, the identity key and the default
    policy through the running daemon, and leaves it unlocked. Asks for the
    passphrase twice.
-3. **`ladulasd sync migrate`, then `ladulas child start sync`** — the
-   sync process `ladulasd` starts (decision BO) finds no database the
-   first time, and since nothing migrates at start-up it reports itself
-   blocked until this has been run. `ladulas child` shows it.
+3. Nothing for sync: the sync process `ladulasd` starts (decision BO)
+   creates and migrates its database once the store is unlocked.
+   `ladulas child` shows it running. On a machine that ran psync, see
+   [moving a machine from psync](#moving-a-machine-from-psync-to-ladulas-sync)
+   first.
 4. **`ladulas keys generate <name>`** — or `keys import`. Add the public
    half wherever it needs to go; nothing does that for you.
 5. **`ladulas pair --listen --tier <trusted|agent|this-agent>`** on the
@@ -1196,12 +1197,7 @@ is the seal working.
 
 Blocked is the states a restart cannot fix, and the reason says which and
 what to run; `ladulasd` does not start a blocked child again until
-`ladulas child start sync`, so do what it says first. **"the sync database
-needs migrating"**: the sync process never migrates its own schema (house
-rule, decision BI); run `ladulasd sync migrate`, then `ladulas child start
-sync`. The sync process is already stopped when it is blocked, which is
-what lets the migrate take its locks without stopping `ladulasd` — which
-would seal the store. **"psync is running"**: psync's daemon holds
+`ladulas child start sync`, so do what it says first. **"psync is running"**: psync's daemon holds
 `~/.local/state/psync/psync.lock`, and two syncers on one parent folder
 lose data; `systemctl --user disable --now psync`, then `ladulas child
 start sync`. **"written by a newer Ladulås"**: a newer binary migrated the
@@ -1211,7 +1207,11 @@ ladulas-sync.service is still running"**: see
 [upgrading to one unit](#upgrading-to-one-unit).
 
 Before decision BO these were exit status 3 from `ladulas-sync.service`,
-which its unit did not restart on.
+which its unit did not restart on. Until 2026-12-13 a database with
+migrations pending blocked it too, until `ladulasd sync migrate` had been
+run; the sync process migrates its own database now (decision BI), and a
+failed migration is an error in the journal with the backup it took
+beside it, and the child restarted.
 
 ### The sync process is running and nothing syncs
 
@@ -1300,7 +1300,7 @@ from the trash.
 ### Moving a machine from psync to `ladulas-sync`
 
 Stop psync first (`systemctl --user stop psync`), then run `ladulasd sync
-migrate` and `ladulas child start sync`. The first migrate creates the database and imports psync's
+migrate` and `ladulas child start sync`. The first migrate creates the database, if sync has not already, and imports psync's
 parent folders, rules, opt-outs and pauses from
 `~/.local/state/psync/psync.db`, which it reads and never writes; it lists
 the machines psync was paired with, which have to be paired again with
@@ -1323,14 +1323,13 @@ psync's desktop entry and its autostart, if it had one.
 
 Each parent folder's state directory — temporary files, conflict losers,
 the trash, the clock file — is `.ladulas-sync/` since decision BN, and
-`ladulasd sync migrate` renames psync's `.psync/` to it, printing a line
-per folder it renamed. Until then the folder works from `.psync/`, so a
-machine that was deployed without the migrate syncs as before; run
-`ladulas child stop sync`, `ladulasd sync migrate`, `ladulas child start
-sync`. A folder whose disk was not
-mounted at the time keeps `.psync/` until the next migrate, which says so:
-"has neither .ladulas-sync nor .psync; is its disk mounted?" is printed
-for every such folder on every migrate.
+the sync process renames psync's `.psync/` to it as it starts (`ladulasd
+sync migrate` does the same with it stopped), logging "renamed the parent
+folder's state directory" for each. Until then the folder works from
+`.psync/`, so nothing is lost meanwhile. A folder whose disk was not
+mounted at the time keeps `.psync/` until the next start after it is,
+and the journal says "parent folder has no state directory; is its disk
+mounted?" for it at every start.
 
 Going back to a build from before decision BN on a migrated machine is
 safe as long as nobody adds a folder again there: the older build takes
@@ -1566,8 +1565,8 @@ now:
    restart seals the store, as every restart does. A window that was open
    is a process of its own (decision Z) and still the old build: `pkill -f
    "ladulas gui"` and start it again, or it does not show the children.
-4. `ladulas child`. Both should be running; sync blocked on a migration
-   wants `ladulasd sync migrate` and `ladulas child start sync`.
+4. `ladulas child`. Both should be running; sync migrates its own
+   database once the store is unlocked.
 
 Skipping the first step is safe and loud: while an old unit is active
 `ladulasd` refuses to start its child beside it, and `ladulas child`,

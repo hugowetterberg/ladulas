@@ -351,7 +351,7 @@ answered for thirty for hung; a child that ends or hangs is started again
 after a backoff that starts at a second and doubles to a minute, and a
 child that ran for a minute starts the count again. **A blocked child is
 stopped and not started again** until somebody runs `ladulas child start`
-— which is how a migration or a disabled old unit is acknowledged without
+— which is how a disabled old unit is acknowledged without
 restarting `ladulasd`, which would seal the store. `ladulas child stop`
 holds one stopped. The parent never dies because a child did: a child's
 end is a state in `ladulas status`, `ladulas doctor`, the tray (its own
@@ -2612,25 +2612,35 @@ child sync`, for decision Z's reason: it parses trees and packs that peers
 send, writes thousands of files and runs git, and none of that belongs
 beside the DEK. It goes by `ladulas-sync` in the journal and in `ps`'s
 eyes. Its state is `$XDG_STATE_HOME/ladulas/sync` and its local API
-`sync.sock` beside the control socket. **It does not migrate its own
-schema.** psync did, at start-up, so that a headless box would sync before
-anybody logged in; sealing took that reason away (a sealed box does not
-sync anyway), and the house rule — a migration is a deliberate step, never
-a side effect of a restart — applies: `ladulasd sync migrate`, with the
-sync process stopped, and the sync process refuses a database with
-migrations pending by reporting itself blocked, with what to run, which
-`ladulasd` does not restart until `ladulas child start sync`. That is the
-same as the exit status 3 its unit did not restart on, until decision BO
-took the unit away; it no longer needs `ladulasd` stopped, which sealed
-the store. **It takes psync's `psync.lock` as well as its own**, where
+`sync.sock` beside the control socket. **It migrates its own schema when
+it opens its database**, after a `VACUUM INTO` backup (corrected
+2026-12-13). From decision BI until then it did not: psync had, at
+start-up, so that a headless box would sync before anybody logged in, and
+when sealing took that reason away the house rule — a migration is a
+deliberate step, never a side effect of a restart — was applied, so the
+sync process refused a database with migrations pending by reporting
+itself blocked until somebody ran `ladulasd sync migrate` and `ladulas
+child start sync`. That rule was misread. It is for services that run as
+several instances over one shared database, where a migration at start-up
+turns every replica's restart, scale-up and rollback into a schema change
+and can hold all of them up for as long as it takes. The sync process is
+the only thing that ever opens its database, which lives on the machine
+beside it, so none of that applies, and what the rule cost here was a
+blocked sync after every deploy that added a table, until somebody logged
+in and ran the step. **Every migration that can be done safely at start-up
+is done there**: the schema, and the rename of `.psync` to `.ladulas-sync`
+(decision BN). What still blocks is what a restart cannot fix: a database
+a newer build wrote, and psync running. **It takes psync's `psync.lock` as
+well as its own**, where
 psync has left a state directory, so neither daemon can start beside the
 other: two syncers on one parent folder is the way to lose data.
 
 **What talks to it is `ladulas sync`**, psync's client commands under the
 one command line, with no `psync` alias (its users are Hugo and at most
 one colleague). What is left to run by hand is `ladulasd sync migrate`,
-in a package of its own, so the `ladulas` binary links none of the
-daemon. The `ladulas-sync` binary, with `run` and `migrate`, went with its
+which brings psync's configuration across (below) and otherwise does what
+start-up does, in a package of its own, so the `ladulas` binary links none
+of the daemon. The `ladulas-sync` binary, with `run` and `migrate`, went with its
 unit (decision BO): a second binary is a second build that can drift from
 the one `ladulasd` is. psync's
 `--remote` became the root's `--on`: `ladulas --on lazlo sync status` is
@@ -2662,8 +2672,12 @@ syncers on one parent folder lose data. Rules keep psync's IDs and
 modification times and arrive unstamped, as rows from before rule
 replication did, so the daemon stamps them as its own at start-up and
 every machine's copy of a rule meets the others' as one rule. It runs in
-the migrate rather than at daemon start because migrate is already the
-deliberate step every migrating machine takes with the daemon stopped,
+the migrate rather than at daemon start, even since the schema is migrated
+at start (2026-12-13), because it is more than a migration of sync's own
+state: it copies parent folders that then start syncing, on a machine
+where somebody may have stopped psync on purpose, and stops and disables
+other programs' units, which nothing should do unasked; and migrate is
+the deliberate step every migrating machine takes with the daemon stopped,
 and it records itself, so it happens once.
 
 ### The phone is a read-only replica — **Decision BL** (2026-12-10)
@@ -2850,18 +2864,19 @@ works in, so its name is seen.
   file in it, so there is no trash in each and no conflict found in one
   and resolved into the other. `PrepareFolder` keeps the one a folder has
   and makes `.ladulas-sync` only in a folder with neither.
-* `ladulasd sync migrate` renames `.psync` to `.ladulas-sync` in every
-  parent folder it knows (`scanner.MoveLegacyStateDir`), with the daemon
-  stopped and under its locks — the deliberate step a deploy already
-  takes, rather than a side effect of a restart. The rename is within the
+* The sync process renames `.psync` to `.ladulas-sync` in every parent
+  folder it knows (`scanner.MoveLegacyStateDir`) as it starts, under its
+  locks and before anything scans; `ladulasd sync migrate` does the same
+  with it stopped. Until 2026-12-13 only migrate did, as the deliberate
+  step a deploy takes; see decision BI for why that went. The rename is within the
   folder, so every conflict and trash row still finds its file. It never
   merges: a folder with both names keeps both and uses the new one, and
-  migrate says so; a folder with neither, as when its disk is not mounted,
-  or where the rename fails, goes on from whatever it has and migrate says
-  that too, every time (until 2026-12-11's review it said nothing of a
+  the journal says so; a folder with neither, as when its disk is not
+  mounted, or where the rename fails, goes on from whatever it has and the
+  journal says that too, at every start (until 2026-12-11's review it said nothing of a
   folder with neither, so an unmounted disk kept `.psync` silently). A
-  deploy that skips migrate loses nothing: every folder keeps working from
-  `.psync`. Rows store only names under the directory — a conflict's and
+  folder whose rename has not happened yet loses nothing: it keeps
+  working from `.psync`. Rows store only names under the directory — a conflict's and
   a trash item's ID, a transfer's `tmp_name` — never a path through it,
   so nothing in the database names `.psync`.
 * **Both names are reserved project names, for good.** A folder that was
@@ -7927,7 +7942,7 @@ Added 2026-12-11:
 
 | # | Decision | Resolution |
 |---|----------|------------|
-| BN | What sync is called on disk and at runtime | **Ladulås's names; psync's only where psync's own state is read.** Journal identifier, reflog and keep messages, the remote-admin header (read and sent under psync's name too, for windows across an upgrade) and backups say `ladulas-sync`; nothing between machines changed. The per-folder directory is `.ladulas-sync`, `.psync` used in its place until `ladulasd sync migrate` (`ladulas-sync migrate` before decision BO) renames it, both names reserved for good. Rationale in §8 |
+| BN | What sync is called on disk and at runtime | **Ladulås's names; psync's only where psync's own state is read.** Journal identifier, reflog and keep messages, the remote-admin header (read and sent under psync's name too, for windows across an upgrade) and backups say `ladulas-sync`; nothing between machines changed. The per-folder directory is `.ladulas-sync`, `.psync` used in its place until the sync process renames it at start (`ladulasd sync migrate` until 2026-12-13), both names reserved for good. Rationale in §8 |
 | BO | How ladulasd runs what it does not hold | **As its own children, started from its own executable and supervised over their standard input and output.** One unit; a yamux session on the pipe with Connect on top; restarted with backoff, never on a state a person has to fix. Rationale in §3 |
 | BP | Where the audit log and the tool rules are kept | **In SQLite, two files; the secrets stay in `store.age`.** `audit.db` is unencrypted, readable while sealed, and hash-chained; `audit.jsonl` is imported once and renamed `.imported`. `rules.db` holds one row per tool rule and the read-only setting, each HMAC'd under a key derived from the data key, and a signed list of the rules in force; rules load at the unlock and go with the seal, an unverifiable row is reported and never evaluated, an unverifiable deny row denies everything, and nothing allows while anything is reported. Hand-editing `tools.json` is replaced by `ladulas rules export`/`import`; rule writes are not decided. A `local://` secret or folder can be strict: no allow rule answers a resolution, a run or a session opening that hands one over; marking is immediate and lifting is a `STRICT_LIFT` request a person decides. **Extended 2026-12-12 (step 5) to Vault paths:** a mark on a `vault://` path or folder is scoped to a Vault address, matched against the address the resolution uses when the configuration names it and against every address when it does not; the paths on offer are the ones resolutions have read, kept sealed in the store, since nothing here may list Vault. A run's or a session opening's card marks its strict secrets from `ToolUseRequest.strict_refs`. Rationale in §10 |
 | BQ | How a published server or command gets its secrets | **`ladulasd` resolves the references in the entry an approved request names, and hands the values to the broker for that run or session alone.** An `mcp.json` value or header and a command's new `env` may be `{{local://…}}` or `{{vault://…}}`; the card names them; approving a run approves its command's secrets; opening a session whose entry references secrets is a decision of its own (`ladulas/open`), never read-only; a program on the control socket never receives a value. Rationale in §9 |

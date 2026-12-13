@@ -151,10 +151,10 @@ func restarts(t *testing.T, out, name string) int {
 }
 
 // TestADaemonKeepsItsSyncChild: the sync process is a child of a real
-// ladulasd. Unmigrated it is blocked, says what to run and is not started
-// again until asked; migrated and started, it runs; killed, it is started
-// again; stopped with SIGSTOP, it misses its heartbeat and is killed and
-// started again; and while its old unit is active, it is refused.
+// ladulasd. Unlocked, it migrates its new database and runs; killed, it is
+// started again; stopped with SIGSTOP, it misses its heartbeat and is
+// killed and started again; and while its old unit is active it is
+// blocked, says what to run and is not started again until asked.
 func TestADaemonKeepsItsSyncChild(t *testing.T) {
 	cli := buildCLI(t)
 
@@ -176,34 +176,8 @@ func TestADaemonKeepsItsSyncChild(t *testing.T) {
 
 	box.mustCLI(t, cli, testPassphrase+"\n", "unlock", "--stdin")
 
-	// The database has never been migrated, which the daemon never does by
-	// itself: blocked, with what to run.
-	out := box.waitForChild(t, cli, "sync", "blocked")
-	if !strings.Contains(out, "ladulasd sync migrate") {
-		t.Errorf("the blocked child does not say what to run:\n%s", out)
-	}
-
-	status := box.mustCLI(t, cli, "", "status")
-	if !strings.Contains(status, "blocked") {
-		t.Errorf("status does not show the blocked child:\n%s", status)
-	}
-
-	doctor, _ := box.cli(t, cli, "", "doctor")
-	if !strings.Contains(doctor, "Child sync") || !strings.Contains(doctor, "ladulas child start sync") {
-		t.Errorf("doctor does not report the blocked child:\n%s", doctor)
-	}
-
-	// Blocked stays blocked: nothing starts it again by itself.
-	time.Sleep(time.Second)
-
-	if fields := childLine(box.mustCLI(t, cli, "", "child"), "sync"); fields[1] != "blocked" {
-		t.Fatalf("a blocked child became %s by itself", fields[1])
-	}
-
-	box.mustCLI(t, box.daemonBinary, "", "sync", "migrate", "--no-import")
-	box.mustCLI(t, cli, "", "child", "start", "sync")
-
-	out = box.waitForChild(t, cli, "sync", "running")
+	// The database is new: the child migrates it as it opens it, and runs.
+	out := box.waitForChild(t, cli, "sync", "running")
 	first := childPID(t, out, "sync")
 
 	// Its log reaches the daemon's, under its name.
@@ -219,7 +193,7 @@ func TestADaemonKeepsItsSyncChild(t *testing.T) {
 	out = box.waitForNewChild(t, cli, "sync", first)
 	second := childPID(t, out, "sync")
 
-	if restarts(t, out, "sync") < 2 {
+	if restarts(t, out, "sync") < 1 {
 		t.Errorf("the restart count did not move:\n%s", out)
 	}
 
@@ -245,6 +219,23 @@ func TestADaemonKeepsItsSyncChild(t *testing.T) {
 	out = box.waitForChild(t, cli, "sync", "blocked")
 	if !strings.Contains(out, "systemctl --user disable --now ladulas-sync.service") {
 		t.Errorf("the refusal does not say what to run:\n%s", out)
+	}
+
+	status := box.mustCLI(t, cli, "", "status")
+	if !strings.Contains(status, "blocked") {
+		t.Errorf("status does not show the blocked child:\n%s", status)
+	}
+
+	doctor, _ := box.cli(t, cli, "", "doctor")
+	if !strings.Contains(doctor, "Child sync") || !strings.Contains(doctor, "ladulas child start sync") {
+		t.Errorf("doctor does not report the blocked child:\n%s", doctor)
+	}
+
+	// Blocked stays blocked: nothing starts it again by itself.
+	time.Sleep(time.Second)
+
+	if fields := childLine(box.mustCLI(t, cli, "", "child"), "sync"); fields[1] != "blocked" {
+		t.Fatalf("a blocked child became %s by itself", fields[1])
 	}
 
 	if err := os.WriteFile(units, nil, 0o600); err != nil {

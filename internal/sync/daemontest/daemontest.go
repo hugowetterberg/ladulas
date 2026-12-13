@@ -268,17 +268,7 @@ func Open(tb testing.TB, name string, opts ...Option) (*daemon.Daemon, config.Co
 	id := idFor(cfg.StateDir)
 	mesh.register(id, name, peerListener.Addr().String())
 
-	// Migrating is a deliberate step, never the daemon's at start-up; a
-	// test takes it as the operator would.
-	_, err = daemon.Migrate(tb.Context(), daemon.Options{
-		Config: cfg, Logger: logger, Migrations: s.migrations,
-	})
-	if err != nil {
-		_ = peerListener.Close()
-
-		return nil, cfg, fmt.Errorf("migrate: %w", err)
-	}
-
+	// The daemon migrates its database as it opens it.
 	d, err := daemon.Open(tb.Context(), daemon.Options{
 		Config:         cfg,
 		Logger:         logger,
