@@ -37,6 +37,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"golang.org/x/text/unicode/norm"
+
 	"github.com/hugowetterberg/ladulas/internal/sync/index"
 	"github.com/hugowetterberg/ladulas/internal/sync/pathsafe"
 	"github.com/hugowetterberg/ladulas/internal/sync/rules"
@@ -903,6 +905,10 @@ func (w *walker) visit(p string, demoted bool) error {
 		return nil
 	}
 
+	if old, known := w.old[p]; (!known || old.Deleted) && !norm.NFC.IsNormalString(path.Base(p)) {
+		p = w.compose(p, info)
+	}
+
 	w.seen[p] = true
 
 	old, hasOld := w.old[p]
@@ -929,6 +935,50 @@ func (w *walker) visit(p string, demoted bool) error {
 	default:
 		return w.file(p, old, hasOld, st)
 	}
+}
+
+// compose renames an entry whose name is spelled in decomposed Unicode to
+// the composed spelling, on a Mac whose volume holds the two as one name
+// (decision BZ), and returns the path it is indexed under. Composed is what
+// Linux, git and the web write; Finder and some Mac applications still write
+// decomposed, and a peer would take that spelling for a second file. There
+// the rename is invisible: the entry, its inode and every open handle stay
+// what they were, and either spelling still finds it.
+//
+// Only a name the index has not seen live is renamed: one written on this
+// machine since the last scan. A decomposed name that came from a peer, or
+// was here before, is that peer's spelling and stays — renaming it here
+// would send a rename back to a Linux peer, where a name is what it was
+// written as.
+//
+// It is the entry itself only when the composed name finds the same entry.
+// A volume that keeps names as bytes — any Linux filesystem, and a foreign
+// one mounted on a Mac — would make the rename a change every program sees,
+// or put it on top of a different file, so the name is left alone there:
+// the bytes are the name.
+func (w *walker) compose(p string, info fs.FileInfo) string {
+	if runtime.GOOS != "darwin" {
+		return p
+	}
+
+	composed := path.Join(path.Dir(p), norm.NFC.String(path.Base(p)))
+
+	other, err := w.root.Lstat(composed)
+	if err != nil || !os.SameFile(info, other) {
+		return p
+	}
+
+	err = w.root.Rename(p, composed)
+	if err != nil {
+		w.s.logger.WarnContext(w.ctx, "could not give an entry the composed spelling of its name",
+			"path", p, "error", err.Error())
+
+		return p
+	}
+
+	w.s.logger.InfoContext(w.ctx, "gave an entry the composed spelling of its name", "path", composed)
+
+	return composed
 }
 
 func (w *walker) dir(p string, old index.Entry, hasOld bool, st fileStat) {

@@ -3151,6 +3151,19 @@ their conflicts were restored. Do not treat normalisation as a clash.
 Case is different: `Notes` and `notes` are two names to every tool on
 Linux, and nothing says which a person meant.
 
+**A name written decomposed on a Mac is composed before it leaves.** The
+scanner on a Mac renames an entry it has not indexed live before, whose
+name is decomposed, to the composed spelling — when the composed name finds
+the same entry, which is what makes the rename invisible to every program
+there. So a name Finder writes reaches the peers composed, as Linux, git
+and the web write it. A decomposed name that came from a peer, or was
+indexed before, stays as it is: composing it would send a rename back, and
+on Linux a name is its bytes — a peer's program wrote it that way, and
+git may track it so. Linux never renames for spelling. On a volume that
+folds names, a peer's deletion of one spelling never trashes an entry here
+spelled otherwise, since a rename made here may have just given that entry
+the other spelling.
+
 What is left, stated: a peer renaming a directory only in case
 (`docs` to `Docs`) arrives on the Mac as new paths that clash and
 deletions that apply, so the files land in the trash and among the

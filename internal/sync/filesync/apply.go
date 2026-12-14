@@ -1715,6 +1715,28 @@ func (ap *applier) applyDelete(a *action) error {
 
 	defer func() { _ = parent.Close() }()
 
+	// On a volume that folds names, a peer's tombstone for one spelling
+	// would find, and trash, the entry here under another: the composed
+	// spelling this machine's scanner or adoptSpelling just renamed it to,
+	// which the same batch may be about to update. That entry is not the
+	// path the peer deleted (decision BZ).
+	if ap.folds {
+		real, err := realName(parent, base)
+
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			a.done = true
+
+			return nil
+		case err != nil:
+			return err
+		case real != base:
+			a.done = true
+
+			return nil
+		}
+	}
+
 	d, err := describe(parent, base)
 	if err != nil {
 		return err

@@ -1302,7 +1302,9 @@ log's "the folder's volume folds names" at the first apply says the check
 is on; a case-sensitive APFS volume never prints it. A name that differs only in how
 its accented letters are encoded (å composed or decomposed) is not a
 clash: the Mac renames its copy to the peer's spelling and logs "renamed
-an entry to a peer's spelling of the same name".
+an entry to a peer's spelling of the same name". A new file whose name
+the Mac itself wrote decomposed is renamed to the composed spelling when it
+is scanned, logged as "gave an entry the composed spelling of its name".
 
 ### A shared folder never reaches the other machine
 

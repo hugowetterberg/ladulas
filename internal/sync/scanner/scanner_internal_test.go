@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"sync/atomic"
 	"testing"
@@ -18,6 +19,7 @@ import (
 	"github.com/hugowetterberg/ladulas/internal/sync/pathsafe"
 	"github.com/hugowetterberg/ladulas/internal/sync/rules"
 	"golang.org/x/sys/unix"
+	"golang.org/x/text/unicode/norm"
 	"lukechampine.com/blake3"
 )
 
@@ -1238,6 +1240,51 @@ func TestScanDoesNotOverwriteAnApplyMadeMeanwhile(t *testing.T) {
 	if got.Seq != seq || string(got.Hash) != string(hashOf("from a peer")) {
 		t.Errorf("z.txt = seq %d, want the apply's %d", got.Seq, seq)
 	}
+}
+
+// A name a Mac application wrote decomposed is indexed composed, and the
+// entry on disk takes that spelling too, so that a peer is never sent it
+// (decision BZ). Anywhere a name is its bytes, it is left as it was written.
+func TestScanComposesDecomposedNames(t *testing.T) {
+	e := newEnv(t)
+
+	file := norm.NFD.String("Borås.png")
+	dir := norm.NFD.String("Göteborg")
+
+	e.write("p/"+file, "x")
+	e.write("p/"+dir+"/a", "y")
+
+	res := e.scan("p")
+
+	if runtime.GOOS != "darwin" || !foldsNames(t, e.path("")) {
+		wantChanges(t, res, map[string]Op{
+			file:       Created,
+			dir:        Created,
+			dir + "/a": Created,
+		})
+
+		return
+	}
+
+	wantChanges(t, res, map[string]Op{
+		"Borås.png":  Created,
+		"Göteborg":   Created,
+		"Göteborg/a": Created,
+	})
+
+	names, err := os.ReadDir(e.path("p"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, de := range names {
+		if !norm.NFC.IsNormalString(de.Name()) {
+			t.Errorf("%q is still spelled decomposed on disk", de.Name())
+		}
+	}
+
+	// Nothing is left to rename, and nothing changed.
+	wantChanges(t, e.scan("p"), map[string]Op{})
 }
 
 // foldsNames reports whether the volume holding dir treats names that differ
