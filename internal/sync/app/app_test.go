@@ -349,9 +349,19 @@ func TestDemotedAndStaleLocks(t *testing.T) {
 // TestDaemonNotRunning: the app tells a daemon that is not running from
 // other failures, and recovers when it starts.
 func TestDaemonNotRunning(t *testing.T) {
-	missing := app.NewBackend(filepath.Join(t.TempDir(), "nothing.sock"))
+	// A short path: a Mac's temporary directory can put a socket under it
+	// past the 104 bytes a unix socket's path may have, which fails as
+	// something other than "not running".
+	short, err := os.MkdirTemp("/tmp", "app")
+	if err != nil {
+		t.Fatal(err)
+	}
 
-	_, err := missing.Session(app.Local).Info(t.Context())
+	t.Cleanup(func() { _ = os.RemoveAll(short) })
+
+	missing := app.NewBackend(filepath.Join(short, "nothing.sock"))
+
+	_, err = missing.Session(app.Local).Info(t.Context())
 	if !app.DaemonDown(err) || !strings.Contains(app.Describe(err), "not running") {
 		t.Errorf("missing socket: %v (%s)", err, app.Describe(err))
 	}
