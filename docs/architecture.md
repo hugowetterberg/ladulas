@@ -1002,7 +1002,7 @@ property; nothing about it is negotiable. It bounded guessing a fifty-bit
 secret until 2026-10-14, when the bound was the secret's length and the cap
 was belt and braces; now the cap is the bound. What it buys is
 the second half, and the second half has no clock on it at all — because
-what remains is two people comparing two hashes on two screens, and a
+what remains is a person comparing two hashes on two screens, and a
 person is not something an attacker can guess at ten thousand tries a
 second.
 
@@ -3230,8 +3230,8 @@ it was not shown, and gets none.
 kind is waited for by something that cannot wait — a handshake with a grace
 period, a git command holding a terminal — and giving up is the kindest thing
 to do to it. A pairing confirmation is waited for by a record on disk, and
-giving up on it throws away half of a decision two people are in the middle of
-making. So it runs on its caller's context alone and ends when somebody answers
+giving up on it throws away half of a decision somebody is in the middle of
+making at two screens. So it runs on its caller's context alone and ends when somebody answers
 it, when another approver answers it first, or when it is withdrawn. An engine
 that finds no eligible approver does not deny it either: the pairing stays
 where it is, and the prompt goes up again when an approver appears (§7).
@@ -4490,6 +4490,120 @@ owner, which count as an agent's, so a person's change made there is
 refused by upgraded machines until it is upgraded. That is the safe
 direction, and the fleet is migrated all at once anyway.
 
+### A request reaches the person wherever they are — **Decision BY** (2026-12-14)
+
+**Every approver is the same person.** Ladulås is one person's machines
+and devices — the laptop, the headless box, the phone — and pairing one as
+an approver of another says that the person may answer there for the other
+machine. Nothing in this section arbitrates between people. A request that
+reaches three devices is one question put to one person in three places,
+so that they can answer it wherever they happen to be. What differs
+between the places is what each machine may decide about — whose key it
+is, what its trust records say — and that is what the rules below are
+about.
+
+**What was wrong.** A request from another machine stopped at the first
+machine it reached. Horatio holds no keys and borrows `work` from guppy
+(decision T); guppy decided each signature and asked only its own screen,
+because the engine passed no request from a peer to another machine
+(`RemoteHandler`). So the iPhone that approves for guppy was never asked,
+even with the app open, and a commit on the headless box could be approved
+only by walking to guppy or ssh-ing into it. The same held for an agent
+machine holding its own key and asking guppy for a decision: phones pair
+with trusted machines, not with agent machines, so the phone never saw it.
+Tool uses, secret resolutions, git holds, rule protection and strict lifts
+were never affected — an agent machine has its trusted machine raise those
+as its own requests (decision BE), and its own requests go to all of its
+approvers.
+
+The rule had two reasons. A pair of instances naming each other as
+approvers would bounce a request between them; and an approver was taken
+to be "a human who agreed to answer for a requester, not a router". The
+second was the wrong picture — it is the same person — and the first
+needed a bound, not a ban.
+
+**A request from a peer goes one hop further, to every device that draws
+where it started.** A machine passes it on to its own approvers, dialled
+and collecting, marked as passed on (`ApprovalRequest.relay`): where it
+started, as the passing machine's channel proved it, and whether the
+passing machine signs (a borrowed key) or the machine it started on does.
+The receiver takes it as a request from a peer and passes nothing marked so
+on, so the bound is enforced by the receiver whatever it is. Never back to
+the machine that sent it, and never a pairing, which is settled between two
+machines at their two screens. A relay on any request that did not come
+from a peer is dropped before anything is drawn from it. The rule is
+`mayRelay`, and the approvers it admits are `RelayApprover`s.
+
+**The card names where the request started.** The receiving side names
+the requester from its own channel, so a phone asked by guppy would draw
+"Git signature for guppy" over Horatio's commit — the one fact the
+approval is about, hidden. The card is titled for the machine it started
+on, says "Horatio, borrowing guppy's key" or "Horatio, through guppy", and
+says that this is the passing machine's word. **Only a device that draws
+it is handed one**: a collector says so on its fetch
+(`FetchPendingRequest.shows_relay`) and a dialled approver on its presence
+heartbeat (`PresenceEvent.shows_relay`); a device on an older build is
+passed nothing, and would otherwise show the passing machine as the one
+asking.
+
+**A borrower asks every holder of the key at once** (§10, superseding the
+order decision AT kept). The first decision settles it; a denial is never
+taken to another holder.
+
+**One request is one card on a device, however many roads it comes by.**
+With every holder asked, and each passing the request on, one request can
+reach a device several times: from each holder, and as a holder itself.
+Each road stays a request of its own, owed an answer signed over its own
+bytes by the machine that sent it. What is shared is the card: roads with
+the same origin, request id, kind, key and payload digest board one card,
+the first to arrive shows it on this device's screen, and the others ride
+along — still passing themselves on to the devices they reach. The answer
+goes to one road, and the others are told it was answered elsewhere, which
+is a `NO_APPROVER` report and not a decision (decision AC), so the machine
+waiting on that road goes on waiting for the one that has the answer. A
+road arriving after the card was answered is told the same at once. A road
+that was showing the card and goes away undecided hands it to the next
+after a two-second grace, because a road usually goes because the request
+was decided elsewhere and its siblings follow a moment later. The phone's
+record of what it has handled is keyed by the machine and the request id
+for the same reason; keyed by id alone, the second road was taken for the
+first and handed its answer, which the second machine refused.
+
+**A push names the request, so the phone alerts once.** Every machine
+parking a request for a phone sends the same opaque thread with its
+wake-up — a hash of where it started and its id — and the relay sends it
+as the push's `apns-collapse-id`. A shared collapse id was taken out
+because it made every later request's push silently replace the first
+banner (`pkg/apns`); one per request replaces only a push about the same
+request, and two requests still alert twice. The relay learns that two
+pushes are about one request, and nothing else about it.
+
+**A promise is placed where the person picks.** "For an hour" on a card
+that came by several roads offers each machine it could live on: this one
+when it holds the key, which keeps a grant as before; each machine that
+passed it on, which is handed a delegation (decision P) addressed to it
+and scoped to the machine the request started on; and the machine it
+started on, when it holds the key and asked directly. One place is not
+offered as a choice. The default is this machine, then a road straight
+from the machine it started on, then the first. A delegation placed on a
+machine that passed a request on answers that machine's requests from
+then on, because a delegation answers whatever its scope covers and the
+scope names the asking machine — one made about the machine itself never
+matches another's request, since `covers()` compares the requester like
+every other field. It is the same bookkeeping a delegation has always had:
+the device that made the promise lists it, revokes it, and is told what it
+covered. Security, decision AG's sentence: a promise placed by a device the
+machine would take a live answer from can produce nothing a live answer
+could not; it removes the round trip, not the decision.
+
+*History.* The first cut of BY, two days earlier, passed only a borrowed
+signature, only to collecting phones, and took "approve for a while" off a
+borrowed card, because a promise made there would have been delegated to
+the holder and covered the holder's own signing. It was the bookkeeping
+that was missing, not the button, and the narrower rule left a laptop with
+the key unasked. Do not narrow the hop back to phones, and do not take the
+promise off a passed-on card: the person is the same wherever they answer.
+
 ## 10. Keys and key storage
 
 ### Where keys live
@@ -4609,6 +4723,33 @@ next holder would need is the budget that just went. The two cases that do
 fall through are both instant, which is what makes the rule affordable at
 all: neither spends any part of an ssh login's ninety seconds (decision
 AJ).
+
+**Since decision BY (2026-12-14) every holder is asked at once, and the
+order above decides nothing.** What stays is the rule about what settles
+it: the first *decision*, approve or deny, settles it and the other
+holders are cancelled, which takes their cards down; a denial is never
+taken to another holder; unreachable and nobody-to-ask settle nothing
+while another holder is still out. Asking in turn was what AT kept, and it
+cost the case it was meant to handle well. A holder with nobody looking at
+its screen does not report, it prompts, and a timeout is a decision — so a
+commit waited out its whole budget at the first holder's empty desk while
+the person sat at the second holder with the key and was never asked, and
+the way out was to ssh into the first and answer in its terminal. A
+standing promise on the second holder was unreachable the same way.
+
+AT rejected racing for three reasons, and none survives BY. *It wakes a
+phone for every request a desktop could have answered*: the person's
+devices are all asked anyway now (below), and a request is one card and one
+banner on a device however many machines pass it on. *It splits standing
+promises across holders, so a promise covers half the traffic*: the
+opposite is true of asking at once — the holder with the promise answers
+from it instantly and that is the first decision, where in turn it was
+reached only if the holder before it reported. *It can leave two valid
+signatures over one payload*: it can, when two holders are approved at
+the same moment; the borrower uses the first, discards the other, and the
+holder's log shows a signature made and not used. **Do not go back to
+asking in turn**: it puts the person's answer behind whichever machine
+sorts first.
 
 Nothing here asks whether a holder is unlocked or has somebody at it.
 Those are facts this side cannot see, and having holders advertise them is
@@ -5761,6 +5902,16 @@ something the original did not, and it cannot: the payload is a constant,
 because nothing about the request may leave the peer connection. What is
 left is one alert per request, which is what was wanted in the first
 place.
+
+**A collapse id per request is the exception, since decision BY.** One
+request passed on by several machines is knocked for by each of them, and
+those pushes are one question. Each carries an opaque thread naming the
+request — a hash of where it started and its id — which the relay sends as
+`apns-collapse-id`, so the second replaces the first without alerting
+again, which is what is wanted there. Two requests carry two ids and each
+alerts, so the trap above does not reopen. What the relay learns is that
+two pushes are about one request; nothing about the request leaves the
+peer connection.
 
 Desktop approvers need no wake-ups: they listen.
 
@@ -7966,7 +8117,7 @@ Added 2026-09-15:
 
 | # | Decision | Resolution |
 |---|----------|------------|
-| AT | Which holder signs when several hold the key, and what happens when that one cannot | **dialled before collecting, and a holder that reports rather than decides sends the request to the next one.** A key on more than one machine is decision S's ordinary shape, and `RemoteSign` asked exactly one of them: the first linked holder, else a collecting one. That choice is kept and is structural rather than a guess about the far end — a live link is a holder that can be asked now, a phone has to be woken and may open the app in an hour. What is added is the fallback, and it is decision AC's rule one layer up: a holder that cannot be reached, and a holder whose engine answers `NO_APPROVER` because nothing was asked of anybody, have both reported on themselves rather than decided the request, so the next holder is asked. Without it a connected holder that was sealed, or whose window had been closed, failed the signature *as though somebody had refused it* — `signRemotely` treated every non-approval alike — while another machine holding the same key sat awake and was never asked. **A denial, a policy refusal, a hard rule and a timeout are decisions and settle it.** The first three because a requester that asks on until somebody says yes is shopping for an answer, which is the one thing this must never do; the timeout because somebody *was* asked, and the budget the next holder would need is the budget that just went. That the two fallback cases are both instant is what makes the rule affordable: neither spends any part of an ssh login's ninety seconds (decision AJ). Rejected: racing every holder and taking the first answer, the way the approval fan-out does (§2). It reads as the obvious symmetry and is not one — an approval fan-out produces a decision while a holder produces the *signature*, so racing wakes a phone for every request a desktop could have answered, splits decision P's standing grants across holders so a grant silently covers half the traffic, and can leave two valid signatures over one payload. Also rejected: preferring a holder that advertises itself as unlocked with an approver attached, which is the idea decision AC turned down for the fan-out and fails here for the same reason — the claim is stale by the time it is used, and the fallback is needed for the gap regardless. Which is the point: the ordering does not have to be clever, because the recovery is. Rationale in §10 |
+| AT | Which holder signs when several hold the key, and what happens when that one cannot | **dialled before collecting, and a holder that reports rather than decides sends the request to the next one.** A key on more than one machine is decision S's ordinary shape, and `RemoteSign` asked exactly one of them: the first linked holder, else a collecting one. That choice is kept and is structural rather than a guess about the far end — a live link is a holder that can be asked now, a phone has to be woken and may open the app in an hour. What is added is the fallback, and it is decision AC's rule one layer up: a holder that cannot be reached, and a holder whose engine answers `NO_APPROVER` because nothing was asked of anybody, have both reported on themselves rather than decided the request, so the next holder is asked. Without it a connected holder that was sealed, or whose window had been closed, failed the signature *as though somebody had refused it* — `signRemotely` treated every non-approval alike — while another machine holding the same key sat awake and was never asked. **A denial, a policy refusal, a hard rule and a timeout are decisions and settle it.** The first three because a requester that asks on until somebody says yes is shopping for an answer, which is the one thing this must never do; the timeout because somebody *was* asked, and the budget the next holder would need is the budget that just went. That the two fallback cases are both instant is what makes the rule affordable: neither spends any part of an ssh login's ninety seconds (decision AJ). Rejected: racing every holder and taking the first answer, the way the approval fan-out does (§2). It reads as the obvious symmetry and is not one — an approval fan-out produces a decision while a holder produces the *signature*, so racing wakes a phone for every request a desktop could have answered, splits decision P's standing grants across holders so a grant silently covers half the traffic, and can leave two valid signatures over one payload. Also rejected: preferring a holder that advertises itself as unlocked with an approver attached, which is the idea decision AC turned down for the fan-out and fails here for the same reason — the claim is stale by the time it is used, and the fallback is needed for the gap regardless. Which is the point: the ordering does not have to be clever, because the recovery is. **Superseded in part by BY (2026-12-14):** every holder is asked at once; what settles it stands. Rationale in §10 |
 
 Added 2026-09-29:
 
@@ -8041,6 +8192,7 @@ Added 2026-12-13:
 | BV | How several machines get paired without a PIN each | **A trusted machine introduces the machines it is trusted for to each other.** An introduction is half of a pending pairing, pinned on the introducer's word. Each trusted side's person confirms with no code. An agent machine accepts a trusted machine from its own approvers, and a pairing made with "bring in my other machines" accepts the other side's introductions for an hour. Revocation travels and is remembered; it does not cascade by default. A pairing from before the tiers does not stop an introduction, which replaces it once both sides confirm (2026-12-13). Rationale in §7 |
 | BW | How a parent folder reaches another machine | **It is shared from the machine that has it.** An agent machine joins at once through remote admin, at the path mirrored from the sharer's home; a trusted machine gets an invitation it accepts, at that path or another, or declines; only trusted machines invite or are invited, and sharing through remote admin is refused. Sharing can start the machine seeding: until the sharer's `RoundDone` has been applied it announces nothing and takes every peer's version over its own, kept as a conflict loser; with mirror, the files no peer has then go to its trash, except what is ignored, held back as large, under `.git` or in a project the sharer does not announce. Rationale in §8 |
 | BX | What becomes of the files lying directly in a parent folder | **They are the root project, `.`: flat, never a directory or a reserved name, and synced like a project.** Nothing reaches through it into the folder, applying or serving; it is never gone, never opted out of, and paused instead; the directory wins over a loose file of the same name; it travels in `FolderState.root`, so only a peer that knows it, and has scanned it, is sent it, and never a phone; it is no project to git cards, runs, chat or `cwd_allow`. `.git` became a reserved project name, and the default ignores cover OS and editor droppings. Rationale in §8 |
+| BY | Whether a request from another machine reaches the person's other devices | **Yes, one hop, and every holder of a borrowed key at once.** Every approver is the same person; a request from a peer is passed on, marked (`relay`), to each device that draws where it started, never back and never further. Copies of one request share one card and one push; the answer goes to one road. A promise is placed on the machine the person picks. Supersedes AT's order. Rationale in §9 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the

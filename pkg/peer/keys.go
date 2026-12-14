@@ -864,21 +864,26 @@ func (n *Node) sortedLinks() []*link {
 	return links
 }
 
-// RemoteSign asks a paired holder of a key to produce a signature (§8).
+// RemoteSign asks the paired holders of a key to produce a signature (§8).
 //
-// Which road it takes is decided the same way the approval fan-out decides
-// (§3): a holder that advertised an address is dialled, and one that did not is
-// a phone, which has to be knocked at and come and collect (decision T). The
-// holder's half of the work is the same code either way, and so is everything
-// this side checks about the answer.
+// Every holder is asked at once (decision BY). Each of them is the same person's
+// machine, and each passes the request on to the devices it has, so asking them
+// in turn left the request waiting out its timeout at the first holder's empty
+// screen while the person sat at another holder with the key, never asked. A
+// holder that can be dialled is dialled, and one that cannot is a phone, which
+// has to be knocked at and come and collect (decision T); the holder's half of
+// the work is the same code either way, and so is everything this side checks
+// about the answer.
 //
-// A key on more than one holder is tried in that order until one of them
-// answers, and "answers" is decision AT's word: a holder that cannot be reached
-// and a holder that reports it has nobody to ask are both reports about the
-// holder rather than decisions about the request, so the next one is asked. A
-// denial, a policy refusal and a timeout are decisions and settle it — the
-// first because shopping on for a yes is the thing this must never do, the last
-// because somebody was asked and the budget it would have taken is gone.
+// The first *decision* settles it, approve or deny, and the others are
+// cancelled, which takes their cards down. A denial is never taken to another
+// holder for a second opinion: shopping on for a yes is the thing this must
+// never do. A holder that cannot be reached and a holder that reports it has
+// nobody to ask — or that the person answered on another road — are reports
+// about the holder rather than decisions about the request (decision AT), and
+// settle nothing while another holder is still out. A signature a cancelled
+// holder made anyway is discarded here; its own log shows one made and not
+// used.
 func (n *Node) RemoteSign(
 	ctx context.Context,
 	msg *ladulasv1.ApprovalRequest,
@@ -890,51 +895,72 @@ func (n *Node) RemoteSign(
 		return nil, n.noHolder(msg.GetKey())
 	}
 
-	var lastErr error
+	if len(routes) == 1 {
+		return routes[0].sign(ctx, n, msg, payload, wrapSSHSIG)
+	}
 
-	for i, route := range routes {
-		last := i == len(routes)-1
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
 
-		resp, err := route.sign(ctx, n, msg, payload, wrapSSHSIG)
-		if err != nil {
-			// A holder that could not be reached has said nothing about the
-			// request. The next one is asked unless the caller has given up,
-			// in which case there is nobody left to ask for.
-			if last || ctx.Err() != nil {
-				return nil, err
-			}
+	type outcome struct {
+		route holderRoute
+		resp  *ladulasv1.RemoteSignResponse
+		err   error
+	}
 
-			lastErr = err
+	results := make(chan outcome, len(routes))
+
+	for _, route := range routes {
+		go func() {
+			resp, err := route.sign(ctx, n, msg, payload, wrapSSHSIG)
+			results <- outcome{route: route, resp: resp, err: err}
+		}()
+	}
+
+	var (
+		report  *ladulasv1.RemoteSignResponse
+		lastErr error
+	)
+
+	for range routes {
+		r := <-results
+
+		if r.err != nil {
+			lastErr = r.err
 
 			continue
 		}
 
-		// The last holder's answer is returned as it stands even when it is a
-		// "nobody to ask": it is a signed artifact naming the machine that
-		// could not help, which is worth more to whoever reads the failure
-		// than an error made up here, and it is what the audit log keeps.
-		if last || !reportedNoApprover(resp) {
-			return resp, nil
+		if reportedNoApprover(r.resp) {
+			n.log.Debug("a holder had nobody to ask",
+				"holder", r.route.name(),
+				"request_id", msg.GetRequestId())
+
+			report = r.resp
+
+			continue
 		}
 
-		n.log.Debug("a holder had nobody to ask, trying the next",
-			"holder", route.name(),
-			"request_id", msg.GetRequestId())
+		return r.resp, nil
 	}
 
-	// Unreachable: the final route always returns its answer or its error.
+	// Nobody decided. A holder's own word that it had nobody to ask is a
+	// signed artifact naming the machine that could not help, which is worth
+	// more to whoever reads the failure than an error made up here, and it is
+	// what the audit log keeps.
+	if report != nil {
+		return report, nil
+	}
+
 	return nil, lastErr
 }
 
-// holderRoutes is every way this instance could have a key signed, best first.
-//
-// Dialled before collecting is the whole of the ordering, and it is structural
-// rather than a guess about the far end: a live link is a holder that can be
-// asked now, while a phone has to be woken and may open the app in an hour.
-// Nothing here asks whether the holder is unlocked or has somebody at it —
-// decision AC turned that idea down for the approval fan-out, and it fails the
-// same way here, since the answer is stale by the time it is used and the
-// fallback is needed for the gap regardless.
+// holderRoutes is every way this instance could have a key signed: the holders
+// it can dial, then the ones that collect. All of them are asked at once
+// (decision BY), so the order matters only for which answer is read first when
+// two arrive together. Nothing here asks whether the holder is unlocked or has
+// somebody at it — decision AC turned that idea down for the approval fan-out,
+// since the answer is stale by the time it is used.
 func (n *Node) holderRoutes(fingerprint string) []holderRoute {
 	var out []holderRoute
 
@@ -1129,6 +1155,7 @@ func (n *Node) signThroughInbox(
 		digest:      identity.Digest(body),
 		since:       time.Now(),
 		deadline:    deadlineOf(ctx),
+		thread:      wakeThread(outgoing),
 		payload:     payload,
 		wrapSSHSIG:  wrapSSHSIG,
 		endorsement: n.endorsementFor(msg.GetKey().GetFingerprint()),

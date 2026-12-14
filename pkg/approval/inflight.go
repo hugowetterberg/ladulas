@@ -42,6 +42,18 @@ type inflight struct {
 	// rules' answer, and the loop takes it or an approver's, never both.
 	ruled chan *ladulasv1.ApprovalResponse
 
+	// card is the card this road shares with the other roads the same
+	// request reached this machine by (decision BY), nil when it has none.
+	card *card
+	// place is where a promise made through this road is kept.
+	place GrantPlace
+	// local is the answer given on the card, when another road is showing
+	// it: the answer itself, or word that it went to another road.
+	local chan promptResult
+	// promoted says the road showing the card went away undecided, and this
+	// one is to show it now.
+	promoted chan struct{}
+
 	mu sync.Mutex
 	// asked is by handler and not by ID, because two front ends attached at
 	// once are two approvers and may share a name.
@@ -56,24 +68,31 @@ type promptResult struct {
 	answer  *Answer
 }
 
-// takeoff records a request as being out with the approvers it was fanned to,
-// and returns the entry a late arrival joins.
-func (e *Engine) takeoff(
-	ctx context.Context, req *Request, handlers []Handler,
-) *inflight {
-	flight := &inflight{
-		req:    req,
-		origin: req.Origin,
-		ctx:    ctx,
-		// Buffered for the approvers asked up front, which is the whole of the
-		// ordinary case. A joiner may find it full, and sends give up on the
-		// context rather than blocking forever — see send.
-		results:  make(chan promptResult, len(handlers)),
-		failures: make(chan struct{}, len(handlers)),
+// newFlight is a request about to go out, before it knows who it will be put
+// to: whether this machine's own screen is one of them depends on the card it
+// boards (decision BY).
+func (e *Engine) newFlight(ctx context.Context, req *Request) *inflight {
+	return &inflight{
+		req:      req,
+		origin:   req.Origin,
+		ctx:      ctx,
 		ruled:    make(chan *ladulasv1.ApprovalResponse, 1),
-		asked:    make(map[Handler]bool, len(handlers)),
-		count:    len(handlers),
+		place:    e.placeOf(req),
+		local:    make(chan promptResult, 1),
+		promoted: make(chan struct{}, 1),
 	}
+}
+
+// takeoff records a request as being out with the approvers it was fanned to,
+// and makes it the entry a late arrival joins.
+func (e *Engine) takeoff(flight *inflight, handlers []Handler) {
+	// Buffered for the approvers asked up front, which is the whole of the
+	// ordinary case. A joiner may find it full, and sends give up on the
+	// context rather than blocking forever — see send.
+	flight.results = make(chan promptResult, len(handlers))
+	flight.failures = make(chan struct{}, len(handlers))
+	flight.asked = make(map[Handler]bool, len(handlers))
+	flight.count = len(handlers)
 
 	for _, h := range handlers {
 		flight.asked[h] = true
@@ -86,9 +105,7 @@ func (e *Engine) takeoff(
 		e.flights = map[string]*inflight{}
 	}
 
-	e.flights[req.Msg.GetRequestId()] = flight
-
-	return flight
+	e.flights[flightKey(flight.req)] = flight
 }
 
 // land takes a request out of the set that can be joined. It is called when
@@ -100,9 +117,12 @@ func (e *Engine) land(flight *inflight) {
 	flight.mu.Unlock()
 
 	e.flightMu.Lock()
-	defer e.flightMu.Unlock()
+	if e.flights[flightKey(flight.req)] == flight {
+		delete(e.flights, flightKey(flight.req))
+	}
+	e.flightMu.Unlock()
 
-	delete(e.flights, flight.req.Msg.GetRequestId())
+	e.leave(flight)
 }
 
 // waiting is the requests that could still be joined, copied out so that
@@ -128,7 +148,7 @@ func (e *Engine) waiting() []*inflight {
 // been running the thing that could answer it.
 func (e *Engine) offer(h Handler) {
 	for _, flight := range e.waiting() {
-		if !e.mayAnswer(h, flight.origin) {
+		if !e.mayAnswer(h, flight.req) || !flight.showsCardTo(h) {
 			continue
 		}
 
@@ -243,6 +263,34 @@ func send[T any](ctx context.Context, to chan T, value T) {
 	}
 }
 
+// showsCardTo reports whether this road puts the request in front of a
+// handler: every remote one, and this machine's own screen only when the road
+// is the one showing the card (decision BY).
+func (f *inflight) showsCardTo(h Handler) bool {
+	if _, local := h.(LocalPrompt); !local || f.card == nil {
+		return true
+	}
+
+	f.card.mu.Lock()
+	defer f.card.mu.Unlock()
+
+	return f.card.lead == f
+}
+
+// riding reports whether another road is showing this request's card, so that
+// the road is waiting on the person here even with none of its own approvers
+// left (decision BY).
+func (f *inflight) riding() bool {
+	if f.card == nil {
+		return false
+	}
+
+	f.card.mu.Lock()
+	defer f.card.mu.Unlock()
+
+	return f.card.decided.IsZero() && f.card.lead != nil && f.card.lead != f
+}
+
 // allGone reports whether every approver this request was put in front of has
 // gone without deciding it — read under the lock, because a joiner may have
 // moved the denominator since the last time round the loop.
@@ -256,18 +304,17 @@ func (f *inflight) allGone(failed int) bool {
 // mayAnswer is `eligible`'s test for one handler, so that a request being fanned
 // out and a request being joined apply the same rule rather than two copies of
 // it.
-func (e *Engine) mayAnswer(h Handler, origin Origin) bool {
+func (e *Engine) mayAnswer(h Handler, req *Request) bool {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 
-	return e.mayAnswerLocked(h, origin)
+	return e.mayAnswerLocked(h, req)
 }
 
-func (e *Engine) mayAnswerLocked(h Handler, origin Origin) bool {
-	// Any request that came from a peer stops here, whichever door it came
-	// through: passing one on would make this instance a relay for somebody
-	// else's decision. See RemoteHandler.
-	if _, remote := h.(RemoteHandler); remote && origin != OriginLocal {
+func (e *Engine) mayAnswerLocked(h Handler, req *Request) bool {
+	// A request that came from a peer goes one hop further at most, to a
+	// device that draws where it started (decision BY). See RemoteHandler.
+	if remote, ok := h.(RemoteHandler); ok && req.Origin != OriginLocal && !mayRelay(remote, req) {
 		return false
 	}
 

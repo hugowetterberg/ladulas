@@ -119,6 +119,26 @@ type DetailView struct {
 // length, four times over, and the wider promise was not on offer at all. Here
 // the two are asked separately: who it is made to, and then how long, on a
 // clock.
+// GrantPlaceView is one machine a promise could be kept on (decision BY).
+type GrantPlaceView struct {
+	// ID is what an answer names; empty is this device.
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Here bool   `json:"here,omitempty"`
+}
+
+// DefaultPlace is the place a surface starts on: this device when it is one
+// of them, since it signs without another hop, and otherwise the first.
+func DefaultPlace(places []GrantPlaceView) int {
+	for i, place := range places {
+		if place.Here {
+			return i
+		}
+	}
+
+	return 0
+}
+
 type GrantOffer struct {
 	// Session is who a session-wide promise would be made to, worded for a
 	// button: "this kitty window" (decision U). Empty when the request named no
@@ -132,6 +152,11 @@ type GrantOffer struct {
 	// Suggestions are the lengths a policy considers worth one tap. Nothing
 	// says a promise has to be one of them.
 	Suggestions []int64 `json:"suggestions,omitempty"`
+	// Places are where the promise could be kept, when the request reached
+	// this device by more than one road (decision BY): the machines that
+	// passed it on, and this one when it holds the key. Empty when there is
+	// nothing to choose; an answer naming none takes the default.
+	Places []GrantPlaceView `json:"places,omitempty"`
 	// Trust is set when the promise would rest on something the requesting
 	// machine only asserted (decision X), and says what it is before it is made.
 	Trust *GrantTrust `json:"trust,omitempty"`
@@ -1306,8 +1331,8 @@ func borrowedKeyView(key *ladulasv1.BorrowedKeyStatus) BorrowedKeyView {
 // PairingSummaries renders the pairings under way for the status pane.
 //
 // It is here rather than in each host because both hosts have the same list to
-// show and the same two things to say about a row: which of the two people it
-// is waiting for, and where to answer it if that person is here.
+// show and the same two things to say about a row: which of the two screens it
+// is waiting for, and where to answer it if that screen is here.
 func PairingSummaries(
 	pairings []*ladulasv1.PendingPairingStatus,
 ) []PairingSummaryView {
@@ -1491,6 +1516,12 @@ func requestView(req *approval.Request) RequestView {
 
 			offer.Suggestions = append(
 				offer.Suggestions, int64(ttl/time.Second))
+		}
+
+		for _, place := range req.GrantPlaces() {
+			offer.Places = append(offer.Places, GrantPlaceView{
+				ID: place.ID, Name: place.Name, Here: place.Here,
+			})
 		}
 
 		// A promise made to answer a peer's requests reuses a judgement about

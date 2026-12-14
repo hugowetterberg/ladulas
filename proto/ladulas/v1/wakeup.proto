@@ -187,6 +187,14 @@ enum WakeSubject {
 message Wake {
   WakeStyle style = 1;
   WakeSubject subject = 2;
+  // An opaque token naming the request this wakes the phone for (decision
+  // BY): the same on every push about one request, from whichever machine
+  // sends it, and different for every other request. A request passed on by
+  // several machines is one question, and the relay sends the token as the
+  // push's collapse id, so the phone alerts once for it. It is a hash, and
+  // tells the relay nothing about the request beyond that two pushes are
+  // about the same one. Empty sends none.
+  string thread = 3;
 }
 
 // SignedRelayCall carries the exact serialized call the signature covers, for

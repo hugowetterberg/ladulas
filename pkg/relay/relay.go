@@ -53,6 +53,18 @@ type Pusher interface {
 	) error
 }
 
+// ThreadPusher is a Pusher that can say which request a push is about, so
+// that pushes about one request from several machines alert once (decision
+// BY).
+type ThreadPusher interface {
+	Pusher
+
+	PushThread(
+		ctx context.Context, token string, silent bool,
+		subject ladulasv1.WakeSubject, thread string,
+	) error
+}
+
 // Device is one registration.
 type Device struct {
 	InstanceID string `json:"instanceId"`
@@ -339,7 +351,11 @@ func (s *Service) Wake(
 	// slow, or it is not, and that is the whole question.
 	started := s.now()
 
-	err = pusher.Push(ctx, device.Token, silent, wake.GetSubject())
+	if threaded, ok := pusher.(ThreadPusher); ok && wake.GetThread() != "" {
+		err = threaded.PushThread(ctx, device.Token, silent, wake.GetSubject(), wake.GetThread())
+	} else {
+		err = pusher.Push(ctx, device.Token, silent, wake.GetSubject())
+	}
 
 	s.metrics.Pushed(platform, s.now().Sub(started), err)
 

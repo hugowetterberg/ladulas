@@ -107,7 +107,7 @@ func waitingHere(
 	return nil
 }
 
-// pairingState says which of the two people a pairing is waiting for, since
+// pairingState says which of the two screens a pairing is waiting for, since
 // that is the only thing anybody reading the list wants to know.
 func pairingState(pairing *ladulasv1.PendingPairingStatus) string {
 	if pairing.GetOurAnswer() ==

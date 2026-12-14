@@ -489,7 +489,9 @@ not merge notifications, it makes each push *replace* the last, and iOS
 updates an unread one without alerting again — so the first wake-up gets
 through and every one after it is swallowed, while every log on the sending
 side reports success. It cost most of a day, and it was settled in a minute
-by sending three pushes six seconds apart and counting banners.
+by sending three pushes six seconds apart and counting banners. The one
+collapse id that is right is the per-request thread decision BY sends,
+which only ever replaces a push about the same request.
 
 ### A peer is reported as the wrong identity
 
@@ -1260,6 +1262,27 @@ that declined it; its journal says "a trusted machine declined this
 machine's update to git configuration". Nothing is listed when the agent
 machine was unreachable at the moment of the answer: the report is not
 retried, and the trusted machine's `git_hold` row is the record then.
+
+### A request from another machine never reaches the phone or laptop
+
+A request that reached a machine from another one — a signature for a
+machine borrowing its key, or a decision for an agent machine holding its
+own — is passed on to that machine's devices since decision BY, provided
+**the device runs a build from after it**: an older build does not say it
+draws where a request started, so it is handed nothing. A phone may still
+be woken by the push and then find no request; a desktop is simply not
+asked. The passing machine's journal then shows the request decided at its
+own screen. Both ends matter: the machine passing it on must run BY too,
+and a request is passed on only once, so a device paired with an agent
+machine's trusted machine is reached and one paired with a device is not.
+While the borrowing machine's store is sealed it reaches no holder at all,
+and `ladulas-sign` fails at once with "no key … here or on a paired
+instance".
+
+**Signal (before BY):** a commit waits out its timeout at one machine that
+holds the key while somebody sits at another that holds it too, and has to
+be approved by ssh-ing into the first. Since BY every holder is asked at
+once; on an older borrower they are still asked in turn.
 
 ### A shared folder never reaches the other machine
 

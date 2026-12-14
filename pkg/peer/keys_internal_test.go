@@ -471,10 +471,12 @@ func TestASignatureFallsThroughAHolderWithNobodyAtIt(t *testing.T) {
 	}
 }
 
-// TestADenialOnOneHolderIsNotRetriedOnAnother is the other half of decision AT.
-// A human saying no settles the request, and asking the next holder would be a
-// machine that shops on until somebody says yes.
-func TestADenialOnOneHolderIsNotRetriedOnAnother(t *testing.T) {
+// TestADenialOnOneHolderSettlesIt is the other half of decision AT, with every
+// holder asked at once (decision BY). A person saying no on one holder settles
+// the request: the other holder's card is taken down, and its later yes is not
+// taken, because a machine that went on until somebody said yes would be
+// shopping for one.
+func TestADenialOnOneHolderSettlesIt(t *testing.T) {
 	requester := newInstance(t, "headless")
 	deskA := newInstance(t, "desk-a")
 	deskB := newInstance(t, "desk-b")
@@ -490,20 +492,14 @@ func TestADenialOnOneHolderIsNotRetriedOnAnother(t *testing.T) {
 	deskA.allowKey(t, requester.identity.Fingerprint(), key.GetFingerprint())
 	deskB.allowKey(t, requester.identity.Fingerprint(), key.GetFingerprint())
 
-	routes := waitForHolders(t, requester, key.GetFingerprint(), 2)
+	waitForHolders(t, requester, key.GetFingerprint(), 2)
 
-	holders := map[string]*instance{"desk-a": deskA, "desk-b": deskB}
-
-	first := holders[routes[0].name()]
-	second := holders[routes[1].name()]
-
-	first.human.set(denyAnswer("not this one"), nil)
-	second.human.set(approveAnswer("would have said yes"), nil)
+	deskA.human.set(denyAnswer("not this one"), nil)
+	deskB.human.set(approveAnswer("would have said yes"), nil)
+	deskB.human.setDelay(5 * time.Second)
 
 	object := commitObject("seal the store on suspend")
 	req := signRequest(key, object)
-
-	asked := second.human.count()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
@@ -517,9 +513,67 @@ func TestADenialOnOneHolderIsNotRetriedOnAnother(t *testing.T) {
 		t.Error("a refused request came back with a signature")
 	}
 
-	if got := second.human.count(); got != asked {
-		t.Errorf("a denial was retried on another holder, asked %d more times",
-			got-asked)
+	deadline := time.Now().Add(5 * time.Second)
+
+	for !deskB.human.cancelled() {
+		if time.Now().After(deadline) {
+			t.Fatal("the other holder's card was never taken down")
+		}
+
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// TestEveryHolderIsAskedAtOnce is the oddity decision BY fixes: the person is
+// at the second holder, and the first has nobody answering at all. Asked in
+// turn, the request waited out its whole timeout at the first.
+func TestEveryHolderIsAskedAtOnce(t *testing.T) {
+	requester := newInstance(t, "headless")
+	deskA := newInstance(t, "desk-a")
+	deskB := newInstance(t, "desk-b")
+
+	pair(t, deskA, requester)
+	pair(t, deskB, requester)
+
+	requester.drop()
+
+	key := deskA.keys.generate(t, "work")
+	deskA.keys.handOver(t, deskB.keys, key)
+
+	deskA.allowKey(t, requester.identity.Fingerprint(), key.GetFingerprint())
+	deskB.allowKey(t, requester.identity.Fingerprint(), key.GetFingerprint())
+
+	waitForHolders(t, requester, key.GetFingerprint(), 2)
+
+	// A screen nobody is looking at, on both orders the holders may sort in.
+	deskA.human.setDelay(time.Minute)
+	deskB.human.setDelay(time.Minute)
+
+	for _, present := range []*instance{deskA, deskB} {
+		absent := deskA
+		if present == deskA {
+			absent = deskB
+		}
+
+		present.human.setDelay(0)
+		present.human.set(approveAnswer("approved where the person is"), nil)
+		absent.human.setDelay(time.Minute)
+
+		object := commitObject("a commit")
+
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+
+		resp, err := requester.node.RemoteSign(ctx, signRequest(key, object), object, true)
+
+		cancel()
+
+		if err != nil {
+			t.Fatalf("remote sign: %v", err)
+		}
+
+		if len(resp.GetSignature()) == 0 {
+			t.Fatalf("approved at %s without a signature", present.identity.Name())
+		}
 	}
 }
 

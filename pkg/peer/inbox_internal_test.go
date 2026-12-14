@@ -222,7 +222,7 @@ func TestAnInboxOutlivesNothing(t *testing.T) {
 		t.Fatalf("submit: %v", err)
 	}
 
-	pending := requester.node.pendingApprovals(phone.identity.Fingerprint())
+	pending := requester.node.pendingApprovals(phone.identity.Fingerprint(), true)
 	if len(pending) != 0 {
 		t.Fatalf("the requester is still holding %d requests", len(pending))
 	}
@@ -253,7 +253,7 @@ func TestALongPollIsReleasedByANewRequest(t *testing.T) {
 	collected := make(chan []*ladulasv1.PendingApproval, 1)
 
 	go func() {
-		collected <- requester.node.collect(ctx, fingerprint, 5*time.Second)
+		collected <- requester.node.collect(ctx, fingerprint, 5*time.Second, true)
 	}()
 
 	// Give the poll time to be waiting rather than merely started.
@@ -359,7 +359,7 @@ func waitForParked(
 	deadline := time.Now().Add(10 * time.Second)
 
 	for time.Now().Before(deadline) {
-		if pending := requester.node.pendingApprovals(fingerprint); len(pending) > 0 {
+		if pending := requester.node.pendingApprovals(fingerprint, true); len(pending) > 0 {
 			return pending
 		}
 
@@ -374,14 +374,14 @@ func waitForParked(
 
 // waitForUndelivered blocks until the phone has an answer the requester has not
 // heard, which is the state a dropped link leaves behind.
-func waitForUndelivered(t *testing.T, phone *instance, id string) {
+func waitForUndelivered(t *testing.T, phone *instance, requester, id string) {
 	t.Helper()
 
 	deadline := time.Now().Add(10 * time.Second)
 
 	for time.Now().Before(deadline) {
 		phone.node.mu.Lock()
-		entry, known := phone.node.handled[id]
+		entry, known := phone.node.handled[parkKey(requester, id)]
 		waiting := known && entry.answer != nil && !entry.delivered
 		phone.node.mu.Unlock()
 
@@ -538,7 +538,7 @@ func TestAnUndeliveredAnswerIsSentAgainRatherThanAskedAgain(t *testing.T) {
 	// ready when it is not.
 	phone.node.handleCollected(unreachable(t, record), pending)
 
-	waitForUndelivered(t, phone, pending[0].GetRequestId())
+	waitForUndelivered(t, phone, requester.identity.Fingerprint(), pending[0].GetRequestId())
 
 	// The requester never heard, so its next poll offers the same request.
 	phone.node.handleCollected(record, pending)

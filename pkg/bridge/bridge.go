@@ -1190,6 +1190,7 @@ func (s *Session) handleAnswer(w http.ResponseWriter, r *http.Request) {
 
 			answer.GrantTTL = ttl
 			answer.GrantReach = reach
+			answer.GrantPlace = body.GrantPlace
 			answer.Reason = fmt.Sprintf("approved at the %s for %s",
 				s.id, HumanDuration(ttl))
 

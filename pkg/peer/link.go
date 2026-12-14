@@ -56,7 +56,10 @@ type link struct {
 	offered  []*ladulasv1.KeyRef
 	// attended is the approver's can_prompt on its last beat: somebody is at
 	// it. Executing-holder selection reads it (decision BE).
-	attended   bool
+	attended bool
+	// showsRelay is the approver's shows_relay on its last beat: its cards
+	// draw where a passed-on request started (decision BY).
+	showsRelay bool
 	cancel     context.CancelFunc
 	unregister func()
 	done       chan struct{}
@@ -754,6 +757,7 @@ func (l *link) beat(ctx context.Context, held *heldStream) {
 
 	l.mu.Lock()
 	l.attended = msg.GetCanPrompt()
+	l.showsRelay = msg.GetShowsRelay()
 	l.mu.Unlock()
 
 	l.learnKeys(ctx, held.over)

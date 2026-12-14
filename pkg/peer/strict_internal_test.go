@@ -129,7 +129,7 @@ func TestAPhoneMakesWhatARequestHandsOverStrict(t *testing.T) {
 	default:
 	}
 
-	if len(requester.node.pendingApprovals(phone.identity.Fingerprint())) == 0 {
+	if len(requester.node.pendingApprovals(phone.identity.Fingerprint(), true)) == 0 {
 		t.Error("the request stopped waiting for the phone")
 	}
 }

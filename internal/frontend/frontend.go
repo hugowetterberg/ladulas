@@ -342,6 +342,8 @@ func (f *Frontend) answer(
 		if answer.GrantReach == approval.GrantReachMachine {
 			msg.GrantReach = ladulasv1.GrantReach_GRANT_REACH_MACHINE
 		}
+
+		msg.GrantPlace = answer.GrantPlace
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, callTimeout)
@@ -416,6 +418,12 @@ func requestFromWire(
 
 		for _, ttl := range offer.GetTtls() {
 			req.GrantTTLs = append(req.GrantTTLs, ttl.AsDuration())
+		}
+
+		for _, place := range offer.GetPlaces() {
+			req.Places = append(req.Places, approval.GrantPlace{
+				ID: place.GetId(), Name: place.GetName(), Here: place.GetHere(),
+			})
 		}
 	}
 

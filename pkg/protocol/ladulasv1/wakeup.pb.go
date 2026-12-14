@@ -656,9 +656,17 @@ func (x *DeviceRegistration) GetDeviceToken() string {
 }
 
 type Wake struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Style         WakeStyle              `protobuf:"varint,1,opt,name=style,proto3,enum=ladulas.v1.WakeStyle" json:"style,omitempty"`
-	Subject       WakeSubject            `protobuf:"varint,2,opt,name=subject,proto3,enum=ladulas.v1.WakeSubject" json:"subject,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Style   WakeStyle              `protobuf:"varint,1,opt,name=style,proto3,enum=ladulas.v1.WakeStyle" json:"style,omitempty"`
+	Subject WakeSubject            `protobuf:"varint,2,opt,name=subject,proto3,enum=ladulas.v1.WakeSubject" json:"subject,omitempty"`
+	// An opaque token naming the request this wakes the phone for (decision
+	// BY): the same on every push about one request, from whichever machine
+	// sends it, and different for every other request. A request passed on by
+	// several machines is one question, and the relay sends the token as the
+	// push's collapse id, so the phone alerts once for it. It is a hash, and
+	// tells the relay nothing about the request beyond that two pushes are
+	// about the same one. Empty sends none.
+	Thread        string `protobuf:"bytes,3,opt,name=thread,proto3" json:"thread,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -705,6 +713,13 @@ func (x *Wake) GetSubject() WakeSubject {
 		return x.Subject
 	}
 	return WakeSubject_WAKE_SUBJECT_UNSPECIFIED
+}
+
+func (x *Wake) GetThread() string {
+	if x != nil {
+		return x.Thread
+	}
+	return ""
 }
 
 // SignedRelayCall carries the exact serialized call the signature covers, for
@@ -984,10 +999,11 @@ const file_ladulas_v1_wakeup_proto_rawDesc = "" +
 	"\toperation\"m\n" +
 	"\x12DeviceRegistration\x124\n" +
 	"\bplatform\x18\x01 \x01(\x0e2\x18.ladulas.v1.PushPlatformR\bplatform\x12!\n" +
-	"\fdevice_token\x18\x02 \x01(\tR\vdeviceToken\"f\n" +
+	"\fdevice_token\x18\x02 \x01(\tR\vdeviceToken\"~\n" +
 	"\x04Wake\x12+\n" +
 	"\x05style\x18\x01 \x01(\x0e2\x15.ladulas.v1.WakeStyleR\x05style\x121\n" +
-	"\asubject\x18\x02 \x01(\x0e2\x17.ladulas.v1.WakeSubjectR\asubject\"\x93\x01\n" +
+	"\asubject\x18\x02 \x01(\x0e2\x17.ladulas.v1.WakeSubjectR\asubject\x12\x16\n" +
+	"\x06thread\x18\x03 \x01(\tR\x06thread\"\x93\x01\n" +
 	"\x0fSignedRelayCall\x12\x12\n" +
 	"\x04call\x18\x01 \x01(\fR\x04call\x12\x1d\n" +
 	"\n" +

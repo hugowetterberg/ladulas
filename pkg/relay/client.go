@@ -82,9 +82,19 @@ func (c *Client) Wake(
 	ctx context.Context, relayURL, instanceID string,
 	style ladulasv1.WakeStyle, subject ladulasv1.WakeSubject,
 ) (ladulasv1.WakeOutcome, error) {
+	return c.WakeThread(ctx, relayURL, instanceID, style, subject, "")
+}
+
+// WakeThread is Wake about one request, named by an opaque thread token that
+// every machine waking the phone about that request sends alike (decision BY),
+// so the phone alerts once for it.
+func (c *Client) WakeThread(
+	ctx context.Context, relayURL, instanceID string,
+	style ladulasv1.WakeStyle, subject ladulasv1.WakeSubject, thread string,
+) (ladulasv1.WakeOutcome, error) {
 	call := identity.NewRelayCall(instanceID)
 	call.Operation = &ladulasv1.RelayCall_Wake{
-		Wake: &ladulasv1.Wake{Style: style, Subject: subject},
+		Wake: &ladulasv1.Wake{Style: style, Subject: subject, Thread: thread},
 	}
 
 	signed, err := c.Identity.SignRelayCall(call)

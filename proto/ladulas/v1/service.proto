@@ -235,6 +235,11 @@ message FetchPendingRequest {
   // reinstall or a version bump on a phone would have no way back to the
   // requester except a re-pair. Absent says nothing and changes nothing.
   TunnelOffer tunnel = 2;
+  // The collector draws ApprovalRequest.relay on its card (decision BY).
+  // Only such a collector is handed a request this instance is passing on:
+  // one that does not would show this instance as the machine asking, which
+  // is the one fact the approval is about. Absent, it is handed none.
+  bool shows_relay = 3;
 }
 
 message FetchPendingResponse {
@@ -835,6 +840,10 @@ message PresenceEvent {
   // requester tells a punched tunnel from a relayed one: its own client has
   // only an active probe to ask, and the listening side already knows.
   TunnelPathReport tunnel_path = 6;
+  // The approver draws ApprovalRequest.relay on its cards (decision BY), so
+  // the requester may pass it requests that reached it from other machines.
+  // The same statement a collector makes on FetchPendingRequest.
+  bool shows_relay = 7;
 }
 
 // TunnelPathReport is the listening side's view of one caller's tunnel client

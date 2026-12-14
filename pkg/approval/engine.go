@@ -49,6 +49,14 @@ type Request struct {
 	// handler that sends the request somewhere else sends these bytes, so that
 	// the digest in the answer it gets back is over material both ends had.
 	Body []byte
+	// Places are the places a front end in another process was offered for
+	// the promise (decision BY); in the daemon they are read off the card,
+	// through GrantPlaces.
+	Places []GrantPlace
+	// card is the one card this request is drawn on, shared with every other
+	// road the same request reached this instance by (decision BY). Nil for a
+	// request that can reach it by only one.
+	card *card
 	// Display is the request as this instance decided it — its own parse of
 	// the git object and its own verdict on it — serialized for a front end in
 	// another process to draw (decision Z). For a request raised here it is
@@ -99,6 +107,11 @@ type Answer struct {
 	// GrantReach is how far that grant carries (decision V). The zero value is
 	// the session the request came from, which is the narrower of the two.
 	GrantReach GrantReach
+	// GrantPlace is where that grant is kept, when the request reached this
+	// instance by more than one road (decision BY): the ID of one of the
+	// request's GrantPlaces. Empty, or one that is not on offer, is the
+	// default road.
+	GrantPlace string
 	// Approver identifies who answered, when it was not somebody at this
 	// instance.
 	Approver *ladulasv1.ApproverInfo
@@ -127,17 +140,33 @@ type Handler interface {
 // RemoteHandler marks a Handler that asks a paired peer rather than a human
 // here.
 //
-// The engine uses it for one rule: a request that arrived from a peer is
-// decided at this instance and is never passed on. Without it a pair of
-// instances that each named the other as an approver would bounce a request
-// between them until it timed out, and a longer ring would do the same more
-// slowly. The rule is also the honest one — an approver is a human who has
-// agreed to answer for a requester, not a router.
+// The engine uses it for one rule: a request that arrived from a peer goes at
+// most one hop further. It is passed on to a RelayApprover, marked as passed
+// on (decision BY), and a request that arrives so marked is decided where it
+// lands and passed on to nobody. Without the bound a pair of instances that
+// each named the other as an approver would bounce a request between them
+// until it timed out, and a longer ring would do the same more slowly.
+//
+// Passing on is not asking somebody else. Every approver is the same person
+// on another of their devices, and the hop is how a request that reached one
+// of their machines reaches the device they are at.
 type RemoteHandler interface {
 	Handler
 
 	// Peer is the fingerprint of the peer this handler asks.
 	Peer() string
+}
+
+// RelayApprover marks a RemoteHandler that may be passed a request that came
+// from a peer (decision BY). It receives it marked as passed on
+// (ApprovalRequest.relay), draws where it started, and passes it on to nobody.
+type RelayApprover interface {
+	RemoteHandler
+
+	// TakesRelayed reports whether the device behind it draws the relay on
+	// its cards. One that does not would show this instance as the machine
+	// asking, which is the one fact the approval is about.
+	TakesRelayed() bool
 }
 
 // LocalPrompt marks a Handler that asks a human sitting at this instance — the
@@ -238,6 +267,9 @@ type Engine struct {
 	// doing that is how the two would deadlock.
 	flightMu sync.Mutex
 	flights  map[string]*inflight
+	// cards are the requests as the person sees them here, each shared by
+	// every road the same request reached this machine by (decision BY).
+	cards map[string]*card
 }
 
 // New creates an engine.
@@ -444,6 +476,13 @@ func (e *Engine) submit(
 
 	if msg.GetCreatedAt() == nil {
 		msg.CreatedAt = timestamppb.New(e.now())
+	}
+
+	// A relay is only ever the word of a peer passing a request on to its
+	// approver (decision BY); a request from anywhere else carries none.
+	// Dropped before anything is drawn or serialized from it.
+	if origin != OriginPeer {
+		msg.Relay = nil
 	}
 
 	// Checking the git context against the payload happens before the request is
@@ -704,11 +743,13 @@ func (e *Engine) decide(
 		}
 
 		// A delegation is somebody else's promise, kept here (decision P). It
-		// only ever answers this instance's own requests — a request that
-		// arrived from a peer is that peer's to answer, and passing it through
-		// a permission granted to this one would be lending out a promise that
-		// was not made about it.
-		if req.Origin == OriginLocal {
+		// answers only what it was made about, and its scope names the machine
+		// asking: one made about this instance answers its own requests, and
+		// one made about a machine whose request this instance passed on
+		// answers that machine's (decision BY). A delegation is never lent to
+		// a request it was not made about, because covers() compares the
+		// requesting machine like every other field of the scope.
+		if req.Msg.GetRelay() == nil {
 			if d := e.matchDelegation(msg); d != nil {
 				resp := approve(
 					ladulasv1.DecisionSource_DECISION_SOURCE_GRANT,
@@ -846,18 +887,6 @@ func (e *Engine) matchGrant(msg *ladulasv1.ApprovalRequest) *ladulasv1.Grant {
 func (e *Engine) prompt(
 	ctx context.Context, req *Request, policy *Policy,
 ) (*ladulasv1.ApprovalResponse, *ladulasv1.SignedApproval) {
-	handlers := e.eligible(req.Origin)
-
-	if len(handlers) == 0 {
-		reason := "no approver is available to answer"
-		if e.LocalPromptsSuspended() {
-			reason = "this instance is locked and no paired approver could answer"
-		}
-
-		return deny(
-			ladulasv1.DecisionSource_DECISION_SOURCE_NO_APPROVER, reason), nil
-	}
-
 	timeout := policy.Timeout(req.Msg.GetKind())
 
 	// A request that asks only for a promise wears the SSH auth kind, because
@@ -883,8 +912,38 @@ func (e *Engine) prompt(
 	// the tally below (decision AL). `land` closes it to joiners again, and
 	// runs before the cancel above it because the two are the same statement
 	// made twice — this question is over.
-	flight := e.takeoff(ctx, req, handlers)
+	//
+	// A request that reached this machine by another road as well shares that
+	// road's card (decision BY): only the road showing it puts it on this
+	// machine's screen, and the others are told what was answered there.
+	flight := e.newFlight(ctx, req)
 	defer e.land(flight)
+
+	showing := e.board(flight)
+
+	var handlers []Handler
+
+	for _, h := range e.eligible(req) {
+		if _, local := h.(LocalPrompt); local && !showing {
+			continue
+		}
+
+		handlers = append(handlers, h)
+	}
+
+	// A road riding another's card has the person here to wait for even
+	// with nobody of its own to ask.
+	if len(handlers) == 0 && !flight.riding() {
+		reason := "no approver is available to answer"
+		if e.LocalPromptsSuspended() {
+			reason = "this instance is locked and no paired approver could answer"
+		}
+
+		return deny(
+			ladulasv1.DecisionSource_DECISION_SOURCE_NO_APPROVER, reason), nil
+	}
+
+	e.takeoff(flight, handlers)
 
 	for _, h := range handlers {
 		go e.ask(flight, h)
@@ -894,6 +953,20 @@ func (e *Engine) prompt(
 
 	for {
 		select {
+		case r := <-flight.local:
+			// The card was answered on another road showing it: this road's
+			// answer, or word that it went elsewhere.
+			cancel()
+
+			return e.answerToResponse(req, r.handler, r.answer)
+		case <-flight.promoted:
+			// The road that was showing the card went away undecided, and
+			// this one shows it now.
+			for _, h := range e.eligible(req) {
+				if _, local := h.(LocalPrompt); local {
+					e.join(flight, h)
+				}
+			}
 		case r := <-flight.results:
 			// A peer with nobody to ask has reported on itself rather than
 			// decided anything, and it does it instantly — so it goes on the
@@ -902,7 +975,7 @@ func (e *Engine) prompt(
 			if declined(r.handler, r.answer) {
 				failed++
 
-				if flight.allGone(failed) {
+				if flight.allGone(failed) && !flight.riding() {
 					return deny(
 						ladulasv1.DecisionSource_DECISION_SOURCE_NO_APPROVER,
 						"no approver could be reached"), nil
@@ -914,6 +987,12 @@ func (e *Engine) prompt(
 			// Cancelling here is what tells the other approvers to drop their
 			// prompts: first decision wins.
 			cancel()
+
+			// An answer from this machine's screen is the card's, and goes to
+			// the road it was given for (decision BY).
+			if _, local := r.handler.(LocalPrompt); local {
+				r = e.route(flight, r)
+			}
 
 			return e.answerToResponse(req, r.handler, r.answer)
 		case resp := <-flight.ruled:
@@ -940,7 +1019,7 @@ func (e *Engine) prompt(
 			// request that had run out of approvers is a request with one again,
 			// and denying it at the moment somebody arrived to answer is the
 			// shape of the bug decision AC was.
-			if flight.allGone(failed) {
+			if flight.allGone(failed) && !flight.riding() {
 				return deny(ladulasv1.DecisionSource_DECISION_SOURCE_NO_APPROVER,
 					"no approver could be reached"), nil
 			}
@@ -1007,14 +1086,14 @@ func withOptionalTimeout(
 // The test itself is mayAnswerLocked, shared with the one a late joiner is put
 // through (decision AL), so that fanning a request out and joining one already
 // out cannot come to different answers about the same handler.
-func (e *Engine) eligible(origin Origin) []Handler {
+func (e *Engine) eligible(req *Request) []Handler {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 
 	out := make([]Handler, 0, len(e.handlers))
 
 	for _, h := range e.handlers {
-		if !e.mayAnswerLocked(h, origin) {
+		if !e.mayAnswerLocked(h, req) {
 			continue
 		}
 
@@ -1294,8 +1373,10 @@ func (e *Engine) Signed(msg *ladulasv1.ApprovalRequest, key *ladulasv1.KeyRef) {
 //
 // A keyless requester does not decide its own signatures. The key lives on a
 // paired holder, and it is the holder's engine that applies the hard rules, the
-// policy, the grants and the prompt — asking here as well would put the same
-// commit in front of two people and let the wrong one settle it (§8).
+// policy, the grants and the prompt — and it is the holder that passes the
+// request on to the person's devices (decision BY). Asking here as well would
+// put the same commit in front of the person twice, as two questions, with the
+// answer given here settling nothing (§8).
 //
 // What is left for this instance is its half of the account: the request as it
 // went out, the answer that came back, and the holder's own signature over that

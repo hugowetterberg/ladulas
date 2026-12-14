@@ -21,12 +21,20 @@ type APNs struct {
 	Sender *apns.Sender
 }
 
-var _ Pusher = (*APNs)(nil)
+var _ ThreadPusher = (*APNs)(nil)
 
 // Push implements Pusher.
 func (a *APNs) Push(
 	ctx context.Context, token string, silent bool,
 	subject ladulasv1.WakeSubject,
+) error {
+	return a.PushThread(ctx, token, silent, subject, "")
+}
+
+// PushThread implements ThreadPusher: the thread is the push's collapse id.
+func (a *APNs) PushThread(
+	ctx context.Context, token string, silent bool,
+	subject ladulasv1.WakeSubject, thread string,
 ) error {
 	style := apns.Alert
 	if silent {
@@ -41,7 +49,7 @@ func (a *APNs) Push(
 		pushSubject = apns.KeyOffer
 	}
 
-	err := a.Sender.Push(ctx, token, style, pushSubject)
+	err := a.Sender.PushCollapsing(ctx, token, style, pushSubject, thread)
 	if err == nil {
 		return nil
 	}

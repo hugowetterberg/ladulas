@@ -328,7 +328,7 @@ func TestAKeyTwoHoldersOfferIsListedOnce(t *testing.T) {
 
 // TestAKeylessAgentBorrowsTheSignature: the signature comes from the holder,
 // verifies under the holder's key, and this instance's own approver is never
-// asked — asking twice would put one operation in front of two people.
+// asked — asking twice would put one operation in front of the person twice.
 func TestAKeylessAgentBorrowsTheSignature(t *testing.T) {
 	a := newKeylessAgent(t, ladulasv1.Decision_DECISION_APPROVE)
 

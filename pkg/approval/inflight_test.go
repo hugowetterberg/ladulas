@@ -367,9 +367,9 @@ func TestASoftLockKeepsALocalPromptOutOfARequestAlreadyWaiting(t *testing.T) {
 	}
 }
 
-// TestARequestFromAPeerIsNotOfferedToAnotherPeer: passing one on would make
-// this instance a relay for somebody else's decision, and that rule cannot have
-// a hole in it for approvers that arrive late.
+// TestARequestFromAPeerIsNotOfferedToAnotherPeer: a request from a peer is
+// passed on only to a device that draws where it started (decision BY), and
+// that rule cannot have a hole in it for approvers that arrive late.
 func TestARequestFromAPeerIsNotOfferedToAnotherPeer(t *testing.T) {
 	f := newEngine(t, approval.DefaultPolicy())
 

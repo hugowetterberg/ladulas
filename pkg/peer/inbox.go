@@ -2,6 +2,8 @@ package peer
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"sort"
 	"sync"
@@ -44,8 +46,14 @@ const maxFetchWait = time.Minute
 
 // parked is a request waiting for an approver that has to come and get it.
 type parked struct {
-	peer     string
-	id       string
+	peer string
+	id   string
+	// relayed: a request from a peer passed on to this approver (decision
+	// BY), handed only to a collector that draws where it started.
+	relayed bool
+	// thread names the request on the push that wakes the collector for it
+	// (decision BY): the same from every machine that parks it.
+	thread   string
 	body     []byte
 	digest   []byte
 	since    time.Time
@@ -108,14 +116,24 @@ func (p *parked) wantsSignature() bool {
 //
 // It is a RemoteHandler like any other peer, which is what keeps a request that
 // arrived from a peer from being parked for a second one: an approver is
-// somebody who has agreed to answer, not a queue to forward to.
+// somebody who has agreed to answer, not a queue to forward to. A request from
+// a peer is parked here too, marked as passed on (decision BY): the phone is
+// the same person's device, and handed one only when it draws where the request
+// started.
 type InboxApprover struct {
 	node        *Node
 	fingerprint string
 	name        string
 }
 
-var _ approval.RemoteHandler = (*InboxApprover)(nil)
+var _ approval.RelayApprover = (*InboxApprover)(nil)
+
+// TakesRelayed implements approval.RelayApprover. A collector says whether it
+// draws a relay on each fetch rather than on a heartbeat, so a passed-on request
+// is parked for every one and handed only to a fetch that says so.
+func (a *InboxApprover) TakesRelayed() bool {
+	return true
+}
 
 // ID implements approval.Handler.
 func (a *InboxApprover) ID() string {
@@ -144,6 +162,8 @@ func (a *InboxApprover) Decide(
 	entry := &parked{
 		peer:     a.fingerprint,
 		id:       msg.GetRequestId(),
+		relayed:  msg.GetRelay() != nil,
+		thread:   wakeThread(msg),
 		body:     body,
 		digest:   identity.Digest(body),
 		since:    time.Now(),
@@ -205,7 +225,22 @@ func (n *Node) park(entry *parked) {
 	// wake-up exists for and the only moment it is worth anything (§11) — an
 	// approver with a live poll gets the request from the line it already has
 	// open, which is the "skip the wake-up" fast path.
-	n.wakePeer(entry.peer, entry.id)
+	n.wakePeer(entry.peer, entry.id, entry.thread)
+}
+
+// wakeThread is the opaque token a push about a request carries (decision BY):
+// the machine the request started on and its id, hashed, so that every machine
+// passing the same request on wakes the phone under the same one, and the
+// relay learns nothing about the request but that.
+func wakeThread(msg *ladulasv1.ApprovalRequest) string {
+	origin := msg.GetRequester().GetInstanceId()
+	if relayed := msg.GetRelay().GetOrigin(); relayed != nil {
+		origin = relayed.GetInstanceId()
+	}
+
+	sum := sha256.Sum256([]byte("ladulas-wake-thread\x00" + origin + "\x00" + msg.GetRequestId()))
+
+	return hex.EncodeToString(sum[:16])
 }
 
 func (n *Node) unpark(fingerprint, id string) {
@@ -319,7 +354,8 @@ func (s *peerService) FetchPending(
 	// (decision AX).
 	s.node.learnTunnel(peer.Fingerprint, req.Msg.GetTunnel())
 
-	waiting := s.node.collect(ctx, peer.Fingerprint, req.Msg.GetWait().AsDuration())
+	waiting := s.node.collect(ctx, peer.Fingerprint, req.Msg.GetWait().AsDuration(),
+		req.Msg.GetShowsRelay())
 
 	return connect.NewResponse(&ladulasv1.FetchPendingResponse{
 		Pending: waiting,
@@ -338,7 +374,7 @@ func (s *peerService) FetchPending(
 // collect answers at once when there is something, and otherwise holds the call
 // open for as long as the caller asked and the cap allows.
 func (n *Node) collect(
-	ctx context.Context, fingerprint string, wait time.Duration,
+	ctx context.Context, fingerprint string, wait time.Duration, showsRelay bool,
 ) []*ladulasv1.PendingApproval {
 	// A call held open is the nearest thing a collector has to a link, and every
 	// surface that says whether a peer is there reads it (see Node.holding).
@@ -346,7 +382,7 @@ func (n *Node) collect(
 	done := n.holding(fingerprint, peer != nil && peer.Tunnelled)
 	defer done()
 
-	if pending := n.pendingApprovals(fingerprint); len(pending) > 0 {
+	if pending := n.pendingApprovals(fingerprint, showsRelay); len(pending) > 0 {
 		return pending
 	}
 
@@ -364,7 +400,7 @@ func (n *Node) collect(
 	woken := n.waiter(fingerprint)
 	defer n.abandon(fingerprint, woken)
 
-	if pending := n.pendingApprovals(fingerprint); len(pending) > 0 {
+	if pending := n.pendingApprovals(fingerprint, showsRelay); len(pending) > 0 {
 		return pending
 	}
 
@@ -377,16 +413,19 @@ func (n *Node) collect(
 	case <-ctx.Done():
 	}
 
-	return n.pendingApprovals(fingerprint)
+	return n.pendingApprovals(fingerprint, showsRelay)
 }
 
-func (n *Node) pendingApprovals(fingerprint string) []*ladulasv1.PendingApproval {
+// pendingApprovals is what is waiting for a collector. A passed-on request is
+// left out for one that does not draw where it started (decision BY): its card
+// would name this instance as the machine asking.
+func (n *Node) pendingApprovals(fingerprint string, showsRelay bool) []*ladulasv1.PendingApproval {
 	now := time.Now()
 
 	var out []*ladulasv1.PendingApproval
 
 	for _, entry := range n.pendingFor(fingerprint) {
-		if entry.taken.Load() {
+		if entry.taken.Load() || (entry.relayed && !showsRelay) {
 			continue
 		}
 

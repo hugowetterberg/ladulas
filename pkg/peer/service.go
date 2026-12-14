@@ -214,6 +214,9 @@ func (s *peerService) Watch(
 			// is how the requester tells punched from relayed (decision AY).
 			Tunnel:     s.node.offer(),
 			TunnelPath: s.node.clientReport(record),
+			// This build's cards draw where a request passed on to it
+			// started (decision BY).
+			ShowsRelay: true,
 		})
 		if err != nil {
 			return fmt.Errorf("send a presence heartbeat: %w", err)

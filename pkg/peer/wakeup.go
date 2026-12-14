@@ -484,7 +484,7 @@ func isTailnet(host string) bool {
 // "did the push go out" changes nothing it does. Every branch that gives up here
 // gives up silently for the same reason: the request is parked, and being parked
 // is what makes it findable.
-func (n *Node) wakePeer(fingerprint, requestID string) {
+func (n *Node) wakePeer(fingerprint, requestID, thread string) {
 	if n.wakeups == nil {
 		n.log.Debug("no wake-up was sent: this instance keeps no routes",
 			"peer", fingerprint, "request_id", requestID)
@@ -504,14 +504,14 @@ func (n *Node) wakePeer(fingerprint, requestID string) {
 
 	ctx := n.lifetime()
 
-	go n.runWake(ctx, wakeup, fingerprint, requestID)
+	go n.runWake(ctx, wakeup, fingerprint, requestID, thread)
 }
 
 // runWake sends the wake-up, quietly first when the peer said it could answer
 // without asking anybody, and then out loud if that did not produce a poll.
 func (n *Node) runWake(
 	ctx context.Context, wakeup *storepb.PeerWakeup,
-	fingerprint, requestID string,
+	fingerprint, requestID, thread string,
 ) {
 	if !n.quiet(wakeup) {
 		n.log.Debug("waking a peer",
@@ -519,7 +519,7 @@ func (n *Node) runWake(
 
 		n.sendWake(ctx, wakeup, fingerprint,
 			ladulasv1.WakeStyle_WAKE_STYLE_ALERT,
-			ladulasv1.WakeSubject_WAKE_SUBJECT_APPROVAL)
+			ladulasv1.WakeSubject_WAKE_SUBJECT_APPROVAL, thread)
 
 		return
 	}
@@ -530,7 +530,7 @@ func (n *Node) runWake(
 
 	n.sendWake(ctx, wakeup, fingerprint,
 		ladulasv1.WakeStyle_WAKE_STYLE_SILENT,
-		ladulasv1.WakeSubject_WAKE_SUBJECT_APPROVAL)
+		ladulasv1.WakeSubject_WAKE_SUBJECT_APPROVAL, thread)
 
 	// The silent push is the optimization and the alert is the floor. If the app
 	// was resident it has by now dialled, collected and answered from its grant,
@@ -563,7 +563,7 @@ func (n *Node) runWake(
 
 	n.sendWake(ctx, wakeup, fingerprint,
 		ladulasv1.WakeStyle_WAKE_STYLE_ALERT,
-		ladulasv1.WakeSubject_WAKE_SUBJECT_APPROVAL)
+		ladulasv1.WakeSubject_WAKE_SUBJECT_APPROVAL, thread)
 }
 
 // wakeForKey knocks once for a key queued for a peer that cannot be dialled.
@@ -590,7 +590,7 @@ func (n *Node) wakeForKey(fingerprint string) {
 
 	go n.sendWake(ctx, wakeup, fingerprint,
 		ladulasv1.WakeStyle_WAKE_STYLE_ALERT,
-		ladulasv1.WakeSubject_WAKE_SUBJECT_KEY_OFFER)
+		ladulasv1.WakeSubject_WAKE_SUBJECT_KEY_OFFER, "")
 }
 
 // quiet reports whether this peer said it could answer this instance without
@@ -609,7 +609,7 @@ func (n *Node) quiet(wakeup *storepb.PeerWakeup) bool {
 func (n *Node) sendWake(
 	ctx context.Context, wakeup *storepb.PeerWakeup,
 	fingerprint string, style ladulasv1.WakeStyle,
-	subject ladulasv1.WakeSubject,
+	subject ladulasv1.WakeSubject, thread string,
 ) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), wakeTimeout)
 	defer cancel()
@@ -617,8 +617,8 @@ func (n *Node) sendWake(
 	route := wakeup.GetRoute()
 	client := &relay.Client{Identity: n.identity}
 
-	outcome, err := client.Wake(
-		ctx, route.GetRelayUrl(), route.GetInstanceId(), style, subject)
+	outcome, err := client.WakeThread(
+		ctx, route.GetRelayUrl(), route.GetInstanceId(), style, subject, thread)
 	if err != nil {
 		// Debug, because a relay that cannot be reached is an ordinary state for
 		// optional infrastructure to be in and a headless box should not fill its

@@ -359,6 +359,9 @@ func (n *Node) collectFrom(
 			&ladulasv1.FetchPendingRequest{
 				Wait:   durationpb.New(wait),
 				Tunnel: n.offer(),
+				// This build's cards draw where a request passed on to
+				// it started (decision BY).
+				ShowsRelay: true,
 			}))
 		if err != nil {
 			return err //nolint:wrapcheck // call wraps it with the address
@@ -401,8 +404,13 @@ func (n *Node) handleCollected(
 
 	for _, item := range pending {
 		id := item.GetRequestId()
+		// By requester and id, not id alone: one request can reach this
+		// instance from several machines at once (decision BY), and each of
+		// them is owed its own answer, signed over its own bytes. Keyed by id
+		// alone, the second was taken for the first and handed its answer.
+		key := parkKey(record.GetFingerprint(), id)
 
-		if n.claim(id, time.Now().Add(collectedTimeout(item))) {
+		if n.claim(key, time.Now().Add(collectedTimeout(item))) {
 			go n.decideCollected(record, item)
 
 			continue
@@ -414,7 +422,7 @@ func (n *Node) handleCollected(
 		// it has been answered and the requester is asking again because the
 		// answer never arrived — which is a delivery to retry, not a question to
 		// ask twice.
-		answer := n.answerToRedeliver(id)
+		answer := n.answerToRedeliver(key)
 		if answer == nil {
 			continue
 		}
@@ -437,11 +445,13 @@ func (n *Node) decideCollected(
 	ctx, cancel := context.WithTimeout(n.lifetime(), collectedTimeout(item))
 	defer cancel()
 
+	key := parkKey(record.GetFingerprint(), item.GetRequestId())
+
 	answer, err := n.decideFor(ctx, record, item)
 	if err != nil {
 		// Nobody was asked anything, so nothing is remembered: whatever went
 		// wrong here may well not go wrong at the next poll.
-		n.forget(item.GetRequestId())
+		n.forget(key)
 
 		n.log.Error("could not decide a collected request",
 			"request_id", item.GetRequestId(),
@@ -450,7 +460,7 @@ func (n *Node) decideCollected(
 		return
 	}
 
-	n.answerGiven(item.GetRequestId(), answer)
+	n.answerGiven(key, answer)
 
 	err = n.answerCollected(ctx, record, item.GetRequestId(), answer)
 	if err != nil {
@@ -465,7 +475,7 @@ func (n *Node) decideCollected(
 		return
 	}
 
-	n.answerDelivered(item.GetRequestId())
+	n.answerDelivered(key)
 }
 
 // redeliver takes a decision back to a requester that is still asking about the
@@ -474,7 +484,9 @@ func (n *Node) redeliver(
 	record *storepb.TrustRecord, requestID string,
 	answer *given,
 ) {
-	defer n.redeliveryDone(requestID)
+	key := parkKey(record.GetFingerprint(), requestID)
+
+	defer n.redeliveryDone(key)
 
 	err := n.answerCollected(n.lifetime(), record, requestID, answer)
 	if err != nil {
@@ -485,7 +497,7 @@ func (n *Node) redeliver(
 		return
 	}
 
-	n.answerDelivered(requestID)
+	n.answerDelivered(key)
 }
 
 // lifetime is what a decision runs under: the node's own context, since the app

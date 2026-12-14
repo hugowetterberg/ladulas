@@ -17,6 +17,9 @@ type AnswerBody struct {
 	// GrantScope is how far the promise reaches: "session" (the default, and
 	// the narrower) or "machine" (decision V).
 	GrantScope string `json:"grantScope"`
+	// GrantPlace is where the promise is kept: the id of one of the offer's
+	// places (decision BY). Empty, or one not on offer, is the default.
+	GrantPlace string `json:"grantPlace,omitempty"`
 }
 
 // DiffBody asks for the rest of a truncated diff. An empty path means the

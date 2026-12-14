@@ -31,7 +31,16 @@ type RemoteApprover struct {
 	link *link
 }
 
-var _ approval.RemoteHandler = (*RemoteApprover)(nil)
+var _ approval.RelayApprover = (*RemoteApprover)(nil)
+
+// TakesRelayed implements approval.RelayApprover: the peer said on its last
+// heartbeat that its cards draw where a passed-on request started.
+func (a *RemoteApprover) TakesRelayed() bool {
+	a.link.mu.Lock()
+	defer a.link.mu.Unlock()
+
+	return a.link.showsRelay
+}
 
 // ID implements approval.Handler.
 func (a *RemoteApprover) ID() string {
@@ -118,6 +127,16 @@ func (n *Node) outgoing(
 	ctx context.Context, req *approval.Request,
 ) (*ladulasv1.ApprovalRequest, []byte, error) {
 	msg := proto.CloneOf(req.Msg)
+
+	// A request from a peer passed on to this instance's own approver says
+	// where it started, as this instance's channel proved it, before the
+	// requester becomes this instance (decision BY).
+	if req.Origin != approval.OriginLocal {
+		msg.Relay = &ladulasv1.Relay{
+			Origin:     proto.CloneOf(msg.GetRequester()),
+			RelaySigns: req.Origin == approval.OriginPeerSigning,
+		}
+	}
 
 	requester := msg.GetRequester()
 	if requester == nil {

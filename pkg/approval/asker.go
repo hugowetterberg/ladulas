@@ -58,7 +58,7 @@ func AskerName(proc *ladulasv1.ClientProcess) string {
 // promise offered and the promise a person imagines. A session that leads itself
 // is the program, and there is nothing to qualify.
 func GrantSubject(req *ladulasv1.ApprovalRequest) string {
-	proc := req.GetRequester().GetProcess()
+	proc := promiseFor(req).GetRequester().GetProcess()
 
 	if proc.GetSessionId() == 0 {
 		return ""
@@ -80,6 +80,8 @@ func GrantSubject(req *ladulasv1.ApprovalRequest) string {
 // button should word it: the requester's own name, and something honest when it
 // did not send one.
 func GrantMachine(req *ladulasv1.ApprovalRequest) string {
+	req = promiseFor(req)
+
 	if name := req.GetRequester().GetName(); name != "" {
 		return name
 	}

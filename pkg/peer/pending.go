@@ -129,9 +129,9 @@ func (n *Node) AnswerPending(
 		return state, nil, nil, err
 	}
 
-	// The peer is told now rather than at the next tick, so that two people
-	// answering within a minute of each other see a pairing complete while they
-	// are both still looking at it. Failing to reach it changes nothing: the
+	// The peer is told now rather than at the next tick, so that two screens
+	// answered within a minute of each other show a pairing complete while
+	// they are both still being looked at. Failing to reach it changes nothing: the
 	// answer is already on disk and the loop keeps trying.
 	n.nudgePeer(pending, reason)
 	n.pokeConvergence()

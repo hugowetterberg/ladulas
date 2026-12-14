@@ -138,8 +138,51 @@ func RenderPrompt(req *ladulasv1.ApprovalRequest) Prompt {
 	renderParkedKey(&p, req.GetLocalKey())
 
 	renderRequester(&p, req.GetRequester())
+	renderRelay(&p, req)
 
 	return p
+}
+
+// renderRelay draws a request another machine passed on (decision BY): who it
+// is for is the machine it started on, and the line says which machine it came
+// through and which of the two signs. Where it started is the passing
+// machine's word, and the card says so.
+func renderRelay(p *Prompt, req *ladulasv1.ApprovalRequest) {
+	relay := req.GetRelay()
+	if relay == nil {
+		return
+	}
+
+	origin := nameOf(relay.GetOrigin())
+	via := nameOf(req.GetRequester())
+
+	line := fmt.Sprintf("%s, through %s", origin, via)
+	note := fmt.Sprintf(
+		"This reached you through %s. %s holds the key and signs if you approve. That %s is asking is %s's word.",
+		via, origin, origin, via)
+
+	if relay.GetRelaySigns() {
+		line = fmt.Sprintf("%s, borrowing %s's key", origin, via)
+		note = fmt.Sprintf(
+			"%s holds the key and signs with it if you approve, for %s. That %s is asking is %s's word.",
+			via, origin, origin, via)
+	}
+
+	for i, d := range p.Details {
+		if d.Label == "Requested by" {
+			p.Details[i].Value = line
+		}
+	}
+
+	p.Warnings = append(p.Warnings, note)
+}
+
+func nameOf(who *ladulasv1.RequesterInfo) string {
+	if name := who.GetName(); name != "" {
+		return name
+	}
+
+	return who.GetInstanceId()
 }
 
 func renderSSHAuth(p *Prompt, req *ladulasv1.ApprovalRequest) {
@@ -330,7 +373,13 @@ func SyncedProjectLine(p *ladulasv1.SyncedProject) string {
 func gitTitle(
 	title string, req *ladulasv1.ApprovalRequest, git *ladulasv1.GitContext,
 ) string {
-	if who := req.GetRequester(); who != nil && !who.GetLocal() && who.GetName() != "" {
+	// A request passed on is for the machine it started on (decision BY).
+	who := req.GetRequester()
+	if origin := req.GetRelay().GetOrigin(); origin.GetName() != "" {
+		who = origin
+	}
+
+	if who != nil && !who.GetLocal() && who.GetName() != "" {
 		title += " for " + who.GetName()
 	}
 

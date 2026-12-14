@@ -131,10 +131,21 @@ type filePicker struct {
 // grantForm is "approve for a while" as two questions (decision V): who the
 // promise is made to, and how long it runs.
 type grantForm struct {
-	// field is 0 for the reach and 1 for the length.
+	// field is 0 for the reach, 1 for the length, and 2 for where the
+	// promise is kept when there is a choice (decision BY).
 	field   int
 	machine bool
 	seconds int64
+	place   int
+}
+
+// fields is how many questions the form asks of this offer.
+func (f grantForm) fields(offer *bridge.GrantOffer) int {
+	if len(offer.Places) > 1 {
+		return 3
+	}
+
+	return 2
 }
 
 type model struct {
@@ -1417,6 +1428,7 @@ func (m *model) openGrant(item *card) {
 		field:   0,
 		machine: offer.Session == "",
 		seconds: min(3600, offer.MaxSeconds),
+		place:   bridge.DefaultPlace(offer.Places),
 	}
 
 	m.mode = modeGrant
@@ -1446,8 +1458,13 @@ func (m *model) grantKey(key string) (tea.Model, tea.Cmd) {
 
 		return m, nil
 
-	case "tab", "up", "down":
-		form.field = 1 - form.field
+	case "tab", "down":
+		form.field = (form.field + 1) % form.fields(offer)
+
+		return m, nil
+
+	case "up":
+		form.field = (form.field + form.fields(offer) - 1) % form.fields(offer)
 
 		return m, nil
 
@@ -1459,11 +1476,28 @@ func (m *model) grantKey(key string) (tea.Model, tea.Cmd) {
 			scope = "machine"
 		}
 
-		return m, m.answer(item, bridge.AnswerBody{
+		body := bridge.AnswerBody{
 			Decision:     "approve",
 			GrantSeconds: form.seconds,
 			GrantScope:   scope,
-		})
+		}
+
+		if len(offer.Places) > 1 {
+			body.GrantPlace = offer.Places[form.place].ID
+		}
+
+		return m, m.answer(item, body)
+	}
+
+	if form.field == 2 {
+		switch key {
+		case "left", "h":
+			form.place = (form.place + len(offer.Places) - 1) % len(offer.Places)
+		case "right", "l":
+			form.place = (form.place + 1) % len(offer.Places)
+		}
+
+		return m, nil
 	}
 
 	if form.field == 0 {

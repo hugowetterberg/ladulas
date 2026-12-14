@@ -293,6 +293,12 @@ func grantOffer(req *approval.Request) *ladulasv1.GrantOffer {
 		offer.Ttls = append(offer.Ttls, durationpb.New(ttl))
 	}
 
+	for _, place := range req.GrantPlaces() {
+		offer.Places = append(offer.Places, &ladulasv1.GrantPlace{
+			Id: place.ID, Name: place.Name, Here: place.Here,
+		})
+	}
+
 	return offer
 }
 
@@ -391,6 +397,7 @@ func (s *controlService) AnswerApproval(
 
 		answer.GrantTTL = ttl
 		answer.GrantReach = grantReach(req.Msg.GetGrantReach())
+		answer.GrantPlace = req.Msg.GetGrantPlace()
 	}
 
 	for _, entry := range waiting {

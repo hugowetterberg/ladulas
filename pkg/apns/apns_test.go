@@ -361,3 +361,37 @@ func TestASigningKeyIsReadOutOfItsPEM(t *testing.T) {
 		t.Fatal("a non-PEM parsed as a signing key")
 	}
 }
+
+// A push about one request carries that request's collapse id, so that the
+// same request passed on by several machines alerts once (decision BY). It is
+// the request's own id and not a shared one: two requests carry two.
+func TestAPushAboutARequestCollapsesOnlyWithItself(t *testing.T) {
+	shot := &capture{}
+	server := httptest.NewServer(shot.handler(t))
+
+	t.Cleanup(server.Close)
+
+	sender := newSender(t, server.URL, nil)
+
+	if err := sender.PushCollapsing(context.Background(), "abc123",
+		apns.Alert, apns.Approval, "thread-one"); err != nil {
+		t.Fatalf("push: %v", err)
+	}
+
+	req, _ := shot.last()
+
+	if got := req.Header.Get("apns-collapse-id"); got != "thread-one" {
+		t.Errorf("collapse id %q, want the request's thread", got)
+	}
+
+	if err := sender.Push(context.Background(), "abc123",
+		apns.Alert, apns.Approval); err != nil {
+		t.Fatalf("push: %v", err)
+	}
+
+	req, _ = shot.last()
+
+	if got := req.Header.Get("apns-collapse-id"); got != "" {
+		t.Errorf("a push about no request carried collapse id %q", got)
+	}
+}

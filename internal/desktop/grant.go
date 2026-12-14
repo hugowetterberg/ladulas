@@ -59,7 +59,12 @@ type GrantModel struct {
 	// the window draws it in the body above the footer, not beside the
 	// length.
 	Trust *TrustNote
+	// Places are where the promise could be kept, when the request reached
+	// this machine by more than one road (decision BY); empty when there is
+	// nothing to choose.
+	Places []bridge.GrantPlaceView
 
+	place   int
 	reach   int
 	hours   int64
 	minutes int64
@@ -85,6 +90,11 @@ func NewGrantModel(answer AnswerModel) *GrantModel {
 		model.Trust = trustOf(offer.Trust)
 	}
 
+	if len(offer.Places) > 1 {
+		model.Places = offer.Places
+		model.place = bridge.DefaultPlace(offer.Places)
+	}
+
 	// The wider reach is worded as the session being dropped, not as a
 	// place being opened up: "anywhere on guppy" was read as a promise about
 	// the machine, where the scope keeps the repository, the destination
@@ -100,6 +110,19 @@ func NewGrantModel(answer AnswerModel) *GrantModel {
 	model.SetSeconds(min(defaultSeconds, offer.MaxSeconds))
 
 	return model
+}
+
+// ChoosePlace picks where the promise is kept, by its index in Places.
+func (g *GrantModel) ChoosePlace(i int) {
+	if i >= 0 && i < len(g.Places) {
+		g.place = i
+	}
+}
+
+// Place is the index of the place chosen, meaningful only when Places has
+// more than one.
+func (g *GrantModel) Place() int {
+	return g.place
 }
 
 // Choose picks a reach by its scope. Choosing is what opens the length.
@@ -205,9 +228,15 @@ func (g *GrantModel) Answer() (bridge.AnswerBody, error) {
 			g.Seconds(), g.MaxSeconds)
 	}
 
-	return bridge.AnswerBody{
+	body := bridge.AnswerBody{
 		Decision:     "approve",
 		GrantSeconds: g.Seconds(),
 		GrantScope:   reach.Scope,
-	}, nil
+	}
+
+	if len(g.Places) > 1 {
+		body.GrantPlace = g.Places[g.place].ID
+	}
+
+	return body, nil
 }

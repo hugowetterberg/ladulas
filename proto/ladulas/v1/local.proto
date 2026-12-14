@@ -2294,6 +2294,19 @@ message GrantOffer {
   string session_subject = 3;
   // Who a machine-wide promise would be made to.
   string machine = 4;
+  // Where the promise could be kept, when the request reached this machine by
+  // more than one road (decision BY). Empty when there is nothing to choose.
+  repeated GrantPlace places = 5;
+}
+
+// GrantPlace is one machine a promise could be kept on (decision BY): this one,
+// which keeps it itself, or a machine that passed the request on, which keeps
+// it as a delegation and answers the machine the request started on from it.
+message GrantPlace {
+  // What an answer names. Empty is this machine.
+  string id = 1;
+  string name = 2;
+  bool here = 3;
 }
 
 // GrantReach is how far a promise made at a prompt carries (decision V).
@@ -2323,6 +2336,9 @@ message AnswerApprovalRequest {
   // A front end that sends none is answered as it always was, which works when
   // it is the only one attached and cannot be got right when it is not.
   string prompt_token = 7;
+  // Where the promise is kept: the id of one of the offer's places (decision
+  // BY). Empty, or one not on offer, is the default.
+  string grant_place = 8;
 
   // 6 was the documentation panel that was on screen when the card was
   // answered, for the audit log. The panel went with publishing (§6).

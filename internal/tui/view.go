@@ -613,11 +613,15 @@ func (m *model) grant() string {
 
 	reachStyle := m.st.fieldOff
 	lengthStyle := m.st.fieldOff
+	placeStyle := m.st.fieldOff
 
-	if form.field == 0 {
+	switch form.field {
+	case 0:
 		reachStyle = m.st.fieldOn
-	} else {
+	case 1:
 		lengthStyle = m.st.fieldOn
+	default:
+		placeStyle = m.st.fieldOn
 	}
 
 	choose := m.st.dim.Render("  ← →")
@@ -633,10 +637,25 @@ func (m *model) grant() string {
 			lengthStyle.Render(approval.HumanDuration(time.Duration(form.seconds)*time.Second)) +
 			pick(form.field == 1, m.st.dim.Render("  ← → 15m · H L 1h"+
 				suggestionHint(m.st, offer)), ""),
-		" " + m.st.dim.Render("tab switches · ") +
-			m.st.key.Render("enter") + m.st.dim.Render(" approve · ") +
-			m.st.key.Render("esc") + m.st.dim.Render(" back"),
 	}
+
+	// Where the promise is kept, when the request reached this machine by
+	// more than one road (decision BY).
+	if len(offer.Places) > 1 {
+		place := offer.Places[form.place]
+
+		name := place.Name
+		if place.Here {
+			name = "this machine"
+		}
+
+		lines = append(lines, " "+m.st.label.Render("Keep it on  ")+
+			placeStyle.Render(name)+pick(form.field == 2, m.st.dim.Render("  ← →"), ""))
+	}
+
+	lines = append(lines, " "+m.st.dim.Render("tab switches · ")+
+		m.st.key.Render("enter")+m.st.dim.Render(" approve · ")+
+		m.st.key.Render("esc")+m.st.dim.Render(" back"))
 
 	note := ""
 

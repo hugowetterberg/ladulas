@@ -150,8 +150,12 @@ type GrantUses interface {
 func (e *Engine) delegate(
 	msg *ladulasv1.ApprovalRequest, ttl time.Duration, reach GrantReach,
 ) (*ladulasv1.SignedDelegation, *ladulasv1.Grant) {
-	scope := grantScopeFor(msg, reach)
-	promise := GrantPromise(msg, reach)
+	// A request another machine passed on is delegated to that machine, and
+	// is a promise about the machine the request started on (decision BY):
+	// the machine passing it on keeps it and answers that machine from it.
+	about := promiseFor(msg)
+	scope := grantScopeFor(about, reach)
+	promise := GrantPromise(about, reach)
 	now := e.now()
 	id := identity.NewRequestID()
 
@@ -209,7 +213,7 @@ func (e *Engine) delegate(
 		Event:     ladulasv1.AuditEvent_AUDIT_EVENT_GRANT,
 		RequestId: msg.GetRequestId(),
 		Grant:     grant,
-		Detail:    "delegated to " + msg.GetRequester().GetName(),
+		Detail:    delegatedDetail(msg),
 	})
 
 	// The request that produced the promise is the first thing it covered.
@@ -252,4 +256,16 @@ func (e *Engine) shouldDelegate(req *Request) bool {
 	// address it to there is nobody to hand it to, and nothing that could
 	// later report what it did with it.
 	return req.Msg.GetRequester().GetInstanceId() != ""
+}
+
+// delegatedDetail is the audit line for a promise handed over: to whom, and —
+// for a request another machine passed on — about which machine (decision BY).
+func delegatedDetail(msg *ladulasv1.ApprovalRequest) string {
+	detail := "delegated to " + msg.GetRequester().GetName()
+
+	if origin := msg.GetRelay().GetOrigin(); origin != nil {
+		detail += ", about " + nameOf(origin)
+	}
+
+	return detail
 }

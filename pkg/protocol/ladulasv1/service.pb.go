@@ -830,7 +830,12 @@ type FetchPendingRequest struct {
 	// stream and opens no Watch, so without this a rotated client key, a
 	// reinstall or a version bump on a phone would have no way back to the
 	// requester except a re-pair. Absent says nothing and changes nothing.
-	Tunnel        *TunnelOffer `protobuf:"bytes,2,opt,name=tunnel,proto3" json:"tunnel,omitempty"`
+	Tunnel *TunnelOffer `protobuf:"bytes,2,opt,name=tunnel,proto3" json:"tunnel,omitempty"`
+	// The collector draws ApprovalRequest.relay on its card (decision BY).
+	// Only such a collector is handed a request this instance is passing on:
+	// one that does not would show this instance as the machine asking, which
+	// is the one fact the approval is about. Absent, it is handed none.
+	ShowsRelay    bool `protobuf:"varint,3,opt,name=shows_relay,json=showsRelay,proto3" json:"shows_relay,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -877,6 +882,13 @@ func (x *FetchPendingRequest) GetTunnel() *TunnelOffer {
 		return x.Tunnel
 	}
 	return nil
+}
+
+func (x *FetchPendingRequest) GetShowsRelay() bool {
+	if x != nil {
+		return x.ShowsRelay
+	}
+	return false
 }
 
 type FetchPendingResponse struct {
@@ -2994,7 +3006,11 @@ type PresenceEvent struct {
 	// every beat (decision AY), whichever path this stream is on. It is how a
 	// requester tells a punched tunnel from a relayed one: its own client has
 	// only an active probe to ask, and the listening side already knows.
-	TunnelPath    *TunnelPathReport `protobuf:"bytes,6,opt,name=tunnel_path,json=tunnelPath,proto3" json:"tunnel_path,omitempty"`
+	TunnelPath *TunnelPathReport `protobuf:"bytes,6,opt,name=tunnel_path,json=tunnelPath,proto3" json:"tunnel_path,omitempty"`
+	// The approver draws ApprovalRequest.relay on its cards (decision BY), so
+	// the requester may pass it requests that reached it from other machines.
+	// The same statement a collector makes on FetchPendingRequest.
+	ShowsRelay    bool `protobuf:"varint,7,opt,name=shows_relay,json=showsRelay,proto3" json:"shows_relay,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3069,6 +3085,13 @@ func (x *PresenceEvent) GetTunnelPath() *TunnelPathReport {
 		return x.TunnelPath
 	}
 	return nil
+}
+
+func (x *PresenceEvent) GetShowsRelay() bool {
+	if x != nil {
+		return x.ShowsRelay
+	}
+	return false
 }
 
 // TunnelPathReport is the listening side's view of one caller's tunnel client
@@ -3268,10 +3291,12 @@ const file_ladulas_v1_service_proto_rawDesc = "" +
 	"\x13renewed_delegations\x18\x03 \x03(\v2\x1c.ladulas.v1.SignedDelegationR\x12renewedDelegations\"s\n" +
 	"\x17ReconcileGrantsResponse\x12(\n" +
 	"\x04uses\x18\x01 \x03(\v2\x14.ladulas.v1.GrantUseR\x04uses\x12.\n" +
-	"\x13held_delegation_ids\x18\x02 \x03(\tR\x11heldDelegationIds\"u\n" +
+	"\x13held_delegation_ids\x18\x02 \x03(\tR\x11heldDelegationIds\"\x96\x01\n" +
 	"\x13FetchPendingRequest\x12-\n" +
 	"\x04wait\x18\x01 \x01(\v2\x19.google.protobuf.DurationR\x04wait\x12/\n" +
-	"\x06tunnel\x18\x02 \x01(\v2\x17.ladulas.v1.TunnelOfferR\x06tunnel\"\xdf\x01\n" +
+	"\x06tunnel\x18\x02 \x01(\v2\x17.ladulas.v1.TunnelOfferR\x06tunnel\x12\x1f\n" +
+	"\vshows_relay\x18\x03 \x01(\bR\n" +
+	"showsRelay\"\xdf\x01\n" +
 	"\x14FetchPendingResponse\x124\n" +
 	"\x16grant_activity_waiting\x18\n" +
 	" \x01(\bR\x14grantActivityWaiting\x12)\n" +
@@ -3423,7 +3448,7 @@ const file_ladulas_v1_service_proto_rawDesc = "" +
 	"tunnelPath\"j\n" +
 	"\fWatchRequest\x12)\n" +
 	"\x10listen_addresses\x18\x01 \x03(\tR\x0flistenAddresses\x12/\n" +
-	"\x06tunnel\x18\x02 \x01(\v2\x17.ladulas.v1.TunnelOfferR\x06tunnel\"\xa8\x02\n" +
+	"\x06tunnel\x18\x02 \x01(\v2\x17.ladulas.v1.TunnelOfferR\x06tunnel\"\xc9\x02\n" +
 	"\rPresenceEvent\x128\n" +
 	"\ttimestamp\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\ttimestamp\x12#\n" +
 	"\rinstance_name\x18\x02 \x01(\tR\finstanceName\x12\x1d\n" +
@@ -3432,7 +3457,9 @@ const file_ladulas_v1_service_proto_rawDesc = "" +
 	"\x10listen_addresses\x18\x04 \x03(\tR\x0flistenAddresses\x12/\n" +
 	"\x06tunnel\x18\x05 \x01(\v2\x17.ladulas.v1.TunnelOfferR\x06tunnel\x12=\n" +
 	"\vtunnel_path\x18\x06 \x01(\v2\x1c.ladulas.v1.TunnelPathReportR\n" +
-	"tunnelPath\"`\n" +
+	"tunnelPath\x12\x1f\n" +
+	"\vshows_relay\x18\a \x01(\bR\n" +
+	"showsRelay\"`\n" +
 	"\x10TunnelPathReport\x12\x1c\n" +
 	"\tconnected\x18\x01 \x01(\bR\tconnected\x12\x18\n" +
 	"\arelayed\x18\x02 \x01(\bR\arelayed\x12\x14\n" +

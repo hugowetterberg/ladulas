@@ -1191,8 +1191,8 @@ func waitPairingsGone(t *testing.T, sides ...*instance) {
 	t.FailNow()
 }
 
-// TestAPairingSurvivesBothUsersTakingTheirTime: a pairing is two people reading
-// two screens, and neither of them is quick. Both sides still end up agreeing,
+// TestAPairingSurvivesBothUsersTakingTheirTime: a pairing is two screens to
+// read, and neither is read quickly. Both sides still end up agreeing,
 // and the side that displayed the code is told so.
 func TestAPairingSurvivesBothUsersTakingTheirTime(t *testing.T) {
 	desktop := newInstance(t, "desktop")

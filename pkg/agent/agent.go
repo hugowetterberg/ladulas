@@ -212,9 +212,11 @@ func (c *connAgent) SignWithFlags(
 // signRemotely has the key's holder produce the signature.
 //
 // The request is not put to this instance's approval engine first. The holder
-// runs the whole decision — the hard rules, its policy, its grants, its human —
-// and asking here as well would put the same operation in front of two people
-// and let the wrong one settle it (§8). What comes back is already checked
+// runs the whole decision — the hard rules, its policy, its grants, and the
+// person, at whichever of their devices the holder reaches (decision BY) — and
+// only the holder's answer can make the signature. Asking here as well would
+// put the same operation in front of the person twice, as two questions, with
+// the one answered here settling nothing (§8). What comes back is already checked
 // against the paired identity and the bytes that were sent, so all that is left
 // is to tell ssh yes or no.
 func (c *connAgent) signRemotely(

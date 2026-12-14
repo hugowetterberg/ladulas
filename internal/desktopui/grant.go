@@ -40,6 +40,10 @@ type grantPicker struct {
 	// obj is the section.
 	obj *fyne.Container
 
+	// places is the toggle of where the promise is kept, nil when there is
+	// nothing to choose (decision BY).
+	places *kit.Toggle
+
 	// lengths is the toggle and seconds what each of its choices is, 0 for
 	// Other.
 	lengths *kit.Toggle
@@ -144,6 +148,27 @@ func newGrantPicker(answer desktop.AnswerModel, send func(bridge.AnswerBody),
 		container.NewCenter(g.lengths))
 
 	g.obj = container.NewVBox(head, container.NewGridWithColumns(max(len(options), 1), options...), g.clock)
+
+	// The request reached this machine by more than one road, so the promise
+	// could be kept on more than one machine: this one when it holds the
+	// key, or a machine that passed it on (decision BY).
+	if len(model.Places) > 1 {
+		names := make([]string, 0, len(model.Places))
+
+		for _, place := range model.Places {
+			name := place.Name
+			if place.Here {
+				name = "this machine"
+			}
+
+			names = append(names, name)
+		}
+
+		g.places = kit.NewToggle(names, model.ChoosePlace)
+		g.places.SetSelected(model.Place())
+
+		g.obj.Add(container.NewHBox(container.NewCenter(kit.Muted("Keep it on")), g.places))
+	}
 
 	g.refresh()
 
@@ -252,6 +277,11 @@ func (g *grantPicker) option(scope string) *widget.Button {
 // answer while an answer is on its way, and back on when it failed.
 func (g *grantPicker) disable(on bool) {
 	setDisabled(g.lengths, on)
+
+	if g.places != nil {
+		setDisabled(g.places, on)
+	}
+
 	setDisabled(g.hours, on)
 	setDisabled(g.minutes, on)
 

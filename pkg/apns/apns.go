@@ -91,8 +91,8 @@ const (
 	keyOfferBody = "A key is waiting for you — tap to review"
 )
 
-// There is deliberately no apns-collapse-id, and the reasoning that put one
-// here was sound and wrong.
+// There is deliberately no apns-collapse-id shared between requests, and the
+// reasoning that put one here was sound and wrong.
 //
 // The argument for it: a requester that parks three requests in a minute is one
 // thing that happened as far as the person holding the phone is concerned, and
@@ -114,6 +114,13 @@ const (
 // One alert per request is what this leaves, which is what was wanted all
 // along: runWake sends at most one alert for a request, a silent push draws
 // nothing, and the relay's throttle bounds a burst.
+//
+// A collapse id *per request* is the one that is right (decision BY), and is
+// PushCollapsing's. One request can be passed on by several machines, each of
+// which knocks; those pushes are one question, and replacing the first unread
+// banner with the second without alerting again is exactly what is wanted.
+// Two different requests carry two different ids and each alerts, which is
+// the property the shared id lost.
 
 // category is what the shell registers its notification actions under. It is a
 // string both sides have to agree on and neither can check, so it is here rather
@@ -201,6 +208,15 @@ func New(opts Options) (*Sender, error) {
 func (s *Sender) Push(
 	ctx context.Context, deviceToken string, style Style, subject Subject,
 ) error {
+	return s.PushCollapsing(ctx, deviceToken, style, subject, "")
+}
+
+// PushCollapsing is Push with a collapse id naming the request it is about,
+// so that every push about that one request alerts once. Empty sends none.
+func (s *Sender) PushCollapsing(
+	ctx context.Context, deviceToken string, style Style, subject Subject,
+	collapse string,
+) error {
 	if deviceToken == "" {
 		return errors.New("apns: no device token")
 	}
@@ -222,6 +238,10 @@ func (s *Sender) Push(
 	req.Header.Set("apns-expiration",
 		strconv.FormatInt(s.now().Add(expiry).Unix(), 10))
 	req.Header.Set("content-type", "application/json")
+
+	if collapse != "" {
+		req.Header.Set("apns-collapse-id", collapse)
+	}
 
 	if style == Silent {
 		// A background push is priority 5 and push type background, and iOS

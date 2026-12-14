@@ -684,9 +684,30 @@ message LocalKey {
 // whatever produced the operation (the SSH agent, ladulas-sign, an incoming
 // peer RPC), evaluated against policy, and either auto-answered or shown to
 // approvers.
+// Relay says that a request was passed on by the machine sending it, one hop,
+// to an approver of its own (decision BY). Every approver is the same person
+// on another device; the relay is how a request that reached one of their
+// machines reaches the device they are at.
+message Relay {
+  // The machine the request started on, as the passing instance's channel
+  // proved it.
+  RequesterInfo origin = 1;
+  // The passing instance signs if this is approved: origin is borrowing a key
+  // the passing instance holds. Otherwise origin holds the key and signs
+  // itself, and the passing instance was asked for a decision.
+  bool relay_signs = 2;
+}
+
 message ApprovalRequest {
   // Random, unique per request. Used for correlation and cancellation.
   string request_id = 1;
+  // Set when the instance asking is passing on a request that reached it
+  // from another machine (decision BY): where the request started, as the
+  // passing instance's channel proved it. It is that instance's word to its
+  // approver, drawn as such, and the receiving side keeps it where it replaces
+  // requester with what its own channel proved. A request that carries one is
+  // never passed on again.
+  Relay relay = 30;
   google.protobuf.Timestamp created_at = 2;
   RequesterInfo requester = 3;
   RequestKind kind = 4;
