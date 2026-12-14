@@ -3,11 +3,14 @@ package kit
 import (
 	"fmt"
 	"image/color"
+	"sync"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
+
+	"github.com/hugowetterberg/ladulas/internal/svgoutline"
 )
 
 // The names of the line icons.
@@ -93,18 +96,63 @@ func HasIcon(name string) bool {
 
 // LineIcon is an icon in a colour, at a stroke width. An unknown name
 // draws nothing.
+//
+// The strokes are outlined into filled shapes before Fyne sees them
+// (svgoutline), because Fyne's renderer draws a stroke-width in device
+// pixels rather than in the icon's units: a width of 2 came out two pixels
+// wide at every size, half again as heavy as the design at sixteen points
+// on an ordinary screen and straddling pixel edges, which is the fuzz that
+// showed worst on the boxy icons — the server and the terminal — until
+// 2026-12-14.
 func LineIcon(name string, c color.Color, width float32) fyne.Resource {
 	r, g, b, a := c.RGBA()
 	hex := fmt.Sprintf("#%02x%02x%02x", r>>8, g>>8, b>>8)
 	opacity := float64(a) / 0xffff
 
-	svg := fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" `+
-		`stroke="%s" stroke-opacity="%.3f" stroke-width="%.2f" stroke-linecap="round" `+
-		`stroke-linejoin="round">%s</svg>`, hex, opacity, width, iconPaths[name])
-
 	// The name carries the colour, so Fyne's image cache tells them apart.
-	return fyne.NewStaticResource(fmt.Sprintf("kit-%s-%s-%.0f-%.1f.svg", name, hex[1:], opacity*100, width),
-		[]byte(svg))
+	resName := fmt.Sprintf("kit-%s-%s-%.0f-%.1f.svg", name, hex[1:], opacity*100, width)
+
+	lineIcons.mu.Lock()
+	defer lineIcons.mu.Unlock()
+
+	if res, ok := lineIcons.drawn[resName]; ok {
+		return res
+	}
+
+	svg := []byte(fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" `+
+		`stroke="%s" stroke-opacity="%.3f" stroke-width="%.2f" stroke-linecap="round" `+
+		`stroke-linejoin="round">%s</svg>`, hex, opacity, width, iconPaths[name]))
+
+	outlined, err := svgoutline.Outline(svg, svgoutline.WithResolution(iconResolution))
+	if err != nil {
+		// Drawn as strokes, at the wrong weight, rather than not at all.
+		fyne.LogError("outline the "+name+" icon", err)
+
+		outlined = svg
+	}
+
+	res := fyne.NewStaticResource(resName, outlined)
+
+	if lineIcons.drawn == nil {
+		lineIcons.drawn = map[string]fyne.Resource{}
+	}
+
+	lineIcons.drawn[resName] = res
+
+	return res
+}
+
+// iconResolution is the size a line icon is outlined at: curves are
+// flattened finer than a device pixel for any icon up to 64 points on a 4x
+// screen.
+const iconResolution = 256
+
+// lineIcons keeps each outlined icon, since an IconView asks for its icon
+// again on every refresh. Colours come from the theme, so the set is
+// bounded by icons times the colours a theme has.
+var lineIcons struct {
+	mu    sync.Mutex
+	drawn map[string]fyne.Resource
 }
 
 // ThemedIcon is an icon in a theme colour, as the theme is now. A

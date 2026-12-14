@@ -8686,10 +8686,35 @@ in a corner. So the first Fyne window (decision BB) drew a disc in a
 colour taken from the fingerprint instead. `desktop.AvatarSVG` rewrites
 the document into the subset oksvg does draw: the nesting becomes
 transformed groups, every `<use>` a copy of what it names, the clips go
-(each clips to its own whole canvas), and the backdrop's overlay blend,
-which oksvg has no notion of, becomes the same strokes drawn faint. The
-face is the phones' face, from the same seed. The disc remains only for a
-missing fingerprint or a drawing that fails.
+(each clips to its own whole canvas), a mask becomes the mask's own
+shapes in the masked content's colour, and the backdrop's overlay blend,
+which oksvg has no notion of, becomes the colour the blend produces over
+the backdrop's one flat fill. The face is the phones' face, from the same
+seed. The disc remains only for a missing fingerprint or a drawing that
+fails.
+
+**What the first flattening got wrong, corrected 2026-12-14.** It dropped
+masks without replacing them, and the beards draw the mouth through one:
+a 40% white rectangle masked to the mouth. Unmasked, the rectangle was a
+white veil over the backdrop, the hair and the beard, which read as a
+washed-out face with a grey beard. And it drew the overlay as faint
+white, which is a pale backdrop rather than the phone's bright one.
+
+**Strokes are outlined, everywhere Fyne draws our SVG, since
+2026-12-14.** oksvg takes `stroke-width` in output pixels: it scales a
+path's points by the viewBox and the transforms, and never the width of
+the line along them. So the line icons' width of 2 in 24 units was two
+device pixels at every size, heavier than the design at sixteen points
+and straddling pixel edges, which smeared the boxy icons (server,
+terminal) worst; and the avatar's 8-unit loops were fat wedges in a
+34-point disc. `internal/svgoutline` runs oksvg's own fill and stroke
+pipeline once at a large size, records the polygons it would have filled
+instead of filling them, and writes them back as filled paths, which
+scale like anything else. A stroke under a scaling transform has to have
+its width baked in before that, since oksvg keeps the transform out of
+reach; the flattener does so. **Do not hand Fyne a stroked SVG** —
+through `kit.LineIcon`, `desktop.AvatarSVG` or anything new — without
+outlining it.
 
 **Where the characters are, since 2026-08-14.** They used to be on the
 peer card as well, shortened to sixteen characters under the name, on
