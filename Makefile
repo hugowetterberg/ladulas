@@ -154,6 +154,33 @@ uninstall-dropin:
 	systemctl --user daemon-reload
 	@echo "ladulas.service runs its unit's own ExecStart again; restart it to pick that up"
 
+# install-launchd is the macOS way to run the daemon: it writes the launchd
+# agent in contrib/ to ~/Library/LaunchAgents, pointing at the ladulasd in
+# $(GOBIN), and (re)loads it. Run it after make install-headless. Like a
+# restart on Linux it seals the store; `ladulas unlock` opens it.
+LAUNCHD_LABEL ?= nu.wetterberg.ladulas
+LAUNCHD_PLIST ?= $(HOME)/Library/LaunchAgents/$(LAUNCHD_LABEL).plist
+
+.PHONY: install-launchd
+install-launchd:
+	@test -x $(GOBIN)/ladulasd || { echo "$(GOBIN)/ladulasd does not exist — run make install-headless first."; exit 1; }
+	@mkdir -p $(dir $(LAUNCHD_PLIST)) $(HOME)/Library/Logs/ladulas
+	sed -e 's|@GOBIN@|$(GOBIN)|g' -e 's|@HOME@|$(HOME)|g' contrib/$(LAUNCHD_LABEL).plist > $(LAUNCHD_PLIST)
+	-launchctl bootout gui/$$(id -u)/$(LAUNCHD_LABEL) 2>/dev/null
+	@# bootout returns before the job is gone, and bootstrapping over it
+	@# fails with "Input/output error".
+	@for i in 1 2 3 4 5 6 7 8 9 10; do \
+		launchctl print gui/$$(id -u)/$(LAUNCHD_LABEL) >/dev/null 2>&1 || break; \
+		sleep 0.5; \
+	done
+	launchctl bootstrap gui/$$(id -u) $(LAUNCHD_PLIST)
+	@echo "ladulasd is running under launchd; unlock it with: ladulas unlock"
+
+.PHONY: uninstall-launchd
+uninstall-launchd:
+	-launchctl bootout gui/$$(id -u)/$(LAUNCHD_LABEL)
+	rm -f $(LAUNCHD_PLIST)
+
 # ICON_MASTER is the one picture that is drawn by hand. Everything else — the
 # tray icon, the theme sizes below — is generated from it or copied from it.
 ICON_MASTER ?= internal/branding/icon-1024.png

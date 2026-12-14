@@ -1,0 +1,49 @@
+name: macos
+
+# The one place sync meets macOS before a Mac in the fleet does (decision BZ
+# and the darwin halves of treefs and watch). Nothing on a Linux box can
+# compile the FSEvents watcher — it is cgo against CoreServices — or find out
+# what APFS does with a name that differs only in case, so this runs on a
+# macOS runner: the daemon has to build, and sync's tests have to pass, on
+# every push that could change either.
+#
+# It covers sync and the packages a headless daemon is made of. The desktop
+# application and the agent on a Mac are not built here yet; when they are,
+# they join this job rather than getting one of their own.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Build the headless daemon
+        run: go build -o "$RUNNER_TEMP/bin/" ./cmd/ladulasd ./cmd/ladulas-sign ./cmd/ladulas
+
+      - name: Vet sync
+        run: go vet ./internal/sync/... ./internal/child/...
+
+      # TMPDIR resolved: a Mac's is under /var, which is a symlink to
+      # /private/var, and sync stores a parent folder by its resolved path,
+      # so a test comparing the path it chose with the one stored would be
+      # comparing two spellings of one directory.
+      - name: Test sync
+        run: |
+          export TMPDIR="$(realpath "$TMPDIR")"
+          go test ./internal/sync/... ./internal/child/... ./pkg/peercred/...

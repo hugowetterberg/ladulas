@@ -837,7 +837,17 @@ func TestReconcileTileEmpty(t *testing.T) {
 // TestErrorLineTakesNoRoom: the error line under the page is there only
 // while there is an error, and leaves no blank bar otherwise.
 func TestErrorLineTakesNoRoom(t *testing.T) {
-	u, onUI := newUI(t, t.TempDir()+"/none.sock")
+	// A short path: a Mac's temporary directory is long enough to put a
+	// socket under it past the 104 bytes a unix socket's path may have,
+	// which fails as something other than "not running".
+	dir, err := os.MkdirTemp("/tmp", "appui")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+
+	u, onUI := newUI(t, dir+"/none.sock")
 
 	if read(onUI, u.messageBox.Visible) {
 		t.Error("the error line shows with no error")

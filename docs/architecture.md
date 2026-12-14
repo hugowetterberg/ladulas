@@ -2731,7 +2731,8 @@ which builds for android and ios without cgo (`internal/phonebuild` holds
 it there), and is a cache: a database of another schema version is
 dropped and made again, and content already on disk with the announced
 hash is not fetched twice. The watcher, `treefs`, conflicts, the trash
-and git sync are two-way and Linux-only, and stay in `internal/sync`.
+and git sync are two-way, run on Linux and macOS (decision BZ), and stay
+in `internal/sync`.
 
 **A resume point holds only for the source and the filter it was taken
 under.** A project switched to full, or back from a relayed stream at the
@@ -3088,6 +3089,71 @@ What is left out: a phone gets no loose files yet, which needs the
 replica to map the root project to a directory name of its own; and a
 Syncthing folder's `.stignore` is ignored by default rather than read, so
 its patterns are rules to add by hand.
+
+### Sync on a Mac — **Decision BZ** (2026-12-14)
+
+Neither psync nor Ladulås had run on macOS; goldie, a Mac, was left out
+because psync did not build there. The two-way engine now builds and runs
+on darwin, as a headless `ladulasd` under launchd. What each Linux
+primitive became:
+
+* **The swap and the no-replace rename** are `renameatx_np` with
+  `RENAME_SWAP` and `RENAME_EXCL` (`treefs_darwin.go`), the same atomic
+  guarantees `renameat2` gives. Off Linux and macOS they still return
+  `ErrUnsupported`, so nothing is ever applied half-way on a platform
+  nobody has looked at.
+* **Durability** has no `syncfs(2)`, and `fsync(2)` on a Mac stops at the
+  drive's cache. Each received file is fsynced as it is finished
+  (`treefs.SyncFile`, a no-op on Linux), and the batch's one barrier is
+  `fcntl(F_FULLFSYNC)`, which makes the drive flush the cache those files
+  are in. The batching (`durabilityQueue`) is unchanged.
+* **Watching** is FSEvents (`watch/fsevents_darwin.go`). fsnotify's macOS
+  backend is kqueue, one descriptor per watched *file*, which runs out
+  long before a tree of projects is watched. One FSEvents stream covers a
+  hierarchy; a directory added below one already streamed costs nothing,
+  events are filtered back to the directories added, and dropped events
+  arrive as `ErrOverflow`, which the caller already answers with a rescan.
+  There is no watch budget to ration (`watch.Unlimited`). It is cgo against
+  CoreServices; a darwin build without cgo falls back to kqueue.
+* **Timestamps**: darwin has no `UTIME_OMIT`, so setting a file's mtime
+  writes its access time back as it was read.
+* **Logging**: there is no journald; the daemon logs to the file launchd
+  gives it.
+
+**A volume that folds names keeps a peer's case variant as a conflict.**
+APFS is case-insensitive and normalisation-insensitive by default, so
+`Notes` and `notes` are one entry on a Mac and two on a Linux peer. Applied
+as two, the second would be swapped with the first — the same entry — and
+a different file's content would replace it. So, on a volume that folds
+names (found by a probe file in the folder's temporary directory, so a
+case-sensitive APFS volume behaves like Linux), a peer's *new* path that
+folds onto a different live path here, or has a directory on the way that
+does, is fetched and kept among the conflicts with the reason `case`, and
+not applied; this machine's entry stays. The peers keep their copy, and
+the clash is resolved where both names fit, by renaming one. Within one
+batch the first spelling in path order wins. An untracked local entry the
+index could not warn about is caught when the file is put into place, and
+restoring a `case` conflict into a path that finds another entry is
+refused. What is left, stated: a peer renaming a directory only in case
+(`docs` to `Docs`) arrives on the Mac as new paths that clash and
+deletions that apply, so the files land in the trash and among the
+conflicts rather than in the renamed directory — nothing is lost, and the
+rename has to be made on the Mac too.
+
+**Running it.** `make install-headless` and `make install-launchd`: a
+per-user launchd agent (`contrib/nu.wetterberg.ladulas.plist`) that starts
+`ladulasd run`, which starts sync as its child like everywhere else. The
+sockets are the daemon's defaults without `XDG_RUNTIME_DIR`, under
+`~/.ladulas`, where every client looks too. There is no
+`systemd-ask-password`, so the store comes up sealed and `ladulas unlock`
+in a terminal opens it. A macOS job in CI (`.github/workflows/macos.yml`)
+builds the daemon and runs sync's tests, because nothing on Linux can
+compile the FSEvents watcher or find out what APFS does with a name.
+
+Not done yet: the desktop application and the SSH agent on a Mac have not
+been run; the scanner's idle I/O class has no macOS counterpart
+(`setiopolicy_np` is not in `x/sys/unix`), so a scan competes at normal
+priority.
 
 ## 9. Approval engine and policies
 
@@ -7333,9 +7399,11 @@ and it is open.
   from start-up rather than on first connection.
 * **iOS**: built (M6, M11, M12) — SwiftUI shell over the gomobile core,
   Secure Enclave P-256 keys, portable keys beside them, APNs wake-ups.
-* **macOS (intent)**: nothing platform-specific is written, and there is no
-  Apple hardware here to run it on. The keychain wrapping and the unix
-  socket agent should both work as they do on Linux; nobody has tried.
+* **macOS**: sync runs, as a headless `ladulasd` under launchd (decision
+  BZ): `renameatx_np` for the swap, `F_FULLFSYNC` for durability, FSEvents
+  for watching, and a peer's case variant kept as a conflict on a volume
+  that folds names. The desktop application, the keychain wrapping and the
+  unix socket agent should work as they do on Linux; nobody has run them.
 * **Windows (intent)**: named pipe takeover per §4 and DPAPI for the DEK
   are designed and unbuilt. The agent listens on unix sockets only, and
   `go-winio` is not a dependency.
@@ -8193,6 +8261,7 @@ Added 2026-12-13:
 | BW | How a parent folder reaches another machine | **It is shared from the machine that has it.** An agent machine joins at once through remote admin, at the path mirrored from the sharer's home; a trusted machine gets an invitation it accepts, at that path or another, or declines; only trusted machines invite or are invited, and sharing through remote admin is refused. Sharing can start the machine seeding: until the sharer's `RoundDone` has been applied it announces nothing and takes every peer's version over its own, kept as a conflict loser; with mirror, the files no peer has then go to its trash, except what is ignored, held back as large, under `.git` or in a project the sharer does not announce. Rationale in §8 |
 | BX | What becomes of the files lying directly in a parent folder | **They are the root project, `.`: flat, never a directory or a reserved name, and synced like a project.** Nothing reaches through it into the folder, applying or serving; it is never gone, never opted out of, and paused instead; the directory wins over a loose file of the same name; it travels in `FolderState.root`, so only a peer that knows it, and has scanned it, is sent it, and never a phone; it is no project to git cards, runs, chat or `cwd_allow`. `.git` became a reserved project name, and the default ignores cover OS and editor droppings. Rationale in §8 |
 | BY | Whether a request from another machine reaches the person's other devices | **Yes, one hop, and every holder of a borrowed key at once.** Every approver is the same person; a request from a peer is passed on, marked (`relay`), to each device that draws where it started, never back and never further. Copies of one request share one card and one push; the answer goes to one road. A promise is placed on the machine the person picks. Supersedes AT's order. Rationale in §9 |
+| BZ | How sync runs on a Mac | **The Linux engine with darwin primitives, and a case variant kept as a conflict.** `renameatx_np` swaps, `F_FULLFSYNC` after per-file fsync for durability, FSEvents for watching; on a volume that folds names a peer's new path that folds onto a different one here is kept among the conflicts rather than swapped with it. A launchd agent runs `ladulasd`, unlocked from a terminal. Rationale in §8 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the

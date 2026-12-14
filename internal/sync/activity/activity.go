@@ -48,6 +48,7 @@ import (
 	"database/sql"
 	"fmt"
 	"log/slog"
+	"math"
 	"math/rand/v2"
 	"os"
 	"path"
@@ -220,8 +221,13 @@ func (o *Options) fill() {
 	}
 }
 
-// systemWatchBudget is DefaultWatchShare of fs.inotify.max_user_watches.
+// systemWatchBudget is DefaultWatchShare of fs.inotify.max_user_watches,
+// and unbounded for a backend with no per-directory budget (FSEvents).
 func systemWatchBudget() int {
+	if watch.Unlimited {
+		return math.MaxInt32
+	}
+
 	b, err := os.ReadFile("/proc/sys/fs/inotify/max_user_watches")
 	if err != nil {
 		return FallbackMaxWatches

@@ -16,6 +16,7 @@ func TestDefaults(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", "/xdg/state")
 	t.Setenv("XDG_CONFIG_HOME", "/xdg/config")
 	t.Setenv("XDG_RUNTIME_DIR", "/run/user/1000")
+	clearSockets(t)
 
 	cfg, err := config.Config{}.Resolve()
 	if err != nil {
@@ -24,7 +25,7 @@ func TestDefaults(t *testing.T) {
 
 	want := config.Config{
 		StateDir:      "/xdg/state/ladulas/sync",
-		ConfigDir:     "/xdg/config/ladulas/sync",
+		ConfigDir:     configDir(t),
 		SocketPath:    "/run/user/1000/ladulas/sync.sock",
 		PsyncStateDir: "/xdg/state/psync",
 		MCPSocket:     "/run/user/1000/ladulas/sync-mcp.sock",
@@ -41,6 +42,7 @@ func TestFallbacks(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", "relative/is/ignored")
 	t.Setenv("XDG_CONFIG_HOME", "")
 	t.Setenv("XDG_RUNTIME_DIR", "")
+	clearSockets(t)
 
 	cfg, err := config.Config{}.Resolve()
 	if err != nil {
@@ -49,7 +51,7 @@ func TestFallbacks(t *testing.T) {
 
 	want := config.Config{
 		StateDir:      filepath.Join(home, ".local/state/ladulas/sync"),
-		ConfigDir:     filepath.Join(home, ".config/ladulas/sync"),
+		ConfigDir:     configDir(t),
 		SocketPath:    filepath.Join(home, ".ladulas/sync.sock"),
 		PsyncStateDir: filepath.Join(home, ".local/state/psync"),
 		MCPSocket:     filepath.Join(home, ".ladulas/sync-mcp.sock"),
@@ -57,6 +59,30 @@ func TestFallbacks(t *testing.T) {
 	if cfg != want {
 		t.Fatalf("got %+v, want %+v", cfg, want)
 	}
+}
+
+// clearSockets drops the socket overrides a developer's shell may export,
+// as a Mac's has to without XDG_RUNTIME_DIR.
+func clearSockets(t *testing.T) {
+	t.Helper()
+
+	for _, env := range []string{"LADULAS_SOCK", "LADULAS_SYNC_SOCK", "LADULAS_SYNC_MCP_SOCK"} {
+		t.Setenv(env, "")
+	}
+}
+
+// configDir is the platform's configuration directory with sync's under it:
+// XDG_CONFIG_HOME or ~/.config on Linux, ~/Library/Application Support on a
+// Mac, which os.UserConfigDir answers for both.
+func configDir(t *testing.T) string {
+	t.Helper()
+
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return filepath.Join(dir, "ladulas", "sync")
 }
 
 func TestOverridesKept(t *testing.T) {

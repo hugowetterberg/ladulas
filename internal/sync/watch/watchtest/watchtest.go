@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"sync"
 	"syscall"
+	"time"
 
 	"github.com/hugowetterberg/ladulas/internal/sync/watch"
 )
@@ -24,6 +25,22 @@ type Faulty struct {
 	drop    bool
 	watched map[string]bool
 	once    sync.Once
+	// last is when an event last came through.
+	last time.Time
+}
+
+// SinceLast is how long ago an event last came through, so that a test can
+// wait for a backend that delivers late — FSEvents batches, and under load
+// holds events back — to have said everything it is going to.
+func (f *Faulty) SinceLast() time.Duration {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if f.last.IsZero() {
+		return time.Duration(1<<63 - 1)
+	}
+
+	return time.Since(f.last)
 }
 
 // New wraps inner. With no limit set, Add passes straight through.
@@ -60,6 +77,10 @@ func New(inner watch.Watcher) *Faulty {
 			if drop {
 				continue
 			}
+
+			f.mu.Lock()
+			f.last = time.Now()
+			f.mu.Unlock()
 
 			select {
 			case f.events <- ev:

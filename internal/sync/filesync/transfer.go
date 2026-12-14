@@ -744,7 +744,16 @@ func (s *session) fetchSmall(ctx context.Context, ref projectRef, dirs *folderDi
 func (s *session) finishReceived(dirs *folderDirs, r *receiving) error {
 	it := r.item
 
-	err := r.f.Close()
+	// On macOS the batch's barrier flushes only the drive, so the file's own
+	// data goes out first; elsewhere this does nothing (treefs.SyncFile).
+	err := treefs.SyncFile(r.f)
+	if err != nil {
+		_ = r.f.Close()
+
+		return fmt.Errorf("write out temporary file: %w", err)
+	}
+
+	err = r.f.Close()
 	if err != nil {
 		return fmt.Errorf("close temporary file: %w", err)
 	}
@@ -925,6 +934,11 @@ func (s *session) fetchLarge(ctx context.Context, ref projectRef, dirs *folderDi
 	err = f.Chmod(withExec(0o644, e.Exec))
 	if err != nil {
 		return fmt.Errorf("set mode of temporary file: %w", err)
+	}
+
+	err = treefs.SyncFile(f)
+	if err != nil {
+		return fmt.Errorf("write out temporary file: %w", err)
 	}
 
 	err = treefs.Rename(dirs.tmp, partial, dirs.tmp, it.TmpName)

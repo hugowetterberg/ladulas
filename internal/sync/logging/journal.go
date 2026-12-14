@@ -15,8 +15,6 @@ import (
 	"sync"
 	"syscall"
 	"time"
-
-	"golang.org/x/sys/unix"
 )
 
 // DefaultJournalSocket is where journald listens for native protocol
@@ -180,31 +178,7 @@ func (c *journalConn) send(b []byte) error {
 
 	// Too large for a datagram: journald accepts the entry in a sealed
 	// memfd passed as the only content of the datagram.
-	fd, err := unix.MemfdCreate("ladulas-sync-journal", unix.MFD_CLOEXEC|unix.MFD_ALLOW_SEALING)
-	if err != nil {
-		return fmt.Errorf("create memfd for journald: %w", err)
-	}
-
-	f := os.NewFile(uintptr(fd), "ladulas-sync-journal")
-	defer func() { _ = f.Close() }()
-
-	_, err = f.Write(b)
-	if err != nil {
-		return fmt.Errorf("write memfd for journald: %w", err)
-	}
-
-	_, err = unix.FcntlInt(f.Fd(), unix.F_ADD_SEALS,
-		unix.F_SEAL_SHRINK|unix.F_SEAL_GROW|unix.F_SEAL_WRITE|unix.F_SEAL_SEAL)
-	if err != nil {
-		return fmt.Errorf("seal memfd for journald: %w", err)
-	}
-
-	_, _, err = c.conn.WriteMsgUnix(nil, unix.UnixRights(int(f.Fd())), c.addr)
-	if err != nil {
-		return fmt.Errorf("pass memfd to journald: %w", err)
-	}
-
-	return nil
+	return c.sendLarge(b)
 }
 
 func priority(l slog.Level) int {

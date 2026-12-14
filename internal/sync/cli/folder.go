@@ -283,6 +283,12 @@ func resolveFolder(ctx context.Context, c localapi.Clients, ref string) (string,
 
 	abs, _ := filepath.Abs(ref)
 
+	// Folders are stored with their symlinks followed: /var is /private/var
+	// on a Mac.
+	if real, err := filepath.EvalSymlinks(abs); err == nil {
+		abs = real
+	}
+
 	for _, f := range res.GetFolders() {
 		if f.GetFolderId() == ref || f.GetPath() == abs {
 			return f.GetFolderId(), nil

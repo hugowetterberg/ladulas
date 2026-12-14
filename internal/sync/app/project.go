@@ -34,7 +34,7 @@ func ProjectLabel(name string) string {
 // the peers that take part in the project; an opted-out project is still
 // the project, synced with nobody.
 func ProjectAt(report *localv1.GetStatusResponse, path string) (*ladulasv1.SyncedProject, bool) {
-	path = filepath.Clean(path)
+	path = resolved(path)
 
 	for _, f := range report.GetFolders() {
 		root := filepath.Clean(f.GetPath())
@@ -168,4 +168,19 @@ func (l Locator) Named(ctx context.Context, name string) ([]string, error) {
 // so that joining it to the folder's path stays inside the folder.
 func projectName(name string) bool {
 	return name != "" && name != "." && name != ".." && !strings.ContainsAny(name, `/\`)
+}
+
+// resolved is a path with its symlinks followed, as a parent folder's path
+// is stored (FolderService resolves it when the folder is added): /tmp is
+// /private/tmp on a Mac, and a project reached through a symlinked directory
+// is still that project. A path that is not there stays as it was given.
+func resolved(path string) string {
+	path = filepath.Clean(path)
+
+	real, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return path
+	}
+
+	return real
 }

@@ -304,18 +304,6 @@ func (d *Dir) ReadNames() ([]string, error) {
 	return names, nil
 }
 
-// SetMtime sets an entry's modification time, without following a
-// symlink.
-func (d *Dir) SetMtime(name string, mtimeNS int64) error {
-	ts := []unix.Timespec{
-		{Nsec: unix.UTIME_OMIT},
-		unix.NsecToTimespec(mtimeNS),
-	}
-
-	return d.pathErr("utimens", name,
-		unix.UtimesNanoAt(d.fd(), name, ts, unix.AT_SYMLINK_NOFOLLOW))
-}
-
 // Chmod sets the permission bits of a file that is not a symlink.
 func (d *Dir) Chmod(name string, perm fs.FileMode) error {
 	return d.pathErr("chmod", name, unix.Fchmodat(d.fd(), name, uint32(perm.Perm()), 0))

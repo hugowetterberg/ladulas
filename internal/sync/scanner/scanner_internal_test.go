@@ -565,6 +565,12 @@ func compareStrings(a, b string) int {
 func TestScanRejectsUnsafePaths(t *testing.T) {
 	e := newEnv(t)
 
+	// .GIT and .git below are one directory on a volume that folds names;
+	// pathsafe's own tests cover the variants there.
+	if foldsNames(t, e.path("")) {
+		t.Skip("this volume folds names, as a Mac's does")
+	}
+
 	e.write("p/ok.txt", "ok")
 	e.write("p/.GIT/hooks/pre-commit", "evil")
 	e.write("p/sub/.Git/config", "evil")
@@ -673,6 +679,12 @@ func TestScanRejectsUnsafePaths(t *testing.T) {
 
 func TestScanRecordsCollisions(t *testing.T) {
 	e := newEnv(t)
+
+	// Two names that differ only in case are one file on a volume that
+	// folds them, so there is nothing to collide there.
+	if foldsNames(t, e.path("")) {
+		t.Skip("this volume folds names, as a Mac's does")
+	}
 
 	e.write("p/README.md", "a")
 	e.write("p/readme.md", "b")
@@ -1181,9 +1193,7 @@ func TestScanDoesNotOverwriteAnApplyMadeMeanwhile(t *testing.T) {
 		// row for it.
 		e.write("proj/z.txt", "from a peer")
 
-		var st unix.Stat_t
-
-		err := unix.Lstat(e.path("proj/z.txt"), &st)
+		info, err := os.Lstat(e.path("proj/z.txt"))
 		if err != nil {
 			t.Error(err)
 			close(applied)
@@ -1191,11 +1201,13 @@ func TestScanDoesNotOverwriteAnApplyMadeMeanwhile(t *testing.T) {
 			return
 		}
 
+		st := statOf(info)
+
 		changes := []index.Change{{
 			Entry: index.Entry{
 				Path: "z.txt", Kind: index.File, Hash: hashOf("from a peer"),
-				Size: st.Size, MtimeNS: st.Mtim.Nano(), CtimeNS: st.Ctim.Nano(),
-				Inode: st.Ino, Dev: st.Dev, IndexedNS: time.Now().UnixNano(),
+				Size: st.size, MtimeNS: st.mtimeNS, CtimeNS: st.ctimeNS,
+				Inode: st.inode, Dev: st.dev, IndexedNS: time.Now().UnixNano(),
 			},
 			ContentChanged: true,
 		}}
@@ -1226,4 +1238,23 @@ func TestScanDoesNotOverwriteAnApplyMadeMeanwhile(t *testing.T) {
 	if got.Seq != seq || string(got.Hash) != string(hashOf("from a peer")) {
 		t.Errorf("z.txt = seq %d, want the apply's %d", got.Seq, seq)
 	}
+}
+
+// foldsNames reports whether the volume holding dir treats names that differ
+// only in case as one.
+func foldsNames(t *testing.T, dir string) bool {
+	t.Helper()
+
+	probe := filepath.Join(dir, "Fold-Probe")
+
+	err := os.WriteFile(probe, nil, 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer func() { _ = os.Remove(probe) }()
+
+	_, err = os.Stat(filepath.Join(dir, "fold-probe"))
+
+	return err == nil
 }

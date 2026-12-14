@@ -1007,6 +1007,16 @@ func (e *Engine) ResolveConflict(ctx context.Context, id string, how Resolution)
 			break
 		}
 
+		// Restoring into a name that finds a different entry, on a volume
+		// that folds names, would swap that entry out (decision BZ).
+		if e.foldsNames(f.FolderID, dirs) {
+			real, rerr := realName(dir, base)
+			if rerr == nil && real != base {
+				return "", fmt.Errorf("resolve conflict %s: %q: %w; rename one of them first, or keep both",
+					id, path.Join(path.Dir(c.Path), real), errSpelledOtherwise)
+			}
+		}
+
 		err = treefs.Exchange(dirs.conflicts, id, dir, base)
 		if errors.Is(err, fs.ErrNotExist) {
 			err = treefs.RenameNoReplace(dirs.conflicts, id, dir, base)

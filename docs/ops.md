@@ -1284,6 +1284,23 @@ holds the key while somebody sits at another that holds it too, and has to
 be approved by ssh-ing into the first. Since BY every holder is asked at
 once; on an older borrower they are still asked in turn.
 
+### A Mac's daemon is not running, or a file never arrives there
+
+On a Mac (decision BZ) the daemon is a launchd agent, not a systemd unit:
+`launchctl print gui/$(id -u)/nu.wetterberg.ladulas` says whether it runs,
+and its log, sync's included, is `~/Library/Logs/ladulas/ladulasd.log` —
+there is no journald. It starts sealed, always: `ladulas unlock` in a
+terminal. `make install-launchd` reloads it, which seals it again. The
+sockets are under `~/.ladulas`, not `$XDG_RUNTIME_DIR`.
+
+A file a Linux peer has that never appears on the Mac is usually a **case
+clash**: the Mac's volume holds `notes` and cannot also hold `Notes`, so
+the peer's is kept among the conflicts with the reason `case` and the
+daemon logs "a peer's path differs only in case from one here". Rename one
+of the two on a Linux machine; restoring it on the Mac is refused. The
+log's "the folder's volume folds names" at the first apply says the check
+is on; a case-sensitive APFS volume never prints it.
+
 ### A shared folder never reaches the other machine
 
 Sharing (decision BW) joins an agent machine at once and invites a trusted

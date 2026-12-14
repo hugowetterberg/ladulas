@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -26,6 +27,14 @@ func TestEvents(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// An FSEvents stream registers with fseventsd asynchronously, so a write
+	// made the instant Add returns can come before the stream sees anything.
+	// Activity watches a directory first and scans it after, which covers
+	// the gap; this test only wants to see an event delivered.
+	if runtime.GOOS == "darwin" {
+		time.Sleep(200 * time.Millisecond)
+	}
+
 	err = os.WriteFile(filepath.Join(dir, "f"), []byte("x"), 0o644)
 	if err != nil {
 		t.Fatal(err)
@@ -38,7 +47,10 @@ func TestEvents(t *testing.T) {
 		}
 	case err := <-w.Errors():
 		t.Fatal(err)
-	case <-time.After(5 * time.Second):
+	case <-time.After(30 * time.Second):
+		// Long, because fseventsd works through a backlog first: right after
+		// TestOverflow has written its tens of thousands of files, it holds
+		// new events back for seconds.
 		t.Fatal("no event")
 	}
 

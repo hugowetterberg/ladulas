@@ -105,6 +105,10 @@ type Options struct {
 	// OnHeld, if set, is called after an agent machine's update to git
 	// configuration was held rather than applied (decision BJ).
 	OnHeld func()
+	// FoldsNames, if set, says whether a folder's volume folds names that
+	// differ only in case or normalisation, instead of probing it
+	// (decision BZ). For tests, which run on volumes that do not.
+	FoldsNames func(folderID string) bool
 
 	// PollInterval is how often the engine checks the index for local
 	// changes it was not told about with Notify.
@@ -159,8 +163,12 @@ type Engine struct {
 	peers *peering.Service
 	log   *slog.Logger
 	self  string
-	dq    *durabilityQueue
-	stats Stats
+	// folds remembers, per folder, whether its volume folds names
+	// (casefold.go).
+	foldMu sync.Mutex
+	folds  map[string]bool
+	dq     *durabilityQueue
+	stats  Stats
 
 	indexID string
 

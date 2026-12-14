@@ -1488,10 +1488,15 @@ infrastructure at all. The core is already bound for gomobile and the
 keystore decides per key rather than per platform, so what is missing is
 the shell rather than the design.
 
-**Windows and macOS.** Designed and unbuilt. Windows needs the named-pipe
-agent (`\\.\pipe\openssh-ssh-agent`, the takeover 1Password does) and DPAPI
-for the DEK; macOS needs nothing platform-specific written but has never
-been run, because there is no Apple hardware here.
+**Windows.** Designed and unbuilt: the named-pipe agent
+(`\\.\pipe\openssh-ssh-agent`, the takeover 1Password does) and DPAPI for
+the DEK.
+
+**macOS: sync only, so far.** A headless `ladulasd` with sync runs under
+launchd (`make install-headless install-launchd`, then `ladulas unlock`;
+decision BZ), and a CI job builds it and runs sync's tests on a macOS
+runner. The desktop application and the SSH agent on a Mac have not been
+run.
 
 **A request made in the first moments after pairing can be refused for no
 better reason than timing.** Pairing writes the trust record; the link that

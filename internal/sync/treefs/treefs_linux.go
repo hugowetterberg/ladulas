@@ -46,3 +46,15 @@ func RenameNoReplace(from *Dir, fromName string, to *Dir, toName string) error {
 func (d *Dir) Syncfs() error {
 	return d.pathErr("syncfs", ".", unix.Syncfs(d.fd()))
 }
+
+// SyncFile does nothing on Linux: the batch's syncfs(2) writes every dirty
+// page on the filesystem, so a file needs nothing of its own first.
+func SyncFile(_ *os.File) error {
+	return nil
+}
+
+// SetMtime sets an entry's modification time, without following a
+// symlink.
+func (d *Dir) SetMtime(name string, mtimeNS int64) error {
+	return setMtimeOmitAtime(d, name, mtimeNS)
+}

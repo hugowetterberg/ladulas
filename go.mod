@@ -15,6 +15,7 @@ require (
 	fyne.io/fyne/v2 v2.8.4
 	github.com/charmbracelet/x/ansi v0.11.8
 	github.com/dicebear/dicebear-go/v10 v10.5.0
+	github.com/fsnotify/fsevents v0.2.0
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/gobwas/glob v1.0.0
 	github.com/godbus/dbus/v5 v5.2.2

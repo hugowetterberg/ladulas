@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  The macOS counterpart of contrib/ladulas.service: a per-user launchd agent
+  that runs ladulasd, which starts the sync process and the broker as its
+  children (decision BO). `make install-launchd` writes it to
+  ~/Library/LaunchAgents with @GOBIN@ and @HOME@ filled in, and loads it.
+
+  There is no systemd-ask-password on a Mac, so the store comes up sealed and
+  waits: unlock it with `ladulas unlock` in a terminal. The sockets are the
+  daemon's defaults without XDG_RUNTIME_DIR, under ~/.ladulas, which is where
+  ladulas, ladulas-sign and the agent socket all look by default too.
+-->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>nu.wetterberg.ladulas</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>@GOBIN@/ladulasd</string>
+		<string>run</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<dict>
+		<key>SuccessfulExit</key>
+		<false/>
+	</dict>
+	<key>ThrottleInterval</key>
+	<integer>2</integer>
+	<key>ProcessType</key>
+	<string>Interactive</string>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>LADULAS_UNLOCK</key>
+		<string>none</string>
+		<!-- launchd gives the daemon no terminal to approve at. -->
+		<key>LADULAS_CONSOLE</key>
+		<string>off</string>
+		<!-- launchd's own PATH has no Homebrew in it, and the broker runs
+		     published commands with this environment (decision BO). -->
+		<key>PATH</key>
+		<string>/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin</string>
+	</dict>
+	<key>StandardOutPath</key>
+	<string>@HOME@/Library/Logs/ladulas/ladulasd.log</string>
+	<key>StandardErrorPath</key>
+	<string>@HOME@/Library/Logs/ladulas/ladulasd.log</string>
+	<key>SoftResourceLimits</key>
+	<dict>
+		<key>Core</key>
+		<integer>0</integer>
+	</dict>
+</dict>
+</plist>

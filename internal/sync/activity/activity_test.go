@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"sync"
 	"testing"
@@ -94,6 +95,15 @@ func newEnvWithFiles(
 
 	for _, f := range files {
 		writeFile(t, filepath.Join(parent, filepath.FromSlash(f)), f)
+	}
+
+	// FSEvents hands a new stream writes it had not yet delivered when the
+	// stream started, so the setup above would arrive as events and wake
+	// projects the tests expect to start at rest. inotify has no such
+	// backlog. Waiting it out is the test's business: a project woken by a
+	// write made just before the daemon started is harmless.
+	if runtime.GOOS == "darwin" {
+		time.Sleep(time.Second)
 	}
 
 	ix := index.New(conn)
@@ -334,11 +344,22 @@ func (e *env) quiesce() {
 
 		time.Sleep(100 * time.Millisecond)
 
-		if count() == n {
+		if count() == n && e.fw.SinceLast() > backendLatency {
 			return
 		}
 	}
 }
+
+// backendLatency is how long the watcher may hold an event back. inotify
+// delivers at once; FSEvents batches and, under load, delays by more, so a
+// test that wants everything said waits this long after the last event.
+var backendLatency = func() time.Duration {
+	if runtime.GOOS == "darwin" {
+		return 2 * time.Second
+	}
+
+	return 0
+}()
 
 func (e *env) wholeScans(project string) int {
 	e.mu.Lock()
@@ -742,7 +763,9 @@ func TestOverflowRescansActiveProjects(t *testing.T) {
 	e.fw.Drop(true)
 	writeFile(t, e.path("p", "lost", "f"), "x")
 	writeFile(t, e.path("q", "lost"), "x")
-	time.Sleep(50 * time.Millisecond)
+	// Longer than any backend holds events back: an event delivered after
+	// the drop ends is not lost.
+	time.Sleep(50*time.Millisecond + backendLatency)
 	e.fw.Drop(false)
 
 	if e.indexed("p", "lost/f") {

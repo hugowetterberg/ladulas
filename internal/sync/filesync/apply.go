@@ -143,6 +143,10 @@ type action struct {
 	// held: an agent machine's update to git configuration, fetched and
 	// recorded rather than applied (decision BJ); op is opSkip.
 	held bool
+	// caseClash: the live path here that this new path folds onto, on a
+	// volume that cannot hold both (decision BZ). Fetched and kept as a
+	// conflict rather than applied; op is opSkip.
+	caseClash string
 	// unavailable: the peer no longer had the content to send.
 	unavailable bool
 	// done: the tree holds the version.
@@ -372,6 +376,9 @@ type applier struct {
 	// root: the batch is the root project's, whose directory is the
 	// parent folder (root.go).
 	root bool
+	// folds: the folder's volume cannot tell names apart that differ only
+	// in case or normalisation (casefold.go).
+	folds bool
 }
 
 // applyBatch brings a project up to a peer's index for the entries in b.
@@ -414,6 +421,7 @@ func (e *Engine) applyBatch(
 	}
 
 	ap.root = pathsafe.IsRoot(b.ref.Project.Name)
+	ap.folds = e.foldsNames(b.ref.Folder.FolderID, dirs)
 
 	if ap.root {
 		// The root project is never gone as a whole: its directory is
@@ -486,6 +494,13 @@ func (e *Engine) applyBatch(
 	lap("fetch")
 
 	err = ap.storeHolds(ctx)
+	if err != nil {
+		ap.discardTmp()
+
+		return err
+	}
+
+	err = ap.storeCaseClashes()
 	if err != nil {
 		ap.discardTmp()
 
@@ -706,6 +721,11 @@ func (ap *applier) classify(ctx context.Context) error {
 	}
 
 	ap.markHolds(ctx)
+
+	err = ap.markCaseClashes(ctx)
+	if err != nil {
+		return err
+	}
 
 	return ap.addImplicitDirs(ctx)
 }
@@ -1034,7 +1054,7 @@ func (ap *applier) fetch(ctx context.Context, f fetcher) error {
 	)
 
 	for _, a := range ap.acts {
-		if a.op != opApply && !a.held {
+		if a.op != opApply && !a.held && a.caseClash == "" {
 			continue
 		}
 
@@ -1421,6 +1441,22 @@ func (ap *applier) applyLive(ctx context.Context, a *action) error {
 			return ap.finish(a, parent, base)
 		case err != nil:
 			return err //nolint:wrapcheck // a path error already
+		}
+
+		// Found, but perhaps under another spelling on a volume that folds
+		// names: an untracked entry the index could not warn about
+		// (decision BZ). It stays, and the peer's version is kept aside.
+		if ap.folds && a.local == nil {
+			real, err := realName(parent, base)
+			if err != nil {
+				return err
+			}
+
+			if real != base {
+				a.caseClash = path.Join(dirPath, real)
+
+				return ap.keepClash(a)
+			}
 		}
 
 		if st.IsDir() {
