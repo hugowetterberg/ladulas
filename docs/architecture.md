@@ -4037,11 +4037,19 @@ what it runs.
 
 On the agent machine, the broker sends a command it does not publish to
 `ladulasd` (`RemoteExec`), and `ResolveEnv` goes to a trusted machine
-when `--resolve-on` says so — `auto` does on an agent machine (decision
-BF reads it from the pairings: the agent side of one and the trusted side
-of none) that has neither secrets nor env-file configuration of its own.
-Until BF it was only the second half, a guess from what the instance
-held.
+when `--resolve-on` says so. `auto` resolves here on a machine with
+secrets or env-file configuration of its own; on one with neither, it
+asks a holder that is up, whatever else the machine is paired with; and
+only with no holder up does decision BF's tier decide (the agent side of
+a pairing and the trusted side of none). Until BF it was a guess from what
+the instance held. *Amended 2026-12-14:* the middle clause used to be the
+tier alone, so a machine without credentials that approved for an agent
+machine, or was paired both ways with a phone, counted as trusted and
+resolved itself. Horatio did, after a credential import on 2026-12-11
+copied stale ttrun configuration into it, and every `vault://` reference
+then failed against a Vault it has no route to — first as "executable file
+not found", then as a timeout. A machine with nothing to resolve with
+asks where the credentials are.
 
 **docat's election is replaced, not ported.** docat elected one active
 HPC among the attached ones and moved it with `T`, and the move never

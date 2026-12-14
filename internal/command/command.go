@@ -137,7 +137,8 @@ func GlobalFlags() []cli.Flag {
 			Name: "resolve-on",
 			Usage: "where env files are resolved: `here`, `holder` (a trusted " +
 				"machine that approves for this one), or `auto` — here when this " +
-				"machine has secrets or env-file configuration of its own",
+				"machine has secrets or env-file configuration of its own, on a " +
+				"holder that is up when it has neither",
 			Value:   "auto",
 			Sources: cli.EnvVars("LADULAS_RESOLVE_ON"),
 		},

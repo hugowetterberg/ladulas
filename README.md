@@ -811,8 +811,9 @@ A machine with no credentials of its own — the box Claude runs on — asks
 the trusted machines that approve for it. `ladulas exec gh …` there goes to
 its broker, which finds nothing published and asks `ladulasd`, which asks a
 trusted machine; `ladulas run` and `ttrun -- …` resolve the env file on a
-trusted machine when this one is an agent machine by its pairings and has no
-secrets or env-file configuration of its own (`--resolve-on auto`, the
+trusted machine when this one has no secrets or env-file configuration of
+its own and a trusted machine that approves for it is up, or, with none up,
+when it is an agent machine by its pairings (`--resolve-on auto`, the
 default; `here` and `holder` force it). The
 trusted machine decides by its own rules, or asks a person, and its card names
 the agent machine.
@@ -1376,7 +1377,7 @@ how to deploy it and where it differs.
 | `--peer-listen` | `LADULAS_PEER_LISTEN` | port 7373 on the tailnet and the local network — see `ladulas listen` | A port, a `host:port`, a comma-separated list of either, `auto`, or `off`. Set, it **overrides** what `ladulas listen set` stored, which is what makes it the way back into a machine whose stored address no longer exists |
 | `--peer-listen-public` | `LADULAS_PEER_LISTEN_PUBLIC` | off | Allow binding addresses reachable from outside. The channel does not trust the network either way; this exists so it never happens by accident |
 | `--peer-no-tailnet-names` | `LADULAS_PEER_NO_TAILNET_NAMES` | off | Advertise tailnet addresses to peers as numbers only, without the node name in front. A diagnostic: a peer then never asks a resolver for this machine (§8) |
-| `--resolve-on` | `LADULAS_RESOLVE_ON` | `auto` | Where env files are resolved: `here`, `holder`, or `auto` — on a trusted machine when this one is an agent machine by its pairings and has no secrets or env-file configuration of its own (decisions BE, BF) |
+| `--resolve-on` | `LADULAS_RESOLVE_ON` | `auto` | Where env files are resolved: `here`, `holder`, or `auto` — here with secrets or env-file configuration of its own; without them on a holder that is up, or by the pairings when none is (decisions BE, BF) |
 | `--on` | `LADULAS_ON` | none | Make the command's control calls on this paired trusted machine or agent machine, over the peer channel (decision BF). CLI only |
 | `--broker-socket` | `LADULAS_BROKER_SOCK` | `$XDG_RUNTIME_DIR/ladulas/broker.sock` | Where the broker `ladulasd` starts listens, for the CLI and the `ladulas mcp serve` shims. `ladulasd` hands it an agent machine's exec or MCP session over its channel instead (decision BO) |
 | none | `LADULAS_SYNC_STATE_DIR` | `$XDG_STATE_HOME/ladulas/sync` | The sync process's state directory. An instance off the default `--data-dir` starts no sync process unless this names a directory other than the default (decision BO) |

@@ -204,14 +204,19 @@ func (a *App) withExecutor(
 
 // resolvesOnHolder is where this instance resolves env files.
 //
-// Automatically, an agent machine resolves on a trusted machine and every
-// other machine resolves here (decision BF). The tier is read from the
-// pairings: an instance is an agent machine when it is the agent side of a
-// pairing and the trusted side of none. Until the tiers it was a guess from
-// what the instance held (decision BE), and it still is one half of the
-// answer: an instance with secrets or env-file configuration of its own
-// resolves here whatever its pairings say, because those are the credentials
-// an agent machine by definition does not have.
+// Automatically (decision BF, amended 2026-12-14): an instance with secrets
+// or env-file configuration of its own resolves here, because those are the
+// credentials to resolve with. One with neither resolves on a holder that is
+// up, whatever else it is paired with, because it has nothing to resolve
+// with itself. Only with no holder up does the tier decide, read from the
+// pairings: an agent machine asks anyway, and the failure says no trusted
+// machine is up; any other machine tries here.
+//
+// The middle clause is the amendment. It used to be the tier alone, so a
+// machine with no credentials that also approved for an agent machine, or
+// was paired both ways with a phone, counted as trusted and resolved
+// itself: Horatio did, and every vault:// reference timed out against a
+// Vault it has no route to.
 func (a *App) resolvesOnHolder() bool {
 	switch a.Config.ResolveOn {
 	case "here":
@@ -225,15 +230,25 @@ func (a *App) resolvesOnHolder() bool {
 		return false
 	}
 
-	if len(current.vault.SecretNames("")) > 0 {
-		return false
-	}
+	_, err := os.Stat(a.Config.SecretsConfigDir())
+	ownsCredentials := len(current.vault.SecretNames("")) > 0 || err == nil
 
-	if _, err := os.Stat(a.Config.SecretsConfigDir()); err == nil {
-		return false
-	}
+	order, _ := a.executingOrder()
+	holderUp := slices.ContainsFunc(order, func(h peer.Holder) bool { return h.Online })
 
-	return isAgentMachine(current.vault.Peers())
+	return resolveOnHolder(ownsCredentials, holderUp, isAgentMachine(current.vault.Peers()))
+}
+
+// resolveOnHolder is the automatic rule of resolvesOnHolder, on its facts.
+func resolveOnHolder(ownsCredentials, holderUp, agentMachine bool) bool {
+	switch {
+	case ownsCredentials:
+		return false
+	case holderUp:
+		return true
+	default:
+		return agentMachine
+	}
 }
 
 // isAgentMachine reads this instance's tier from its pairings.
