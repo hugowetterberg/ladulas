@@ -180,6 +180,23 @@ func (f *Frontend) grants() ([]*ladulasv1.Grant, error) {
 	return resp.Msg.GetGrants(), nil
 }
 
+// endedGrants is the promises that ran out or were taken back in the last day
+// (decision CD). A second call rather than a side channel on grants, so that
+// neither depends on the other having run first.
+func (f *Frontend) endedGrants() ([]*ladulasv1.EndedGrant, error) {
+	ctx, cancel := call()
+	defer cancel()
+
+	resp, err := f.client.ListGrants(ctx,
+		connect.NewRequest(&ladulasv1.ListGrantsRequest{}))
+	if err != nil {
+		// As grants: a sealed instance has nothing to show.
+		return nil, nil //nolint:nilerr // see grants
+	}
+
+	return resp.Msg.GetEnded(), nil
+}
+
 func (f *Frontend) revokeGrant(ctx context.Context, id string) error {
 	_, err := f.client.RevokeGrant(ctx,
 		connect.NewRequest(&ladulasv1.RevokeGrantRequest{GrantId: id}))

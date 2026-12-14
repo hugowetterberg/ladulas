@@ -1680,7 +1680,12 @@ type StoreDocument struct {
 	NoticeOutbox []*QueuedNotice `protobuf:"bytes,31,rep,name=notice_outbox,json=noticeOutbox,proto3" json:"notice_outbox,omitempty"`
 	// Machines revoked here, remembered so that an introduction from a machine
 	// that has not heard yet cannot bring one back (decision BV).
-	RevokedPeers  []*RevokedPeer `protobuf:"bytes,32,rep,name=revoked_peers,json=revokedPeers,proto3" json:"revoked_peers,omitempty"`
+	RevokedPeers []*RevokedPeer `protobuf:"bytes,32,rep,name=revoked_peers,json=revokedPeers,proto3" json:"revoked_peers,omitempty"`
+	// Promises that have ended here, run out or taken back, kept for a day after
+	// they end so that a surface can still show what was running (decision CD).
+	// Capped, oldest first out. They answer nothing: matching reads `grants`
+	// and only `grants`.
+	EndedGrants   []*ladulasv1.EndedGrant `protobuf:"bytes,33,rep,name=ended_grants,json=endedGrants,proto3" json:"ended_grants,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1921,6 +1926,13 @@ func (x *StoreDocument) GetNoticeOutbox() []*QueuedNotice {
 func (x *StoreDocument) GetRevokedPeers() []*RevokedPeer {
 	if x != nil {
 		return x.RevokedPeers
+	}
+	return nil
+}
+
+func (x *StoreDocument) GetEndedGrants() []*ladulasv1.EndedGrant {
+	if x != nil {
+		return x.EndedGrants
 	}
 	return nil
 }
@@ -2790,7 +2802,7 @@ const file_ladulas_store_v1_store_proto_rawDesc = "" +
 	"client_key\x18\x05 \x01(\fR\tclientKey\x12\x16\n" +
 	"\x06region\x18\x06 \x01(\fR\x06region\x129\n" +
 	"\n" +
-	"updated_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xc1\x0e\n" +
+	"updated_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xfc\x0e\n" +
 	"\rStoreDocument\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\x05R\aversion\x12#\n" +
 	"\rinstance_name\x18\x02 \x01(\tR\finstanceName\x12!\n" +
@@ -2824,7 +2836,8 @@ const file_ladulas_store_v1_store_proto_rawDesc = "" +
 	"\x12strict_vault_marks\x18\x1d \x03(\v2!.ladulas.store.v1.StrictVaultMarkR\x10strictVaultMarks\x12I\n" +
 	"\x10seen_vault_paths\x18\x1e \x03(\v2\x1f.ladulas.store.v1.SeenVaultPathR\x0eseenVaultPaths\x12C\n" +
 	"\rnotice_outbox\x18\x1f \x03(\v2\x1e.ladulas.store.v1.QueuedNoticeR\fnoticeOutbox\x12B\n" +
-	"\rrevoked_peers\x18  \x03(\v2\x1d.ladulas.store.v1.RevokedPeerR\frevokedPeersJ\x04\b\b\x10\tJ\x04\b\x0e\x10\x0fR\fpublicationsR\fauto_publish\"D\n" +
+	"\rrevoked_peers\x18  \x03(\v2\x1d.ladulas.store.v1.RevokedPeerR\frevokedPeers\x129\n" +
+	"\fended_grants\x18! \x03(\v2\x16.ladulas.v1.EndedGrantR\vendedGrantsJ\x04\b\b\x10\tJ\x04\b\x0e\x10\x0fR\fpublicationsR\fauto_publish\"D\n" +
 	"\x0fStrictVaultMark\x12\x1d\n" +
 	"\n" +
 	"vault_addr\x18\x01 \x01(\tR\tvaultAddr\x12\x12\n" +
@@ -2944,14 +2957,15 @@ var file_ladulas_store_v1_store_proto_goTypes = []any{
 	(*ladulasv1.WakeupRoute)(nil),       // 31: ladulas.v1.WakeupRoute
 	(ladulasv1.PushPlatform)(0),         // 32: ladulas.v1.PushPlatform
 	(*ladulasv1.Grant)(nil),             // 33: ladulas.v1.Grant
-	(*ladulasv1.SignedEndorsement)(nil), // 34: ladulas.v1.SignedEndorsement
-	(*ladulasv1.Endorsement)(nil),       // 35: ladulas.v1.Endorsement
-	(*ladulasv1.GrantUse)(nil),          // 36: ladulas.v1.GrantUse
-	(*ladulasv1.SignedRetraction)(nil),  // 37: ladulas.v1.SignedRetraction
-	(*ladulasv1.Retraction)(nil),        // 38: ladulas.v1.Retraction
-	(*ladulasv1.SignedDelegation)(nil),  // 39: ladulas.v1.SignedDelegation
-	(*ladulasv1.Delegation)(nil),        // 40: ladulas.v1.Delegation
-	(*ladulasv1.Notice)(nil),            // 41: ladulas.v1.Notice
+	(*ladulasv1.EndedGrant)(nil),        // 34: ladulas.v1.EndedGrant
+	(*ladulasv1.SignedEndorsement)(nil), // 35: ladulas.v1.SignedEndorsement
+	(*ladulasv1.Endorsement)(nil),       // 36: ladulas.v1.Endorsement
+	(*ladulasv1.GrantUse)(nil),          // 37: ladulas.v1.GrantUse
+	(*ladulasv1.SignedRetraction)(nil),  // 38: ladulas.v1.SignedRetraction
+	(*ladulasv1.Retraction)(nil),        // 39: ladulas.v1.Retraction
+	(*ladulasv1.SignedDelegation)(nil),  // 40: ladulas.v1.SignedDelegation
+	(*ladulasv1.Delegation)(nil),        // 41: ladulas.v1.Delegation
+	(*ladulasv1.Notice)(nil),            // 42: ladulas.v1.Notice
 }
 var file_ladulas_store_v1_store_proto_depIdxs = []int32{
 	25, // 0: ladulas.store.v1.KeyTransfer.at:type_name -> google.protobuf.Timestamp
@@ -3006,29 +3020,30 @@ var file_ladulas_store_v1_store_proto_depIdxs = []int32{
 	15, // 49: ladulas.store.v1.StoreDocument.seen_vault_paths:type_name -> ladulas.store.v1.SeenVaultPath
 	22, // 50: ladulas.store.v1.StoreDocument.notice_outbox:type_name -> ladulas.store.v1.QueuedNotice
 	23, // 51: ladulas.store.v1.StoreDocument.revoked_peers:type_name -> ladulas.store.v1.RevokedPeer
-	25, // 52: ladulas.store.v1.SeenVaultPath.last_seen:type_name -> google.protobuf.Timestamp
-	25, // 53: ladulas.store.v1.StoredSecret.updated_at:type_name -> google.protobuf.Timestamp
-	25, // 54: ladulas.store.v1.CredentialImport.at:type_name -> google.protobuf.Timestamp
-	25, // 55: ladulas.store.v1.BrokerToken.updated_at:type_name -> google.protobuf.Timestamp
-	34, // 56: ladulas.store.v1.HeldEndorsement.signed:type_name -> ladulas.v1.SignedEndorsement
-	35, // 57: ladulas.store.v1.HeldEndorsement.endorsement:type_name -> ladulas.v1.Endorsement
-	25, // 58: ladulas.store.v1.HeldEndorsement.received_at:type_name -> google.protobuf.Timestamp
-	36, // 59: ladulas.store.v1.HeldEndorsement.unreported_uses:type_name -> ladulas.v1.GrantUse
-	37, // 60: ladulas.store.v1.HeldRetraction.signed:type_name -> ladulas.v1.SignedRetraction
-	38, // 61: ladulas.store.v1.HeldRetraction.retraction:type_name -> ladulas.v1.Retraction
-	25, // 62: ladulas.store.v1.HeldRetraction.received_at:type_name -> google.protobuf.Timestamp
-	39, // 63: ladulas.store.v1.HeldDelegation.signed:type_name -> ladulas.v1.SignedDelegation
-	40, // 64: ladulas.store.v1.HeldDelegation.delegation:type_name -> ladulas.v1.Delegation
-	25, // 65: ladulas.store.v1.HeldDelegation.received_at:type_name -> google.protobuf.Timestamp
-	36, // 66: ladulas.store.v1.HeldDelegation.unreported_uses:type_name -> ladulas.v1.GrantUse
-	41, // 67: ladulas.store.v1.QueuedNotice.notice:type_name -> ladulas.v1.Notice
-	25, // 68: ladulas.store.v1.QueuedNotice.queued_at:type_name -> google.protobuf.Timestamp
-	25, // 69: ladulas.store.v1.RevokedPeer.revoked_at:type_name -> google.protobuf.Timestamp
-	70, // [70:70] is the sub-list for method output_type
-	70, // [70:70] is the sub-list for method input_type
-	70, // [70:70] is the sub-list for extension type_name
-	70, // [70:70] is the sub-list for extension extendee
-	0,  // [0:70] is the sub-list for field type_name
+	34, // 52: ladulas.store.v1.StoreDocument.ended_grants:type_name -> ladulas.v1.EndedGrant
+	25, // 53: ladulas.store.v1.SeenVaultPath.last_seen:type_name -> google.protobuf.Timestamp
+	25, // 54: ladulas.store.v1.StoredSecret.updated_at:type_name -> google.protobuf.Timestamp
+	25, // 55: ladulas.store.v1.CredentialImport.at:type_name -> google.protobuf.Timestamp
+	25, // 56: ladulas.store.v1.BrokerToken.updated_at:type_name -> google.protobuf.Timestamp
+	35, // 57: ladulas.store.v1.HeldEndorsement.signed:type_name -> ladulas.v1.SignedEndorsement
+	36, // 58: ladulas.store.v1.HeldEndorsement.endorsement:type_name -> ladulas.v1.Endorsement
+	25, // 59: ladulas.store.v1.HeldEndorsement.received_at:type_name -> google.protobuf.Timestamp
+	37, // 60: ladulas.store.v1.HeldEndorsement.unreported_uses:type_name -> ladulas.v1.GrantUse
+	38, // 61: ladulas.store.v1.HeldRetraction.signed:type_name -> ladulas.v1.SignedRetraction
+	39, // 62: ladulas.store.v1.HeldRetraction.retraction:type_name -> ladulas.v1.Retraction
+	25, // 63: ladulas.store.v1.HeldRetraction.received_at:type_name -> google.protobuf.Timestamp
+	40, // 64: ladulas.store.v1.HeldDelegation.signed:type_name -> ladulas.v1.SignedDelegation
+	41, // 65: ladulas.store.v1.HeldDelegation.delegation:type_name -> ladulas.v1.Delegation
+	25, // 66: ladulas.store.v1.HeldDelegation.received_at:type_name -> google.protobuf.Timestamp
+	37, // 67: ladulas.store.v1.HeldDelegation.unreported_uses:type_name -> ladulas.v1.GrantUse
+	42, // 68: ladulas.store.v1.QueuedNotice.notice:type_name -> ladulas.v1.Notice
+	25, // 69: ladulas.store.v1.QueuedNotice.queued_at:type_name -> google.protobuf.Timestamp
+	25, // 70: ladulas.store.v1.RevokedPeer.revoked_at:type_name -> google.protobuf.Timestamp
+	71, // [71:71] is the sub-list for method output_type
+	71, // [71:71] is the sub-list for method input_type
+	71, // [71:71] is the sub-list for extension type_name
+	71, // [71:71] is the sub-list for extension extendee
+	0,  // [0:71] is the sub-list for field type_name
 }
 
 func init() { file_ladulas_store_v1_store_proto_init() }

@@ -76,8 +76,8 @@ func (s Snapshot) Stamp(route Route) Stamp {
 	switch route.Name {
 	case RouteHome:
 		stamp.drawn = []any{
-			in.Delegations, in.Grants, in.Offers, in.Pairings, in.Peers,
-			in.Pending,
+			in.Delegations, in.EndedGrants, in.Grants, in.Offers, in.Pairings,
+			in.Peers, in.Pending,
 		}
 	case RouteKeys:
 		// The viewer's list left the parked keys out, so a key a program

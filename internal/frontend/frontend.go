@@ -152,6 +152,7 @@ func New(opts Options) (*Frontend, error) {
 		RetractEndorsement: front.retractEndorsement,
 		AnswerKeyOffer:     front.answerKeyOffer,
 		Grants:             front.grants,
+		EndedGrants:        front.endedGrants,
 		RevokeGrant:        front.revokeGrant,
 		ExtendGrant:        front.extendGrant,
 		Delegations:        front.delegations,

@@ -407,6 +407,7 @@ func (s *controlService) ListGrants(
 
 	return connect.NewResponse(&ladulasv1.ListGrantsResponse{
 		Grants: grants,
+		Ended:  vault.EndedGrants(),
 	}), nil
 }
 

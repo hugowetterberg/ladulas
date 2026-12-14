@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -563,6 +564,58 @@ func TestGrantsPersistAndExpire(t *testing.T) {
 
 	if len(grants) != 0 {
 		t.Errorf("grant survived revocation: %v", grants)
+	}
+
+	// Both are kept to be shown (decision CD), newest first, and say how
+	// they ended.
+	ended := reopened.EndedGrants()
+	if len(ended) != 2 {
+		t.Fatalf("want two ended grants, got %d: %v", len(ended), ended)
+	}
+
+	if ended[0].GetGrant().GetGrantId() != "live" || !ended[0].GetRevoked() {
+		t.Errorf("the revoked grant is not first and revoked: %v", ended[0])
+	}
+
+	if ended[1].GetGrant().GetGrantId() != "expired" || ended[1].GetRevoked() {
+		t.Errorf("the expired grant is not second and run out: %v", ended[1])
+	}
+
+	if !ended[1].GetEndedAt().AsTime().Equal(expired.GetExpiresAt().AsTime()) {
+		t.Errorf("an expired grant ended at %v, not when it ran out",
+			ended[1].GetEndedAt().AsTime())
+	}
+}
+
+func TestEndedGrantsAreCapped(t *testing.T) {
+	v, _ := newVault(t)
+
+	for i := range keystore.MaxEndedGrants + 3 {
+		id := "g" + strconv.Itoa(i)
+
+		err := v.AddGrant(&ladulasv1.Grant{
+			GrantId:   id,
+			ExpiresAt: timestamppb.New(time.Now().Add(time.Hour)),
+		})
+		if err != nil {
+			t.Fatalf("add grant: %v", err)
+		}
+
+		if err := v.RevokeGrant(id); err != nil {
+			t.Fatalf("revoke: %v", err)
+		}
+	}
+
+	ended := v.EndedGrants()
+	if len(ended) != keystore.MaxEndedGrants {
+		t.Fatalf("want %d ended grants, got %d",
+			keystore.MaxEndedGrants, len(ended))
+	}
+
+	last := "g" + strconv.Itoa(keystore.MaxEndedGrants+2)
+	if ended[0].GetGrant().GetGrantId() != last {
+		t.Errorf("the newest is %q, want %q",
+			ended[0].GetGrant().GetGrantId(), last)
 	}
 }
 

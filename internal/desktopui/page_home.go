@@ -76,8 +76,11 @@ func (u *UI) homePage(in bridge.InstanceView) fyne.CanvasObject {
 			})),
 		h.feed)
 
-	sections = append(sections, kit.NewAside(u.relayout, 24,
-		h.grantsSection(in.Grants), kit.NewPreferred(homeFeedWidth, activity)))
+	// Hairlines between machines, grants and the feed: three things going
+	// on, each its own, rather than one column of headings.
+	sections = append(sections, kit.Rule(), kit.NewRuledAside(u.relayout, homeAsideGap,
+		kit.NewPreferred(homeGrantsWidth, h.grantsSection(in.Grants, in.EndedGrants)),
+		kit.NewPreferred(homeFeedWidth, activity)))
 
 	// The promises somebody else made about this instance, which it keeps
 	// for itself (decision P). Only drawn when there are some: an empty
@@ -105,8 +108,14 @@ const (
 	// faceRound is a face's corner radius as a share of its size: the
 	// rounded square the phones draw faces in.
 	faceRound = 0.25
-	// homeFeedWidth is the activity feed's column, beside the grants.
+	// homeFeedWidth is the activity feed's column, beside the grants, and
+	// homeAsideGap the gap between them that their hairline runs down.
 	homeFeedWidth float32 = 340
+	homeAsideGap  float32 = 40
+	// homeGrantsWidth is the narrowest the grants column is drawn beside
+	// the feed: two cards a row with room for their words. Narrower, the
+	// feed goes under it.
+	homeGrantsWidth float32 = 380
 	// homeTuck draws a line up under the one above it, into the padding
 	// the two labels leave between them.
 	homeTuck = 10
@@ -368,25 +377,96 @@ func (u *UI) meshButton() *kit.Button {
 	return b
 }
 
-// grantsSection draws the live grants as cards, two to a row.
-func (h *homeView) grantsSection(grants []bridge.GrantSummaryView) fyne.CanvasObject {
+// grantsSection draws the live grants as cards, two to a row, and under
+// them, dimmed, the ones that ended in the last day (decision CD): a list
+// that emptied the moment a grant ran out went blank exactly when somebody
+// looked to see what it had been doing.
+func (h *homeView) grantsSection(grants, ended []bridge.GrantSummaryView) fyne.CanvasObject {
 	head := container.NewHBox(kit.Subheading(desktop.HomeGrantsHeading))
+	parts := []fyne.CanvasObject{head}
 
-	if len(grants) == 0 {
-		return container.NewVBox(head, note("No live grants. Approving "+
-			"something “for a while” makes one, and it is listed here until "+
-			"it runs out."))
+	if len(grants) > 0 {
+		head.Add(container.NewCenter(kit.NewPill(strconv.Itoa(len(grants)))))
+
+		cards := make([]fyne.CanvasObject, 0, len(grants))
+
+		for _, grant := range grants {
+			cards = append(cards, h.grantCard(grant))
+		}
+
+		parts = append(parts, container.New(&cardGrid{columns: 2, gap: grantGap}, cards...))
+	} else {
+		parts = append(parts, note("Nothing running. Approving something “for a "+
+			"while” makes a grant, and it is listed here until it ends."))
 	}
 
-	head.Add(container.NewCenter(kit.NewPill(strconv.Itoa(len(grants)))))
+	if len(ended) > 0 {
+		cards := make([]fyne.CanvasObject, 0, len(ended))
 
-	cards := make([]fyne.CanvasObject, 0, len(grants))
+		for _, grant := range ended {
+			cards = append(cards, h.endedCard(grant))
+		}
 
-	for _, grant := range grants {
-		cards = append(cards, h.grantCard(grant))
+		parts = append(parts, kit.Gap(grantGap-theme.Padding()),
+			kit.Muted(desktop.HomeEndedHeading),
+			container.New(&cardGrid{columns: 2, gap: grantGap}, cards...))
 	}
 
-	return container.NewVBox(head, container.New(&cardGrid{columns: 2, gap: grantGap}, cards...))
+	return container.NewVBox(parts...)
+}
+
+// endedCard is a promise that no longer answers anything, drawn as its live
+// card was but dimmed: the face veiled, the words muted, an empty bar, and
+// no buttons, since there is nothing left to extend or revoke. Its title
+// still opens what it covered.
+func (h *homeView) endedCard(grant bridge.GrantSummaryView) fyne.CanvasObject {
+	u := h.u
+
+	face := newShapedAvatar(cardFace, cardFace*faceRound)
+	face.set(grant.RequesterFingerprint)
+	face.setDim(true)
+
+	title := kit.NewTapLabel(grant.Description, fyne.TextStyle{Bold: true}, func() {
+		u.openGrantSheet(grant)
+	})
+	title.Wrapping = fyne.TextWrapWord
+	title.Importance = widget.LowImportance
+
+	where := kit.Muted(desktop.GrantWhere(grant, h.nameOf(grant.RequesterFingerprint, "")))
+	where.SizeName = theme.SizeNameCaptionText
+	where.Truncation = fyne.TextTruncateEllipsis
+
+	inset := kit.TextInset()
+
+	top := container.NewBorder(nil, nil, kit.Pad(inset-2, 0, inset, 2, container.NewVBox(face.obj)), nil,
+		container.New(kit.TightVBox{}, title, kit.Pad(-homeTuck, 0, 0, 0, where)))
+
+	state := widget.NewLabelWithStyle("", fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
+	state.Importance = widget.LowImportance
+
+	if at, err := time.Parse(time.RFC3339, grant.EndedAt); err == nil {
+		h.endings = append(h.endings, &endedClock{label: state, at: at, revoked: grant.Revoked})
+		state.SetText(desktop.Ended(grant.Revoked, time.Since(at)))
+	}
+
+	var uses fyne.CanvasObject
+
+	if grant.UseCount > 0 {
+		used := kit.Muted(desktop.UseCount(grant.UseCount))
+		used.SizeName = theme.SizeNameCaptionText
+		uses = used
+	}
+
+	bar := newMeter()
+	bar.set(0, theme.ColorNameDisabled)
+
+	pad := cardInset - inset
+
+	return kit.Framed(kit.Pad(pad, cardInset, pad, pad, container.New(kit.TightVBox{},
+		top,
+		kit.Gap(cardRhythm-inset),
+		container.NewBorder(nil, nil, nil, uses, state),
+		kit.Pad(-2, 0, inset, inset, bar))))
 }
 
 // grantCard is one promise: the face of the machine it is for, what it

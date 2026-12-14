@@ -56,3 +56,21 @@ func TestAgo(t *testing.T) {
 		}
 	}
 }
+
+func TestEnded(t *testing.T) {
+	cases := []struct {
+		revoked bool
+		since   time.Duration
+		want    string
+	}{
+		{false, 2 * time.Second, "Expired just now"},
+		{false, 20 * time.Minute, "Expired 20 min ago"},
+		{true, 3 * time.Hour, "Revoked 3 h ago"},
+	}
+
+	for _, c := range cases {
+		if got := desktop.Ended(c.revoked, c.since); got != c.want {
+			t.Errorf("Ended(%v, %v) = %q, want %q", c.revoked, c.since, got, c.want)
+		}
+	}
+}

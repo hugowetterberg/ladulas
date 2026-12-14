@@ -7465,6 +7465,38 @@ a second passing does not throw away the scroll position.
 **What must not come back:** a section that exists to say it is empty;
 an absolute timestamp where the question is how long is left.
 
+Since decision CD, Home also draws the hairlines between the machines, the
+grants and the feed — a line across under the tiles, and one down between
+the grants and the feed while they sit side by side, across when they
+stack — and the grants section is headed "Grants", since it holds ended
+ones too.
+
+### Ended grants are kept for a day — **decision CD** (2026-12-14)
+
+**A grant that runs out or is taken back moves from the store's `grants`
+to `ended_grants`, with its ledger, when and how it ended, and is kept
+there for a day, twelve at most.** `ListGrants` returns them beside the
+live ones as `ended`, newest first; the bridge carries them as
+`InstanceView.endedGrants`, each a `GrantSummaryView` with `endedAt` and
+`revoked`; Home draws them under the live cards, dimmed — the face veiled,
+the words muted, an empty bar, "Expired 20 min ago" or "Revoked 3 h ago"
+ticking, the use count, and no buttons. The title still opens what the
+promise covered.
+
+**Why.** Grants were pruned the moment they ran out (`Vault.Grants` sweeps
+them), so the list went blank exactly when somebody looked to see what a
+grant had been doing, and a Home with one hour-long grant on it emptied
+itself an hour later. The audit log has every grant's creation and
+extension, but not its revocation as a record — that is a lifecycle line —
+and not the use count it ended with, so rebuilding history from the log
+would have shown ended grants with nothing done under them.
+
+**What it cannot do.** An ended grant answers nothing: matching reads
+`grants` and only `grants`, and nothing moves an ended grant back. The
+retention is for showing, not for evidence — the audit log (§18) is still
+the record, and twelve in a day is a glance at what just happened, not a
+history.
+
 ### Decision B — mobile (**resolved: B1**)
 
 **B1 — gomobile bind + native shells (recommended).** Go core compiled to
@@ -8447,6 +8479,7 @@ Added 2026-12-13:
 | CA | How loudly a request is put to the person | **Quietly unless it needs them.** Auto-approvals are recorded, not announced, by default; a push waits 1s, and 20s while somebody is at a screen (here or at an approver); a screen lock no longer suspends approval. Rationale in §9 |
 | CB | Who may print a secret | **A trusted machine, as a reveal.** `ladulas secrets get` is a resolution flagged `reveal`, naming no env file; an agent machine refuses it itself and a holder refuses it from any peer not trusted. Agents get secrets resolved for what they run. Rationale in §9 |
 | CC | What the window's Home shows | **A dashboard.** The machines as tiles of their faces, the live grants as cards with the time they have left, the latest decisions as they happen, and sync's time to reconcile; "Waiting for you" only while something waits. Rationale in §12 |
+| CD | What happens to a grant when it ends | **It is kept, dimmed, for a day.** A grant that runs out or is revoked moves to the store's `ended_grants` with its ledger and how it ended, twelve at most; `ListGrants` returns them as `ended`, and Home draws them under the live cards without buttons. Matching never reads them. Rationale in §12 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the

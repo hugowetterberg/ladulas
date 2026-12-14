@@ -23,6 +23,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -790,6 +791,8 @@ func (v *Vault) Grants() ([]*ladulasv1.Grant, error) {
 			continue
 		}
 
+		v.retire(g, g.GetExpiresAt().AsTime(), false, now)
+
 		changed = true
 	}
 
@@ -965,9 +968,13 @@ func (v *Vault) revoke(id string) (bool, error) {
 
 	kept := make([]*ladulasv1.Grant, 0, len(v.doc.GetGrants()))
 
+	now := time.Now()
+
 	for _, g := range v.doc.GetGrants() {
 		if g.GetGrantId() == id {
 			found = true
+
+			v.retire(g, now, true, now)
 
 			continue
 		}
@@ -982,6 +989,58 @@ func (v *Vault) revoke(id string) (bool, error) {
 	}
 
 	return found, nil
+}
+
+// EndedGrantRetention is how long a promise that has ended is kept to be
+// shown, and MaxEndedGrants how many are (decision CD).
+const (
+	EndedGrantRetention = 24 * time.Hour
+	MaxEndedGrants      = 12
+)
+
+// retire moves a grant that has stopped answering into the ended list, ledger
+// and all, and lets go of what is past keeping. The caller holds the lock and
+// saves.
+func (v *Vault) retire(g *ladulasv1.Grant, at time.Time, revoked bool, now time.Time) {
+	ended := append(v.doc.GetEndedGrants(), &ladulasv1.EndedGrant{
+		Grant:   g,
+		EndedAt: timestamppb.New(at),
+		Revoked: revoked,
+	})
+
+	kept := ended[:0]
+
+	for _, e := range ended {
+		if now.Sub(e.GetEndedAt().AsTime()) < EndedGrantRetention {
+			kept = append(kept, e)
+		}
+	}
+
+	if len(kept) > MaxEndedGrants {
+		kept = kept[len(kept)-MaxEndedGrants:]
+	}
+
+	v.doc.EndedGrants = kept
+}
+
+// EndedGrants returns the promises that ended in the last day, newest first.
+// What it returns are copies, and none of them answers anything: matching reads
+// Grants.
+func (v *Vault) EndedGrants() []*ladulasv1.EndedGrant {
+	v.mu.RLock()
+	defer v.mu.RUnlock()
+
+	now := time.Now()
+
+	var out []*ladulasv1.EndedGrant
+
+	for _, e := range slices.Backward(v.doc.GetEndedGrants()) {
+		if now.Sub(e.GetEndedAt().AsTime()) < EndedGrantRetention {
+			out = append(out, proto.CloneOf(e))
+		}
+	}
+
+	return out
 }
 
 // DerivedKey is a 32-byte key for one purpose, derived from the store's data

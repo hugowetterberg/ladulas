@@ -44,8 +44,9 @@ type homeView struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 
-	clocks []*grantClock
-	ages   []*ageLabel
+	clocks  []*grantClock
+	ages    []*ageLabel
+	endings []*endedClock
 
 	// The feed, and the readings its rows were drawn from.
 	feed      *fyne.Container
@@ -63,6 +64,13 @@ type grantClock struct {
 	bar     *meter
 	created time.Time
 	expires time.Time
+}
+
+// endedClock is an ended grant's "Expired 20 min ago" (decision CD).
+type endedClock struct {
+	label   *widget.Label
+	at      time.Time
+	revoked bool
 }
 
 // ageLabel is a time that says how long ago it was.
@@ -135,6 +143,10 @@ func (h *homeView) tick() {
 
 	for _, a := range h.ages {
 		setText(a.label, desktop.Ago(now.Sub(a.at))+" ago")
+	}
+
+	for _, e := range h.endings {
+		setText(e.label, desktop.Ended(e.revoked, now.Sub(e.at)))
 	}
 
 	for _, a := range h.feedAges {

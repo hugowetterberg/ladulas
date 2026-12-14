@@ -77,6 +77,21 @@ func Ago(since time.Duration) string {
 	}
 }
 
+// Ended is how a promise that has stopped answering says so on its card
+// (decision CD): "Expired just now", "Expired 20 min ago", "Revoked 3 h ago".
+func Ended(revoked bool, since time.Duration) string {
+	verb := "Expired"
+	if revoked {
+		verb = "Revoked"
+	}
+
+	if since < 10*time.Second {
+		return verb + " just now"
+	}
+
+	return verb + " " + Ago(since) + " ago"
+}
+
 // Home's other words.
 const (
 	// HomeSyncLink is the link beside sync's time to reconcile.
@@ -107,7 +122,10 @@ func Denied(outcome string) bool {
 const (
 	HomeWaitingHeading  = "Waiting for you"
 	HomeMachinesHeading = "Machines"
-	HomeGrantsHeading   = "Live grants"
+	HomeGrantsHeading   = "Grants"
+	// HomeEndedHeading heads the grants that ended in the last day, under
+	// the live ones (decision CD).
+	HomeEndedHeading    = "Ended in the last day"
 	HomeActivityHeading = "Recent activity"
 	// AddMachine is the last machine tile, and the sidebar's entry.
 	AddMachine = "Add a machine"
@@ -150,6 +168,16 @@ func GrantWhere(grant bridge.GrantSummaryView, forName string) string {
 // GrantEnds is when a promise ends, to the minute, which the card leaves
 // to its sheet now that it says how long is left.
 func GrantEnds(grant bridge.GrantSummaryView) string {
+	if ended, err := time.Parse(time.RFC3339, grant.EndedAt); err == nil {
+		at := ended.Local().Format(time.RFC1123)
+
+		if grant.Revoked {
+			return "Revoked " + at + ". It would have run until " + grant.Expires + "."
+		}
+
+		return "Ran out " + at + "."
+	}
+
 	if grant.RevokePending {
 		return "Revoked here, and still kept until " + grant.Expires + " by the machine holding it."
 	}

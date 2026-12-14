@@ -364,6 +364,18 @@ type adaptive struct {
 	// top aligns the objects' tops side by side rather than centring
 	// them, as a page's main column and its aside want.
 	top bool
+	// ruled says the last object is a rule to draw in the gap between the
+	// first two: down it side by side, and across it stacked.
+	ruled bool
+}
+
+// split takes the rule off the objects, when there is one.
+func (a *adaptive) split(objs []fyne.CanvasObject) ([]fyne.CanvasObject, fyne.CanvasObject) {
+	if !a.ruled || len(objs) == 0 {
+		return objs, nil
+	}
+
+	return objs[:len(objs)-1], objs[len(objs)-1]
 }
 
 // NewAdaptive lays objs out side by side while they fit and stacks them
@@ -382,6 +394,14 @@ func NewAside(r *Relayout, gap float32, main, aside fyne.CanvasObject) *fyne.Con
 	return container.New(&adaptive{relayout: r, gap: gap, top: true}, main, aside)
 }
 
+// NewRuledAside is NewAside with a hairline in the gap between the two: a
+// line down between them side by side, and across between them stacked.
+func NewRuledAside(r *Relayout, gap float32, main, aside fyne.CanvasObject) *fyne.Container {
+	return container.New(&adaptive{relayout: r, gap: gap, top: true, ruled: true},
+		main, aside, NewSurface(ColorNameBorder, "", 0))
+}
+
+// needs is the width objs take side by side; the rule is already off them.
 func (a *adaptive) needs(objs []fyne.CanvasObject) float32 {
 	var w float32
 
@@ -404,6 +424,8 @@ func (a *adaptive) Layout(objs []fyne.CanvasObject, size fyne.Size) {
 		return
 	}
 
+	objs, rule := a.split(objs)
+
 	stacked := size.Width < a.needs(objs)
 	if stacked != a.stacked {
 		a.stacked = stacked
@@ -414,11 +436,16 @@ func (a *adaptive) Layout(objs []fyne.CanvasObject, size fyne.Size) {
 	if stacked {
 		y := float32(0)
 
-		for _, o := range objs {
+		for i, o := range objs {
 			h := o.MinSize().Height
 			o.Move(fyne.NewPos(0, y))
 			o.Resize(fyne.NewSize(size.Width, h))
 			y += h + a.gap
+
+			if i == 0 && rule != nil {
+				rule.Move(fyne.NewPos(0, y-a.gap/2))
+				rule.Resize(fyne.NewSize(size.Width, 1))
+			}
 		}
 
 		return
@@ -450,6 +477,11 @@ func (a *adaptive) Layout(objs []fyne.CanvasObject, size fyne.Size) {
 	m := objs[0].MinSize()
 	objs[0].Move(fyne.NewPos(0, a.y(size, m)))
 	objs[0].Resize(fyne.NewSize(max(x, 0), m.Height))
+
+	if rule != nil {
+		rule.Move(fyne.NewPos(max(x, 0)+a.gap/2, 0))
+		rule.Resize(fyne.NewSize(1, size.Height))
+	}
 }
 
 // y is where an object side by side starts: at the top, or centred.
@@ -466,6 +498,8 @@ func (a *adaptive) y(size, m fyne.Size) float32 {
 // that, and it would never stack. Its height follows how it was laid out
 // last.
 func (a *adaptive) MinSize(objs []fyne.CanvasObject) fyne.Size {
+	objs, _ = a.split(objs)
+
 	var out fyne.Size
 
 	for _, o := range objs {

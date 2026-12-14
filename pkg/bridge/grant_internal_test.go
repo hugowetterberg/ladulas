@@ -46,3 +46,33 @@ func TestAGrantNamesWhoItIsFor(t *testing.T) {
 		t.Errorf("a grant with no creation time says %q", handed.CreatedAt)
 	}
 }
+
+// TestAnEndedGrantSaysHowItEnded: a promise that has stopped answering keeps
+// its ledger and says when and how it ended (decision CD), and is never still
+// waiting on a revocation.
+func TestAnEndedGrantSaysHowItEnded(t *testing.T) {
+	ended := time.Date(2026, 12, 14, 17, 0, 0, 0, time.UTC)
+
+	view := endedGrantSummary(&ladulasv1.EndedGrant{
+		Grant: &ladulasv1.Grant{
+			GrantId:       "g",
+			ExpiresAt:     timestamppb.New(ended.Add(time.Hour)),
+			UseCount:      4,
+			RevokePending: true,
+		},
+		EndedAt: timestamppb.New(ended),
+		Revoked: true,
+	})
+
+	if view.EndedAt != "2026-12-14T17:00:00Z" || !view.Revoked {
+		t.Errorf("ended %q, revoked %v", view.EndedAt, view.Revoked)
+	}
+
+	if view.UseCount != 4 {
+		t.Errorf("an ended grant lost its ledger: %d", view.UseCount)
+	}
+
+	if view.RevokePending {
+		t.Error("an ended grant is still waiting on its revocation")
+	}
+}

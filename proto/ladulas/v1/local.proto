@@ -1823,6 +1823,19 @@ message ListGrantsRequest {}
 
 message ListGrantsResponse {
   repeated Grant grants = 1;
+  // The promises that ended in the last day, newest first (decision CD). A
+  // list that dropped a grant the moment it ran out would go blank exactly
+  // when somebody looks to see what it had been doing.
+  repeated EndedGrant ended = 2;
+}
+
+// EndedGrant is a promise that no longer answers anything: the grant as it
+// stood when it ended, with its ledger, and how it ended.
+message EndedGrant {
+  Grant grant = 1;
+  google.protobuf.Timestamp ended_at = 2;
+  // Taken back rather than run out.
+  bool revoked = 3;
 }
 
 message ExtendGrantRequest {

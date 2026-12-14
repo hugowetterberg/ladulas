@@ -207,6 +207,12 @@ func Divider() fyne.CanvasObject {
 	return container.New(Hairline{}, NewSurface(theme.ColorNameSeparator, "", 0))
 }
 
+// Rule is a hairline across a page, between sections: a shade stronger than
+// a Divider, which sits inside a panel's own border.
+func Rule() fyne.CanvasObject {
+	return container.New(Hairline{}, NewSurface(ColorNameBorder, "", 0))
+}
+
 // Hairline lays out its one object as a full-width line one pixel high.
 type Hairline struct{}
 

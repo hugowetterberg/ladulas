@@ -825,6 +825,10 @@ type InstanceView struct {
 	// Keys either.
 	LocalKeys []LocalKeyView     `json:"localKeys,omitempty"`
 	Grants    []GrantSummaryView `json:"grants,omitempty"`
+	// EndedGrants are the promises that ran out or were taken back in the
+	// last day, newest first (decision CD): shown dimmed after the live ones,
+	// so that the list does not go blank the moment a grant ends.
+	EndedGrants []GrantSummaryView `json:"endedGrants,omitempty"`
 	// Delegations are the promises somebody else made about this instance,
 	// which it keeps for itself (decision P). The other side of Grants, and a
 	// separate list because they are answered from here and revoked elsewhere.
@@ -1225,6 +1229,11 @@ type GrantSummaryView struct {
 	// signatures belong behind it (decision P).
 	UseCount int            `json:"useCount"`
 	Uses     []GrantUseView `json:"uses,omitempty"`
+
+	// EndedAt is set on a promise that no longer answers anything (decision
+	// CD), and Revoked says it was taken back rather than run out.
+	EndedAt string `json:"endedAt,omitempty"`
+	Revoked bool   `json:"revoked,omitempty"`
 }
 
 // DelegationSummaryView is a standing permission this instance was given.
@@ -1895,6 +1904,17 @@ func delegationSummary(held Delegation) DelegationSummaryView {
 }
 
 // grantSummary renders a live grant, whichever half of decision P it is.
+func endedGrantSummary(item *ladulasv1.EndedGrant) GrantSummaryView {
+	view := grantSummary(item.GetGrant())
+	view.EndedAt = item.GetEndedAt().AsTime().Format(time.RFC3339)
+	view.Revoked = item.GetRevoked()
+	// A revocation that was waiting to be delivered has been, or the grant
+	// would still be live.
+	view.RevokePending = false
+
+	return view
+}
+
 func grantSummary(grant *ladulasv1.Grant) GrantSummaryView {
 	expires := grant.GetExpiresAt().AsTime()
 

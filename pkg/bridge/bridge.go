@@ -360,6 +360,10 @@ type Options struct {
 	// makes a stale identifier look like it worked, and somebody taking a
 	// promise back wants to be told they took back the one they meant.
 	Grants func() ([]*ladulasv1.Grant, error)
+	// EndedGrants lists the promises that ran out or were taken back in the
+	// last day, newest first (decision CD). Optional: a host without it shows
+	// only what is running.
+	EndedGrants func() ([]*ladulasv1.EndedGrant, error)
 	// RevokeGrant takes a context because revoking a delegated grant is a call
 	// to the machine holding it, and one that is allowed to fail: the local
 	// record is the smaller half of a promise somebody else acts on alone. A
@@ -1379,6 +1383,17 @@ func (s *Session) handleInstance(w http.ResponseWriter, _ *http.Request) {
 
 		for _, grant := range grants {
 			view.Grants = append(view.Grants, grantSummary(grant))
+		}
+	}
+
+	if s.opts.EndedGrants != nil {
+		ended, err := s.opts.EndedGrants()
+		if err != nil {
+			view.Error = err.Error()
+		}
+
+		for _, item := range ended {
+			view.EndedGrants = append(view.EndedGrants, endedGrantSummary(item))
 		}
 	}
 

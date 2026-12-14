@@ -233,6 +233,30 @@ func (r *rig) options() bridge.Options {
 		Grants: func() ([]*ladulasv1.Grant, error) {
 			return []*ladulasv1.Grant{{GrantId: grantID, Description: "git push", ExpiresAt: expires}}, nil
 		},
+		EndedGrants: func() ([]*ladulasv1.EndedGrant, error) {
+			now := time.Now()
+
+			return []*ladulasv1.EndedGrant{
+				{
+					Grant: &ladulasv1.Grant{
+						GrantId: "g-ran-out", Description: "ssh to github.com",
+						CreatedAt: timestamppb.New(now.Add(-80 * time.Minute)),
+						ExpiresAt: timestamppb.New(now.Add(-20 * time.Minute)),
+						UseCount:  12,
+					},
+					EndedAt: timestamppb.New(now.Add(-20 * time.Minute)),
+				},
+				{
+					Grant: &ladulasv1.Grant{
+						GrantId: "g-taken-back", Description: "git commit -S",
+						ExpiresAt: timestamppb.New(now.Add(time.Hour)),
+						UseCount:  3,
+					},
+					EndedAt: timestamppb.New(now.Add(-3 * time.Hour)),
+					Revoked: true,
+				},
+			}, nil
+		},
 		RevokeGrant: func(context.Context, string) error {
 			return nil
 		},
