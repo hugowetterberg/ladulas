@@ -10,8 +10,8 @@ import (
 // The main window's size at first. It has a sidebar and a pane beside it,
 // so it is the shape of a small application window rather than of a dialog.
 const (
-	mainWidth  = 1040
-	mainHeight = 720
+	mainWidth  = 1340
+	mainHeight = 940
 )
 
 // mainTitle is the application window's title, exactly, whatever instance
