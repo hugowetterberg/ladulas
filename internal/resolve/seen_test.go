@@ -2,9 +2,6 @@ package resolve
 
 import (
 	"context"
-	"os"
-	"path/filepath"
-	"runtime"
 	"slices"
 	"testing"
 )
@@ -54,22 +51,11 @@ func TestVaultSeen(t *testing.T) {
 // A pull reads each path once and reports it as a resolution does, field
 // left off, whatever fields the references name.
 func TestPullReportsSeen(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the fake vault is a shell script")
-	}
-
-	bin := t.TempDir()
-	script := "#!/bin/sh\necho '{\"data\":{\"data\":{\"password\":\"x\",\"user\":\"y\"}}}'\n"
-
-	if err := os.WriteFile(filepath.Join(bin, "vault"), []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
-
-	t.Setenv("PATH", bin)
+	addr := fakeVault(t, map[string]string{"password": "x", "user": "y"})
 
 	dir := t.TempDir()
 
-	if err := SaveConfig(dir, Config{DefaultVaultAddr: "https://vault.example"}); err != nil {
+	if err := SaveConfig(dir, Config{DefaultVaultAddr: addr}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -91,7 +77,7 @@ func TestPullReportsSeen(t *testing.T) {
 		t.Errorf("pulled %d fields from %d paths", fields, paths)
 	}
 
-	if !slices.Equal(seen, []string{"https://vault.example secret/prod/db"}) {
+	if !slices.Equal(seen, []string{addr + " secret/prod/db"}) {
 		t.Errorf("seen %v", seen)
 	}
 }

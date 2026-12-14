@@ -2,13 +2,10 @@ package resolve
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/url"
-	"os"
-	"os/exec"
 	"strings"
 )
 
@@ -360,50 +357,4 @@ func (r *resolver) cacheFields(addr, mount, path string, fields map[string]strin
 	}
 
 	return nil
-}
-
-func (r *resolver) vaultGet(ctx context.Context, mount, path, addr string) (map[string]string, error) {
-	args := []string{"kv", "get", "-mount=" + mount, "-format=json", path}
-
-	cmd := exec.CommandContext(ctx, "vault", args...)
-
-	extraEnv := []string{"VAULT_ADDR=" + addr}
-
-	cmd.Env = append(os.Environ(), extraEnv...)
-
-	if r.trace != nil {
-		parts := append(extraEnv, cmd.Args...)
-		_, _ = fmt.Fprintf(r.trace, "+ %s\n", strings.Join(parts, " "))
-
-		cmd.Stderr = r.trace
-	}
-
-	out, err := cmd.Output()
-	if err != nil {
-		var exitErr *exec.ExitError
-		if errors.As(err, &exitErr) {
-			return nil, fmt.Errorf("vault kv get %s/%s: %s", mount, path, strings.TrimSpace(string(exitErr.Stderr)))
-		}
-
-		return nil, fmt.Errorf("vault kv get %s/%s: %w", mount, path, err)
-	}
-
-	var response struct {
-		Data struct {
-			Data map[string]any `json:"data"`
-		} `json:"data"`
-	}
-
-	err = json.Unmarshal(out, &response)
-	if err != nil {
-		return nil, fmt.Errorf("parse vault response for %s/%s: %w", mount, path, err)
-	}
-
-	fields := make(map[string]string, len(response.Data.Data))
-
-	for k, v := range response.Data.Data {
-		fields[k] = fmt.Sprint(v)
-	}
-
-	return fields, nil
 }

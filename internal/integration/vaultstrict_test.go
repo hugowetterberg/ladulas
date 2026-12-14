@@ -2,9 +2,10 @@ package integration_test
 
 import (
 	"context"
-	"os"
-	"path/filepath"
+	"io"
+	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -17,19 +18,27 @@ import (
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 )
 
-// fakeVaultCLI puts a vault command on PATH that answers every kv get with
-// one field, so that a resolution can read a Vault path without a Vault.
-func fakeVaultCLI(t *testing.T) {
+// fakeVault answers every Vault read with one field, so that a resolution can
+// read a Vault path without a Vault.
+func fakeVault(t *testing.T) {
 	t.Helper()
 
-	dir := t.TempDir()
-	script := "#!/bin/sh\necho '{\"data\":{\"data\":{\"password\":\"pw\"}}}'\n"
+	// Every address answers with the one secret, so that what is under test
+	// is which address a read is made against, not whether it can be.
+	t.Setenv("VAULT_TOKEN", "hvs.test")
+	t.Cleanup(resolve.SetTestTransport(roundTrip(func(*http.Request) (*http.Response, error) {
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     http.Header{"Content-Type": {"application/json"}},
+			Body:       io.NopCloser(strings.NewReader(`{"data":{"data":{"password":"pw"}}}`)),
+		}, nil
+	})))
+}
 
-	if err := os.WriteFile(filepath.Join(dir, "vault"), []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
+type roundTrip func(*http.Request) (*http.Response, error)
 
-	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) {
+	return f(r)
 }
 
 // A Vault path marked strict at the configured address is a person's
@@ -37,7 +46,7 @@ func fakeVaultCLI(t *testing.T) {
 // program's VAULT_ADDR names, and not at another configured one; every
 // path a resolution reads is recorded (decision BP, step 5).
 func TestAStrictVaultPathIsAPersons(t *testing.T) {
-	fakeVaultCLI(t)
+	fakeVault(t)
 
 	box := startPeerInstance(t, "holder")
 	control := localapi.NewClient(box.control).Control()

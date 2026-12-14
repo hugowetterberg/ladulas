@@ -1155,8 +1155,8 @@ attached (decision BC), so attach `ladulas tui` or answer on the phone.
 
 The server's `mcp.json` entry or the command's `commands.json` entry
 references a secret that is not there: a `{{local://…}}` name the store
-does not hold, or a Vault path `vault kv get` cannot read with the
-operator's token (decision BQ). The request was approved; it is the
+does not hold, or a Vault path the operator's token cannot read
+(decision BQ). The request was approved; it is the
 resolution that failed, and nothing was started. `ladulas secrets ls`
 lists what the store holds, and `ladulas secrets set <name>` stores a
 missing one. A sealed store resolves nothing, so an
@@ -1519,11 +1519,16 @@ reads and which can be deleted after a look at `ladulas audit -n 0`.
 
 ### A resolution fails on a `vault://` reference that works in a shell
 
-The daemon runs `vault kv get` with its own environment, which is the
-user unit's and not the login shell's. The address comes from the asking
-program's `VAULT_ADDR` or from `ladulas secrets configure
-default-vault-addr`; the token is `~/.vault-token`, as for any `vault`
-call. A token only exported in a shell profile is not seen.
+The daemon reads Vault over HTTP with its own environment, which is the
+user unit's and not the login shell's; no `vault` binary is needed. The
+address comes from the asking program's `VAULT_ADDR` or from `ladulas
+secrets configure default-vault-addr`. The token is what the `vault`
+command would use: `VAULT_TOKEN` in the daemon's environment, else the
+`token_helper` named in `~/.vault` (asked with `get`, as the command asks
+it — a helper that needs something from the shell, such as a keyring
+socket, needs it in the unit too), else `~/.vault-token`. A token only
+exported in a shell profile is not seen. "permission denied" with a hint
+to `vault login` is an expired token.
 
 ## What to watch, in order
 

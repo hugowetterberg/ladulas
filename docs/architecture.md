@@ -3948,8 +3948,16 @@ commit, and what changed on the way is where the state lives.
   nothing over and are not decisions.
 * **The Vault cache is the core's, in memory**, dropped by the seal and by
   a restart; ttrun's `cache` setting keeps its meaning for a running
-  daemon. Vault reads shell out to `vault kv get` from the daemon, with
-  the daemon's environment and the caller's `VAULT_ADDR`.
+  daemon. **Vault is read over its HTTP API**, with the caller's
+  `VAULT_ADDR` and the token the `vault` command would use: `VAULT_TOKEN`,
+  else the `token_helper` its configuration (`VAULT_CONFIG_PATH` or
+  `~/.vault`) names, asked with `get`, else `~/.vault-token`;
+  `VAULT_NAMESPACE` and `VAULT_CACERT` are honoured. *History:* reads
+  used to shell out to `vault kv get`, which made the vault binary a
+  dependency found on whatever `PATH` started the daemon; under docat on
+  guppy (2026-12-14) a restart without the shell profile turned working
+  resolutions into "executable file not found". Do not reintroduce the
+  command for reads.
 * **ttrun's `config.json` and `profiles.yaml`** are plain files under
   `<config-dir>/secrets/`, written by the CLI and read per resolution.
 
@@ -8375,6 +8383,7 @@ Added 2026-12-13:
 | BY | Whether a request from another machine reaches the person's other devices | **Yes, one hop, and every holder of a borrowed key at once.** Every approver is the same person; a request from a peer is passed on, marked (`relay`), to each device that draws where it started, never back and never further. Copies of one request share one card and one push; the answer goes to one road. A promise is placed on the machine the person picks. Supersedes AT's order. Rationale in §9 |
 | BZ | How sync runs on a Mac | **The Linux engine with darwin primitives, and a case variant kept as a conflict.** `renameatx_np` swaps, `F_FULLFSYNC` after per-file fsync for durability, FSEvents for watching; on a volume that folds names a peer's new path that folds onto a different one here is kept among the conflicts rather than swapped with it. A launchd agent runs `ladulasd`, unlocked from a terminal. Rationale in §8 |
 | CA | How loudly a request is put to the person | **Quietly unless it needs them.** Auto-approvals are recorded, not announced, by default; a push waits 1s, and 20s while somebody is at a screen (here or at an approver); a screen lock no longer suspends approval. Rationale in §9 |
+| CB | Who may print a secret | **A trusted machine, as a reveal.** `ladulas secrets get` is a resolution flagged `reveal`, naming no env file; an agent machine refuses it itself and a holder refuses it from any peer not trusted. Agents get secrets resolved for what they run. Rationale in §9 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the
@@ -8383,7 +8392,6 @@ the CLI preferred the socket and opened `store.age` itself when nothing
 was listening. That is withdrawn. The store is opened by exactly one
 process — the one serving the instance's sockets — and every other path
 to it is gone, including the one `ladulas init` used to have.
-| CB | Who may print a secret | **A trusted machine, as a reveal.** `ladulas secrets get` is a resolution flagged `reveal`, naming no env file; an agent machine refuses it itself and a holder refuses it from any peer not trusted. Agents get secrets resolved for what they run. Rationale in §9 |
 
 What the fallback cost, and why it is not a close call:
 
