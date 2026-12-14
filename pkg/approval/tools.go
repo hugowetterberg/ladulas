@@ -310,7 +310,10 @@ func toolOperationMatches(msg *ladulasv1.ApprovalRequest) bool {
 	case ladulasv1.RequestKind_REQUEST_KIND_SECRET_RESOLUTION:
 		res := msg.GetSecretResolution()
 
-		return res != nil && res.GetEnvFile() != ""
+		// An env file, or a reveal: `ladulas secrets get` prints one
+		// reference and has no file to name (decision CB). Requiring the
+		// file alone refused every one of them.
+		return res != nil && (res.GetEnvFile() != "" || res.GetReveal())
 	default:
 		return false
 	}
@@ -419,7 +422,12 @@ func renderSecretResolution(p *Prompt, req *ladulasv1.ApprovalRequest) {
 	p.Title = "Hand secrets to " + machine
 	p.Subject = res.GetEnvFile()
 
-	if res.GetCommand() != "" {
+	if res.GetReveal() {
+		p.Title = "Print a secret in a terminal"
+		p.Subject = QuoteArgv(res.GetArgv())
+	}
+
+	if res.GetCommand() != "" && !res.GetReveal() {
 		p.Title = fmt.Sprintf("Hand secrets to %s for %s", machine, res.GetCommand())
 	}
 
@@ -428,15 +436,19 @@ func renderSecretResolution(p *Prompt, req *ladulasv1.ApprovalRequest) {
 	// The env file's path and the command and directory the values are for
 	// are the agent machine's account; the references are what this
 	// machine resolves and hands over, and are not.
-	p.Details = append(p.Details, Detail{Label: "Env file", Value: res.GetEnvFile(), Asserted: true})
+	if res.GetEnvFile() != "" {
+		p.Details = append(p.Details, Detail{Label: "Env file", Value: res.GetEnvFile(), Asserted: true})
+	}
 
+	// Only what is handed over is listed. A variable whose value is written
+	// out in the env file is already the asker's, and a card full of them
+	// buries the references the decision is about.
 	for _, v := range res.GetVariables() {
-		value := "a literal value"
-		if len(v.GetRefs()) > 0 {
-			value = strings.Join(v.GetRefs(), ", ")
+		if len(v.GetRefs()) == 0 {
+			continue
 		}
 
-		p.Details = append(p.Details, Detail{Label: v.GetName(), Value: value})
+		p.Details = append(p.Details, Detail{Label: v.GetName(), Value: strings.Join(v.GetRefs(), ", ")})
 	}
 
 	if len(res.GetVariables()) == 0 && len(res.GetRefs()) > 0 {

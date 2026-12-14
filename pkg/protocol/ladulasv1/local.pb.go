@@ -2680,7 +2680,12 @@ type ResolveEnvRequest struct {
 	Timeout *durationpb.Duration `protobuf:"bytes,8,opt,name=timeout,proto3" json:"timeout,omitempty"`
 	// Set when the resolution is for an agent machine and the caller is relaying
 	// it; drawn as the caller's word.
-	Agent         *AgentContext `protobuf:"bytes,9,opt,name=agent,proto3" json:"agent,omitempty"`
+	Agent *AgentContext `protobuf:"bytes,9,opt,name=agent,proto3" json:"agent,omitempty"`
+	// The values are printed for the person rather than handed to a command:
+	// `ladulas secrets get` (decision CB). An operator's act, so a trusted
+	// machine's only — an agent machine has secrets resolved for what it runs,
+	// and a holder refuses a reveal from one before anything is decided.
+	Reveal        bool `protobuf:"varint,10,opt,name=reveal,proto3" json:"reveal,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2776,6 +2781,13 @@ func (x *ResolveEnvRequest) GetAgent() *AgentContext {
 		return x.Agent
 	}
 	return nil
+}
+
+func (x *ResolveEnvRequest) GetReveal() bool {
+	if x != nil {
+		return x.Reveal
+	}
+	return false
 }
 
 type ResolvedVariable struct {
@@ -12151,7 +12163,7 @@ const file_ladulas_v1_local_proto_rawDesc = "" +
 	"\x04left\x18\x04 \x03(\tR\x04left\x12!\n" +
 	"\fold_pairings\x18\x05 \x03(\tR\voldPairings\"Y\n" +
 	"\x19CredentialImportsResponse\x12<\n" +
-	"\aimports\x18\x01 \x03(\v2\".ladulas.v1.CredentialImportRecordR\aimports\"\x93\x03\n" +
+	"\aimports\x18\x01 \x03(\v2\".ladulas.v1.CredentialImportRecordR\aimports\"\xab\x03\n" +
 	"\x11ResolveEnvRequest\x12\x19\n" +
 	"\benv_file\x18\x01 \x01(\fR\aenvFile\x12\"\n" +
 	"\renv_file_path\x18\x02 \x01(\tR\venvFilePath\x12\x18\n" +
@@ -12161,7 +12173,9 @@ const file_ladulas_v1_local_proto_rawDesc = "" +
 	"\x04argv\x18\x06 \x03(\tR\x04argv\x12\x10\n" +
 	"\x03cwd\x18\a \x01(\tR\x03cwd\x123\n" +
 	"\atimeout\x18\b \x01(\v2\x19.google.protobuf.DurationR\atimeout\x12.\n" +
-	"\x05agent\x18\t \x01(\v2\x18.ladulas.v1.AgentContextR\x05agent\x1a:\n" +
+	"\x05agent\x18\t \x01(\v2\x18.ladulas.v1.AgentContextR\x05agent\x12\x16\n" +
+	"\x06reveal\x18\n" +
+	" \x01(\bR\x06reveal\x1a:\n" +
 	"\fEnvironEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"P\n" +

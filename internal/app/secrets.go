@@ -69,6 +69,13 @@ func (s *controlService) ResolveEnv(
 	// A program on this machine names an agent machine on its own word.
 	unprove(req.Msg.GetAgent())
 
+	// Printing a secret is an operator's act (decision CB). An agent machine
+	// has secrets resolved for what it runs; it is told so here rather than
+	// by the holder, which would refuse it too.
+	if req.Msg.GetReveal() && s.app.isAgentMachine() {
+		return nil, connect.NewError(connect.CodePermissionDenied, errRevealOnAgent)
+	}
+
 	if s.app.resolvesOnHolder() {
 		out, err = s.app.remoteResolve(ctx, req.Msg)
 	} else {
@@ -121,6 +128,7 @@ func (a *App) resolveEnv(
 	op := &ladulasv1.SecretResolutionRequest{
 		Agent:   req.GetAgent(),
 		EnvFile: req.GetEnvFilePath(),
+		Reveal:  req.GetReveal(),
 		Command: req.GetCommand(),
 		Argv:    req.GetArgv(),
 		Cwd:     req.GetCwd(),

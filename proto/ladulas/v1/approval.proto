@@ -650,6 +650,9 @@ message SecretResolutionRequest {
   // not an address this machine's configuration names, a Vault mark at any
   // address makes a reference strict (decision BP).
   string vault_addr = 11;
+  // The values are printed for the person at a trusted machine, not handed
+  // to a command (decision CB): `ladulas secrets get`. It names no env file.
+  bool reveal = 12;
 }
 
 // KeyListRequest is a peer asking which keys it may use. M3.

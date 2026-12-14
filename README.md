@@ -674,7 +674,7 @@ answers the next.
 ```
 ladulas secrets set db/password       # read from the terminal, or one line of stdin
 ladulas secrets ls [prefix]
-ladulas secrets get db/password       # decided like a resolution
+ladulas secrets get db/password       # decided like a resolution; trusted machines only
 ladulas secrets rm db/password
 ladulas secrets strict prod/              # a person decides every resolution under prod/
 ladulas secrets strict db/root            # or of one secret; no argument lists the marks

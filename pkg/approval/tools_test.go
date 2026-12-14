@@ -277,6 +277,47 @@ func TestToolWithoutAnOperationIsRefused(t *testing.T) {
 	}
 }
 
+// `ladulas secrets get` resolves one reference with no env file to name: the
+// command is what it says it is for, and it goes to a person rather than
+// being refused by the hard rule.
+func TestASecretsGetIsDecidedNotRefused(t *testing.T) {
+	f := newEngine(t, approval.DefaultPolicy())
+
+	here := &localStub{stubHandler{id: "desktop", answer: approveAnswer()}}
+	f.engine.Register(here)
+
+	resp := submitTool(t, f, &ladulasv1.ApprovalRequest{
+		Kind: ladulasv1.RequestKind_REQUEST_KIND_SECRET_RESOLUTION,
+		Operation: &ladulasv1.ApprovalRequest_SecretResolution{
+			SecretResolution: &ladulasv1.SecretResolutionRequest{
+				Refs: []string{"local://grafana-ops/token"},
+				Variables: []*ladulasv1.SecretVariable{
+					{Name: "SECRET", Refs: []string{"local://grafana-ops/token"}},
+				},
+				Command: "ladulas secrets get",
+				Argv:    []string{"grafana-ops/token"},
+				Reveal:  true,
+			},
+		},
+	})
+
+	if resp.GetSource() != ladulasv1.DecisionSource_DECISION_SOURCE_USER ||
+		resp.GetDecision() != ladulasv1.Decision_DECISION_APPROVE {
+		t.Fatalf("decided %v by %v: %s", resp.GetDecision(), resp.GetSource(), resp.GetReason())
+	}
+
+	p := here.lastRequest().Prompt
+	if p.Subject != "grafana-ops/token" {
+		t.Errorf("the card's subject is %q", p.Subject)
+	}
+
+	for _, d := range p.Details {
+		if d.Label == "Env file" {
+			t.Errorf("the card names an env file: %q", d.Value)
+		}
+	}
+}
+
 func TestSecretResolutionPrompt(t *testing.T) {
 	p := approval.RenderPrompt(&ladulasv1.ApprovalRequest{
 		Kind: ladulasv1.RequestKind_REQUEST_KIND_SECRET_RESOLUTION,
@@ -287,6 +328,7 @@ func TestSecretResolutionPrompt(t *testing.T) {
 				Refs:    []string{"vault://kv/elephant#client_secret"},
 				Variables: []*ladulasv1.SecretVariable{
 					{Name: "CLIENT_SECRET", Refs: []string{"vault://kv/elephant#client_secret"}},
+					{Name: "LOG_LEVEL"},
 				},
 				Command: "go",
 				Argv:    []string{"run", "./cmd/elephant-index"},
@@ -307,6 +349,11 @@ func TestSecretResolutionPrompt(t *testing.T) {
 		// hands over, so they are not marked as anybody's word.
 		if d.Label == "CLIENT_SECRET" && d.Asserted {
 			t.Error("a variable is marked as the requester's word")
+		}
+
+		// A literal value is the asker's already, and not on the card.
+		if d.Label == "LOG_LEVEL" {
+			t.Errorf("a literal variable is on the card: %q", d.Value)
 		}
 	}
 }

@@ -112,11 +112,12 @@ func resolveEnvFile(
 		return nil, fmt.Errorf("read the env file: %w", err)
 	}
 
-	return resolveEnvBytes(ctx, cmd, data, path, command, argv)
+	return resolveEnvBytes(ctx, cmd, data, path, command, argv, false)
 }
 
 func resolveEnvBytes(
 	ctx context.Context, cmd *cli.Command, data []byte, path, command string, argv []string,
+	reveal bool,
 ) ([]*ladulasv1.ResolvedVariable, error) {
 	cwd, err := os.Getwd()
 	if err != nil {
@@ -145,6 +146,7 @@ func resolveEnvBytes(
 		Command:     command,
 		Argv:        argv,
 		Cwd:         cwd,
+		Reveal:      reveal,
 	}))
 	if err != nil {
 		return nil, fmt.Errorf("resolve %s: %w", filepath.Base(path), err)
@@ -231,7 +233,7 @@ func secretsCommand() *cli.Command {
 			},
 			{
 				Name:      "get",
-				Usage:     "print a secret; decided as a resolution of that one reference",
+				Usage:     "print a secret, on a trusted machine; decided as a resolution of that one reference",
 				ArgsUsage: "<name>",
 				Action:    runSecretGet,
 			},
@@ -389,7 +391,9 @@ func runSecretGet(ctx context.Context, cmd *cli.Command) error {
 
 	data := []byte("SECRET={{local://" + name + "}}\n")
 
-	vars, err := resolveEnvBytes(ctx, cmd, data, "", "ladulas secrets get", []string{name})
+	// A reveal: the value is printed for the person here, which only a
+	// trusted machine may ask for (decision CB).
+	vars, err := resolveEnvBytes(ctx, cmd, data, "", "ladulas secrets get", []string{name}, true)
 	if err != nil {
 		return err
 	}

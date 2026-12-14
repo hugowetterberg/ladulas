@@ -3928,7 +3928,23 @@ commit, and what changed on the way is where the state lives.
   user is the one asking, which is the same reason a local signature is
   decided (§9).
 * **`ladulas secrets get` is a resolution of one reference** and is
-  decided the same way. Storing, listing and removing a secret hand
+  decided the same way, as a *reveal* (decision CB, 2026-12-14): the
+  value is printed for a person rather than handed to a command, so it
+  names no env file, and the hard rule that a resolution say what it is
+  for accepts an env file or a reveal. Requiring the file alone refused
+  every `secrets get` from 2026-12-09 until 2026-12-14 with "the request
+  does not say what it would run". **A reveal is an operator's, and a
+  trusted machine's only.** An agent machine has secrets resolved for a
+  command it runs (`ttrun`, `ladulas run`); it refuses a reveal itself,
+  and a holder refuses one from a peer that is not trusted before
+  anybody is asked. Trusted is the holder's own pairing record for the
+  fingerprint the handshake proved, never anything the request says. That
+  is a line about intent, not a wall: the values
+  of a resolution reach the asking process either way, and an agent
+  machine that claims to run something gets them. What it does not get
+  is a way to ask for a secret *as such*. A secrets card lists only the
+  variables that reference a secret; a literal written out in the env
+  file is the asker's already. Storing, listing and removing a secret hand
   nothing over and are not decisions.
 * **The Vault cache is the core's, in memory**, dropped by the seal and by
   a restart; ttrun's `cache` setting keeps its meaning for a running
@@ -8367,6 +8383,7 @@ the CLI preferred the socket and opened `store.age` itself when nothing
 was listening. That is withdrawn. The store is opened by exactly one
 process — the one serving the instance's sockets — and every other path
 to it is gone, including the one `ladulas init` used to have.
+| CB | Who may print a secret | **A trusted machine, as a reveal.** `ladulas secrets get` is a resolution flagged `reveal`, naming no env file; an agent machine refuses it itself and a holder refuses it from any peer not trusted. Agents get secrets resolved for what they run. Rationale in §9 |
 
 What the fallback cost, and why it is not a close call:
 

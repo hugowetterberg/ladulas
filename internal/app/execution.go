@@ -506,9 +506,33 @@ func (c credentialsHandler) Exec(
 // ResolveEnv resolves for an agent machine, named on the request from what
 // the channel proved.
 func (c credentialsHandler) ResolveEnv(
-	ctx context.Context, _ *storepb.TrustRecord, req *ladulasv1.ResolveEnvRequest,
+	ctx context.Context, from *storepb.TrustRecord, req *ladulasv1.ResolveEnvRequest,
 ) (*ladulasv1.ResolveEnvResponse, error) {
+	// A reveal prints values for a person, which is a trusted machine's to
+	// ask for (decision CB). An agent machine's word that it is running
+	// something is all a holder has to go on for a resolution; it does not
+	// get to ask for the values as such.
+	if req.GetReveal() && trust.RecordTier(from) != trust.TierTrusted {
+		return nil, connect.NewError(connect.CodePermissionDenied, errRevealOnAgent)
+	}
+
 	return c.app.resolveEnv(ctx, req, nil)
+}
+
+// errRevealOnAgent is a reveal asked for by, or on, an agent machine.
+var errRevealOnAgent = errors.New("printing a secret is for a trusted machine: " +
+	"an agent machine has secrets resolved only for a command it runs, " +
+	"with ttrun or ladulas run")
+
+// isAgentMachine reports whether this instance is an agent machine by its
+// pairings.
+func (a *App) isAgentMachine() bool {
+	current := a.currentCore()
+	if current == nil {
+		return false
+	}
+
+	return isAgentMachine(current.vault.Peers())
 }
 
 // ClaimExecution pins the claiming machine, or unpins it when it hands the

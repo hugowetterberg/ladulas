@@ -862,6 +862,11 @@ message ResolveEnvRequest {
   // Set when the resolution is for an agent machine and the caller is relaying
   // it; drawn as the caller's word.
   AgentContext agent = 9;
+  // The values are printed for the person rather than handed to a command:
+  // `ladulas secrets get` (decision CB). An operator's act, so a trusted
+  // machine's only — an agent machine has secrets resolved for what it runs,
+  // and a holder refuses a reveal from one before anything is decided.
+  bool reveal = 10;
 }
 
 message ResolvedVariable {

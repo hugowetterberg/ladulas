@@ -3018,7 +3018,10 @@ type SecretResolutionRequest struct {
 	// resolve the file itself or no address is set. When it is empty, or is
 	// not an address this machine's configuration names, a Vault mark at any
 	// address makes a reference strict (decision BP).
-	VaultAddr     string `protobuf:"bytes,11,opt,name=vault_addr,json=vaultAddr,proto3" json:"vault_addr,omitempty"`
+	VaultAddr string `protobuf:"bytes,11,opt,name=vault_addr,json=vaultAddr,proto3" json:"vault_addr,omitempty"`
+	// The values are printed for the person at a trusted machine, not handed
+	// to a command (decision CB): `ladulas secrets get`. It names no env file.
+	Reveal        bool `protobuf:"varint,12,opt,name=reveal,proto3" json:"reveal,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3128,6 +3131,13 @@ func (x *SecretResolutionRequest) GetVaultAddr() string {
 		return x.VaultAddr
 	}
 	return ""
+}
+
+func (x *SecretResolutionRequest) GetReveal() bool {
+	if x != nil {
+		return x.Reveal
+	}
+	return false
 }
 
 // KeyListRequest is a peer asking which keys it may use. M3.
@@ -5337,7 +5347,7 @@ const file_ladulas_v1_approval_proto_rawDesc = "" +
 	"vault_addr\x18\x11 \x01(\tR\tvaultAddr\"8\n" +
 	"\x0eSecretVariable\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
-	"\x04refs\x18\x02 \x03(\tR\x04refs\"\x85\x03\n" +
+	"\x04refs\x18\x02 \x03(\tR\x04refs\"\x9d\x03\n" +
 	"\x17SecretResolutionRequest\x12.\n" +
 	"\x05agent\x18\x01 \x01(\v2\x18.ladulas.v1.AgentContextR\x05agent\x12\x19\n" +
 	"\benv_file\x18\x02 \x01(\tR\aenvFile\x12\x12\n" +
@@ -5352,7 +5362,8 @@ const file_ladulas_v1_approval_proto_rawDesc = "" +
 	" \x03(\tR\n" +
 	"strictRefs\x12\x1d\n" +
 	"\n" +
-	"vault_addr\x18\v \x01(\tR\tvaultAddr\"*\n" +
+	"vault_addr\x18\v \x01(\tR\tvaultAddr\x12\x16\n" +
+	"\x06reveal\x18\f \x01(\bR\x06reveal\"*\n" +
 	"\x0eKeyListRequest\x12\x18\n" +
 	"\apurpose\x18\x01 \x01(\tR\apurpose\"\xcc\x01\n" +
 	"\bLocalKey\x124\n" +
