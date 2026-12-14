@@ -537,3 +537,45 @@ func TestAnOpeningHandsTheServerItsSecrets(t *testing.T) {
 		t.Errorf("the opening's method as a call was put to a person")
 	}
 }
+
+// A call made while the machine that would decide is sealed is answered at
+// once with that reason, rather than held for the shim's request timeout
+// while nobody there can unlock anything.
+func TestACallToASealedMachineSaysSo(t *testing.T) {
+	holder := startPeerInstance(t, "holder")
+
+	if err := holder.app.Vault().PutSecret("fake/name", "resolved-name"); err != nil {
+		t.Fatal(err)
+	}
+
+	publishFakeMCP(t, holder.app.Config.BrokerConfigDir(), "{{local://fake/name}}")
+
+	socket := serveMCPBroker(t, holder)
+
+	if err := holder.app.Seal("test"); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+
+	session := startShim(t, ctx, socket)
+
+	session.send(agentInitialize)
+	session.answer(1)
+	session.send(`{"jsonrpc":"2.0","method":"notifications/initialized"}`)
+
+	started := time.Now()
+	answer := session.call(2)
+
+	if took := time.Since(started); took > 10*time.Second {
+		t.Errorf("the sealed answer took %s", took)
+	}
+
+	failure, _ := answer["error"].(map[string]any)
+	data, _ := failure["data"].(map[string]any)
+
+	if words, _ := data["words"].(string); !strings.Contains(words, "sealed") {
+		t.Errorf("the call was answered %v, want it to say the store is sealed", answer)
+	}
+}

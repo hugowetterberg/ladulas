@@ -327,6 +327,7 @@ func (s *Shim) Run(ctx context.Context) error {
 		inflight: make(map[string]inflightCall),
 		probes:   make(map[string]bool),
 		openCh:   make(chan openResult, 1),
+		sealedCh: make(chan string, 1),
 		upLines:  make(chan upMessage, 64),
 		upDown:   make(chan upEvent, 8),
 	}
@@ -375,6 +376,10 @@ func (s *Shim) Run(ctx context.Context) error {
 			}
 		case res := <-r.openCh:
 			if err := r.installed(res); err != nil {
+				return err
+			}
+		case reason := <-r.sealedCh:
+			if err := r.sealedChanged(reason); err != nil {
 				return err
 			}
 		case <-timer.C:
@@ -461,9 +466,16 @@ type shimRun struct {
 	lastTools json.RawMessage
 
 	connecting bool
-	openCh     chan openResult
-	upLines    chan upMessage
-	upDown     chan upEvent
+	// sealed is the reason no session can open while the machine that
+	// would decide is sealed, "" otherwise. Action calls are answered with
+	// it at once rather than held for their timeout: nothing changes until
+	// somebody unlocks, and an agent waiting ten minutes to be told so is
+	// the hang this exists to prevent.
+	sealed   string
+	sealedCh chan string
+	openCh   chan openResult
+	upLines  chan upMessage
+	upDown   chan upEvent
 }
 
 // handleClient forwards or holds one message from the MCP client.
@@ -506,8 +518,40 @@ func (r *shimRun) handleClient(line []byte) error {
 		// this.
 		return r.forwardOrWait(c, r.s.timeout, fallbackDrop)
 	default:
+		if r.conn == nil && r.sealed != "" {
+			return r.answerLocally(&waiter{call: c, fallback: fallbackError})
+		}
+
 		return r.forwardOrWait(c, r.s.timeout, fallbackError)
 	}
+}
+
+// sealedChanged records whether the machine that would decide is sealed, and
+// answers the action calls waiting for a session when it is.
+func (r *shimRun) sealedChanged(reason string) error {
+	r.sealed = reason
+
+	if reason == "" {
+		return nil
+	}
+
+	kept := r.waiters[:0]
+
+	for _, w := range r.waiters {
+		if w.fallback != fallbackError {
+			kept = append(kept, w)
+
+			continue
+		}
+
+		if err := r.answerLocally(w); err != nil {
+			return err
+		}
+	}
+
+	r.waiters = kept
+
+	return nil
 }
 
 // forwardOrWait forwards the call to the current home, or holds it until one
@@ -680,6 +724,10 @@ func (r *shimRun) probeTools() error {
 func (r *shimRun) installed(res openResult) error {
 	r.connecting = false
 
+	if res.conn != nil {
+		r.sealed = ""
+	}
+
 	// An upstream that will open no further session is not the shim's
 	// error to return: the requests that were waiting for it fail on their
 	// own deadlines with the source that says nobody was there.
@@ -784,8 +832,12 @@ func (r *shimRun) answerLocally(w *waiter) error {
 
 		return nil
 	case fallbackError:
-		d := Deny("", SourceNoApprover,
-			"no operator machine was attached to this CPC")
+		words := "no operator machine was attached to this CPC"
+		if r.sealed != "" {
+			words = r.sealed
+		}
+
+		d := Deny("", SourceNoApprover, words)
 
 		raw, err := ErrorResponse(w.call.ID, d)
 		if err != nil {
@@ -912,6 +964,7 @@ func (r *shimRun) ensureConnecting() {
 // worth asking about promptly.
 func (r *shimRun) connect() {
 	wait := r.s.attachInterval
+	sealed := ""
 
 	for {
 		params, initialized, replay := r.s.handshakeState()
@@ -943,6 +996,42 @@ func (r *shimRun) connect() {
 		}
 
 		var refused *RefusedError
+
+		isSealed := errors.As(err, &refused) && refused.Sealed
+
+		// Sealed is said to the event loop when it starts and when it
+		// ends, and asked about again at the attach interval rather than
+		// backed off from: unlocking is the one change that matters, and it
+		// should open the session within a second.
+		now := ""
+		if isSealed {
+			now = refused.Reason
+			if refused.By != "" {
+				now = refused.By + ": " + refused.Reason
+			}
+		}
+
+		if now != sealed {
+			sealed = now
+
+			select {
+			case r.sealedCh <- now:
+			case <-r.ctx.Done():
+				return
+			}
+		}
+
+		if isSealed {
+			r.s.logf("sealed, asking again in %s: %s", r.s.attachInterval, now)
+
+			select {
+			case <-r.ctx.Done():
+				return
+			case <-time.After(r.s.attachInterval):
+			}
+
+			continue
+		}
 
 		if errors.As(err, &refused) {
 			r.s.logf("%s refused the %s session, asking again in %s: %s",

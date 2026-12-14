@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
 	"sync/atomic"
 	"time"
@@ -41,6 +42,18 @@ func (s *controlService) RemoteMCPSession(
 	stream *connect.BidiStream[ladulasv1.MCPSessionRequest, ladulasv1.MCPSessionResponse],
 ) error {
 	if _, err := s.vault(); err != nil {
+		// Said as a refusal that names the reason, so that the shim
+		// answers the calls waiting on it at once instead of holding them
+		// for their whole timeout while nobody can unlock anything from
+		// there.
+		if errors.Is(s.app.noStoreError(), ErrSealed) {
+			return stream.Send(&ladulasv1.MCPSessionResponse{Frame: &ladulasv1.MCPSessionResponse_Refused{
+				Refused: &ladulasv1.MCPSessionRefused{
+					By: sealedName(s.app.Config.InstanceName), Reason: ErrSealed.Error(), Sealed: true,
+				},
+			}})
+		}
+
 		return err
 	}
 
@@ -286,4 +299,18 @@ func (s *controlService) SaveMCPToken(
 	}
 
 	return connect.NewResponse(&ladulasv1.SaveMCPTokenResponse{}), nil
+}
+
+// sealedName is what a sealed instance calls itself: its name lives in the
+// store, so the configured one, or the host's.
+func sealedName(configured string) string {
+	if configured != "" {
+		return configured
+	}
+
+	if host, err := os.Hostname(); err == nil {
+		return host
+	}
+
+	return "this machine"
 }

@@ -8,7 +8,9 @@ import (
 	"io"
 	"net"
 	"slices"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -1053,4 +1055,73 @@ func (u *exhaustedUpstream) opens() int {
 	defer u.mu.Unlock()
 
 	return u.n
+}
+
+// While the machine that would decide is sealed, an action call is answered
+// at once with that reason rather than held for its timeout, and the session
+// opens by itself as soon as the store does.
+func TestShimSaysTheStoreIsSealedAtOnce(t *testing.T) {
+	srv := newFakeServer(func(int) json.RawMessage {
+		return json.RawMessage(`{"tools":[]}`)
+	})
+
+	up := &sealedUpstream{next: &fakeUpstream{serve: srv.serve, allow: 1}}
+	up.sealed.Store(true)
+
+	h := newHarness(t, up,
+		WithHandshakeWait(20*time.Millisecond),
+		WithRequestTimeout(time.Minute))
+
+	h.send(clientInitialize)
+	h.recvResponse(1)
+
+	started := time.Now()
+
+	h.send(`{"jsonrpc":"2.0","id":2,"method":"tools/call",` +
+		`"params":{"name":"query_prometheus","arguments":{}}}`)
+
+	_, data := jsonrpcError(t, h.recvResponse(2).Raw)
+
+	if took := time.Since(started); took > 5*time.Second {
+		t.Errorf("the sealed answer took %s", took)
+	}
+
+	if data.Source != SourceNoApprover || !strings.Contains(data.Words, "sealed") {
+		t.Errorf("answered %q: %q, want the sealed reason", data.Source, data.Words)
+	}
+
+	// Unlocked: the next call reaches the server.
+	up.sealed.Store(false)
+
+	deadline := time.Now().Add(5 * time.Second)
+
+	for len(up.next.headers()) == 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("the session did not open after the store was unlocked")
+		}
+
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	h.send(`{"jsonrpc":"2.0","id":3,"method":"tools/call",` +
+		`"params":{"name":"query_prometheus","arguments":{}}}`)
+
+	srv.waitFor(t, "tools/call")
+}
+
+// sealedUpstream refuses as a sealed instance does until it is unsealed, and
+// then opens through next.
+type sealedUpstream struct {
+	sealed atomic.Bool
+	next   *fakeUpstream
+}
+
+func (u *sealedUpstream) Open(ctx context.Context, session string, s Stream) (io.ReadWriteCloser, error) {
+	if u.sealed.Load() {
+		return nil, &RefusedError{
+			By: "laptop", Reason: "ladulas: the store is sealed; run `ladulas unlock`", Sealed: true,
+		}
+	}
+
+	return u.next.Open(ctx, session, s)
 }

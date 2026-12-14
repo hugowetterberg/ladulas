@@ -63,7 +63,9 @@ func (u *StreamUpstream) Open(
 	if refused := first.GetRefused(); refused != nil {
 		cancel()
 
-		return nil, &RefusedError{By: refused.GetBy(), Reason: refused.GetReason()}
+		return nil, &RefusedError{
+			By: refused.GetBy(), Reason: refused.GetReason(), Sealed: refused.GetSealed(),
+		}
 	}
 
 	if first.GetOpened() == nil {

@@ -1042,9 +1042,14 @@ func (x *MCPSessionOpened) GetExecutor() string {
 // server it does not publish. It will not change until somebody changes the
 // configuration, so the shim backs off.
 type MCPSessionRefused struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	By            string                 `protobuf:"bytes,1,opt,name=by,proto3" json:"by,omitempty"`
-	Reason        string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	By     string                 `protobuf:"bytes,1,opt,name=by,proto3" json:"by,omitempty"`
+	Reason string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	// The machine that would decide is sealed: nothing changes until somebody
+	// unlocks it. A shim answers the calls waiting for a session with the
+	// reason at once, rather than holding them for their whole timeout, and
+	// keeps asking, so that the session opens as soon as the store does.
+	Sealed        bool `protobuf:"varint,3,opt,name=sealed,proto3" json:"sealed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1091,6 +1096,13 @@ func (x *MCPSessionRefused) GetReason() string {
 		return x.Reason
 	}
 	return ""
+}
+
+func (x *MCPSessionRefused) GetSealed() bool {
+	if x != nil {
+		return x.Sealed
+	}
+	return false
 }
 
 type MCPSessionsRequest struct {
@@ -1325,10 +1337,11 @@ const file_ladulas_v1_broker_proto_rawDesc = "" +
 	"\x04data\x18\x03 \x01(\fH\x00R\x04dataB\a\n" +
 	"\x05frame\".\n" +
 	"\x10MCPSessionOpened\x12\x1a\n" +
-	"\bexecutor\x18\x01 \x01(\tR\bexecutor\";\n" +
+	"\bexecutor\x18\x01 \x01(\tR\bexecutor\"S\n" +
 	"\x11MCPSessionRefused\x12\x0e\n" +
 	"\x02by\x18\x01 \x01(\tR\x02by\x12\x16\n" +
-	"\x06reason\x18\x02 \x01(\tR\x06reason\"\x14\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\x12\x16\n" +
+	"\x06sealed\x18\x03 \x01(\bR\x06sealed\"\x14\n" +
 	"\x12MCPSessionsRequest\"P\n" +
 	"\x13MCPSessionsResponse\x129\n" +
 	"\bsessions\x18\x01 \x03(\v2\x1d.ladulas.v1.RunningMCPSessionR\bsessions\"\xad\x01\n" +

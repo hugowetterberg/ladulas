@@ -4130,6 +4130,20 @@ because a cancelled context did not wake a `Receive` waiting on the peer
 channel. `TestAnMCPSessionMovesBetweenTwoTrustedMachines` moves a session
 back and forth between two trusted machines for one agent machine.
 
+**A sealed machine says so at once.** While no executing machine is
+attached the shim holds an action call for its request timeout, ten
+minutes, because the next machine to attach may well take it. A sealed
+store is not that: nothing changes until somebody unlocks it, and an agent
+held for ten minutes reads it as a hung server. So a session refused
+because the deciding instance is sealed — the daemon forwarding it, or the
+broker whose opening needs secrets — carries `sealed` on its refusal, and
+the shim answers every waiting and new action call at once with "the store
+is sealed; run `ladulas unlock`", asks again every second rather than
+backing off, and opens the session as soon as the store does.
+*History:* found on 2026-12-14, when a restart to install a build left
+Horatio sealed for four minutes and an agent's kubernetes calls sat
+silently until somebody interrupted them.
+
 **The sockets speak HTTP/2 too.** Everything on the unix sockets was
 unary or server-streaming Connect, which HTTP/1.1 carries; a session is a
 bidirectional stream, which it cannot. The control and broker sockets now

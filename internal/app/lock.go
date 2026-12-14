@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/hugowetterberg/ladulas/internal/credimport"
+	"github.com/hugowetterberg/ladulas/internal/localapi"
 	"github.com/hugowetterberg/ladulas/pkg/agent"
 	"github.com/hugowetterberg/ladulas/pkg/approval"
 	"github.com/hugowetterberg/ladulas/pkg/bridge"
@@ -29,8 +30,9 @@ import (
 // its screen is locked.
 
 // ErrSealed is returned by everything that needs the store while it is sealed.
-var ErrSealed = errors.New(
-	"ladulas: the store is sealed; run `ladulas unlock`")
+// The words are localapi's, so that the broker and the shim can recognise
+// them on the far side of a socket.
+var ErrSealed = localapi.ErrSealed
 
 // ErrPeeringOff is returned when something needs the peer channel on an
 // instance that has switched it off.

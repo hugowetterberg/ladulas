@@ -17,6 +17,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/hugowetterberg/ladulas/internal/localapi"
 	"github.com/hugowetterberg/ladulas/internal/mcpproxy"
 	"github.com/hugowetterberg/ladulas/internal/resolve"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
@@ -210,6 +211,10 @@ func (s *Service) MCPSession(ctx context.Context, stream *mcpStream) error {
 		var refused string
 
 		entry, refused, err = s.openWithSecrets(ctx, open, entry)
+		if localapi.IsSealed(err) {
+			return s.refuseSealed(ctx, stream)
+		}
+
 		if err != nil {
 			return s.refuseSession(ctx, stream, err.Error())
 		}
@@ -332,6 +337,16 @@ func (s *Service) logf() Logf {
 func (s *Service) refuseSession(ctx context.Context, stream *mcpStream, reason string) error {
 	return stream.Send(&ladulasv1.MCPSessionResponse{Frame: &ladulasv1.MCPSessionResponse_Refused{
 		Refused: &ladulasv1.MCPSessionRefused{By: s.executor(ctx), Reason: reason},
+	}})
+}
+
+// refuseSealed says the session cannot open because ladulasd here is sealed,
+// which the shim answers its waiting calls with at once (MCPSessionRefused).
+func (s *Service) refuseSealed(ctx context.Context, stream *mcpStream) error {
+	return stream.Send(&ladulasv1.MCPSessionResponse{Frame: &ladulasv1.MCPSessionResponse_Refused{
+		Refused: &ladulasv1.MCPSessionRefused{
+			By: s.executor(ctx), Reason: localapi.ErrSealed.Error(), Sealed: true,
+		},
 	}})
 }
 

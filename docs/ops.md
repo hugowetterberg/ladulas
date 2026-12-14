@@ -1475,6 +1475,13 @@ whose token is missing, was rejected or could not be refreshed: run
 a browser there. A refresh that failed on the way (DNS after a resume) is
 not that, and the next session tries again.
 
+A call answered at once with "the store is sealed; run `ladulas unlock`"
+is exactly that, on the machine the refusal names: a restart seals the
+store, and the session opens by itself within a second of unlocking. A
+call that hangs instead, for up to ten minutes, is the shim waiting for a
+machine to attach — a trusted machine offline, or a build older than the
+sealed refusal on either side.
+
 A call refused without a card is a message the broker could not parse or
 an action without a JSON-RPC id; the broker log says which. A server that
 dies takes its session with it, and the agent sees the server go.

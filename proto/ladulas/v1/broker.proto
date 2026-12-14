@@ -178,6 +178,11 @@ message MCPSessionOpened {
 message MCPSessionRefused {
   string by = 1;
   string reason = 2;
+  // The machine that would decide is sealed: nothing changes until somebody
+  // unlocks it. A shim answers the calls waiting for a session with the
+  // reason at once, rather than holding them for their whole timeout, and
+  // keeps asking, so that the session opens as soon as the store does.
+  bool sealed = 3;
 }
 
 message MCPSessionsRequest {}

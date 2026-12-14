@@ -139,6 +139,10 @@ type RefusedError struct {
 	// By names the machine that refused.
 	By     string
 	Reason string
+	// Sealed says the machine that would decide is sealed, which nothing
+	// changes until somebody unlocks it: the shim answers waiting calls
+	// with the reason at once.
+	Sealed bool
 }
 
 // Error implements error.
