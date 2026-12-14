@@ -103,3 +103,34 @@ func TestActivityWithoutALogHasNothingToOpen(t *testing.T) {
 		t.Errorf("the answer is %q", body["error"])
 	}
 }
+
+// TestAnActivityRowNamesWhoAsked: the row carries the asking instance, so a
+// list can draw that machine's face beside it.
+func TestAnActivityRowNamesWhoAsked(t *testing.T) {
+	req := remoteGitRequest(t, "req-who", parentCommit).Msg
+	req.Requester = &ladulasv1.RequesterInfo{InstanceId: "SHA256:guppy", Name: "guppy"}
+
+	entry := &ladulasv1.AuditEntry{
+		EntryId:   "audit-who",
+		Event:     ladulasv1.AuditEvent_AUDIT_EVENT_DECISION,
+		RequestId: "req-who",
+		Request:   req,
+		Response:  &ladulasv1.ApprovalResponse{Decision: ladulasv1.Decision_DECISION_DENY},
+	}
+
+	session := bridge.NewSession(bridge.Options{
+		Name: "phone",
+		History: func(_ int) ([]*ladulasv1.AuditEntry, error) {
+			return []*ladulasv1.AuditEntry{entry}, nil
+		},
+	})
+
+	recent := session.Recent()
+	if len(recent) != 1 {
+		t.Fatalf("the activity list is %+v", recent)
+	}
+
+	if recent[0].Requester != "guppy" || recent[0].RequesterFingerprint != "SHA256:guppy" {
+		t.Errorf("the row names %q / %q", recent[0].Requester, recent[0].RequesterFingerprint)
+	}
+}

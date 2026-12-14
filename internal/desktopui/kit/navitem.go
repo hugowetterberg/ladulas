@@ -28,7 +28,11 @@ type NavItem struct {
 	// waiting: the Tools entries' sizes (SetCount).
 	quiet bool
 	// tone is SetMark's: a word the badge's text does not carry.
-	tone     Tone
+	tone Tone
+	// dot is SetDot's: a status dot in place of the badge, and dotted
+	// says there is one.
+	dot      Tone
+	dotted   bool
 	selected bool
 	hovered  bool
 	onTapped func()
@@ -75,7 +79,8 @@ func (n *NavItem) Text() string {
 
 // SetBadge sets the count pill; empty hides it.
 func (n *NavItem) SetBadge(text string) {
-	if n.badge != text || n.quiet || n.tone != ToneAuto {
+	if n.badge != text || n.quiet || n.tone != ToneAuto || n.dotted {
+		n.dotted = false
 		n.badge = text
 		n.quiet = false
 		n.tone = ToneAuto
@@ -87,7 +92,8 @@ func (n *NavItem) SetBadge(text string) {
 // on the page is wrong, which is not a count of anything waiting. Empty
 // hides it.
 func (n *NavItem) SetMark(text string, tone Tone) {
-	if n.badge != text || n.quiet || n.tone != tone {
+	if n.badge != text || n.quiet || n.tone != tone || n.dotted {
+		n.dotted = false
 		n.badge = text
 		n.quiet = false
 		n.tone = tone
@@ -98,12 +104,29 @@ func (n *NavItem) SetMark(text string, tone Tone) {
 // SetCount sets a quiet count, which says how many there are rather than
 // that something wants a person; empty hides it.
 func (n *NavItem) SetCount(text string) {
-	if n.badge != text || !n.quiet {
+	if n.badge != text || !n.quiet || n.dotted {
+		n.dotted = false
 		n.badge = text
 		n.quiet = true
 		n.tone = ToneAuto
 		n.Refresh()
 	}
+}
+
+// SetDot shows a status dot in a tone in place of the badge: a machine's
+// entry says whether it can be reached without the words, which its own
+// page and Home's tiles carry (decision CC).
+func (n *NavItem) SetDot(tone Tone) {
+	if !n.dotted || n.dot != tone || n.badge != "" {
+		n.dot, n.dotted = tone, true
+		n.badge = ""
+		n.Refresh()
+	}
+}
+
+// Dot is the status dot's tone, and whether there is one.
+func (n *NavItem) Dot() (Tone, bool) {
+	return n.dot, n.dotted
 }
 
 // Badge is the count pill's text, empty while it is hidden.
@@ -141,13 +164,18 @@ func (n *NavItem) CreateRenderer() fyne.WidgetRenderer {
 		n:     n,
 		bg:    canvas.NewRectangle(nil),
 		icon:  NewIconView(n.icon, theme.ColorNameForeground, 16),
-		label: widget.NewLabel(n.text),
+		label: widget.NewRichText(&widget.TextSegment{Style: widget.RichTextStyleInline}),
 		pill:  NewPill(""),
+		dot:   canvas.NewCircle(nil),
 	}
+
+	dot := container.NewGridWrap(fyne.NewSquareSize(NavDot), r.dot)
+	r.dotBox = container.NewCenter(dot)
 
 	row := container.NewBorder(nil, nil,
 		container.New(layout.NewCustomPaddedLayout(0, 0, 10, 0), r.icon),
-		container.New(layout.NewCustomPaddedLayout(0, 0, 0, 8), container.NewCenter(r.pill)),
+		container.New(layout.NewCustomPaddedLayout(0, 0, 0, 10),
+			container.NewStack(container.NewCenter(r.pill), r.dotBox)),
 		r.label)
 	r.content = container.NewStack(r.bg, row)
 	r.Refresh()
@@ -159,10 +187,15 @@ type navRenderer struct {
 	n       *NavItem
 	bg      *canvas.Rectangle
 	icon    *IconView
-	label   *widget.Label
+	label   *widget.RichText
 	pill    *Pill
+	dot     *canvas.Circle
+	dotBox  *fyne.Container
 	content *fyne.Container
 }
+
+// NavDot is the size of a sidebar entry's status dot.
+const NavDot = 8
 
 func (r *navRenderer) Layout(size fyne.Size) {
 	r.content.Resize(size)
@@ -176,22 +209,43 @@ func (r *navRenderer) Refresh() {
 	r.bg.CornerRadius = 8
 	r.bg.StrokeWidth = 0
 
+	// The entry on screen is a tint in the accent's colour with its text and
+	// icon in a deeper shade of it, as in the home screen design (decision
+	// CC). It was a white card with a hairline ring, which on the light
+	// sidebar read as a box drawn round a word rather than as where the
+	// window is.
+	text, ink := theme.ColorNameForeground, theme.ColorNameForeground
+
 	switch {
 	case r.n.selected:
 		r.bg.FillColor = theme.Color(ColorNameNavSelected)
-		r.bg.StrokeColor = theme.Color(ColorNameNavRing)
-		r.bg.StrokeWidth = 1
+		text, ink = ColorNameNavSelectedText, ColorNameNavSelectedText
 	case r.n.hovered:
 		r.bg.FillColor = theme.Color(theme.ColorNameHover)
 	default:
 		r.bg.FillColor = nil
 	}
 
-	r.label.TextStyle.Bold = r.n.selected
-	r.label.SetText(r.n.text)
-	r.icon.Set(r.n.icon, theme.ColorNameForeground)
+	r.label.Truncation = fyne.TextTruncateEllipsis
+
+	if seg, ok := r.label.Segments[0].(*widget.TextSegment); ok {
+		seg.Text = r.n.text
+		seg.Style.ColorName = text
+		seg.Style.TextStyle.Bold = r.n.selected
+	}
+
+	r.label.Refresh()
+	r.icon.Set(r.n.icon, ink)
 	r.icon.Refresh()
 	r.pill.Set(r.n.badge)
+
+	if r.n.dotted {
+		r.dot.FillColor = ToneColor(r.n.dot)
+		r.dot.Refresh()
+		r.dotBox.Show()
+	} else {
+		r.dotBox.Hide()
+	}
 
 	if r.n.quiet {
 		r.pill.SetTone(ToneNeutral)
@@ -293,6 +347,22 @@ var toneWords = []struct {
 	{"paired", ToneGood},
 	{"all well", ToneGood},
 	{"added", ToneGood},
+}
+
+// ToneColor is a status dot's colour for a tone: green, amber, red, or the
+// idle grey for anything without a judgement in it.
+func ToneColor(tone Tone) color.Color {
+	switch tone {
+	case ToneGood:
+		return theme.Color(theme.ColorNameSuccess)
+	case ToneWarn:
+		return theme.Color(theme.ColorNameWarning)
+	case ToneBad:
+		return theme.Color(theme.ColorNameError)
+	case ToneAuto, ToneNeutral, ToneCount:
+	}
+
+	return ColorIdle
 }
 
 // ToneOf is the tone a pill's text reads as: a number is a count, a word

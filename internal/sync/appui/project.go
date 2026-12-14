@@ -135,7 +135,7 @@ func newProjectPage(u *UI) *projectPage {
 	// The buttons at the top right, the time to reconcile under them; all
 	// of it under the title when the page is too narrow for both.
 	header := newAdaptive(false, 16, 0,
-		container.NewVBox(p.folderLink, p.title, status),
+		container.NewVBox(p.folderLink, titleBlock(p.title, status)),
 		container.NewVBox(container.NewHBox(spacer(), secondary(history), secondary(p.more)), p.activity.tile))
 
 	p.obj = container.NewBorder(pad(24, 12, pageMargin, pageMargin, header), nil, nil, nil, p.tabs.obj)

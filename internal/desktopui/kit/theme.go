@@ -91,10 +91,10 @@ const (
 	ColorNameBorder fyne.ThemeColorName = "ladulasBorder"
 	// ColorNameSidebar is the sidebar's background.
 	ColorNameSidebar fyne.ThemeColorName = "ladulasSidebar"
-	// ColorNameNavSelected and ColorNameNavRing draw the sidebar entry
-	// that is on screen.
-	ColorNameNavSelected fyne.ThemeColorName = "ladulasNavSelected"
-	ColorNameNavRing     fyne.ThemeColorName = "ladulasNavRing"
+	// ColorNameNavSelected and ColorNameNavSelectedText draw the sidebar
+	// entry that is on screen: its tint, and its text and icon.
+	ColorNameNavSelected     fyne.ThemeColorName = "ladulasNavSelected"
+	ColorNameNavSelectedText fyne.ThemeColorName = "ladulasNavSelectedText"
 	// ColorNameBadge and ColorNameBadgeText draw a count pill.
 	ColorNameBadge     fyne.ThemeColorName = "ladulasBadge"
 	ColorNameBadgeText fyne.ThemeColorName = "ladulasBadgeText"
@@ -151,8 +151,8 @@ var lightColors = map[fyne.ThemeColorName]color.Color{
 	theme.ColorNameError:             ColorBad,
 	ColorNameBorder:                  rgb(0xe4e6ea),
 	ColorNameSidebar:                 rgb(0xf4f5f7),
-	ColorNameNavSelected:             color.White,
-	ColorNameNavRing:                 rgb(0xe1e4e8),
+	ColorNameNavSelected:             rgb(0xe3e9f9),
+	ColorNameNavSelectedText:         rgb(0x1a44ad),
 	ColorNameBadge:                   rgb(0xfbebd7),
 	ColorNameBadgeText:               rgb(0x8a4a06),
 	ColorNameTint:                    rgb(0xf1f5fe),
@@ -181,8 +181,8 @@ var darkColors = map[fyne.ThemeColorName]color.Color{
 	theme.ColorNameError:             rgb(0xf05252),
 	ColorNameBorder:                  rgb(0x2e3237),
 	ColorNameSidebar:                 rgb(0x1d2023),
-	ColorNameNavSelected:             rgb(0x2a2e33),
-	ColorNameNavRing:                 rgb(0x383c42),
+	ColorNameNavSelected:             rgb(0x22314f),
+	ColorNameNavSelectedText:         rgb(0xa9c1ff),
 	ColorNameBadge:                   rgb(0x4a3214),
 	ColorNameBadgeText:               rgb(0xf3c58e),
 	ColorNameTint:                    rgb(0x1e2a44),

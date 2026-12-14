@@ -3,9 +3,12 @@ package desktopui
 import (
 	"fmt"
 	"strconv"
+	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/layout"
+	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/hugowetterberg/ladulas/internal/desktop"
@@ -13,14 +16,41 @@ import (
 	"github.com/hugowetterberg/ladulas/pkg/bridge"
 )
 
-// homePage is what is waiting, what is under way, who this is paired with,
-// and what has been promised. The poll redraws it, so it holds no text field
-// (decision AF): extending a grant is a sheet, and the rest of what it does
-// is buttons. Call it on the UI goroutine.
+// homePage is a dashboard (decision CC): what is waiting, when anything is;
+// the machines as faces; the live grants as cards with the time they have
+// left; the latest decisions as they happen; and sync's time to reconcile.
+// The poll builds it again when what it draws changes, so it holds no text
+// field (decision AF): extending a grant is a sheet, and the rest of what it
+// does is buttons. The clocks, the feed and the sync badge move in between,
+// in u.home. Call it on the UI goroutine.
 func (u *UI) homePage(in bridge.InstanceView) fyne.CanvasObject {
-	sections := []fyne.CanvasObject{kit.Heading("Home")}
+	if u.home != nil {
+		u.home.stop()
+	}
 
-	sections = append(sections, u.waitingSection(in.Pending))
+	h := newHomeView(u)
+	h.setPeople(in)
+	u.home = h
+
+	title := kit.Heading("Home")
+
+	var badge fyne.CanvasObject
+
+	if u.syncSocket != "" {
+		h.sync = newSyncBadge(func() {
+			u.navigate(desktop.Route{Name: desktop.RouteSync})
+		})
+		badge = h.sync.obj
+	}
+
+	sections := []fyne.CanvasObject{container.NewBorder(nil, nil, nil, badge, title)}
+
+	// Only while something waits: an empty "Waiting for you" was a heading
+	// about a mechanism on every Home, above everything that was actually
+	// going on.
+	if len(in.Pending) > 0 {
+		sections = append(sections, h.waitingSection(in.Pending))
+	}
 
 	// A key a paired machine has handed this one is waiting for somebody
 	// here too, and it is the half of a handover this end alone can finish
@@ -34,9 +64,20 @@ func (u *UI) homePage(in bridge.InstanceView) fyne.CanvasObject {
 		sections = append(sections, u.pairingsSection(in.Pairings))
 	}
 
-	sections = append(sections,
-		u.peersSection(in.Peers, len(in.Pairings) > 0),
-		u.grantsSection(in.Grants))
+	sections = append(sections, h.machinesSection(in.Peers, len(in.Pairings) > 0))
+
+	h.feed = container.NewStack()
+	h.setRecent(in.Recent)
+
+	activity := container.New(kit.TightVBox{},
+		baselined([]fyne.CanvasObject{kit.Subheading(desktop.HomeActivityHeading)},
+			kit.Hyperlink(desktop.HomeAllActivity, func() {
+				u.navigate(desktop.Route{Name: desktop.RouteActivity})
+			})),
+		h.feed)
+
+	sections = append(sections, kit.NewAside(u.relayout, 24,
+		h.grantsSection(in.Grants), kit.NewPreferred(homeFeedWidth, activity)))
 
 	// The promises somebody else made about this instance, which it keeps
 	// for itself (decision P). Only drawn when there are some: an empty
@@ -46,36 +87,108 @@ func (u *UI) homePage(in bridge.InstanceView) fyne.CanvasObject {
 		sections = append(sections, delegationsSection(in.Delegations))
 	}
 
-	return page(sections...)
+	h.obj = page(sections...)
+	h.start()
+
+	return h.obj
 }
 
-// waitingSection lists the requests waiting for an answer. A row opens the
-// request's page, the popup's card answered in the pane — which is where a
-// popup closed by accident, or never seen, is answered from (decision AA).
-func (u *UI) waitingSection(pending []bridge.PendingView) fyne.CanvasObject {
-	if len(pending) == 0 {
-		return kit.Section("Waiting for you", "Nothing is waiting. A signature "+
-			"or a pairing that needs an answer is listed here until it is answered.")
+// The sizes Home draws faces and columns at.
+const (
+	// tileFace is a machine tile's face, and tileSize the tile.
+	tileFace float32 = 64
+	// cardFace is a grant card's face, waitFace a waiting request's, and
+	// feedFace a feed row's.
+	cardFace float32 = 36
+	waitFace float32 = 40
+	feedFace float32 = 26
+	// faceRound is a face's corner radius as a share of its size: the
+	// rounded square the phones draw faces in.
+	faceRound = 0.25
+	// homeFeedWidth is the activity feed's column, beside the grants.
+	homeFeedWidth float32 = 340
+	// homeTuck draws a line up under the one above it, into the padding
+	// the two labels leave between them.
+	homeTuck = 10
+)
+
+var tileSize = fyne.NewSize(120, 132)
+
+// A grant card's spacing, as in the design: its text cardInset in from its
+// edge, cardRhythm between its parts, and grantGap between two cards.
+const (
+	cardInset  float32 = 14
+	cardRhythm float32 = 10
+	grantGap   float32 = 14
+)
+
+// baselined lays a heading out with what goes beside it — a count, a link,
+// a button — sitting on the heading's baseline rather than on its top: the
+// heading's text is bigger, so lining the boxes' tops up left the smaller
+// words floating above its line. Labels keep the same padding under their
+// text, so lining up the bottoms lines up the baselines.
+func baselined(left []fyne.CanvasObject, right fyne.CanvasObject) fyne.CanvasObject {
+	row := make([]fyne.CanvasObject, 0, len(left))
+
+	for _, o := range left {
+		row = append(row, container.NewVBox(layout.NewSpacer(), o))
 	}
 
-	rows := make([]fyne.CanvasObject, 0, len(pending))
+	if right == nil {
+		return container.NewHBox(row...)
+	}
+
+	return container.NewBorder(nil, nil, container.NewHBox(row...),
+		container.NewVBox(layout.NewSpacer(), right))
+}
+
+// waitingSection lists the requests waiting for an answer, each with the
+// face of the machine that asked. Answer opens the request's page, the
+// popup's card answered in the pane — which is where a popup closed by
+// accident, or never seen, is answered from (decision AA).
+func (h *homeView) waitingSection(pending []bridge.PendingView) fyne.CanvasObject {
+	rows := make([]fyne.CanvasObject, 0, len(pending)+1)
+
+	head := container.NewHBox(kit.Subheading(desktop.HomeWaitingHeading), container.NewCenter(kit.NewPill(strconv.Itoa(len(pending)))))
+	rows = append(rows, head)
 
 	for _, item := range pending {
 		route := desktop.Route{Name: desktop.RouteRequest, ID: item.ID}
 
-		title := kit.NewTapLabel(item.Title, fyne.TextStyle{Bold: true}, func() {
-			u.navigate(route)
-		})
+		face := newShapedAvatar(waitFace, waitFace*faceRound)
+		face.set(item.RequesterFingerprint)
 
-		left := []fyne.CanvasObject{title}
+		title := kit.Bold(item.Title)
+		title.Truncation = fyne.TextTruncateEllipsis
+
+		text := []fyne.CanvasObject{title}
+
 		if item.Subject != "" {
-			left = append(left, kit.Muted(item.Subject))
+			subject := kit.Muted(item.Subject)
+			subject.Truncation = fyne.TextTruncateEllipsis
+			text = append(text, kit.Pad(-homeTuck, 0, 0, 0, subject))
 		}
 
-		rows = append(rows, kit.Row(left, kit.Muted(item.Since)))
+		since := kit.Muted("")
+		since.SizeName = theme.SizeNameCaptionText
+
+		if at, err := time.Parse(time.RFC3339, item.Since); err == nil {
+			h.ages = append(h.ages, &ageLabel{label: since, at: at})
+		}
+
+		answer := rowButton(desktop.Answer, kit.ButtonPrimary, func() {
+			h.u.navigate(route)
+		})
+
+		right := container.NewHBox(container.NewCenter(since), container.NewCenter(answer))
+
+		rows = append(rows, container.NewBorder(nil, nil, kit.Pad(0, 0, 0, 4, face.obj), right,
+			container.NewVBox(layout.NewSpacer(), container.New(kit.TightVBox{}, text...), layout.NewSpacer())))
 	}
 
-	return kit.Section(titled("Waiting for you", len(pending)), "", rows...)
+	body := kit.Pad(10, 12, 14, 14, container.NewVBox(rows...))
+
+	return container.NewStack(kit.NewSurface(kit.ColorNameTint, kit.ColorNameBorder, 12), body)
 }
 
 // pairingsSection lists the pairings under way, the ones this side has
@@ -142,46 +255,90 @@ func (u *UI) callOffButton(session string) *kit.Button {
 	return b
 }
 
-// peersSection lists the paired machines, each opening its page, and the way
-// to add one.
-func (u *UI) peersSection(peers []bridge.PeerView, pairing bool) fyne.CanvasObject {
-	rows := make([]fyne.CanvasObject, 0, len(peers)+1)
+// machinesSection draws the paired machines as faces, each opening its
+// page, with the way to add one as the last tile and the way to introduce
+// them to each other in the heading.
+func (h *homeView) machinesSection(peers []bridge.PeerView, pairing bool) fyne.CanvasObject {
+	u := h.u
+
+	tiles := make([]fyne.CanvasObject, 0, len(peers)+1)
+	reached := 0
 
 	for _, peer := range peers {
-		route := desktop.Route{Name: desktop.RoutePeer, ID: peer.Fingerprint}
-
-		name := kit.NewTapLabel(peer.Name, fyne.TextStyle{Bold: true}, func() {
-			u.navigate(route)
-		})
-
-		summary := peer.Summary
-		if summary == "" {
-			summary = peer.Direction
+		if kit.ToneOf(peer.State) == kit.ToneGood {
+			reached++
 		}
 
-		rows = append(rows, kit.Row(
-			[]fyne.CanvasObject{name, kit.Muted(summary)},
-			kit.NewPill(peer.State)))
+		tiles = append(tiles, u.machineTile(peer))
 	}
 
-	actions := []fyne.CanvasObject{rowAddButton("Add a machine", func() {
-		u.navigate(desktop.Route{Name: desktop.RoutePair})
-	})}
+	tiles = append(tiles, u.addMachineTile())
+
+	head := []fyne.CanvasObject{kit.Subheading(desktop.HomeMachinesHeading)}
+
+	if len(peers) > 0 {
+		head = append(head, kit.Muted(desktop.HomeMachinesCount(len(peers), reached)))
+	}
+
+	var right fyne.CanvasObject
 
 	// Introducing them to each other needs two of them (decision BV).
 	if len(peers) >= 2 {
-		actions = append(actions, u.meshButton())
+		right = u.meshButton()
 	}
 
-	rows = append(rows, buttons(actions...))
+	parts := []fyne.CanvasObject{
+		baselined(head, right),
+		container.NewGridWrap(tileSize, tiles...),
+	}
 
-	note := ""
 	if len(peers) == 0 && !pairing {
-		note = "No machines yet. A paired machine can approve for this one, " +
-			"or ask it to approve."
+		parts = append(parts, note("No machines yet. A paired machine can approve for this one, "+
+			"or ask it to approve."))
 	}
 
-	return kit.Section(titled("Paired instances", len(peers)), note, rows...)
+	return container.NewVBox(parts...)
+}
+
+// machineTile is a paired machine as its face, its name, and a dot and a
+// word for whether it can be reached. A machine that cannot is greyed out.
+func (u *UI) machineTile(peer bridge.PeerView) fyne.CanvasObject {
+	route := desktop.Route{Name: desktop.RoutePeer, ID: peer.Fingerprint}
+	tone := kit.ToneOf(peer.State)
+
+	face := newShapedAvatar(tileFace, tileFace*faceRound)
+	face.set(peer.Fingerprint)
+	face.setDim(tone == kit.ToneBad)
+
+	name := widget.NewLabelWithStyle(peer.Name, fyne.TextAlignCenter, fyne.TextStyle{Bold: true})
+	name.Truncation = fyne.TextTruncateEllipsis
+
+	state := container.NewCenter(kit.NewPill(peer.State))
+
+	content := container.New(kit.TightVBox{},
+		kit.Pad(8, 0, 0, 0, face.obj), name, kit.Pad(-homeTuck+6, 6, 0, 0, state))
+
+	return kit.NewListNavRow(content, func() {
+		u.navigate(route)
+	})
+}
+
+// addMachineTile is the last tile, which opens Add a machine.
+func (u *UI) addMachineTile() fyne.CanvasObject {
+	ring := kit.NewSurface("", theme.ColorNameInputBorder, tileFace*faceRound)
+	plus := kit.NewIconView(kit.IconPlus, theme.ColorNamePlaceHolder, 22)
+	face := container.NewCenter(container.NewGridWrap(fyne.NewSquareSize(tileFace),
+		container.NewStack(ring, container.NewCenter(plus))))
+
+	label := widget.NewLabelWithStyle(desktop.AddMachine, fyne.TextAlignCenter, fyne.TextStyle{})
+	label.Importance = widget.LowImportance
+	label.SizeName = theme.SizeNameCaptionText
+
+	content := container.New(kit.TightVBox{}, kit.Pad(8, 0, 0, 0, face), label)
+
+	return kit.NewListNavRow(content, func() {
+		u.navigate(desktop.Route{Name: desktop.RoutePair})
+	})
 }
 
 // meshButton introduces the paired machines to each other (decision BV), and
@@ -211,93 +368,131 @@ func (u *UI) meshButton() *kit.Button {
 	return b
 }
 
-// grantsSection lists the live grants, with Revoke on each that is not
-// already on its way out.
-func (u *UI) grantsSection(grants []bridge.GrantSummaryView) fyne.CanvasObject {
+// grantsSection draws the live grants as cards, two to a row.
+func (h *homeView) grantsSection(grants []bridge.GrantSummaryView) fyne.CanvasObject {
+	head := container.NewHBox(kit.Subheading(desktop.HomeGrantsHeading))
+
 	if len(grants) == 0 {
-		return kit.Section("Live grants", "No live grants. Approving "+
+		return container.NewVBox(head, note("No live grants. Approving "+
 			"something “for a while” makes one, and it is listed here until "+
-			"it runs out.")
+			"it runs out."))
 	}
 
-	rows := make([]fyne.CanvasObject, 0, len(grants))
+	head.Add(container.NewCenter(kit.NewPill(strconv.Itoa(len(grants)))))
+
+	cards := make([]fyne.CanvasObject, 0, len(grants))
 
 	for _, grant := range grants {
-		rows = append(rows, u.grantRow(grant))
+		cards = append(cards, h.grantCard(grant))
 	}
 
-	return kit.Section(titled("Live grants", len(grants)), "", rows...)
+	return container.NewVBox(head, container.New(&cardGrid{columns: 2, gap: grantGap}, cards...))
 }
 
-func (u *UI) grantRow(grant bridge.GrantSummaryView) fyne.CanvasObject {
-	expires := grant.Expires
-	if grant.Delegated {
-		delegate := grant.Delegate
-		if delegate == "" {
-			delegate = "a paired machine"
-		}
+// grantCard is one promise: the face of the machine it is for, what it
+// covers, how long it has left on a bar, how often it has been used, and
+// Extend and Revoke. Its title opens what it has covered, which stays off
+// the card so that the cards in a row keep one height.
+func (h *homeView) grantCard(grant bridge.GrantSummaryView) fyne.CanvasObject {
+	u := h.u
 
-		expires += " · on " + delegate
+	face := newShapedAvatar(cardFace, cardFace*faceRound)
+	face.set(grant.RequesterFingerprint)
+
+	title := kit.NewTapLabel(grant.Description, fyne.TextStyle{Bold: true}, func() {
+		u.openGrantSheet(grant)
+	})
+	title.Wrapping = fyne.TextWrapWord
+
+	where := kit.Muted(desktop.GrantWhere(grant, h.nameOf(grant.RequesterFingerprint, "")))
+	where.SizeName = theme.SizeNameCaptionText
+	where.Truncation = fyne.TextTruncateEllipsis
+
+	inset := kit.TextInset()
+
+	// Everything lines up on the text's edge, cardInset in from the card's
+	// own: the labels keep TextInset round their text, so the card pads by
+	// what is left, and the face, the bar and the buttons, which keep none,
+	// are inset by TextInset to meet them.
+	top := container.NewBorder(nil, nil, kit.Pad(inset-2, 0, inset, 2, container.NewVBox(face.obj)), nil,
+		container.New(kit.TightVBox{}, title, kit.Pad(-homeTuck, 0, 0, 0, where)))
+
+	left := widget.NewLabelWithStyle("", fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
+	left.Importance = widget.HighImportance
+	bar := newMeter()
+
+	if grant.RevokePending {
+		left.SetText(desktop.RevokePendingWords)
+		left.Importance = widget.WarningImportance
+		bar.set(1, theme.ColorNameWarning)
+	} else if expires, err := time.Parse(time.RFC3339, grant.ExpiresAt); err == nil {
+		created, _ := time.Parse(time.RFC3339, grant.CreatedAt)
+		h.clocks = append(h.clocks, &grantClock{label: left, bar: bar, created: created, expires: expires})
+	} else {
+		left.SetText(grant.Expires)
 	}
 
-	var right []fyne.CanvasObject
+	var uses fyne.CanvasObject
 
 	if grant.UseCount > 0 {
-		right = append(right, kit.NewPill(strconv.Itoa(grant.UseCount)))
-	}
-
-	// A grant revoked here and not yet delivered is still being kept on
-	// the machine holding it: the row says so rather than offering to do
-	// again what has been done.
-	if grant.RevokePending {
-		right = append(right, kit.NewPill("pending revoke"))
-	} else {
-		right = append(right, rowButton(desktop.ExtendButton, kit.ButtonSecondary, func() {
-			u.openExtendSheet(grant)
-		}), u.revokeButton(grant))
+		used := kit.Muted(desktop.UseCount(grant.UseCount))
+		used.SizeName = theme.SizeNameCaptionText
+		uses = used
 	}
 
 	parts := []fyne.CanvasObject{
-		kit.Row([]fyne.CanvasObject{kit.Bold(grant.Description), kit.Muted(expires)}, right...),
+		top,
+		kit.Gap(cardRhythm - inset),
+		container.NewBorder(nil, nil, nil, uses, left),
+		kit.Pad(-2, 0, inset, inset, bar),
 	}
 
+	// A grant revoked here and not yet delivered is still being kept on
+	// the machine holding it: the card says so rather than offering to do
+	// again what has been done.
 	if grant.RevokePending {
 		holder := grant.Delegate
 		if holder == "" {
 			holder = "The machine holding it"
 		}
 
-		parts = append(parts, kit.Wrapped(holder+
+		parts = append(parts, kit.Pad(cardRhythm, 0, inset, inset, kit.Banner(kit.Wrapped(holder+
 			" has not been reached, so it is still signing. It stops the moment "+
-			"this instance gets through."))
+			"this instance gets through."))))
+	} else {
+		parts = append(parts, kit.Pad(cardRhythm, 0, 0, inset, container.NewHBox(layout.NewSpacer(),
+			rowButton(desktop.ExtendButton, kit.ButtonSecondary, func() {
+				u.openExtendSheet(grant)
+			}), u.revokeButton(grant))))
 	}
 
-	covered := desktop.CoveredOf(grant)
+	pad := cardInset - inset
 
-	switch {
-	case covered.Title != "":
-		parts = append(parts, newFold(covered.Title, nil, func() fyne.CanvasObject {
-			lines := make([]fyne.CanvasObject, 0, len(covered.Lines)+1)
+	return kit.Framed(kit.Pad(pad, cardInset, pad, pad, container.New(kit.TightVBox{}, parts...)))
+}
+
+// openGrantSheet is a grant opened from its card: when it ends, to the
+// minute, and what it has covered.
+func (u *UI) openGrantSheet(grant bridge.GrantSummaryView) {
+	u.openSheet(grant.Description, func(s *sheet) []fyne.CanvasObject {
+		parts := []fyne.CanvasObject{kit.Muted(desktop.GrantEnds(grant))}
+
+		covered := desktop.CoveredOf(grant)
+
+		if covered.Title != "" {
+			parts = append(parts, kit.Bold(covered.Title))
 
 			for _, line := range covered.Lines {
-				lines = append(lines, kit.Muted(line))
+				parts = append(parts, kit.Muted(line))
 			}
+		}
 
-			if covered.Note != "" {
-				lines = append(lines, note(covered.Note))
-			}
+		if covered.Note != "" {
+			parts = append(parts, note(covered.Note))
+		}
 
-			return container.New(kit.TightVBox{}, lines...)
-		}).obj)
-	case covered.Note != "":
-		parts = append(parts, note(covered.Note))
-	}
-
-	if len(parts) == 1 {
-		return parts[0]
-	}
-
-	return container.New(kit.TightVBox{}, parts...)
+		return parts
+	})
 }
 
 // openExtendSheet puts more time on a promise, counted from now (decision

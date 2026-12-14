@@ -60,7 +60,7 @@ func newHomePage(u *UI) *homePage {
 	// The time to reconcile at the top right, level with the title; under
 	// it when the page is narrow.
 	title := container.NewBorder(nil, nil, container.NewCenter(badge), nil,
-		container.NewVBox(spacer(), h.title, h.subtitle, spacer()))
+		container.NewVBox(spacer(), titleBlock(h.title, h.subtitle), spacer()))
 	header := newAdaptive(false, 16, 0, title, h.activity.tile)
 
 	// What Settings holds, each a tab of it: the pages have no sidebar of

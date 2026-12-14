@@ -819,6 +819,9 @@ func (s *Session) record(req *approval.Request, outcome string) ActivityView {
 		WhenAt:  now.Format(time.RFC3339),
 		Title:   title,
 		Outcome: outcome,
+
+		Requester:            req.Msg.GetRequester().GetName(),
+		RequesterFingerprint: req.Msg.GetRequester().GetInstanceId(),
 	}
 
 	s.mu.Lock()
@@ -901,6 +904,9 @@ func activityView(entry *ladulasv1.AuditEntry) ActivityView {
 		WhenAt:  at.Format(time.RFC3339),
 		Title:   title,
 		Outcome: describeDecision(entry.GetResponse()),
+
+		Requester:            entry.GetRequest().GetRequester().GetName(),
+		RequesterFingerprint: entry.GetRequest().GetRequester().GetInstanceId(),
 	}
 }
 
@@ -1076,6 +1082,9 @@ func pendingView(item *PendingRequest) PendingView {
 		Subject: item.Request.Prompt.Subject,
 		Since:   item.Since.Format(time.RFC3339),
 		URL:     item.URL,
+
+		Requester:            item.Request.Msg.GetRequester().GetName(),
+		RequesterFingerprint: item.Request.Msg.GetRequester().GetInstanceId(),
 	}
 }
 

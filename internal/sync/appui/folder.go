@@ -65,7 +65,7 @@ func newFolderPage(u *UI) *folderPage {
 	f.tabs.OnSelected = func(*tabItem) { u.Go(u.Refresh) }
 
 	header := container.NewBorder(nil, nil, nil, container.NewVBox(secondary(history)),
-		container.NewVBox(f.title, f.path))
+		titleBlock(f.title, f.path))
 
 	f.obj = container.NewBorder(pad(24, 12, pageMargin, pageMargin, header), nil, nil, nil, f.tabs.obj)
 

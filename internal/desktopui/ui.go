@@ -178,6 +178,9 @@ type UI struct {
 	listProjects func() ([]string, error)
 	// pair is Add a machine, while the pane shows it.
 	pair *pairPage
+	// home is Home while it is on screen: its clocks, its feed and its sync
+	// badge move between readings (decision CC).
+	home *homeView
 	// sheet is the sheet up over the window, if one is (decision AF).
 	sheet *sheet
 

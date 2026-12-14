@@ -13,6 +13,8 @@ import (
 	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
+
+	"github.com/hugowetterberg/ladulas/internal/desktopui/kit"
 )
 
 // picker is a list of items, one line each, with at most one selected.
@@ -166,6 +168,23 @@ func heading(text string) *widget.Label {
 
 	return l
 }
+
+// titleBlock stacks a page's heading over the line that describes it, as
+// one thing. Each label pads itself above and below, so in an ordinary box
+// the two sat a blank line apart and read as a heading and a separate
+// paragraph; the line is drawn up under the heading instead.
+func titleBlock(title fyne.CanvasObject, below ...fyne.CanvasObject) fyne.CanvasObject {
+	objs := []fyne.CanvasObject{title}
+	for _, o := range below {
+		objs = append(objs, kit.Pad(-titleTuck, 0, 0, 0, o))
+	}
+
+	return container.New(kit.TightVBox{}, objs...)
+}
+
+// titleTuck is how far the line under a heading is drawn up into the
+// padding the two labels leave between them.
+const titleTuck = 10
 
 // subheading is a section's title.
 func subheading(text string) *widget.Label {

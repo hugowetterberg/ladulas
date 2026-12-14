@@ -242,3 +242,26 @@ func (r *tileRenderer) draw() {
 	r.value.Refresh()
 	r.note.Refresh()
 }
+
+// ReconcileBadge is the time to reconcile as the window's Home says it,
+// beside a link to the Sync page (decision CC): "1.2 s to reconcile" while
+// the last minute had changes to time, the latest minute that had some with
+// its clock time otherwise, and "No changes this hour" when the hour had
+// none. live says the number is the last minute's. Nothing to say yet is
+// the empty string.
+func ReconcileBadge(d *localv1.ReconcileTime) (text string, live bool) {
+	t := reconcileTile{data: d}
+
+	number, _ := t.number()
+
+	switch {
+	case d == nil:
+		return "", false
+	case d.GetSamples() > 0:
+		return number + " to reconcile", true
+	case number == "":
+		return t.emptyText(), false
+	}
+
+	return number + " to reconcile at " + d.GetLast().AsTime().Local().Format("15:04"), false
+}

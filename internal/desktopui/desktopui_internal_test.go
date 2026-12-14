@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -438,6 +439,19 @@ func button(o fyne.CanvasObject, text string) *widget.Button {
 	return found
 }
 
+// navRow is the first row that goes somewhere with a label saying text.
+func navRow(o fyne.CanvasObject, text string) *kit.NavRow {
+	var found *kit.NavRow
+
+	walk(o, func(o fyne.CanvasObject) {
+		if r, ok := o.(*kit.NavRow); ok && found == nil && strings.Contains(texts(r.Content), text) {
+			found = r
+		}
+	})
+
+	return found
+}
+
 // texts is every label's text on a page.
 func texts(o fyne.CanvasObject) string {
 	var out []string
@@ -516,7 +530,7 @@ func TestSealedShowsTheGate(t *testing.T) {
 		t.Errorf("unlocking left the window on %+v", route)
 	}
 
-	if !strings.Contains(read(onUI, func() string { return texts(u.page) }), "Waiting for you") {
+	if !strings.Contains(read(onUI, func() string { return texts(u.page) }), desktop.HomeMachinesHeading) {
 		t.Error("the pane is not Home after unlocking")
 	}
 
@@ -618,13 +632,16 @@ func TestSidebar(t *testing.T) {
 		out := map[string]string{}
 
 		for fingerprint, item := range u.nav.peers {
-			out[fingerprint] = item.Text() + " " + item.Badge()
+			tone, _ := item.Dot()
+			out[fingerprint] = item.Text() + " " + strconv.Itoa(int(tone))
 		}
 
 		return out
 	})
 
-	if peers["SHA256:guppy"] != "guppy connected" || peers["SHA256:phone"] != "phone away" ||
+	good, away := strconv.Itoa(int(kit.ToneGood)), strconv.Itoa(int(kit.ToneOf("away")))
+
+	if peers["SHA256:guppy"] != "guppy "+good || peers["SHA256:phone"] != "phone "+away ||
 		len(peers) != 2 {
 		t.Errorf("the machines are %v", peers)
 	}

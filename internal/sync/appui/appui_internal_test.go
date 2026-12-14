@@ -866,3 +866,24 @@ func TestErrorLineTakesNoRoom(t *testing.T) {
 		t.Error("the error line stays after the error is gone")
 	}
 }
+
+// TestReconcileBadge is the number Home shows beside its link to Sync.
+func TestReconcileBadge(t *testing.T) {
+	if text, live := ReconcileBadge(nil); text != "" || live {
+		t.Errorf("nothing yet reads %q, %v", text, live)
+	}
+
+	text, live := ReconcileBadge(&localv1.ReconcileTime{Samples: 3, CurrentMs: 1200})
+	if text != "1.2 s to reconcile" || !live {
+		t.Errorf("the last minute reads %q, %v", text, live)
+	}
+
+	quiet := make([]int64, 60)
+	for i := range quiet {
+		quiet[i] = -1
+	}
+
+	if text, live := ReconcileBadge(&localv1.ReconcileTime{MinuteMs: quiet}); text != "No changes this hour" || live {
+		t.Errorf("a quiet hour reads %q, %v", text, live)
+	}
+}

@@ -511,12 +511,13 @@ func TestHomeLinksToPair(t *testing.T) {
 
 	poll(u)
 
-	add := read(onUI, func() *widget.Button { return button(u.page, "Add a machine") })
+	add := read(onUI, func() *kit.NavRow { return navRow(u.page, desktop.AddMachine) })
 	if add == nil {
 		t.Fatal("Home has no Add a machine")
 	}
 
-	tap(t, u, onUI, add)
+	onUI(func() { test.Tap(add) })
+	u.Wait()
 
 	if route := u.Route(); route.Name != desktop.RoutePair {
 		t.Errorf("Home's Add a machine opened %+v", route)

@@ -159,6 +159,13 @@ func (u *UI) apply(snap desktop.Snapshot) {
 	u.nav.set(snap.Instance)
 	u.paint(false)
 
+	// Home's feed follows the log between the readings that build Home
+	// again, which leave the decisions out of what they compare.
+	if u.home != nil {
+		u.home.setPeople(snap.Instance)
+		u.home.setRecent(snap.Instance.Recent)
+	}
+
 	// The Tools counts are not in the instance view, so the sidebar reads
 	// them once the store is open, and the Tools pages keep them current.
 	if !u.toolsCounted && u.host != nil && u.host.Tools() != nil && !desktop.Gated(lockOf(snap.Instance)) {
@@ -253,6 +260,11 @@ func (u *UI) setPane(obj fyne.CanvasObject) {
 	if u.pair != nil && obj != u.pair.obj {
 		u.pair.leave()
 		u.pair = nil
+	}
+
+	if u.home != nil && obj != u.home.obj {
+		u.home.stop()
+		u.home = nil
 	}
 
 	dir := u.slideNext

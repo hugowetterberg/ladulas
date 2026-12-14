@@ -11,6 +11,8 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/layout"
+	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/hugowetterberg/ladulas/internal/desktop"
@@ -32,7 +34,7 @@ type sidebar struct {
 
 	avatar *avatar
 	name   *kit.TapLabel
-	state  *widget.Label
+	state  *widget.RichText
 
 	home, keys, activity, rules, sync, add, addFolder, settings *kit.NavItem
 
@@ -81,11 +83,17 @@ func newSidebar(u *UI) *sidebar {
 	n.avatar = newAvatar(34)
 	n.name = kit.NewTapLabel(desktop.TrayTitle, fyne.TextStyle{Bold: true}, goTo(desktop.RouteSettings))
 	n.name.Truncation = fyne.TextTruncateEllipsis
-	n.state = kit.Muted("…")
+	n.state = widget.NewRichText(&widget.TextSegment{Text: "…", Style: widget.RichTextStyle{
+		Inline: true, SizeName: theme.SizeNameCaptionText, ColorName: theme.ColorNamePlaceHolder,
+	}})
 
+	// The state is a small line drawn up under the name, in the colour of
+	// what it says, so that the two read as one label: "Horatio, unlocked".
+	// With each label's own padding between them it was a second paragraph.
 	identity := container.NewBorder(nil, nil,
 		kit.Pad(0, 0, 4, 6, n.avatar.obj), nil,
-		container.New(kit.TightVBox{}, n.name, n.state))
+		container.NewVBox(layout.NewSpacer(), container.New(kit.TightVBox{},
+			n.name, kit.Pad(-identityTuck, 0, 0, 0, n.state)), layout.NewSpacer()))
 
 	n.home = kit.NewNavItem(kit.IconHome, "Home", goTo(desktop.RouteHome))
 	n.keys = kit.NewNavItem(kit.IconKey, "Keys", goTo(desktop.RouteKeys))
@@ -152,7 +160,12 @@ func (n *sidebar) set(in bridge.InstanceView) {
 
 	n.name.SetText(name)
 	n.avatar.set(in.Fingerprint)
-	n.state.SetText(stateWords(lockOf(in)))
+	if seg, ok := n.state.Segments[0].(*widget.TextSegment); ok {
+		seg.Text = stateWords(lockOf(in))
+		seg.Style.ColorName = stateColor(seg.Text)
+	}
+
+	n.state.Refresh()
 
 	n.home.SetBadge(count(len(in.Pending)))
 	// A key a paired machine handed this one waits on the Keys screen and
@@ -189,7 +202,9 @@ func (n *sidebar) setPeers(peers []bridge.PeerView) {
 		item := kit.NewNavItem(kit.IconMonitor, row.Name, func() {
 			n.u.navigate(route)
 		})
-		item.SetBadge(row.State)
+		// A dot, not the words: they are the machine's page's and Home's,
+		// and in the sidebar they crowded the name (decision CC).
+		item.SetDot(kit.ToneOf(row.State))
 
 		n.peers[row.Fingerprint] = item
 		items = append(items, item)
@@ -303,6 +318,26 @@ func stateWords(lock bridge.LockView) string {
 	}
 }
 
+// identityTuck is how far the state is drawn up under the instance's name.
+const identityTuck = 12
+
+// stateColor colours the store's state as a pill of it would be: green for
+// unlocked, amber for something on its way, red for sealed, in the deeper
+// shades the theme keeps for text, which hold their contrast on the sidebar.
+func stateColor(state string) fyne.ThemeColorName {
+	switch kit.ToneOf(state) {
+	case kit.ToneGood:
+		return kit.ColorNameGoodText
+	case kit.ToneWarn:
+		return kit.ColorNameWarnText
+	case kit.ToneBad:
+		return kit.ColorNameDangerText
+	case kit.ToneAuto, kit.ToneNeutral, kit.ToneCount:
+	}
+
+	return theme.ColorNamePlaceHolder
+}
+
 // count is a count pill's text, empty for none.
 func count(n int) string {
 	if n <= 0 {
@@ -319,27 +354,61 @@ func count(n int) string {
 // drawn, which is the job the disc did on its own until 2026-12-09.
 type avatar struct {
 	fingerprint string
-	disc        *canvas.Circle
+	disc        *canvas.Rectangle
 	face        *canvas.Image
-	obj         fyne.CanvasObject
+	// veil lies over the face of a machine that cannot be reached, so the
+	// face reads as greyed out (setDim).
+	veil *canvas.Rectangle
+	obj  fyne.CanvasObject
 }
 
+// newAvatar is a machine's picture as a disc, the sidebar's and the
+// machine page's shape.
 func newAvatar(size float32) *avatar {
-	disc := canvas.NewCircle(kit.ColorIdle)
+	return newShapedAvatar(size, size/2)
+}
+
+// newShapedAvatar is a machine's picture as a square with rounded corners,
+// the shape Home's tiles and cards draw it in, as the phones do (decision
+// CC). A radius of half the size is a disc.
+func newShapedAvatar(size, radius float32) *avatar {
+	disc := canvas.NewRectangle(kit.ColorIdle)
+	disc.CornerRadius = radius
 
 	face := canvas.NewImageFromResource(nil)
 	face.FillMode = canvas.ImageFillContain
-	face.CornerRadius = size / 2
+	face.CornerRadius = radius
 	face.Hide()
 
-	stack := container.NewStack(disc, face)
+	veil := canvas.NewRectangle(color.Transparent)
+	veil.CornerRadius = radius
+	veil.Hide()
+
+	stack := container.NewStack(disc, face, veil)
 
 	return &avatar{
 		disc: disc,
 		face: face,
+		veil: veil,
 		obj:  container.NewCenter(container.NewGridWrap(fyne.NewSize(size, size), stack)),
 	}
 }
+
+// setDim greys the picture out, for a machine that cannot be reached.
+func (a *avatar) setDim(on bool) {
+	if !on {
+		a.veil.Hide()
+
+		return
+	}
+
+	a.veil.FillColor = kit.WithAlpha(theme.Color(theme.ColorNameBackground), avatarVeil)
+	a.veil.Show()
+	a.veil.Refresh()
+}
+
+// avatarVeil is how much of the background lies over a greyed-out face.
+const avatarVeil = 0.55
 
 func (a *avatar) set(fingerprint string) {
 	if a.fingerprint == fingerprint && (a.face.Visible() || fingerprint == "") {

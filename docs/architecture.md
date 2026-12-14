@@ -7425,6 +7425,46 @@ approving key with no arming in front of it; a pairing agreed to by a key in
 the window, or by `enter` in the terminal. The phone has no keyboard and
 keeps only a touch guard.
 
+### Home is a dashboard — **decision CC** (2026-12-14)
+
+**The window's Home answers four questions at a glance: who is in reach,
+what has been promised and for how long, what was decided just now, and
+whether sync is keeping up.** The paired machines are tiles of their faces
+(§7's avatar, the rounded square the phones draw), each with a pill saying
+whether it can be reached, greyed out when it cannot, opening the
+machine's page — and in the sidebar, the same machines carry only a dot in
+that pill's colour, since the words crowded their names; "Add a machine" is the last tile and "Introduce them to
+each other" (decision BV) sits in the heading. The live grants are cards,
+two to a row, each with the face of the machine the promise was made to,
+how long it has left — "1h 5m remaining", ticking, on a bar of how much of
+it is left, amber in the last ten minutes — how often it has been used,
+and Extend and Revoke; the end to the minute, and what it has covered, are
+behind its title, so the cards in a row keep one height. Beside them, the
+last seven decisions, newest first, each with the asking machine's face,
+opening the decision. Sync's time to reconcile is a badge by the heading,
+linking to the Sync page, when the window watches ladulas-sync. "Waiting
+for you" is drawn only while something waits, at the top.
+
+**Why.** Home was a column of tables: a section that said "Nothing is
+waiting" on every visit, machines as rows that repeated the sidebar's, and
+grants whose expiry was an RFC 1123 timestamp the reader had to subtract
+the time from. None of it said whether anything was happening. Decision
+AA put the machines in the sidebar rather than on Home because a side had
+room for them; they are on both now, because the sidebar is a way to a
+machine and Home is a picture of the set.
+
+**What it needed from the views.** `ActivityView` and `PendingView` carry
+the requester's name and fingerprint, and `GrantSummaryView` the
+fingerprint of the machine it was made to (`requesterFingerprint`: the
+delegate for a promise handed over, the scope's instance for one kept here)
+and `createdAt`, which with `expiresAt` makes the bar. The feed, the clocks
+and the badge move between readings without Home being built again — the
+poll's stamp for Home leaves the decisions out — so that a new decision or
+a second passing does not throw away the scroll position.
+
+**What must not come back:** a section that exists to say it is empty;
+an absolute timestamp where the question is how long is left.
+
 ### Decision B — mobile (**resolved: B1**)
 
 **B1 — gomobile bind + native shells (recommended).** Go core compiled to
@@ -8406,6 +8446,7 @@ Added 2026-12-13:
 | BZ | How sync runs on a Mac | **The Linux engine with darwin primitives, and a case variant kept as a conflict.** `renameatx_np` swaps, `F_FULLFSYNC` after per-file fsync for durability, FSEvents for watching; on a volume that folds names a peer's new path that folds onto a different one here is kept among the conflicts rather than swapped with it. A launchd agent runs `ladulasd`, unlocked from a terminal. Rationale in §8 |
 | CA | How loudly a request is put to the person | **Quietly unless it needs them.** Auto-approvals are recorded, not announced, by default; a push waits 1s, and 20s while somebody is at a screen (here or at an approver); a screen lock no longer suspends approval. Rationale in §9 |
 | CB | Who may print a secret | **A trusted machine, as a reveal.** `ladulas secrets get` is a resolution flagged `reveal`, naming no env file; an agent machine refuses it itself and a holder refuses it from any peer not trusted. Agents get secrets resolved for what they run. Rationale in §9 |
+| CC | What the window's Home shows | **A dashboard.** The machines as tiles of their faces, the live grants as cards with the time they have left, the latest decisions as they happen, and sync's time to reconcile; "Waiting for you" only while something waits. Rationale in §12 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the

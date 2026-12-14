@@ -1194,6 +1194,16 @@ type GrantSummaryView struct {
 	Description string `json:"description"`
 	Expires     string `json:"expires"`
 	ExpiresAt   string `json:"expiresAt,omitempty"`
+	// CreatedAt is when the promise was made, so that a surface can say how
+	// much of it is left as well as when it ends. Extending a promise moves
+	// ExpiresAt and leaves this.
+	CreatedAt string `json:"createdAt,omitempty"`
+	// RequesterFingerprint is the instance the promise was made to: the
+	// delegate's for one handed over, and the instance its scope names for
+	// one kept here. Empty for a promise that names no instance. A surface
+	// draws the machine's face from it and looks its name up among the
+	// peers, since a kept promise records the fingerprint and not the name.
+	RequesterFingerprint string `json:"requesterFingerprint,omitempty"`
 
 	// Delegated says the promise was handed to the requester rather than kept
 	// here (decision P), and Delegate names who has it. Worth saying on the
@@ -1269,6 +1279,12 @@ type ActivityView struct {
 	ID      string `json:"id,omitempty"`
 	Title   string `json:"title"`
 	Outcome string `json:"outcome"`
+	// Requester is the instance that asked, by the name it gave, and
+	// RequesterFingerprint its identity key's fingerprint: what a list draws
+	// the asking machine's face from. Both are empty for a request that
+	// named no instance.
+	Requester            string `json:"requester,omitempty"`
+	RequesterFingerprint string `json:"requesterFingerprint,omitempty"`
 }
 
 // ActivityDetailView is a decision opened again: the card as it stood, and what
@@ -1305,6 +1321,10 @@ type PendingView struct {
 	Subject string `json:"subject,omitempty"`
 	Since   string `json:"since,omitempty"`
 	URL     string `json:"url"`
+	// Requester and RequesterFingerprint are the asking instance, as on
+	// ActivityView.
+	Requester            string `json:"requester,omitempty"`
+	RequesterFingerprint string `json:"requesterFingerprint,omitempty"`
 }
 
 // borrowedKeyView renders one key that lives on a paired instance.
@@ -1888,6 +1908,16 @@ func grantSummary(grant *ladulasv1.Grant) GrantSummaryView {
 		UseCount:    int(grant.GetUseCount()),
 
 		RevokePending: grant.GetRevokePending(),
+
+		RequesterFingerprint: grant.GetScope().GetRequesterInstanceId(),
+	}
+
+	if created := grant.GetCreatedAt(); created != nil {
+		view.CreatedAt = created.AsTime().Format(time.RFC3339)
+	}
+
+	if view.Delegated {
+		view.RequesterFingerprint = grant.GetDelegateFingerprint()
 	}
 
 	if view.Delegated && view.Delegate == "" {
