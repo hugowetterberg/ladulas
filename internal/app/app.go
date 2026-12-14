@@ -251,6 +251,10 @@ const PeeringOff = "off"
 // App is an opened instance: the sockets it serves on, and — while the store is
 // unlocked — everything that needs the data encryption key.
 type App struct {
+	// attendance is what the front ends and the login session have said
+	// about whether somebody is here (decision CA).
+	attendance attendance
+
 	Config Config
 	// Audit outlives the store on purpose. Sealing is a transition worth
 	// recording, and a log that went away with the key could not record it.
@@ -748,6 +752,10 @@ func (a *App) buildPeerNode(built *core) (*peer.Node, error) {
 		}
 	}
 	node.AnnouncePairingWith(announcer)
+
+	// Whether somebody is here holds back a phone's push, here and at the
+	// machines this one approves for (decision CA).
+	node.SetPresence(a.PersonHere)
 
 	// The engine decides and the node reaches; a delegated use needs both, and
 	// the node is built around the engine, so this is where the two are

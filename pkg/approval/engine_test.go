@@ -24,6 +24,7 @@ type stubHandler struct {
 	prompts  []approval.Prompt
 	requests []*approval.Request
 	notified []*ladulasv1.ApprovalResponse
+	quiet    []bool
 	blocked  bool
 }
 
@@ -56,11 +57,12 @@ func (h *stubHandler) Decide(ctx context.Context, req *approval.Request) (*appro
 	return h.answer, nil
 }
 
-func (h *stubHandler) Notify(_ *approval.Request, resp *ladulasv1.ApprovalResponse) {
+func (h *stubHandler) Notify(req *approval.Request, resp *ladulasv1.ApprovalResponse) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
 	h.notified = append(h.notified, resp)
+	h.quiet = append(h.quiet, req.Quiet)
 }
 
 // lastRequest is what the approver was actually handed, which is where the
@@ -341,6 +343,54 @@ func TestEngineAutoApprovesAndNotifies(t *testing.T) {
 
 	if handler.notifyCount() != 1 {
 		t.Errorf("the approver was notified %d times, want 1", handler.notifyCount())
+	}
+}
+
+// An auto-approval is recorded quietly unless announcing is on or its rule set
+// notify itself (decision CA).
+func TestAnAutoApprovalIsQuietUnlessSomebodyAsked(t *testing.T) {
+	asked := true
+
+	for _, tc := range []struct {
+		name     string
+		announce bool
+		notify   *bool
+		quiet    bool
+	}{
+		{name: "the default", quiet: true},
+		{name: "announcing on", announce: true, quiet: false},
+		{name: "the rule asked", notify: &asked, quiet: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			policy := approval.NewPolicy(&ladulasv1.PolicyDocument{
+				Rules: []*ladulasv1.Rule{{
+					Name:   "git signing is fine",
+					Action: ladulasv1.Action_ACTION_APPROVE,
+					Notify: tc.notify,
+					Match: &ladulasv1.Match{
+						Kinds: []ladulasv1.RequestKind{ladulasv1.RequestKind_REQUEST_KIND_GIT_SIGN},
+					},
+				}},
+			})
+			policy.SetAnnounceAutoApprovals(tc.announce)
+
+			f := newEngine(t, policy)
+
+			handler := &stubHandler{id: "gui", answer: denyAnswer()}
+			f.engine.Register(handler)
+
+			_, err := f.engine.Submit(context.Background(), gitSignRequest())
+			if err != nil {
+				t.Fatalf("submit: %v", err)
+			}
+
+			handler.mu.Lock()
+			defer handler.mu.Unlock()
+
+			if len(handler.quiet) != 1 || handler.quiet[0] != tc.quiet {
+				t.Errorf("announced quietly: %v, want [%v]", handler.quiet, tc.quiet)
+			}
+		})
 	}
 }
 

@@ -38,6 +38,11 @@ var apiMethods = map[string]func(a *frontend.API) error{
 
 		return err
 	},
+	"POST /api/v1/settings/announce": func(a *frontend.API) error {
+		_, err := a.SetAnnounce(false)
+
+		return err
+	},
 	"GET /api/v1/settings/listen": func(a *frontend.API) error {
 		_, err := a.Listen()
 

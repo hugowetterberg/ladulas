@@ -504,6 +504,9 @@ type Options struct {
 	// host that can read the policy and not write it.
 	Settings       func() (SettingsView, error)
 	SetSignTimeout func(d time.Duration) error
+	// SetAnnounce says whether requests decided without asking raise a
+	// notification (decision CA). Optional, like SetSignTimeout.
+	SetAnnounce func(announce bool) error
 	// Listen is where the peer channel listens and SetListen changes it (§8,
 	// §14). Both optional and offered together, the way Settings and
 	// SetSignTimeout are. A host whose instance has no peer channel — a phone
@@ -741,6 +744,12 @@ func (s *Session) Notify(req *approval.Request, resp *ladulasv1.ApprovalResponse
 	}
 
 	activity := s.record(req, outcome)
+
+	// Recorded either way; raised only when somebody asked to be told
+	// (decision CA).
+	if req.Quiet {
+		return
+	}
 
 	if announcer, ok := s.host().(Announcer); ok {
 		announcer.Announce(activity)
@@ -1467,6 +1476,40 @@ func (s *Session) handleSetSignTimeout(w http.ResponseWriter, r *http.Request) {
 
 	// The answer is what a read would now say, so a screen redraws from the
 	// reply rather than polling to find out whether its own write took.
+	s.handleSettings(w, r)
+}
+
+// handleSetAnnounce writes whether requests decided without asking are
+// announced (decision CA).
+func (s *Session) handleSetAnnounce(w http.ResponseWriter, r *http.Request) {
+	if s.opts.SetAnnounce == nil {
+		writeError(w, http.StatusNotImplemented,
+			"this host cannot change whether auto-approvals are announced")
+
+		return
+	}
+
+	var body AnnounceBody
+
+	if err := json.NewDecoder(
+		http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, "the setting could not be read")
+
+		return
+	}
+
+	if body.Enabled == nil {
+		writeError(w, http.StatusBadRequest, "neither on nor off was given")
+
+		return
+	}
+
+	if err := s.opts.SetAnnounce(*body.Enabled); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+
+		return
+	}
+
 	s.handleSettings(w, r)
 }
 

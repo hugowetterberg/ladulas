@@ -261,6 +261,9 @@ func (s *socketApprover) Notify(
 		RequestId: req.Msg.GetRequestId(),
 		Request:   req.Display,
 		Response:  resp,
+		// Recorded but not announced, unless announcing is on or the rule
+		// asked (decision CA).
+		Quiet: req.Quiet,
 	}); err != nil {
 		s.app.log.Debug("could not announce a decision to the front end",
 			"error", err.Error())
@@ -331,8 +334,14 @@ func (s *controlService) WatchApprovals(
 	s.app.log.Info("a front end attached", "approver", id)
 	defer s.app.log.Info("a front end detached", "approver", id)
 
+	// The stream's name for ReportPresence, and its person counted as here
+	// until it says otherwise (decision CA).
+	attachment, detach := s.app.attach()
+	defer detach()
+
 	if err := approver.send(&ladulasv1.ApprovalPrompt{
-		Kind: ladulasv1.ApprovalPromptKind_APPROVAL_PROMPT_KIND_ATTACHED,
+		Kind:       ladulasv1.ApprovalPromptKind_APPROVAL_PROMPT_KIND_ATTACHED,
+		Attachment: attachment,
 	}); err != nil {
 		return err
 	}
@@ -466,6 +475,30 @@ func (s *controlService) SetSignTimeout(
 	return connect.NewResponse(s.settings()), nil
 }
 
+// SetAnnounceAutoApprovals writes whether a request decided without asking
+// raises a desktop notification, and puts it into effect (decision CA).
+func (s *controlService) SetAnnounceAutoApprovals(
+	_ context.Context, req *connect.Request[ladulasv1.SetAnnounceAutoApprovalsRequest],
+) (*connect.Response[ladulasv1.SettingsResponse], error) {
+	if err := s.app.SetAnnounceAutoApprovals(req.Msg.GetEnabled()); err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+	}
+
+	return connect.NewResponse(s.settings()), nil
+}
+
+// ReportPresence records a front end's word about whether its person is there
+// (decision CA).
+func (s *controlService) ReportPresence(
+	_ context.Context, req *connect.Request[ladulasv1.ReportPresenceRequest],
+) (*connect.Response[ladulasv1.ReportPresenceResponse], error) {
+	if err := s.app.reportPresence(req.Msg.GetAttachment(), req.Msg.GetIdle()); err != nil {
+		return nil, connect.NewError(connect.CodeNotFound, err)
+	}
+
+	return connect.NewResponse(&ladulasv1.ReportPresenceResponse{}), nil
+}
+
 // settings is the same answer both calls give, so that a write is followed by
 // what a read would now say rather than by an empty response the caller has to
 // go and check.
@@ -477,6 +510,8 @@ func (s *controlService) settings() *ladulasv1.SettingsResponse {
 		MaxSignTimeout:     durationpb.New(approval.MaxSignTimeout),
 		PolicyPath:         s.app.Config.PolicyPath(),
 		MaxGrantTtl:        durationpb.New(s.app.MaxGrantTTL()),
+
+		AnnounceAutoApprovals: s.app.AnnounceAutoApprovals(),
 	}
 }
 

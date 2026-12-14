@@ -224,8 +224,9 @@ func (n *Node) park(entry *parked) {
 	// Nobody was holding a poll open, so nobody is looking. That is the moment a
 	// wake-up exists for and the only moment it is worth anything (§11) — an
 	// approver with a live poll gets the request from the line it already has
-	// open, which is the "skip the wake-up" fast path.
-	n.wakePeer(entry.peer, entry.id, entry.thread)
+	// open, which is the "skip the wake-up" fast path. It is still not sent at
+	// once (decision CA): see wakeWhenNeeded.
+	n.wakeWhenNeeded(entry)
 }
 
 // wakeThread is the opaque token a push about a request carries (decision BY):

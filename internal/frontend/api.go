@@ -92,6 +92,20 @@ func (a *API) SetSignTimeout(body bridge.SignTimeoutBody) (bridge.SettingsView, 
 	return view, nil
 }
 
+// SetAnnounce writes whether requests decided without asking are announced
+// (decision CA), and answers with the settings as they now are.
+func (a *API) SetAnnounce(announce bool) (bridge.SettingsView, error) {
+	var view bridge.SettingsView
+
+	err := a.call(http.MethodPost, "/api/v1/settings/announce",
+		bridge.AnnounceBody{Enabled: &announce}, &view)
+	if err != nil {
+		return bridge.SettingsView{}, err
+	}
+
+	return view, nil
+}
+
 // Listen is where the peer channel listens (§8).
 func (a *API) Listen() (bridge.ListenView, error) {
 	var view bridge.ListenView

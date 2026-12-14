@@ -1124,6 +1124,9 @@ type SettingsView struct {
 	// extending a grant stops where a clock granting one does (decision V).
 	// The instance refuses anything past it whatever the screen drew.
 	MaxGrantSeconds int64 `json:"maxGrantSeconds,omitempty"`
+	// AnnounceAutoApprovals says whether a request decided without asking
+	// raises a notification (decision CA).
+	AnnounceAutoApprovals bool `json:"announceAutoApprovals"`
 }
 
 // EndorsementSummaryView is one promise another holder of a key has made about

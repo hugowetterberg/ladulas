@@ -857,8 +857,55 @@ func policyCommand() *cli.Command {
 					"length they started with.",
 				Action: runPolicySignTimeout,
 			},
+			{
+				Name:      "announce",
+				Usage:     "show or set whether requests decided without asking raise a notification",
+				ArgsUsage: "[on|off]",
+				Description: "Off by default (decision CA): a grant, a parked key " +
+					"or an allow rule answering a request is recorded in the " +
+					"activity list without a desktop notification. A policy " +
+					"rule with notify set is announced either way.",
+				Action: runPolicyAnnounce,
+			},
 		},
 	}
+}
+
+// runPolicyAnnounce shows or sets whether auto-approvals are announced
+// (decision CA), through the daemon like the signing budget.
+func runPolicyAnnounce(ctx context.Context, cmd *cli.Command) error {
+	spell := cmd.Args().First()
+
+	var (
+		resp *connect.Response[ladulasv1.SettingsResponse]
+		err  error
+	)
+
+	switch spell {
+	case "":
+		resp, err = control(cmd).Control().Settings(ctx,
+			connect.NewRequest(&ladulasv1.SettingsRequest{}))
+	case "on", "off":
+		resp, err = control(cmd).Control().SetAnnounceAutoApprovals(ctx,
+			connect.NewRequest(&ladulasv1.SetAnnounceAutoApprovalsRequest{
+				Enabled: spell == "on",
+			}))
+	default:
+		return cli.Exit(fmt.Sprintf("%q is neither on nor off.", spell), 1)
+	}
+
+	if err != nil {
+		return requireInstance(cmd, err)
+	}
+
+	if resp.Msg.GetAnnounceAutoApprovals() {
+		fmt.Println("Requests decided without asking raise a notification.")
+	} else {
+		fmt.Println("Requests decided without asking are recorded in the activity " +
+			"list without a notification, unless their rule sets notify.")
+	}
+
+	return nil
 }
 
 // runPolicySignTimeout is the terminal's half of the one policy setting a

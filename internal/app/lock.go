@@ -433,6 +433,10 @@ func (a *App) setState(state ladulasv1.LockState, reason string) {
 	for _, waiter := range changed {
 		close(waiter)
 	}
+
+	// Suspending local approval is the person leaving, as far as a phone's
+	// push is concerned (decision CA).
+	a.presenceChanged()
 }
 
 // AwaitState returns once this instance is in one of the states asked for, and

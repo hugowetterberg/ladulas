@@ -14,8 +14,13 @@ import (
 
 // The automatic locks of decision J, wired to the login manager.
 //
-// The defaults are the decision: suspend and session lock both soft-lock, the
-// idle timeout is off. Every one of them can be turned up to `seal` or off
+// The defaults are the decision: suspend soft-locks, and a session lock and
+// the idle timeout do nothing. A session lock soft-locked too until decision
+// CA: on a desk that locks its screen every ten minutes, every return to it
+// meant `ladulas unlock`-ing approval back on, which is a chore that teaches
+// people to turn the trigger off or stop locking. The login session is still
+// watched with every trigger off, because whether it is locked or idle says
+// whether a phone should be pushed (decision CA). Every one of them can be turned up to `seal` or off
 // entirely, because the trade is real in both directions — sealing on suspend
 // is the answer to a stolen sleeping laptop, and it is also what stops a
 // desktop signing for its owner's phone until somebody walks back to it.
@@ -35,8 +40,8 @@ func TriggerFlags() []cli.Flag {
 		&cli.StringFlag{
 			Name: "on-session-lock",
 			Usage: "what happens when the session is locked: `lock`, `seal` " +
-				"or `off`",
-			Value:   string(logind.ActionLock),
+				"or `off`, the default",
+			Value:   string(logind.ActionOff),
 			Sources: cli.EnvVars("LADULAS_ON_SESSION_LOCK"),
 		},
 		&cli.DurationFlag{
@@ -84,7 +89,7 @@ func StartLockTriggers(
 	}
 
 	session, err := logind.ParseAction(
-		cmd.String("on-session-lock"), logind.ActionLock)
+		cmd.String("on-session-lock"), logind.ActionOff)
 	if err != nil {
 		return Triggers{}, err
 	}
@@ -96,11 +101,6 @@ func StartLockTriggers(
 	}
 
 	idle := cmd.Duration("idle-lock")
-
-	if suspend == logind.ActionOff && session == logind.ActionOff &&
-		(idle <= 0 || idleAction == logind.ActionOff) {
-		return Triggers{}, nil
-	}
 
 	bus, err := logind.NewSystemBus(instance.Log())
 	if err != nil {

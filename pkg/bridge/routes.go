@@ -43,6 +43,7 @@ var routeTable = []routeEntry{
 	{Route{http.MethodPost, "/api/v1/reload"}, (*Session).handleReload},
 	{Route{http.MethodGet, "/api/v1/settings"}, (*Session).handleSettings},
 	{Route{http.MethodPost, "/api/v1/settings/sign-timeout"}, (*Session).handleSetSignTimeout},
+	{Route{http.MethodPost, "/api/v1/settings/announce"}, (*Session).handleSetAnnounce},
 	{Route{http.MethodGet, "/api/v1/settings/listen"}, (*Session).handleListen},
 	{Route{http.MethodPost, "/api/v1/settings/listen"}, (*Session).handleSetListen},
 	{Route{http.MethodPost, "/api/v1/settings/tunnel"}, (*Session).handleSetTunnel},

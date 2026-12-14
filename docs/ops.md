@@ -493,6 +493,21 @@ by sending three pushes six seconds apart and counting banners. The one
 collapse id that is right is the per-request thread decision BY sends,
 which only ever replaces a push about the same request.
 
+### The phone is woken late, or not while you sit at a desk
+
+**Signal:** a push arrives about twenty seconds after a request, or not at
+all for one answered at a desk; the requester's debug log says "holding a
+wake-up back: somebody is at a screen that shows the request" or "no
+wake-up was sent: the request was settled while it waited".
+**Action:** nothing, usually: that is decision CA. A push waits a second
+for an answer that needs nobody, and twenty while somebody is at this
+machine or at an approver that says so. Somebody counts as present while
+a front end is attached and has not reported its person idle (Wayland's
+idle notification, two minutes), the session is not locked or idle by
+logind's word, and approval is not soft-locked. A window left open on an
+empty desk without the idle protocol counts as somebody, which is why the
+push is held back and never dropped.
+
 ### A peer is reported as the wrong identity
 
 **Signal:** a peer screen or a log saying `the peer is not the expected

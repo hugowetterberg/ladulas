@@ -196,6 +196,10 @@ func (s *peerService) Watch(
 	defer ticker.Stop()
 
 	for {
+		// Taken before the beat is sent, so that a change made while it is
+		// on its way is not missed.
+		changed := s.node.personHere.changed()
+
 		// Read afresh on every beat: an offer the beat before this one carried
 		// may have changed the client key the report is about.
 		if current, ok := s.node.trust.Peer(peer.Fingerprint); ok {
@@ -217,6 +221,9 @@ func (s *peerService) Watch(
 			// This build's cards draw where a request passed on to it
 			// started (decision BY).
 			ShowsRelay: true,
+			// Whether somebody is at this machine now, which holds back
+			// the requester's push to a phone (decision CA).
+			PersonPresent: s.node.personHere.here(),
 		})
 		if err != nil {
 			return fmt.Errorf("send a presence heartbeat: %w", err)
@@ -226,6 +233,9 @@ func (s *peerService) Watch(
 		case <-ctx.Done():
 			return nil
 		case <-ticker.C:
+		case <-changed:
+			// Said at once rather than on the next beat: the requester
+			// decides about a push within seconds of a request.
 		}
 	}
 }

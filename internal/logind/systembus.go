@@ -1,7 +1,6 @@
 package logind
 
 import (
-	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -27,6 +26,7 @@ const (
 	managerIface    = "org.freedesktop.login1.Manager"
 	sessionIface    = "org.freedesktop.login1.Session"
 	propertiesIface = "org.freedesktop.DBus.Properties"
+	userIface       = "org.freedesktop.login1.User"
 )
 
 type systemBus struct {
@@ -37,6 +37,7 @@ type systemBus struct {
 
 	sleeping chan bool
 	locked   chan bool
+	idle     chan bool
 
 	closeOnce sync.Once
 	done      chan struct{}
@@ -66,6 +67,7 @@ func NewSystemBus(log *slog.Logger) (Bus, error) {
 		log:      log,
 		sleeping: make(chan bool, 8),
 		locked:   make(chan bool, 8),
+		idle:     make(chan bool, 8),
 		done:     make(chan struct{}),
 	}
 
@@ -114,6 +116,15 @@ func sessionPath(conn *dbus.Conn) (dbus.ObjectPath, error) {
 		}
 	}
 
+	// A daemon started by the user's service manager is in no session it
+	// shares a screen with: asked by pid, logind answers with the manager's
+	// own session, whose LockedHint and IdleHint never change — so locking
+	// the screen locked nothing. The user's graphical session is the one with
+	// the screen, and logind names it as the user's Display (decision CA).
+	if path, ok := displaySession(conn); ok {
+		return path, nil
+	}
+
 	var path dbus.ObjectPath
 
 	err := manager.Call(managerIface+".GetSessionByPID", 0,
@@ -123,6 +134,38 @@ func sessionPath(conn *dbus.Conn) (dbus.ObjectPath, error) {
 	}
 
 	return path, nil
+}
+
+// displaySession is the user's graphical session, when logind knows one.
+func displaySession(conn *dbus.Conn) (dbus.ObjectPath, bool) {
+	var user dbus.ObjectPath
+
+	err := conn.Object(loginService, managerPath).Call(managerIface+".GetUser", 0,
+		uint32(os.Getuid())).Store(&user) //nolint:gosec // a uid fits a uint32
+	if err != nil {
+		return "", false
+	}
+
+	value, err := conn.Object(loginService, user).GetProperty(userIface + ".Display")
+	if err != nil {
+		return "", false
+	}
+
+	// Display is (session id, object path); an empty id is no graphical
+	// session.
+	display, ok := value.Value().([]any)
+	if !ok || len(display) != 2 {
+		return "", false
+	}
+
+	id, _ := display[0].(string)
+	path, _ := display[1].(dbus.ObjectPath)
+
+	if id == "" || path == "" {
+		return "", false
+	}
+
+	return path, true
 }
 
 // pump turns D-Bus signals into the two channels the watcher reads.
@@ -146,8 +189,8 @@ func (b *systemBus) pump() {
 	}
 }
 
-// onProperties picks LockedHint out of a PropertiesChanged, and re-reads it
-// when the signal only said that it was invalidated.
+// onProperties picks LockedHint and IdleHint out of a PropertiesChanged, and
+// re-reads one when the signal only said that it was invalidated.
 func (b *systemBus) onProperties(signal *dbus.Signal) {
 	if len(signal.Body) < 2 {
 		return
@@ -158,13 +201,15 @@ func (b *systemBus) onProperties(signal *dbus.Signal) {
 		return
 	}
 
+	hints := map[string]chan bool{"LockedHint": b.locked, "IdleHint": b.idle}
+
 	changed, _ := signal.Body[1].(map[string]dbus.Variant)
 
-	if hint, ok := changed["LockedHint"]; ok {
-		if locked, ok := hint.Value().(bool); ok {
-			send(b.locked, locked)
-
-			return
+	for name, ch := range hints {
+		if hint, ok := changed[name]; ok {
+			if value, ok := hint.Value().(bool); ok {
+				send(ch, value)
+			}
 		}
 	}
 
@@ -175,36 +220,37 @@ func (b *systemBus) onProperties(signal *dbus.Signal) {
 	invalidated, _ := signal.Body[2].([]string)
 
 	for _, name := range invalidated {
-		if name != "LockedHint" {
+		ch, ok := hints[name]
+		if !ok {
 			continue
 		}
 
-		locked, err := b.readLockedHint()
+		value, err := b.readHint(name)
 		if err != nil {
-			b.log.Debug("could not read the session's lock state",
-				"error", err.Error())
+			b.log.Debug("could not read a session hint",
+				"hint", name, "error", err.Error())
 
-			return
+			continue
 		}
 
-		send(b.locked, locked)
+		send(ch, value)
 	}
 }
 
-func (b *systemBus) readLockedHint() (bool, error) {
+func (b *systemBus) readHint(name string) (bool, error) {
 	object := b.conn.Object(loginService, b.session)
 
-	value, err := object.GetProperty(sessionIface + ".LockedHint")
+	value, err := object.GetProperty(sessionIface + "." + name)
 	if err != nil {
-		return false, fmt.Errorf("read LockedHint: %w", err)
+		return false, fmt.Errorf("read %s: %w", name, err)
 	}
 
-	locked, ok := value.Value().(bool)
+	hint, ok := value.Value().(bool)
 	if !ok {
-		return false, errors.New("logind: LockedHint is not a boolean")
+		return false, fmt.Errorf("logind: %s is not a boolean", name)
 	}
 
-	return locked, nil
+	return hint, nil
 }
 
 // send never blocks: a watcher that is busy sealing should not wedge the bus
@@ -224,6 +270,10 @@ func (b *systemBus) Sleeping() <-chan bool {
 // Locked implements Bus.
 func (b *systemBus) Locked() <-chan bool {
 	return b.locked
+}
+
+func (b *systemBus) Idle() <-chan bool {
+	return b.idle
 }
 
 // Inhibit implements Bus by taking a delay lock, which logind hands back as a

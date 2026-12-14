@@ -60,6 +60,9 @@ type link struct {
 	// showsRelay is the approver's shows_relay on its last beat: its cards
 	// draw where a passed-on request started (decision BY).
 	showsRelay bool
+	// present is the approver's person_present on its last beat: somebody is
+	// at its screen now, which holds back a phone's push (decision CA).
+	present    bool
 	cancel     context.CancelFunc
 	unregister func()
 	done       chan struct{}
@@ -758,6 +761,7 @@ func (l *link) beat(ctx context.Context, held *heldStream) {
 	l.mu.Lock()
 	l.attended = msg.GetCanPrompt()
 	l.showsRelay = msg.GetShowsRelay()
+	l.present = msg.GetPersonPresent()
 	l.mu.Unlock()
 
 	l.learnKeys(ctx, held.over)

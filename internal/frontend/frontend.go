@@ -31,6 +31,7 @@ import (
 	"google.golang.org/protobuf/types/known/durationpb"
 
 	"github.com/hugowetterberg/ladulas/internal/localapi"
+	"github.com/hugowetterberg/ladulas/internal/waylandidle"
 	"github.com/hugowetterberg/ladulas/pkg/approval"
 	"github.com/hugowetterberg/ladulas/pkg/bridge"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
@@ -172,6 +173,7 @@ func New(opts Options) (*Frontend, error) {
 		Away:               front.away,
 		Children:           front.children,
 		SetSignTimeout:     front.setSignTimeout,
+		SetAnnounce:        front.setAnnounce,
 		Listen:             front.listen,
 		SetListen:          front.setListen,
 		Tunnel:             front.tunnel,
@@ -241,6 +243,11 @@ func (f *Frontend) Run(ctx context.Context) error {
 
 // watch holds one attachment open.
 func (f *Frontend) watch(ctx context.Context) error {
+	// The attachment's own lifetime, which the idle watch started for it
+	// ends with.
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
 	stream, err := f.client.WatchApprovals(ctx,
 		connect.NewRequest(&ladulasv1.WatchApprovalsRequest{ApproverId: f.id}))
 	if err != nil {
@@ -269,6 +276,8 @@ func (f *Frontend) event(ctx context.Context, event *ladulasv1.ApprovalPrompt) {
 	case ladulasv1.ApprovalPromptKind_APPROVAL_PROMPT_KIND_ATTACHED:
 		f.log.Info("attached to the Ladulås daemon", "socket", f.socket)
 		f.setAttached(true)
+
+		go f.watchIdle(ctx, event.GetAttachment())
 	case ladulasv1.ApprovalPromptKind_APPROVAL_PROMPT_KIND_PROMPT:
 		go f.prompt(ctx, event)
 	case ladulasv1.ApprovalPromptKind_APPROVAL_PROMPT_KIND_WITHDRAWN:
@@ -376,7 +385,44 @@ func (f *Frontend) announce(event *ladulasv1.ApprovalPrompt) {
 		return
 	}
 
+	req.Quiet = event.GetQuiet()
+
 	f.session.Notify(req, event.GetResponse())
+}
+
+// idleAfter is how long without input makes the person at this screen idle,
+// as far as a phone's push is concerned (decision CA). Long enough that
+// reading a card is not idleness; short enough that somebody who has left the
+// desk is not counted as at it for long.
+const idleAfter = 2 * time.Minute
+
+// watchIdle tells the daemon when the person at this screen goes idle and
+// comes back, by the compositor's word (ext-idle-notify-v1), for as long as
+// the attachment lasts. A desktop that does not offer it says nothing, and the
+// daemon counts the person as here.
+func (f *Frontend) watchIdle(ctx context.Context, attachment string) {
+	if attachment == "" {
+		// A daemon too old to take the report.
+		return
+	}
+
+	err := waylandidle.Watch(ctx, idleAfter, func(idle bool) {
+		_, err := f.client.ReportPresence(ctx, connect.NewRequest(
+			&ladulasv1.ReportPresenceRequest{Attachment: attachment, Idle: idle}))
+		if err != nil {
+			f.log.Debug("could not report whether somebody is at the screen",
+				"error", err.Error())
+		}
+	})
+
+	switch {
+	case ctx.Err() != nil:
+	case errors.Is(err, waylandidle.ErrUnsupported):
+		f.log.Debug("no idle notification here: the daemon counts the person as at the screen",
+			"error", err.Error())
+	case err != nil:
+		f.log.Info("the idle watch ended", "error", err.Error())
+	}
 }
 
 func (f *Frontend) setAttached(attached bool) {

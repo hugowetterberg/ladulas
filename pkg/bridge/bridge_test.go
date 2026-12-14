@@ -664,6 +664,28 @@ func TestNotifyAnnouncesAndRecords(t *testing.T) {
 	}
 }
 
+// A quiet decision is in the activity list and raises nothing (decision CA).
+func TestAQuietDecisionIsRecordedWithoutAnnouncing(t *testing.T) {
+	f := newFixture(t)
+	req := gitRequest(t, "req-10")
+	req.Quiet = true
+
+	f.session.Notify(req, &ladulasv1.ApprovalResponse{
+		Decision:   ladulasv1.Decision_DECISION_APPROVE,
+		Source:     ladulasv1.DecisionSource_DECISION_SOURCE_GRANT,
+		NotifyOnly: true,
+	})
+
+	if len(f.presenter.announced) != 0 {
+		t.Errorf("the host was announced to %d times", len(f.presenter.announced))
+	}
+
+	if recent := f.session.Recent(); len(recent) != 1 ||
+		recent[0].Outcome != "covered by a grant" {
+		t.Errorf("the activity list says %+v", recent)
+	}
+}
+
 // The promises somebody else made about this instance are their own list: a
 // machine that self-approves under a standing permission has to be able to say
 // which one, and `grants` is the promises it made rather than the ones it was

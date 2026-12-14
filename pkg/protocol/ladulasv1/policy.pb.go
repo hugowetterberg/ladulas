@@ -367,8 +367,14 @@ type Defaults struct {
 	SignTimeout    *durationpb.Duration `protobuf:"bytes,4,opt,name=sign_timeout,json=signTimeout,proto3" json:"sign_timeout,omitempty"`
 	// TTL offered by the "approve for a while" buttons on the prompt.
 	GrantTtlOptions []*durationpb.Duration `protobuf:"bytes,5,rep,name=grant_ttl_options,json=grantTtlOptions,proto3" json:"grant_ttl_options,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Whether a request decided without asking raises a desktop notification
+	// (decision CA). Off by default: every grant, parked key and allow rule
+	// announced itself, and a stream of notifications nobody reads is how the
+	// one that matters goes unread. The activity list records every one either
+	// way, and a rule that sets `notify` itself is announced regardless.
+	AnnounceAutoApprovals *bool `protobuf:"varint,6,opt,name=announce_auto_approvals,json=announceAutoApprovals,proto3,oneof" json:"announce_auto_approvals,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *Defaults) Reset() {
@@ -434,6 +440,13 @@ func (x *Defaults) GetGrantTtlOptions() []*durationpb.Duration {
 		return x.GrantTtlOptions
 	}
 	return nil
+}
+
+func (x *Defaults) GetAnnounceAutoApprovals() bool {
+	if x != nil && x.AnnounceAutoApprovals != nil {
+		return *x.AnnounceAutoApprovals
+	}
+	return false
 }
 
 // PolicyDocument is the on-disk policy, stored as protojson so it stays
@@ -526,13 +539,15 @@ const file_ladulas_v1_policy_proto_rawDesc = "" +
 	"\x05match\x18\x03 \x01(\v2\x11.ladulas.v1.MatchR\x05match\x12*\n" +
 	"\x06action\x18\x04 \x01(\x0e2\x12.ladulas.v1.ActionR\x06action\x12\x1b\n" +
 	"\x06notify\x18\x05 \x01(\bH\x00R\x06notify\x88\x01\x01B\t\n" +
-	"\a_notify\"\xc2\x02\n" +
+	"\a_notify\"\x9b\x03\n" +
 	"\bDefaults\x12<\n" +
 	"\x10unbound_ssh_auth\x18\x01 \x01(\x0e2\x12.ladulas.v1.ActionR\x0eunboundSshAuth\x12.\n" +
 	"\bfallback\x18\x02 \x01(\x0e2\x12.ladulas.v1.ActionR\bfallback\x12C\n" +
 	"\x10ssh_auth_timeout\x18\x03 \x01(\v2\x19.google.protobuf.DurationR\x0esshAuthTimeout\x12<\n" +
 	"\fsign_timeout\x18\x04 \x01(\v2\x19.google.protobuf.DurationR\vsignTimeout\x12E\n" +
-	"\x11grant_ttl_options\x18\x05 \x03(\v2\x19.google.protobuf.DurationR\x0fgrantTtlOptions\"\x84\x01\n" +
+	"\x11grant_ttl_options\x18\x05 \x03(\v2\x19.google.protobuf.DurationR\x0fgrantTtlOptions\x12;\n" +
+	"\x17announce_auto_approvals\x18\x06 \x01(\bH\x00R\x15announceAutoApprovals\x88\x01\x01B\x1a\n" +
+	"\x18_announce_auto_approvals\"\x84\x01\n" +
 	"\x0ePolicyDocument\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\x05R\aversion\x120\n" +
 	"\bdefaults\x18\x02 \x01(\v2\x14.ladulas.v1.DefaultsR\bdefaults\x12&\n" +
@@ -599,6 +614,7 @@ func file_ladulas_v1_policy_proto_init() {
 	}
 	file_ladulas_v1_approval_proto_init()
 	file_ladulas_v1_policy_proto_msgTypes[1].OneofWrappers = []any{}
+	file_ladulas_v1_policy_proto_msgTypes[2].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

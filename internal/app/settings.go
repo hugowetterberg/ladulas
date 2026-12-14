@@ -39,6 +39,49 @@ func (a *App) SignTimeout() time.Duration {
 	return policy.Timeout(ladulasv1.RequestKind_REQUEST_KIND_GIT_SIGN)
 }
 
+// AnnounceAutoApprovals says whether a request decided without asking raises a
+// desktop notification (decision CA), read the way SignTimeout is.
+func (a *App) AnnounceAutoApprovals() bool {
+	if current := a.currentCore(); current != nil {
+		return current.engine.Policy().AnnounceAutoApprovals()
+	}
+
+	policy, err := approval.LoadPolicy(a.Config.PolicyPath())
+	if err != nil {
+		return false
+	}
+
+	return policy.AnnounceAutoApprovals()
+}
+
+// SetAnnounceAutoApprovals writes whether requests decided without asking are
+// announced, and puts it into effect.
+func (a *App) SetAnnounceAutoApprovals(announce bool) error {
+	policy, err := approval.LoadPolicy(a.Config.PolicyPath())
+	if err != nil {
+		return fmt.Errorf("read the policy: %w", err)
+	}
+
+	policy.SetAnnounceAutoApprovals(announce)
+
+	if err := policy.Save(a.Config.PolicyPath()); err != nil {
+		return fmt.Errorf("write the policy: %w", err)
+	}
+
+	if current := a.currentCore(); current != nil {
+		current.engine.SetPolicy(policy)
+	}
+
+	what := "requests decided without asking are no longer announced"
+	if announce {
+		what = "requests decided without asking are announced"
+	}
+
+	a.LogLifecycle(what)
+
+	return nil
+}
+
 // MaxGrantTTL is the longest promise this instance makes, read the way
 // SignTimeout is: from the engine in force, or from the file while sealed.
 func (a *App) MaxGrantTTL() time.Duration {

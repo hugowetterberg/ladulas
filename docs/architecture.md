@@ -3339,8 +3339,9 @@ temporary unlock, Tailscale's `checkPeriod`, `ssh-add -c`):
 * TTL grant, scoped — "this key to this host for 3 h", "git signing in
   this repo for the rest of the day", granted from the prompt itself
   (a **Session** or **Machine** button, and then a clock);
-* auto-approve **with notification** — silent allow, but the approver
-  devices still show a passive notification (Secretive's pattern);
+* auto-approve — allowed without asking, recorded in the activity list,
+  and announced only when announcing is on or the rule sets `notify`
+  (decision CA; it used to announce every time, Secretive's pattern);
 * deny rules — e.g. "this key never signs for forwarded connections".
 
 Hard rules that policies cannot override: forwarded-agent requests always
@@ -4700,6 +4701,69 @@ that was missing, not the button, and the narrower rule left a laptop with
 the key unasked. Do not narrow the hop back to phones, and do not take the
 promise off a passed-on card: the person is the same wherever they answer.
 
+### Asking less loudly — **Decision CA** (2026-12-14)
+
+**One person, many devices, and most answers need nobody.** Decision BY
+put every request in front of the person wherever they are. What it made
+plain is how much of that was noise: a grant, a key parked by its own
+session, an allow rule or a promise on another device answers most
+requests within a second, and each of those raised a desktop notification
+here and, for a request parked for a phone, a push that arrived after the
+answer. The person was also usually sitting at a card on a desk or a
+laptop already when the phone buzzed for it. Three changes.
+
+**A request decided without asking is recorded, not announced, by
+default.** `policy.json` has `defaults.announceAutoApprovals`, off unless
+set; `ladulas policy announce on|off` and the desktop's Settings screen
+write it through the daemon. The engine marks such a decision `quiet`,
+the front end puts it in the activity list and raises nothing. A policy
+rule that sets `notify` itself is announced regardless, because somebody
+asked about that rule in particular; `notify` defaulting to true for an
+approving rule is why the rule's own word has to be told apart from the
+default (`Evaluation.NotifyAsked`). *History:* §9's vocabulary said an
+auto-approval still shows a passive notification, Secretive's pattern,
+on the argument that silent auto-approval is how fatigue turns into an
+unnoticed compromise. In use it was the fatigue: dunst carried a
+notification for nearly every ssh login, and a stream nobody reads hides
+the one that matters as well as silence does. The activity list is where
+the record lives; do not make announcing the default again without a
+way to announce only what is unusual.
+
+**A push waits.** A parked request's push goes out after a second
+(`wakeDelay`), and only if the request is still parked then — so an
+answer that needed nobody makes it unnecessary. While somebody is
+present it waits twenty seconds instead (`presentWakeDelay`): long
+enough to read the card in front of them, short enough that a person who
+walked away from an unlocked screen is still reached well inside SSH's
+ninety. Presence holds a push back; it never cancels one, because the
+person who walked away is exactly the case presence cannot see.
+
+**Somebody is present** at a machine when a front end that prompts is
+attached, local approval is not suspended, logind does not say the
+session is locked or idle, and at least one attached front end has not
+said its person is idle. A front end says so from Wayland's
+`ext-idle-notify-v1` (`internal/waylandidle`, two minutes without input),
+which is what hypridle itself uses and the one signal every current
+compositor offers; logind's `LockedHint` and `IdleHint` are the fallback
+that GNOME and KDE set and Hyprland's tools do not. A front end that says
+nothing — a terminal, a desktop without the protocol — counts as
+somebody, which is safe because presence only delays. An approver puts
+`person_present` on its heartbeat and sends a fresh one the moment it
+changes, so a laptop where the person is sitting holds back the phone's
+push for a request from the headless box too. macOS front ends say
+nothing yet.
+
+**And a screen lock no longer suspends approval.** `--on-session-lock`
+is `off` by default, reversing decision J's default for it: on a desk
+that locks itself after ten idle minutes every return meant turning
+approval back on. The session is watched with every trigger off, because
+locked or idle still says nobody is at it. Watching it found two reasons
+the trigger had never fired on a Hyprland desk: hyprlock never sets
+`LockedHint`, and a daemon under the user's service manager asked logind
+for its session by pid and was given the manager's, whose hints never
+change. It now watches the user's graphical session (logind's
+`User.Display`).
+
 ## 10. Keys and key storage
 
 ### Where keys live
@@ -4988,9 +5052,11 @@ runs — keep answering, because what authorizes those is possession of the
 unix account rather than the state of the store (§14).
 
 Default triggers (each configurable to `lock`, `seal`, or `off`):
-system suspend and session lock soft-lock the store (logind
-`PrepareForSleep` and the session's `LockedHint` on Linux); an idle
-timeout is available but off by default; `ladulas lock [--seal]` always
+system suspend soft-locks the store (logind `PrepareForSleep` on Linux);
+a session lock (the graphical session's `LockedHint`) does nothing by
+default since decision CA, which found a screen that locks itself every
+ten minutes made it a chore; an idle timeout is available but off by
+default; `ladulas lock [--seal]` always
 works. Choosing `seal` for suspend takes a logind inhibitor so the seal
 runs *before* the machine sleeps — the hardening against cold-boot/DMA
 attacks on a stolen suspended laptop, at the cost of a passphrase on
@@ -8292,6 +8358,7 @@ Added 2026-12-13:
 | BX | What becomes of the files lying directly in a parent folder | **They are the root project, `.`: flat, never a directory or a reserved name, and synced like a project.** Nothing reaches through it into the folder, applying or serving; it is never gone, never opted out of, and paused instead; the directory wins over a loose file of the same name; it travels in `FolderState.root`, so only a peer that knows it, and has scanned it, is sent it, and never a phone; it is no project to git cards, runs, chat or `cwd_allow`. `.git` became a reserved project name, and the default ignores cover OS and editor droppings. Rationale in §8 |
 | BY | Whether a request from another machine reaches the person's other devices | **Yes, one hop, and every holder of a borrowed key at once.** Every approver is the same person; a request from a peer is passed on, marked (`relay`), to each device that draws where it started, never back and never further. Copies of one request share one card and one push; the answer goes to one road. A promise is placed on the machine the person picks. Supersedes AT's order. Rationale in §9 |
 | BZ | How sync runs on a Mac | **The Linux engine with darwin primitives, and a case variant kept as a conflict.** `renameatx_np` swaps, `F_FULLFSYNC` after per-file fsync for durability, FSEvents for watching; on a volume that folds names a peer's new path that folds onto a different one here is kept among the conflicts rather than swapped with it. A launchd agent runs `ladulasd`, unlocked from a terminal. Rationale in §8 |
+| CA | How loudly a request is put to the person | **Quietly unless it needs them.** Auto-approvals are recorded, not announced, by default; a push waits 1s, and 20s while somebody is at a screen (here or at an approver); a screen lock no longer suspends approval. Rationale in §9 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the

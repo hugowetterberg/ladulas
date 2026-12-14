@@ -1423,7 +1423,7 @@ back) or `off`.
 | Flag | Environment | Default | What it does |
 |---|---|---|---|
 | `--on-suspend` | `LADULAS_ON_SUSPEND` | `lock` | What happens when the machine suspends. `seal` takes a logind inhibitor so the key is gone before the machine goes down — the answer to a stolen sleeping laptop, at the cost of a passphrase on every wake |
-| `--on-session-lock` | `LADULAS_ON_SESSION_LOCK` | `lock` | What happens when the session locks. `lock` rather than `seal` is deliberate: a desktop reached over SSH must keep signing while its screen is locked, which is the 1Password failure this project exists to fix |
+| `--on-session-lock` | `LADULAS_ON_SESSION_LOCK` | `off` | What happens when the graphical session locks. Off by default since decision CA: a screen that locks itself made it a chore. Never `seal` lightly: a desktop reached over SSH must keep signing while its screen is locked |
 | `--idle-lock` | `LADULAS_IDLE_LOCK` | off | Lock after this long with nothing decided |
 | `--idle-lock-action` | `LADULAS_IDLE_LOCK_ACTION` | `lock` | What the idle timeout does |
 
@@ -1449,6 +1449,11 @@ may be in another room. SSH authentication keeps its own much shorter budget,
 because the server at the other end is counting too. `ladulas ssh-grant` is
 how a login gets the long budget anyway: asked before there is a handshake,
 there is nothing at the other end to count (architecture §9, decision AO).
+
+A request answered without asking — a grant, a parked key, an allow rule —
+is recorded in the activity list and raises no notification unless
+`ladulas policy announce on` (or the Settings screen) says to, or the
+rule itself sets `notify` (architecture §9, decision CA).
 
 ### `ladulas ssh-grant`
 

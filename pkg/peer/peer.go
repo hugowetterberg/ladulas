@@ -247,6 +247,10 @@ type Node struct {
 	dialMu  sync.Mutex
 	dialers map[string]*dialer
 
+	// presence is whether somebody is at this machine (decision CA), as the
+	// instance around the node reports it.
+	personHere presence
+
 	mu    sync.Mutex
 	links map[string]*link
 	// reached is what dialling a peer without keeping a link found, by

@@ -844,6 +844,12 @@ message PresenceEvent {
   // the requester may pass it requests that reached it from other machines.
   // The same statement a collector makes on FetchPendingRequest.
   bool shows_relay = 7;
+  // Somebody is at this approver now (decision CA): a screen that can prompt is
+  // attached, it is not soft-locked, and nothing says the person has gone idle
+  // or locked the session. A requester holds back a phone's push while any
+  // approver says so, because the card is already in front of the person.
+  // Sent again as soon as it changes, not only on the beat.
+  bool person_present = 8;
 }
 
 // TunnelPathReport is the listening side's view of one caller's tunnel client

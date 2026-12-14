@@ -577,6 +577,23 @@ func (f *Frontend) setSignTimeout(d time.Duration) error {
 	return nil
 }
 
+// setAnnounce writes whether requests decided without asking are announced
+// (decision CA), through the daemon like the signing budget.
+func (f *Frontend) setAnnounce(announce bool) error {
+	ctx, cancel := call()
+	defer cancel()
+
+	_, err := f.client.SetAnnounceAutoApprovals(ctx,
+		connect.NewRequest(&ladulasv1.SetAnnounceAutoApprovalsRequest{
+			Enabled: announce,
+		}))
+	if err != nil {
+		return fmt.Errorf("set whether auto-approvals are announced: %w", err)
+	}
+
+	return nil
+}
+
 // settingsView is the one conversion, so that the screen and anything else
 // reading this are looking at the same seconds.
 func settingsView(msg *ladulasv1.SettingsResponse) bridge.SettingsView {
@@ -591,6 +608,7 @@ func settingsView(msg *ladulasv1.SettingsResponse) bridge.SettingsView {
 		MaxSignTimeoutSeconds:     seconds(msg.GetMaxSignTimeout()),
 		PolicyPath:                msg.GetPolicyPath(),
 		MaxGrantSeconds:           seconds(msg.GetMaxGrantTtl()),
+		AnnounceAutoApprovals:     msg.GetAnnounceAutoApprovals(),
 	}
 }
 

@@ -28,6 +28,13 @@ import (
 type Request struct {
 	Msg    *ladulasv1.ApprovalRequest
 	Prompt Prompt
+	// Quiet is set on a request decided without asking that nobody asked to
+	// be told about (decision CA): announcing auto-approvals is off and the
+	// rule that answered did not set notify itself. A front end records it
+	// and does not raise a notification.
+	Quiet bool
+	// notifyAsked: the rule that answered set notify itself.
+	notifyAsked bool
 	// GrantTTLs are the lengths worth one tap. They are suggestions rather than
 	// the whole of what may be agreed to (decision V): the length itself is
 	// chosen, and GrantMaxTTL is as far as it may go.
@@ -713,6 +720,7 @@ func (e *Engine) decide(
 		if eval.Action == ladulasv1.Action_ACTION_APPROVE {
 			resp := approve(ladulasv1.DecisionSource_DECISION_SOURCE_POLICY, eval.Rule)
 			resp.NotifyOnly = eval.Notify
+			req.notifyAsked = eval.NotifyAsked
 
 			e.notify(req, resp)
 
@@ -1442,6 +1450,8 @@ func (e *Engine) notify(req *Request, resp *ladulasv1.ApprovalResponse) {
 	if !resp.GetNotifyOnly() {
 		return
 	}
+
+	req.Quiet = !req.notifyAsked && !e.Policy().AnnounceAutoApprovals()
 
 	e.mu.RLock()
 	handlers := make([]Handler, len(e.handlers))

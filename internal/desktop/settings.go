@@ -454,3 +454,21 @@ func ListenSaid(change bridge.ListenChangeView) string {
 
 	return Capitalise(detail) + "."
 }
+
+// The announcement setting (decision CA).
+const (
+	AnnounceChoice = "Notify me when a request is approved without asking"
+	AnnounceNote   = "A grant, a key parked by its own session, or an allow rule " +
+		"answers most requests without asking anybody. Each one is in the " +
+		"activity list either way; this raises a notification for it too. A " +
+		"policy rule that sets notify is announced whatever this says."
+)
+
+// AnnounceDone is the toast after the setting changed.
+func AnnounceDone(on bool) string {
+	if on {
+		return "Approvals without asking are announced"
+	}
+
+	return "Approvals without asking are only recorded"
+}

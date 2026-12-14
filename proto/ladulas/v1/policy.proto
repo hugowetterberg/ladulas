@@ -79,6 +79,12 @@ message Defaults {
   google.protobuf.Duration sign_timeout = 4;
   // TTL offered by the "approve for a while" buttons on the prompt.
   repeated google.protobuf.Duration grant_ttl_options = 5;
+  // Whether a request decided without asking raises a desktop notification
+  // (decision CA). Off by default: every grant, parked key and allow rule
+  // announced itself, and a stream of notifications nobody reads is how the
+  // one that matters goes unread. The activity list records every one either
+  // way, and a rule that sets `notify` itself is announced regardless.
+  optional bool announce_auto_approvals = 6;
 }
 
 // PolicyDocument is the on-disk policy, stored as protojson so it stays

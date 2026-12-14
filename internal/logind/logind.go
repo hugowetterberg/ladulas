@@ -70,11 +70,23 @@ type Bus interface {
 	Sleeping() <-chan bool
 	// Locked delivers the session's LockedHint as it changes.
 	Locked() <-chan bool
+	// Idle delivers the session's IdleHint as it changes: the desktop's word
+	// that nobody has touched the input for a while. Not every desktop sets
+	// it; GNOME and KDE do, Hyprland's tools do not.
+	Idle() <-chan bool
 	// Inhibit takes a delay inhibitor lock. Closing the returned handle
 	// releases it, which is what lets the suspend proceed.
 	Inhibit(what, who, why string) (io.Closer, error)
 	// Close stops watching.
 	Close() error
+}
+
+// PresenceTarget is a Target that also wants to know whether the person is at
+// the session (decision CA), which decides whether a phone is pushed. Optional:
+// nothing locks on it.
+type PresenceTarget interface {
+	// SessionPresence reports the session's LockedHint and IdleHint.
+	SessionPresence(locked, idle bool)
 }
 
 // Options configures a watcher.
@@ -114,6 +126,11 @@ type Watcher struct {
 	tick    time.Duration
 	log     *slog.Logger
 	now     func() time.Time
+
+	// sessionLocked and sessionIdle are the session's hints as last heard,
+	// for a PresenceTarget. Only run touches them.
+	sessionLocked bool
+	sessionIdle   bool
 
 	mu        sync.Mutex
 	inhibitor io.Closer
@@ -240,7 +257,12 @@ func (w *Watcher) run(ctx context.Context) {
 		case sleeping := <-w.bus.Sleeping():
 			w.onSleep(sleeping)
 		case locked := <-w.bus.Locked():
+			w.sessionLocked = locked
+			w.reportPresence()
 			w.onSessionLock(locked)
+		case idle := <-w.bus.Idle():
+			w.sessionIdle = idle
+			w.reportPresence()
 		case <-idle:
 			w.onIdle()
 		}
@@ -265,6 +287,12 @@ func (w *Watcher) onSleep(sleeping bool) {
 
 	if w.suspend == ActionSeal {
 		w.releaseInhibitor()
+	}
+}
+
+func (w *Watcher) reportPresence() {
+	if target, ok := w.target.(PresenceTarget); ok {
+		target.SessionPresence(w.sessionLocked, w.sessionIdle)
 	}
 }
 

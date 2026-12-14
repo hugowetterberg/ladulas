@@ -156,6 +156,22 @@ func (p *Policy) SetSignTimeout(d time.Duration) error {
 	return nil
 }
 
+// AnnounceAutoApprovals says whether a request decided without asking raises a
+// desktop notification (decision CA). Off unless the document says otherwise.
+func (p *Policy) AnnounceAutoApprovals() bool {
+	return p.doc.GetDefaults().GetAnnounceAutoApprovals()
+}
+
+// SetAnnounceAutoApprovals writes whether requests decided without asking are
+// announced.
+func (p *Policy) SetAnnounceAutoApprovals(announce bool) {
+	if p.doc.GetDefaults() == nil {
+		p.doc.Defaults = &ladulasv1.Defaults{}
+	}
+
+	p.doc.Defaults.AnnounceAutoApprovals = &announce
+}
+
 // Document returns the underlying document.
 func (p *Policy) Document() *ladulasv1.PolicyDocument {
 	return p.doc
@@ -260,6 +276,10 @@ type Evaluation struct {
 	// Notify says whether an auto-approval should still raise a passive
 	// notification on the approver's devices (§9).
 	Notify bool
+	// NotifyAsked says the matching rule set notify itself, which announces an
+	// auto-approval even when announcing them is off (decision CA). Notify
+	// defaults to true for an approving rule, so it cannot say this alone.
+	NotifyAsked bool
 }
 
 // Evaluate runs the policy over a request.
@@ -277,9 +297,10 @@ func (p *Policy) Evaluate(req *ladulasv1.ApprovalRequest) Evaluation {
 		}
 
 		return Evaluation{
-			Action: rule.GetAction(),
-			Rule:   name,
-			Notify: rule.GetNotify() || rule.Notify == nil,
+			Action:      rule.GetAction(),
+			Rule:        name,
+			Notify:      rule.GetNotify() || rule.Notify == nil,
+			NotifyAsked: rule.GetNotify(),
 		}
 	}
 

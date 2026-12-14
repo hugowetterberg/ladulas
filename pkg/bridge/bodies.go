@@ -40,6 +40,12 @@ type SignTimeoutBody struct {
 	Seconds *int64 `json:"seconds"`
 }
 
+// AnnounceBody says whether requests decided without asking are announced
+// (decision CA).
+type AnnounceBody struct {
+	Enabled *bool `json:"enabled"`
+}
+
 // ListenBody is where the peer channel should listen, or a request to clear
 // the stored setting. Exactly one of Spec and Clear.
 type ListenBody struct {

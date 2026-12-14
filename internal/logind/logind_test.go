@@ -21,6 +21,7 @@ import (
 type fakeBus struct {
 	sleeping chan bool
 	locked   chan bool
+	idle     chan bool
 
 	mu         sync.Mutex
 	inhibitors int
@@ -32,6 +33,7 @@ func newFakeBus() *fakeBus {
 	return &fakeBus{
 		sleeping: make(chan bool, 4),
 		locked:   make(chan bool, 4),
+		idle:     make(chan bool, 4),
 	}
 }
 
@@ -41,6 +43,10 @@ func (b *fakeBus) Sleeping() <-chan bool {
 
 func (b *fakeBus) Locked() <-chan bool {
 	return b.locked
+}
+
+func (b *fakeBus) Idle() <-chan bool {
+	return b.idle
 }
 
 func (b *fakeBus) Inhibit(_, _, _ string) (io.Closer, error) {

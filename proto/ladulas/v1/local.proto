@@ -411,6 +411,18 @@ service ControlService {
   // screen a lie.
   rpc SetSignTimeout(SetSignTimeoutRequest) returns (SettingsResponse);
 
+  // SetAnnounceAutoApprovals says whether a request decided without asking
+  // raises a desktop notification (decision CA), written to the policy
+  // document and in effect at once.
+  rpc SetAnnounceAutoApprovals(SetAnnounceAutoApprovalsRequest)
+      returns (SettingsResponse);
+
+  // ReportPresence is a front end saying whether the person at its screen is
+  // there (decision CA): idle after a while without input, by the
+  // compositor's word, and back again. It names the stream it is about by the
+  // attachment the ATTACHED event gave it, and lasts as long as that stream.
+  rpc ReportPresence(ReportPresenceRequest) returns (ReportPresenceResponse);
+
   // RequestDecision asks the approval engine about something that is not a
   // signature: a tool an agent wants run, or secrets an agent wants resolved
   // (decision BC). It is SignPayload with the key, the payload and the
@@ -1144,11 +1156,28 @@ message SettingsResponse {
   // clock goes when granting or extending (decision V). Read-only here: it is
   // the longest of the offered lengths, not a setting of its own.
   google.protobuf.Duration max_grant_ttl = 6;
+  // Whether a request decided without asking raises a desktop notification
+  // (decision CA).
+  bool announce_auto_approvals = 7;
 }
 
 message SetSignTimeoutRequest {
   google.protobuf.Duration sign_timeout = 1;
 }
+
+message SetAnnounceAutoApprovalsRequest {
+  bool enabled = 1;
+}
+
+message ReportPresenceRequest {
+  // The attachment the stream's ATTACHED event carried.
+  string attachment = 1;
+  // The person has been away from the input devices for the front end's idle
+  // timeout. False when they are back.
+  bool idle = 2;
+}
+
+message ReportPresenceResponse {}
 
 message StatusRequest {}
 
@@ -2277,6 +2306,12 @@ message ApprovalPrompt {
   // approver id — two terminals both call themselves `terminal` — so the id is
   // no discriminator either.
   string prompt_token = 7;
+  // Set on DECIDED: record it, do not announce it (decision CA). The person
+  // has not asked to be told about requests decided without asking, and this
+  // one's rule did not ask either.
+  bool quiet = 8;
+  // Set on ATTACHED: names this stream, for ReportPresence.
+  string attachment = 9;
 }
 
 // GrantOffer is the "approve for a while" offer as the engine sized it for this

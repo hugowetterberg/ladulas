@@ -70,8 +70,11 @@ Environment=LADULAS_SOCK=%t/ladulas/control.sock
 # answering emptily.
 Environment=LADULAS_UNLOCK=ask-password
 
-# Automatic locks (decision J). The defaults are what these lines say; they are
-# here to be edited rather than looked up.
+# Automatic locks (decision J, and CA for the session lock). The defaults are
+# what these lines say; they are here to be edited rather than looked up. A
+# session lock does nothing by default: a screen that locks itself every few
+# minutes made turning approval back on a chore. Locked or not, the session
+# still says whether somebody is here, which holds back a phone's push.
 #
 #   lock  suspends approval at this machine and leaves the keys usable by a
 #         paired approver, which is what keeps a desktop reachable over SSH
@@ -82,7 +85,7 @@ Environment=LADULAS_UNLOCK=ask-password
 #         remote signing while it is asleep;
 #   off   leaves the store alone.
 Environment=LADULAS_ON_SUSPEND=lock
-Environment=LADULAS_ON_SESSION_LOCK=lock
+Environment=LADULAS_ON_SESSION_LOCK=off
 # Off by default. A duration such as 30m locks after that long with nothing
 # decided.
 # Environment=LADULAS_IDLE_LOCK=30m

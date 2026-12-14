@@ -54,7 +54,7 @@ func (u *UI) settingsPage(in bridge.InstanceView) fyne.CanvasObject {
 
 	if in.Settings != nil {
 		sections = append(sections, heading(desktop.ApprovalsHeading),
-			u.signTimeoutCard(*in.Settings))
+			u.signTimeoutCard(*in.Settings), u.announceCard(*in.Settings))
 	}
 
 	sections = append(sections, u.daemonSection())
@@ -414,6 +414,24 @@ func (u *UI) signTimeoutCard(settings bridge.SettingsView) fyne.CanvasObject {
 	}
 
 	return panel(parts...)
+}
+
+// announceCard is whether a request decided without asking raises a
+// notification (decision CA). Off by default; the activity list records each
+// one either way.
+func (u *UI) announceCard(settings bridge.SettingsView) fyne.CanvasObject {
+	check := kit.NewCheck(desktop.AnnounceChoice, nil)
+	check.SetChecked(settings.AnnounceAutoApprovals)
+
+	check.OnChanged = func(on bool) {
+		u.act(desktop.AnnounceDone(on), func() error {
+			_, err := u.host.API().SetAnnounce(on)
+
+			return err
+		})
+	}
+
+	return panel(check, note(desktop.AnnounceNote))
 }
 
 // openSignTimeoutSheet asks for the length on a clock, the way a promise is

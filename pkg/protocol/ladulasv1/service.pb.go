@@ -3010,7 +3010,13 @@ type PresenceEvent struct {
 	// The approver draws ApprovalRequest.relay on its cards (decision BY), so
 	// the requester may pass it requests that reached it from other machines.
 	// The same statement a collector makes on FetchPendingRequest.
-	ShowsRelay    bool `protobuf:"varint,7,opt,name=shows_relay,json=showsRelay,proto3" json:"shows_relay,omitempty"`
+	ShowsRelay bool `protobuf:"varint,7,opt,name=shows_relay,json=showsRelay,proto3" json:"shows_relay,omitempty"`
+	// Somebody is at this approver now (decision CA): a screen that can prompt is
+	// attached, it is not soft-locked, and nothing says the person has gone idle
+	// or locked the session. A requester holds back a phone's push while any
+	// approver says so, because the card is already in front of the person.
+	// Sent again as soon as it changes, not only on the beat.
+	PersonPresent bool `protobuf:"varint,8,opt,name=person_present,json=personPresent,proto3" json:"person_present,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3090,6 +3096,13 @@ func (x *PresenceEvent) GetTunnelPath() *TunnelPathReport {
 func (x *PresenceEvent) GetShowsRelay() bool {
 	if x != nil {
 		return x.ShowsRelay
+	}
+	return false
+}
+
+func (x *PresenceEvent) GetPersonPresent() bool {
+	if x != nil {
+		return x.PersonPresent
 	}
 	return false
 }
@@ -3448,7 +3461,7 @@ const file_ladulas_v1_service_proto_rawDesc = "" +
 	"tunnelPath\"j\n" +
 	"\fWatchRequest\x12)\n" +
 	"\x10listen_addresses\x18\x01 \x03(\tR\x0flistenAddresses\x12/\n" +
-	"\x06tunnel\x18\x02 \x01(\v2\x17.ladulas.v1.TunnelOfferR\x06tunnel\"\xc9\x02\n" +
+	"\x06tunnel\x18\x02 \x01(\v2\x17.ladulas.v1.TunnelOfferR\x06tunnel\"\xf0\x02\n" +
 	"\rPresenceEvent\x128\n" +
 	"\ttimestamp\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\ttimestamp\x12#\n" +
 	"\rinstance_name\x18\x02 \x01(\tR\finstanceName\x12\x1d\n" +
@@ -3459,7 +3472,8 @@ const file_ladulas_v1_service_proto_rawDesc = "" +
 	"\vtunnel_path\x18\x06 \x01(\v2\x1c.ladulas.v1.TunnelPathReportR\n" +
 	"tunnelPath\x12\x1f\n" +
 	"\vshows_relay\x18\a \x01(\bR\n" +
-	"showsRelay\"`\n" +
+	"showsRelay\x12%\n" +
+	"\x0eperson_present\x18\b \x01(\bR\rpersonPresent\"`\n" +
 	"\x10TunnelPathReport\x12\x1c\n" +
 	"\tconnected\x18\x01 \x01(\bR\tconnected\x12\x18\n" +
 	"\arelayed\x18\x02 \x01(\bR\arelayed\x12\x14\n" +
