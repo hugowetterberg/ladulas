@@ -3134,7 +3134,24 @@ the clash is resolved where both names fit, by renaming one. Within one
 batch the first spelling in path order wins. An untracked local entry the
 index could not warn about is caught when the file is put into place, and
 restoring a `case` conflict into a path that finds another entry is
-refused. What is left, stated: a peer renaming a directory only in case
+refused.
+
+**A difference of normalisation alone is one file, and takes the peer's
+spelling.** The composed and decomposed forms of `å` are the same name to
+APFS and two names to ext4. A Mac's decomposed copy — Finder writes them,
+and goldie's came from its Syncthing years — meeting a peer's composed
+name is not a clash: the Mac renames its entry to the peer's spelling and
+the peer's version is applied over it as usual, the old content going to
+the trash as overwritten. The seed's mirror pass on such a volume never
+trashes a path that now finds an entry spelled otherwise. *History:* the
+first build kept the two apart like a case clash, and on goldie's first
+sync the mirror pass then trashed the Mac's spelling as one no peer had,
+so five files with å and ö in their names were in neither spelling until
+their conflicts were restored. Do not treat normalisation as a clash.
+Case is different: `Notes` and `notes` are two names to every tool on
+Linux, and nothing says which a person meant.
+
+What is left, stated: a peer renaming a directory only in case
 (`docs` to `Docs`) arrives on the Mac as new paths that clash and
 deletions that apply, so the files land in the trash and among the
 conflicts rather than in the renamed directory — nothing is lost, and the

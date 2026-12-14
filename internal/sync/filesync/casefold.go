@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/text/unicode/norm"
+
 	"github.com/hugowetterberg/ladulas/internal/sync/index"
 	"github.com/hugowetterberg/ladulas/internal/sync/pathsafe"
 	"github.com/hugowetterberg/ladulas/internal/sync/treefs"
@@ -127,6 +129,18 @@ func (ap *applier) markCaseClashes(ctx context.Context) error {
 			continue
 		}
 
+		// The same name in another Unicode normalisation is one entry under
+		// two spellings, not two entries: this machine's takes the peer's,
+		// and the peer's version is applied over it as usual.
+		adopted, err := ap.adoptSpelling(ctx, a, clash, seen)
+		if err != nil {
+			return err
+		}
+
+		if adopted {
+			continue
+		}
+
 		ap.e.log.Warn("a peer's path differs only in case from one here, which this volume cannot hold apart",
 			"peer", ap.b.peer, "project", ap.b.ref.Project.Name,
 			"path", a.remote.Path, "here", clash)
@@ -139,6 +153,72 @@ func (ap *applier) markCaseClashes(ctx context.Context) error {
 	}
 
 	return nil
+}
+
+// adoptSpelling renames this machine's entry to the peer's spelling when the
+// two differ only in Unicode normalisation — the composed and decomposed
+// forms of å, which a Mac's volume holds as one name (decision BZ). Composed
+// is what Linux, git and the web write, and a decomposed name here is
+// usually a copy that came from somewhere else; there is nothing to keep
+// apart. It reports whether it did: case is a real difference and is left to
+// the clash.
+func (ap *applier) adoptSpelling(ctx context.Context, a *action, here string, seen map[string]string) (bool, error) {
+	depth := strings.Count(here, "/") + 1
+	parts := strings.SplitN(a.remote.Path, "/", depth+1)
+	theirs := strings.Join(parts[:depth], "/")
+
+	if here == theirs || norm.NFC.String(here) != norm.NFC.String(theirs) {
+		return false, nil
+	}
+
+	dir, base, err := openAt(ap.dirs, ap.b.ref.Project.Name, theirs, false)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+
+	if err != nil {
+		return false, err
+	}
+
+	defer func() { _ = dir.Close() }()
+
+	err = treefs.Rename(dir, path.Base(here), dir, base)
+	if err != nil {
+		return false, err //nolint:wrapcheck // a link error already
+	}
+
+	real, err := realName(dir, base)
+	if err != nil || real != base {
+		// The volume kept its spelling; this is a clash after all.
+		return false, err
+	}
+
+	ap.e.log.Info("renamed an entry to a peer's spelling of the same name",
+		"peer", ap.b.peer, "project", ap.b.ref.Project.Name, "from", here, "to", theirs)
+
+	seen[pathsafe.FoldKey(theirs)] = theirs
+
+	// The scanner turns the old spelling's rows into tombstones.
+	a.rescan = true
+
+	// When the renamed entry is the path itself, it is what the peer's
+	// version replaces: the local row, under the new spelling, lets the
+	// fetch reuse what is already here and the swap put the old content in
+	// the trash as overwritten rather than among the conflicts.
+	if theirs == a.remote.Path {
+		locals, _, err := ap.e.st.localEntries(ctx, ap.b.ref.Project.ID, []string{here})
+		if err != nil {
+			return false, err
+		}
+
+		if local := locals[here]; local != nil && !local.Deleted {
+			moved := *local
+			moved.Path = theirs
+			a.local = &moved
+		}
+	}
+
+	return true, nil
 }
 
 // spelledOtherwise returns the live path here that p, or a directory on the

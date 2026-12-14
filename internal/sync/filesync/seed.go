@@ -565,9 +565,10 @@ func (e *Engine) mirrorProject(
 	var trash []TrashItem
 
 	now := time.Now()
+	folds := e.foldsNames(c.folder.FolderID, dirs)
 
 	for _, rel := range files {
-		item, ok, err := e.trashUnannounced(dirs, c.folder.ID, p.Name, rel, live[rel], now)
+		item, ok, err := e.trashUnannounced(dirs, c.folder.ID, p.Name, rel, live[rel], now, folds)
 		if err != nil {
 			return len(trash), e.recordTrash(ctx, trash, err)
 		}
@@ -629,7 +630,7 @@ func (e *Engine) onlyOurs(v Version) bool {
 // is still what the index has: a file edited since the last scan is left
 // to the scanner, as an edit.
 func (e *Engine) trashUnannounced(
-	dirs *folderDirs, folder int64, project, rel string, en Entry, now time.Time,
+	dirs *folderDirs, folder int64, project, rel string, en Entry, now time.Time, folds bool,
 ) (TrashItem, bool, error) {
 	dir, base, err := openAt(dirs, project, rel, false)
 	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, treefs.ErrNotDir) {
@@ -649,6 +650,20 @@ func (e *Engine) trashUnannounced(
 
 	if !d.exists || !d.matches(&en) {
 		return TrashItem{}, false, nil
+	}
+
+	// On a volume that folds names, base can find an entry spelled
+	// otherwise — one a peer's spelling was just given (decision BZ), which
+	// is no longer the entry this row describes and is not ours to trash.
+	if folds {
+		real, err := realName(dir, base)
+		if err != nil {
+			return TrashItem{}, false, err
+		}
+
+		if real != base {
+			return TrashItem{}, false, nil
+		}
 	}
 
 	id := newID()

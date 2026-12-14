@@ -1299,7 +1299,10 @@ the peer's is kept among the conflicts with the reason `case` and the
 daemon logs "a peer's path differs only in case from one here". Rename one
 of the two on a Linux machine; restoring it on the Mac is refused. The
 log's "the folder's volume folds names" at the first apply says the check
-is on; a case-sensitive APFS volume never prints it.
+is on; a case-sensitive APFS volume never prints it. A name that differs only in how
+its accented letters are encoded (å composed or decomposed) is not a
+clash: the Mac renames its copy to the peer's spelling and logs "renamed
+an entry to a peer's spelling of the same name".
 
 ### A shared folder never reaches the other machine
 

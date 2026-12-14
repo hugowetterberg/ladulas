@@ -5,7 +5,11 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"golang.org/x/text/unicode/norm"
+
+	"github.com/hugowetterberg/ladulas/internal/sync/daemontest"
 	"github.com/hugowetterberg/ladulas/internal/sync/filesync"
 )
 
@@ -117,4 +121,75 @@ func volumeFolds(t *testing.T) bool {
 	_, err = os.Stat(filepath.Join(dir, "fold-probe"))
 
 	return err == nil
+}
+
+// A name that differs from the peer's only in Unicode normalisation is the
+// same file under two spellings (decision BZ): the composed and decomposed
+// forms of å. A Mac joining with a decomposed copy takes the peer's
+// composed spelling and its content; nothing is kept apart as a clash, and
+// the seed's mirror pass does not trash the file under its old spelling.
+func TestASpellingDifferenceIsOneFile(t *testing.T) {
+	composed := "Borås.png"
+	decomposed := norm.NFD.String(composed)
+
+	if composed == decomposed {
+		t.Fatal("the two spellings are the same bytes")
+	}
+
+	base := t.TempDir()
+	rootA, rootB := filepath.Join(base, "a"), filepath.Join(base, "b")
+
+	buildTree(t, rootA, map[string]treeFile{
+		"p1/docs/" + composed: {content: "current\n"},
+	})
+	buildTree(t, rootB, map[string]treeFile{
+		"p1/docs/" + decomposed: {content: "stale\n", mtime: time.Hour},
+	})
+
+	a := startSeeder(t, "a", rootA)
+	b := startFoldingSeeder(t, "b", rootB)
+
+	err := b.Daemon.Sync().StartSeed(t.Context(), folderID, a.ID(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	pairAll(t, a, b)
+	seedEnded(t, b)
+
+	tree := converge(t, a, b)
+
+	if _, ok := tree["p1/docs/"+decomposed]; ok {
+		t.Error("the decomposed spelling survived")
+	}
+
+	if got := b.read("p1/docs/" + composed); got != "current\n" {
+		t.Errorf("b's %s is %q, want the peer's", composed, got)
+	}
+
+	conflicts, err := b.Daemon.Sync().Conflicts(t.Context(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, c := range conflicts {
+		if c.Reason == filesync.ConflictCase {
+			t.Errorf("a spelling difference was kept apart as a clash: %+v", c)
+		}
+	}
+}
+
+// startFoldingSeeder is startSeeder for a peer whose volume folds names.
+func startFoldingSeeder(tb testing.TB, name, root string) *peer {
+	tb.Helper()
+
+	err := os.MkdirAll(root, 0o755)
+	if err != nil {
+		tb.Fatal(err)
+	}
+
+	p := peer{t: tb, name: name, root: root, sync: foldingOptions()}
+	p.start(daemontest.NewConfig(tb))
+
+	return &p
 }
