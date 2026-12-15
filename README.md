@@ -781,9 +781,10 @@ daemon there before the server sees it. A refusal reaches the agent as a
 JSON-RPC error saying who refused.
 
 ```
-ladulas mcp list                    # what this machine's broker publishes
+ladulas mcp list                    # what this machine can use
 ladulas mcp install                 # claude mcp add-json for each of them
-ladulas mcp install grafana --print # the claude command, for an agent machine
+ladulas mcp install grafana --print # the claude command, without running it
+ladulas --on guppy mcp list         # what one trusted machine publishes
 ```
 
 An entry is the standard `mcpServers` shape: `command`, `args` and `env`
@@ -829,7 +830,10 @@ A request nobody has answered yet moves when the pin does, and keeps its
 deadline. An MCP session (`ladulas mcp serve`) goes the same way: the
 broker on the agent machine publishes nothing, so the session runs on the
 executing trusted machine, and when the pin moves the session ends there
-and opens again on the new one.
+and opens again on the new one. `ladulas mcp list`, `mcp install` and `commands list`
+there show the executing trusted machine's servers and commands, since
+the agent machine has none of its own; `--on <machine>` asks a particular
+one.
 
 ### Administering another trusted machine
 

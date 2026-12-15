@@ -226,6 +226,9 @@ const (
 	// ControlServiceExecutingHoldersProcedure is the fully-qualified name of the ControlService's
 	// ExecutingHolders RPC.
 	ControlServiceExecutingHoldersProcedure = "/ladulas.v1.ControlService/ExecutingHolders"
+	// ControlServiceRemotePublishedCommandsProcedure is the fully-qualified name of the
+	// ControlService's RemotePublishedCommands RPC.
+	ControlServiceRemotePublishedCommandsProcedure = "/ladulas.v1.ControlService/RemotePublishedCommands"
 	// ControlServicePinExecutingHolderProcedure is the fully-qualified name of the ControlService's
 	// PinExecutingHolder RPC.
 	ControlServicePinExecutingHolderProcedure = "/ladulas.v1.ControlService/PinExecutingHolder"
@@ -731,6 +734,11 @@ type ControlServiceClient interface {
 	// ExecutingHolders is which trusted machines could execute for this one,
 	// which one would, and why.
 	ExecutingHolders(context.Context, *connect.Request[ladulasv1.ExecutingHoldersRequest]) (*connect.Response[ladulasv1.ExecutingHoldersResponse], error)
+	// RemotePublishedCommands is what a trusted machine publishes, asked over
+	// the peer channel: what `ladulas mcp list` and `exec` show on an agent
+	// machine, which publishes nothing itself. The executing machine unless
+	// holder names another.
+	RemotePublishedCommands(context.Context, *connect.Request[ladulasv1.RemotePublishedCommandsRequest]) (*connect.Response[ladulasv1.PublishedCommandsResponse], error)
 	// PinExecutingHolder pins the executing machine, or with an empty
 	// fingerprint hands the choice back to presence.
 	PinExecutingHolder(context.Context, *connect.Request[ladulasv1.PinExecutingHolderRequest]) (*connect.Response[ladulasv1.ExecutingHoldersResponse], error)
@@ -1220,6 +1228,12 @@ func NewControlServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(controlServiceMethods.ByName("ExecutingHolders")),
 			connect.WithClientOptions(opts...),
 		),
+		remotePublishedCommands: connect.NewClient[ladulasv1.RemotePublishedCommandsRequest, ladulasv1.PublishedCommandsResponse](
+			httpClient,
+			baseURL+ControlServiceRemotePublishedCommandsProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("RemotePublishedCommands")),
+			connect.WithClientOptions(opts...),
+		),
 		pinExecutingHolder: connect.NewClient[ladulasv1.PinExecutingHolderRequest, ladulasv1.ExecutingHoldersResponse](
 			httpClient,
 			baseURL+ControlServicePinExecutingHolderProcedure,
@@ -1415,6 +1429,7 @@ type controlServiceClient struct {
 	remoteExec               *connect.Client[ladulasv1.ExecRequest, ladulasv1.ExecResponse]
 	remoteMCPSession         *connect.Client[ladulasv1.MCPSessionRequest, ladulasv1.MCPSessionResponse]
 	executingHolders         *connect.Client[ladulasv1.ExecutingHoldersRequest, ladulasv1.ExecutingHoldersResponse]
+	remotePublishedCommands  *connect.Client[ladulasv1.RemotePublishedCommandsRequest, ladulasv1.PublishedCommandsResponse]
 	pinExecutingHolder       *connect.Client[ladulasv1.PinExecutingHolderRequest, ladulasv1.ExecutingHoldersResponse]
 	takeExecution            *connect.Client[ladulasv1.TakeExecutionRequest, ladulasv1.TakeExecutionResponse]
 	childControl             *connect.Client[ladulasv1.ChildControlRequest, ladulasv1.ChildControlResponse]
@@ -1756,6 +1771,11 @@ func (c *controlServiceClient) RemoteMCPSession(ctx context.Context) *connect.Bi
 // ExecutingHolders calls ladulas.v1.ControlService.ExecutingHolders.
 func (c *controlServiceClient) ExecutingHolders(ctx context.Context, req *connect.Request[ladulasv1.ExecutingHoldersRequest]) (*connect.Response[ladulasv1.ExecutingHoldersResponse], error) {
 	return c.executingHolders.CallUnary(ctx, req)
+}
+
+// RemotePublishedCommands calls ladulas.v1.ControlService.RemotePublishedCommands.
+func (c *controlServiceClient) RemotePublishedCommands(ctx context.Context, req *connect.Request[ladulasv1.RemotePublishedCommandsRequest]) (*connect.Response[ladulasv1.PublishedCommandsResponse], error) {
+	return c.remotePublishedCommands.CallUnary(ctx, req)
 }
 
 // PinExecutingHolder calls ladulas.v1.ControlService.PinExecutingHolder.
@@ -2217,6 +2237,11 @@ type ControlServiceHandler interface {
 	// ExecutingHolders is which trusted machines could execute for this one,
 	// which one would, and why.
 	ExecutingHolders(context.Context, *connect.Request[ladulasv1.ExecutingHoldersRequest]) (*connect.Response[ladulasv1.ExecutingHoldersResponse], error)
+	// RemotePublishedCommands is what a trusted machine publishes, asked over
+	// the peer channel: what `ladulas mcp list` and `exec` show on an agent
+	// machine, which publishes nothing itself. The executing machine unless
+	// holder names another.
+	RemotePublishedCommands(context.Context, *connect.Request[ladulasv1.RemotePublishedCommandsRequest]) (*connect.Response[ladulasv1.PublishedCommandsResponse], error)
 	// PinExecutingHolder pins the executing machine, or with an empty
 	// fingerprint hands the choice back to presence.
 	PinExecutingHolder(context.Context, *connect.Request[ladulasv1.PinExecutingHolderRequest]) (*connect.Response[ladulasv1.ExecutingHoldersResponse], error)
@@ -2702,6 +2727,12 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 		connect.WithSchema(controlServiceMethods.ByName("ExecutingHolders")),
 		connect.WithHandlerOptions(opts...),
 	)
+	controlServiceRemotePublishedCommandsHandler := connect.NewUnaryHandler(
+		ControlServiceRemotePublishedCommandsProcedure,
+		svc.RemotePublishedCommands,
+		connect.WithSchema(controlServiceMethods.ByName("RemotePublishedCommands")),
+		connect.WithHandlerOptions(opts...),
+	)
 	controlServicePinExecutingHolderHandler := connect.NewUnaryHandler(
 		ControlServicePinExecutingHolderProcedure,
 		svc.PinExecutingHolder,
@@ -2958,6 +2989,8 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 			controlServiceRemoteMCPSessionHandler.ServeHTTP(w, r)
 		case ControlServiceExecutingHoldersProcedure:
 			controlServiceExecutingHoldersHandler.ServeHTTP(w, r)
+		case ControlServiceRemotePublishedCommandsProcedure:
+			controlServiceRemotePublishedCommandsHandler.ServeHTTP(w, r)
 		case ControlServicePinExecutingHolderProcedure:
 			controlServicePinExecutingHolderHandler.ServeHTTP(w, r)
 		case ControlServiceTakeExecutionProcedure:
@@ -3263,6 +3296,10 @@ func (UnimplementedControlServiceHandler) RemoteMCPSession(context.Context, *con
 
 func (UnimplementedControlServiceHandler) ExecutingHolders(context.Context, *connect.Request[ladulasv1.ExecutingHoldersRequest]) (*connect.Response[ladulasv1.ExecutingHoldersResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.ExecutingHolders is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) RemotePublishedCommands(context.Context, *connect.Request[ladulasv1.RemotePublishedCommandsRequest]) (*connect.Response[ladulasv1.PublishedCommandsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.RemotePublishedCommands is not implemented"))
 }
 
 func (UnimplementedControlServiceHandler) PinExecutingHolder(context.Context, *connect.Request[ladulasv1.PinExecutingHolderRequest]) (*connect.Response[ladulasv1.ExecutingHoldersResponse], error) {

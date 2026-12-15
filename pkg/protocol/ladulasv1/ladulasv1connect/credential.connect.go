@@ -46,6 +46,9 @@ const (
 	// CredentialServiceMCPSessionProcedure is the fully-qualified name of the CredentialService's
 	// MCPSession RPC.
 	CredentialServiceMCPSessionProcedure = "/ladulas.v1.CredentialService/MCPSession"
+	// CredentialServicePublishedCommandsProcedure is the fully-qualified name of the
+	// CredentialService's PublishedCommands RPC.
+	CredentialServicePublishedCommandsProcedure = "/ladulas.v1.CredentialService/PublishedCommands"
 )
 
 // CredentialServiceClient is a client for the ladulas.v1.CredentialService service.
@@ -61,6 +64,10 @@ type CredentialServiceClient interface {
 	ClaimExecution(context.Context, *connect.Request[ladulasv1.ClaimExecutionRequest]) (*connect.Response[ladulasv1.ClaimExecutionResponse], error)
 	// MCPSession is BrokerService.MCPSession across the channel (decision BG).
 	MCPSession(context.Context) *connect.BidiStreamForClient[ladulasv1.MCPSessionRequest, ladulasv1.MCPSessionResponse]
+	// PublishedCommands is BrokerService.PublishedCommands across the channel:
+	// what an agent machine may ask this one to run, by name. Names only, as
+	// there; no command line, URL or environment leaves this machine.
+	PublishedCommands(context.Context, *connect.Request[ladulasv1.PublishedCommandsRequest]) (*connect.Response[ladulasv1.PublishedCommandsResponse], error)
 }
 
 // NewCredentialServiceClient constructs a client for the ladulas.v1.CredentialService service. By
@@ -98,15 +105,22 @@ func NewCredentialServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			connect.WithSchema(credentialServiceMethods.ByName("MCPSession")),
 			connect.WithClientOptions(opts...),
 		),
+		publishedCommands: connect.NewClient[ladulasv1.PublishedCommandsRequest, ladulasv1.PublishedCommandsResponse](
+			httpClient,
+			baseURL+CredentialServicePublishedCommandsProcedure,
+			connect.WithSchema(credentialServiceMethods.ByName("PublishedCommands")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // credentialServiceClient implements CredentialServiceClient.
 type credentialServiceClient struct {
-	exec           *connect.Client[ladulasv1.ExecRequest, ladulasv1.ExecResponse]
-	resolveEnv     *connect.Client[ladulasv1.ResolveEnvRequest, ladulasv1.ResolveEnvResponse]
-	claimExecution *connect.Client[ladulasv1.ClaimExecutionRequest, ladulasv1.ClaimExecutionResponse]
-	mCPSession     *connect.Client[ladulasv1.MCPSessionRequest, ladulasv1.MCPSessionResponse]
+	exec              *connect.Client[ladulasv1.ExecRequest, ladulasv1.ExecResponse]
+	resolveEnv        *connect.Client[ladulasv1.ResolveEnvRequest, ladulasv1.ResolveEnvResponse]
+	claimExecution    *connect.Client[ladulasv1.ClaimExecutionRequest, ladulasv1.ClaimExecutionResponse]
+	mCPSession        *connect.Client[ladulasv1.MCPSessionRequest, ladulasv1.MCPSessionResponse]
+	publishedCommands *connect.Client[ladulasv1.PublishedCommandsRequest, ladulasv1.PublishedCommandsResponse]
 }
 
 // Exec calls ladulas.v1.CredentialService.Exec.
@@ -129,6 +143,11 @@ func (c *credentialServiceClient) MCPSession(ctx context.Context) *connect.BidiS
 	return c.mCPSession.CallBidiStream(ctx)
 }
 
+// PublishedCommands calls ladulas.v1.CredentialService.PublishedCommands.
+func (c *credentialServiceClient) PublishedCommands(ctx context.Context, req *connect.Request[ladulasv1.PublishedCommandsRequest]) (*connect.Response[ladulasv1.PublishedCommandsResponse], error) {
+	return c.publishedCommands.CallUnary(ctx, req)
+}
+
 // CredentialServiceHandler is an implementation of the ladulas.v1.CredentialService service.
 type CredentialServiceHandler interface {
 	// Exec is BrokerService.Exec across the channel.
@@ -142,6 +161,10 @@ type CredentialServiceHandler interface {
 	ClaimExecution(context.Context, *connect.Request[ladulasv1.ClaimExecutionRequest]) (*connect.Response[ladulasv1.ClaimExecutionResponse], error)
 	// MCPSession is BrokerService.MCPSession across the channel (decision BG).
 	MCPSession(context.Context, *connect.BidiStream[ladulasv1.MCPSessionRequest, ladulasv1.MCPSessionResponse]) error
+	// PublishedCommands is BrokerService.PublishedCommands across the channel:
+	// what an agent machine may ask this one to run, by name. Names only, as
+	// there; no command line, URL or environment leaves this machine.
+	PublishedCommands(context.Context, *connect.Request[ladulasv1.PublishedCommandsRequest]) (*connect.Response[ladulasv1.PublishedCommandsResponse], error)
 }
 
 // NewCredentialServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -175,6 +198,12 @@ func NewCredentialServiceHandler(svc CredentialServiceHandler, opts ...connect.H
 		connect.WithSchema(credentialServiceMethods.ByName("MCPSession")),
 		connect.WithHandlerOptions(opts...),
 	)
+	credentialServicePublishedCommandsHandler := connect.NewUnaryHandler(
+		CredentialServicePublishedCommandsProcedure,
+		svc.PublishedCommands,
+		connect.WithSchema(credentialServiceMethods.ByName("PublishedCommands")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/ladulas.v1.CredentialService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case CredentialServiceExecProcedure:
@@ -185,6 +214,8 @@ func NewCredentialServiceHandler(svc CredentialServiceHandler, opts ...connect.H
 			credentialServiceClaimExecutionHandler.ServeHTTP(w, r)
 		case CredentialServiceMCPSessionProcedure:
 			credentialServiceMCPSessionHandler.ServeHTTP(w, r)
+		case CredentialServicePublishedCommandsProcedure:
+			credentialServicePublishedCommandsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -208,4 +239,8 @@ func (UnimplementedCredentialServiceHandler) ClaimExecution(context.Context, *co
 
 func (UnimplementedCredentialServiceHandler) MCPSession(context.Context, *connect.BidiStream[ladulasv1.MCPSessionRequest, ladulasv1.MCPSessionResponse]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.CredentialService.MCPSession is not implemented"))
+}
+
+func (UnimplementedCredentialServiceHandler) PublishedCommands(context.Context, *connect.Request[ladulasv1.PublishedCommandsRequest]) (*connect.Response[ladulasv1.PublishedCommandsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.CredentialService.PublishedCommands is not implemented"))
 }

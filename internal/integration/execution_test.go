@@ -263,3 +263,47 @@ func TestAnAgentMachineResolvesOnTheTrustedMachine(t *testing.T) {
 		t.Fatalf("the holder's card: %v", cards)
 	}
 }
+
+// An agent machine publishes nothing, so what it can ask for is the trusted
+// machine's list: `ladulas mcp list` and `commands list` there used to read
+// only the local broker and say nothing was published.
+func TestAnAgentMachineListsWhatTheTrustedMachinePublishes(t *testing.T) {
+	holder := startPeerInstance(t, "holder")
+	agent := startKeylessInstance(t, "agent")
+
+	trustEachOther(t, holder, agent)
+	serveBroker(t, holder)
+
+	control := localapi.NewClient(agent.control).Control()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+
+	waitFor(t, "the trusted machine to be up", func() bool {
+		resp, err := control.ExecutingHolders(ctx, connect.NewRequest(&ladulasv1.ExecutingHoldersRequest{}))
+
+		return err == nil && len(resp.Msg.GetHolders()) == 1 && resp.Msg.GetHolders()[0].GetOnline()
+	})
+
+	for _, holderName := range []string{"", "holder"} {
+		resp, err := control.RemotePublishedCommands(ctx,
+			connect.NewRequest(&ladulasv1.RemotePublishedCommandsRequest{Holder: holderName}))
+		if err != nil {
+			t.Fatalf("ask %q: %v", holderName, err)
+		}
+
+		if resp.Msg.GetExecutor() != "holder" {
+			t.Errorf("ask %q: answered by %q", holderName, resp.Msg.GetExecutor())
+		}
+
+		if cmds := resp.Msg.GetCommands(); len(cmds) != 1 || cmds[0].GetName() != "echo" {
+			t.Errorf("ask %q: published %v", holderName, cmds)
+		}
+	}
+
+	_, err := control.RemotePublishedCommands(ctx,
+		connect.NewRequest(&ladulasv1.RemotePublishedCommandsRequest{Holder: "nobody"}))
+	if connect.CodeOf(err) != connect.CodeNotFound {
+		t.Errorf("asking a machine that is not a holder: %v", err)
+	}
+}

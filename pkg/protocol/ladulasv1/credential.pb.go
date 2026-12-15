@@ -113,14 +113,15 @@ const file_ladulas_v1_credential_proto_rawDesc = "" +
 	"ladulas.v1\x1a\x17ladulas/v1/broker.proto\x1a\x16ladulas/v1/local.proto\"-\n" +
 	"\x15ClaimExecutionRequest\x12\x14\n" +
 	"\x05claim\x18\x01 \x01(\bR\x05claim\"\x18\n" +
-	"\x16ClaimExecutionResponse2\xc7\x02\n" +
+	"\x16ClaimExecutionResponse2\xa9\x03\n" +
 	"\x11CredentialService\x12;\n" +
 	"\x04Exec\x12\x17.ladulas.v1.ExecRequest\x1a\x18.ladulas.v1.ExecResponse0\x01\x12K\n" +
 	"\n" +
 	"ResolveEnv\x12\x1d.ladulas.v1.ResolveEnvRequest\x1a\x1e.ladulas.v1.ResolveEnvResponse\x12W\n" +
 	"\x0eClaimExecution\x12!.ladulas.v1.ClaimExecutionRequest\x1a\".ladulas.v1.ClaimExecutionResponse\x12O\n" +
 	"\n" +
-	"MCPSession\x12\x1d.ladulas.v1.MCPSessionRequest\x1a\x1e.ladulas.v1.MCPSessionResponse(\x010\x01BDZBgithub.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1;ladulasv1b\x06proto3"
+	"MCPSession\x12\x1d.ladulas.v1.MCPSessionRequest\x1a\x1e.ladulas.v1.MCPSessionResponse(\x010\x01\x12`\n" +
+	"\x11PublishedCommands\x12$.ladulas.v1.PublishedCommandsRequest\x1a%.ladulas.v1.PublishedCommandsResponseBDZBgithub.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1;ladulasv1b\x06proto3"
 
 var (
 	file_ladulas_v1_credential_proto_rawDescOnce sync.Once
@@ -136,26 +137,30 @@ func file_ladulas_v1_credential_proto_rawDescGZIP() []byte {
 
 var file_ladulas_v1_credential_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
 var file_ladulas_v1_credential_proto_goTypes = []any{
-	(*ClaimExecutionRequest)(nil),  // 0: ladulas.v1.ClaimExecutionRequest
-	(*ClaimExecutionResponse)(nil), // 1: ladulas.v1.ClaimExecutionResponse
-	(*ExecRequest)(nil),            // 2: ladulas.v1.ExecRequest
-	(*ResolveEnvRequest)(nil),      // 3: ladulas.v1.ResolveEnvRequest
-	(*MCPSessionRequest)(nil),      // 4: ladulas.v1.MCPSessionRequest
-	(*ExecResponse)(nil),           // 5: ladulas.v1.ExecResponse
-	(*ResolveEnvResponse)(nil),     // 6: ladulas.v1.ResolveEnvResponse
-	(*MCPSessionResponse)(nil),     // 7: ladulas.v1.MCPSessionResponse
+	(*ClaimExecutionRequest)(nil),     // 0: ladulas.v1.ClaimExecutionRequest
+	(*ClaimExecutionResponse)(nil),    // 1: ladulas.v1.ClaimExecutionResponse
+	(*ExecRequest)(nil),               // 2: ladulas.v1.ExecRequest
+	(*ResolveEnvRequest)(nil),         // 3: ladulas.v1.ResolveEnvRequest
+	(*MCPSessionRequest)(nil),         // 4: ladulas.v1.MCPSessionRequest
+	(*PublishedCommandsRequest)(nil),  // 5: ladulas.v1.PublishedCommandsRequest
+	(*ExecResponse)(nil),              // 6: ladulas.v1.ExecResponse
+	(*ResolveEnvResponse)(nil),        // 7: ladulas.v1.ResolveEnvResponse
+	(*MCPSessionResponse)(nil),        // 8: ladulas.v1.MCPSessionResponse
+	(*PublishedCommandsResponse)(nil), // 9: ladulas.v1.PublishedCommandsResponse
 }
 var file_ladulas_v1_credential_proto_depIdxs = []int32{
 	2, // 0: ladulas.v1.CredentialService.Exec:input_type -> ladulas.v1.ExecRequest
 	3, // 1: ladulas.v1.CredentialService.ResolveEnv:input_type -> ladulas.v1.ResolveEnvRequest
 	0, // 2: ladulas.v1.CredentialService.ClaimExecution:input_type -> ladulas.v1.ClaimExecutionRequest
 	4, // 3: ladulas.v1.CredentialService.MCPSession:input_type -> ladulas.v1.MCPSessionRequest
-	5, // 4: ladulas.v1.CredentialService.Exec:output_type -> ladulas.v1.ExecResponse
-	6, // 5: ladulas.v1.CredentialService.ResolveEnv:output_type -> ladulas.v1.ResolveEnvResponse
-	1, // 6: ladulas.v1.CredentialService.ClaimExecution:output_type -> ladulas.v1.ClaimExecutionResponse
-	7, // 7: ladulas.v1.CredentialService.MCPSession:output_type -> ladulas.v1.MCPSessionResponse
-	4, // [4:8] is the sub-list for method output_type
-	0, // [0:4] is the sub-list for method input_type
+	5, // 4: ladulas.v1.CredentialService.PublishedCommands:input_type -> ladulas.v1.PublishedCommandsRequest
+	6, // 5: ladulas.v1.CredentialService.Exec:output_type -> ladulas.v1.ExecResponse
+	7, // 6: ladulas.v1.CredentialService.ResolveEnv:output_type -> ladulas.v1.ResolveEnvResponse
+	1, // 7: ladulas.v1.CredentialService.ClaimExecution:output_type -> ladulas.v1.ClaimExecutionResponse
+	8, // 8: ladulas.v1.CredentialService.MCPSession:output_type -> ladulas.v1.MCPSessionResponse
+	9, // 9: ladulas.v1.CredentialService.PublishedCommands:output_type -> ladulas.v1.PublishedCommandsResponse
+	5, // [5:10] is the sub-list for method output_type
+	0, // [0:5] is the sub-list for method input_type
 	0, // [0:0] is the sub-list for extension type_name
 	0, // [0:0] is the sub-list for extension extendee
 	0, // [0:0] is the sub-list for field type_name

@@ -1468,7 +1468,8 @@ Claude Code shows it in `claude --debug`, or run `ladulas mcp serve
 <server>` by hand and type nothing. "not a published MCP server here" is
 the broker's own refusal: the name is not in
 `~/.config/ladulas/broker/mcp.json` on the machine that answered
-(`ladulas mcp list` there), and the shim asks again with a wait that
+(`ladulas mcp list` there, or `ladulas --on <machine> mcp list` from an
+agent machine), and the shim asks again with a wait that
 doubles up to a minute. "needs `ladulas mcp login`" is a remote server
 whose token is missing, was rejected or could not be refreshed: run
 `ladulas mcp login <server>` on the machine that publishes it, which opens

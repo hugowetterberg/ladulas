@@ -4172,6 +4172,24 @@ backing off, and opens the session as soon as the store does.
 Horatio sealed for four minutes and an agent's kubernetes calls sat
 silently until somebody interrupted them.
 
+**An agent machine lists the trusted machine's servers.** `ladulas mcp
+list`, `mcp install` without names and `commands list` read the local
+broker, and an agent machine's publishes nothing, so on Horatio they said
+"no MCP server is published here" and `install` refused — the agent
+machine could use guppy's servers and could not find out what they were
+called. Now, when the local broker publishes nothing of the kind asked
+about, they ask the executing trusted machine through
+`RemotePublishedCommands` on the control socket, which `ladulasd` carries
+as `CredentialService.PublishedCommands` over the peer channel: names, a
+type and read-only, never a command line, URL or environment, as the
+broker's own list. `--on <machine>` asks that trusted machine instead; it
+used to be ignored here, printing the local broker's empty list under a
+path that reads the same on both machines. It is not an administration
+call (decision BF) — an agent machine administers nothing — but the same
+question an exec already asks implicitly, answered by any machine that
+would run one for it.
+*History:* found on 2026-12-15, installing grafana-ops on Horatio.
+
 **The sockets speak HTTP/2 too.** Everything on the unix sockets was
 unary or server-streaming Connect, which HTTP/1.1 carries; a session is a
 bidirectional stream, which it cannot. The control and broker sockets now

@@ -258,23 +258,28 @@ func commandsPath(cmd *cli.Command) string {
 }
 
 func runCommandsList(ctx context.Context, cmd *cli.Command) error {
-	resp, err := localapi.NewBrokerClient(cmd.String("broker-socket")).PublishedCommands(ctx,
-		connect.NewRequest(&ladulasv1.PublishedCommandsRequest{}))
+	msg, err := published(ctx, cmd, func(r *ladulasv1.PublishedCommandsResponse) bool {
+		return len(r.GetCommands()) > 0
+	})
 	if err != nil {
-		return fmt.Errorf("list the published commands: %w", err)
+		return err
 	}
 
-	if len(resp.Msg.GetCommands()) == 0 {
-		fmt.Printf("nothing is published (%s)\n", resp.Msg.GetPath())
+	if len(msg.GetCommands()) == 0 {
+		fmt.Printf("nothing is published (%s)\n", where(msg, filepath.Base(msg.GetPath())))
 
 		return nil
+	}
+
+	if msg.GetExecutor() != "" {
+		fmt.Printf("published by %s (%s)\n", msg.GetExecutor(), where(msg, filepath.Base(msg.GetPath())))
 	}
 
 	w := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
 
 	_, _ = fmt.Fprintln(w, "NAME\tCWD ALLOW\tDEFAULT\tDESCRIPTION")
 
-	for _, c := range resp.Msg.GetCommands() {
+	for _, c := range msg.GetCommands() {
 		_, _ = fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", c.GetName(),
 			strings.Join(c.GetCwdAllow(), ","), c.GetCwdDefault(), c.GetDescription())
 	}

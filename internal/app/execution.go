@@ -564,3 +564,72 @@ func (c credentialsHandler) ClaimExecution(
 		return nil
 	}
 }
+
+var _ peer.PublishedLister = credentialsHandler{}
+
+// PublishedCommands answers an agent machine asking what this one publishes,
+// from the broker: the names it would run, and nothing of how.
+func (c credentialsHandler) PublishedCommands(
+	ctx context.Context,
+) (*ladulasv1.PublishedCommandsResponse, error) {
+	resp, err := c.app.brokerClient().PublishedCommands(ctx,
+		connect.NewRequest(&ladulasv1.PublishedCommandsRequest{}))
+	if err != nil {
+		return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("reach the broker: %w", err))
+	}
+
+	return resp.Msg, nil
+}
+
+// RemotePublishedCommands asks a trusted machine what it publishes: the one
+// named, or the first up in the order an exec would try. It is how an agent
+// machine, which publishes nothing, can say what it could ask for.
+func (s *controlService) RemotePublishedCommands(
+	ctx context.Context, req *connect.Request[ladulasv1.RemotePublishedCommandsRequest],
+) (*connect.Response[ladulasv1.PublishedCommandsResponse], error) {
+	if _, err := s.vault(); err != nil {
+		return nil, err
+	}
+
+	node := s.app.Peer()
+	if node == nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errNoHolder)
+	}
+
+	order, _ := s.app.executingOrder()
+	want := req.Msg.GetHolder()
+
+	var holder *peer.Holder
+
+	for i := range order {
+		h := order[i]
+
+		if want != "" && h.Name != want && h.Fingerprint != want {
+			continue
+		}
+
+		if want == "" && !h.Online {
+			continue
+		}
+
+		holder = &h
+
+		break
+	}
+
+	if holder == nil {
+		if want != "" {
+			return nil, connect.NewError(connect.CodeNotFound,
+				fmt.Errorf("%s is not a trusted machine that executes for this one", want))
+		}
+
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errNoHolder)
+	}
+
+	resp, err := node.PublishedOn(ctx, holder.Fingerprint)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeUnavailable, err)
+	}
+
+	return connect.NewResponse(resp), nil
+}

@@ -446,3 +446,64 @@ func pumpMCP(
 		}
 	}
 }
+
+// PublishedLister is what a node hands an agent machine's question about
+// what this one publishes to. Separate from Credentials, as MCPSessions is,
+// so that an embedder that publishes nothing — a phone — need not say so.
+type PublishedLister interface {
+	PublishedCommands(ctx context.Context) (*ladulasv1.PublishedCommandsResponse, error)
+}
+
+// PublishedCommands is the trusted machine's side of an agent machine's
+// `ladulas mcp list`: names only, as the broker gives them.
+func (s *peerService) PublishedCommands(
+	ctx context.Context, _ *connect.Request[ladulasv1.PublishedCommandsRequest],
+) (*connect.Response[ladulasv1.PublishedCommandsResponse], error) {
+	if _, _, err := s.node.authorize(ctx); err != nil {
+		return nil, err
+	}
+
+	lister, ok := s.node.credentials.(PublishedLister)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnimplemented,
+			errors.New("this instance publishes nothing for other machines"))
+	}
+
+	resp, err := lister.PublishedCommands(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	return connect.NewResponse(resp), nil
+}
+
+// PublishedOn asks the trusted machine with the given fingerprint what it
+// publishes.
+func (n *Node) PublishedOn(
+	ctx context.Context, fingerprint string,
+) (*ladulasv1.PublishedCommandsResponse, error) {
+	record, err := n.peerRecord(fingerprint)
+	if err != nil {
+		return nil, err
+	}
+
+	var out *ladulasv1.PublishedCommandsResponse
+
+	err = n.call(ctx, record, func(ctx context.Context, client *http.Client, baseURL string) error {
+		resp, err := ladulasv1connect.NewCredentialServiceClient(client, baseURL).PublishedCommands(
+			ctx, connect.NewRequest(&ladulasv1.PublishedCommandsRequest{}))
+		if err != nil {
+			return fmt.Errorf("ask %s what it publishes: %w", record.GetName(), err)
+		}
+
+		out = resp.Msg
+		out.Executor = record.GetName()
+
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return out, nil
+}

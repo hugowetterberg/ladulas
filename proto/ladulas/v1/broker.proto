@@ -120,6 +120,10 @@ message PublishedCommandsResponse {
   string path = 2;
   // The published MCP servers, from mcp.json beside the commands.
   repeated PublishedServer servers = 3;
+  // The trusted machine that answered, when the list came from one rather
+  // than from this machine's broker (RemotePublishedCommands). Path is then
+  // that machine's.
+  string executor = 4;
 }
 
 // PublishedServer is one MCP server the broker proxies. Its command line,

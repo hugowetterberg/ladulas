@@ -605,7 +605,11 @@ type PublishedCommandsResponse struct {
 	// Where they are published from.
 	Path string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
 	// The published MCP servers, from mcp.json beside the commands.
-	Servers       []*PublishedServer `protobuf:"bytes,3,rep,name=servers,proto3" json:"servers,omitempty"`
+	Servers []*PublishedServer `protobuf:"bytes,3,rep,name=servers,proto3" json:"servers,omitempty"`
+	// The trusted machine that answered, when the list came from one rather
+	// than from this machine's broker (RemotePublishedCommands). Path is then
+	// that machine's.
+	Executor      string `protobuf:"bytes,4,opt,name=executor,proto3" json:"executor,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -659,6 +663,13 @@ func (x *PublishedCommandsResponse) GetServers() []*PublishedServer {
 		return x.Servers
 	}
 	return nil
+}
+
+func (x *PublishedCommandsResponse) GetExecutor() string {
+	if x != nil {
+		return x.Executor
+	}
+	return ""
 }
 
 // PublishedServer is one MCP server the broker proxies. Its command line,
@@ -1312,11 +1323,12 @@ const file_ladulas_v1_broker_proto_rawDesc = "" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x1b\n" +
 	"\tcwd_allow\x18\x03 \x03(\tR\bcwdAllow\x12\x1f\n" +
 	"\vcwd_default\x18\x04 \x01(\tR\n" +
-	"cwdDefault\"\xa0\x01\n" +
+	"cwdDefault\"\xbc\x01\n" +
 	"\x19PublishedCommandsResponse\x128\n" +
 	"\bcommands\x18\x01 \x03(\v2\x1c.ladulas.v1.PublishedCommandR\bcommands\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x125\n" +
-	"\aservers\x18\x03 \x03(\v2\x1b.ladulas.v1.PublishedServerR\aservers\"V\n" +
+	"\aservers\x18\x03 \x03(\v2\x1b.ladulas.v1.PublishedServerR\aservers\x12\x1a\n" +
+	"\bexecutor\x18\x04 \x01(\tR\bexecutor\"V\n" +
 	"\x0fPublishedServer\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1b\n" +
 	"\tread_only\x18\x02 \x01(\bR\breadOnly\x12\x12\n" +

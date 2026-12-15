@@ -495,6 +495,12 @@ service ControlService {
   // which one would, and why.
   rpc ExecutingHolders(ExecutingHoldersRequest)
       returns (ExecutingHoldersResponse);
+  // RemotePublishedCommands is what a trusted machine publishes, asked over
+  // the peer channel: what `ladulas mcp list` and `exec` show on an agent
+  // machine, which publishes nothing itself. The executing machine unless
+  // holder names another.
+  rpc RemotePublishedCommands(RemotePublishedCommandsRequest)
+      returns (PublishedCommandsResponse);
   // PinExecutingHolder pins the executing machine, or with an empty
   // fingerprint hands the choice back to presence.
   rpc PinExecutingHolder(PinExecutingHolderRequest)
@@ -796,6 +802,12 @@ message ChildControlResponse {
 }
 
 message ExecutingHoldersRequest {}
+
+message RemotePublishedCommandsRequest {
+  // A trusted machine by name or fingerprint; empty asks the first one up
+  // in the executing order.
+  string holder = 1;
+}
 
 message ExecutingHolder {
   string name = 1;
