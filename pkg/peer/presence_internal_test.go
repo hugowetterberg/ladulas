@@ -1,10 +1,13 @@
 package peer
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
 	"github.com/hugowetterberg/ladulas/pkg/storepb"
+	"github.com/hugowetterberg/ladulas/pkg/transport"
 	"github.com/hugowetterberg/ladulas/pkg/trust"
 )
 
@@ -145,5 +148,67 @@ func TestAHeldCallSaysWhichPathItCameIn(t *testing.T) {
 
 	if holding, _, _ := node.presence(phone.GetFingerprint()); holding {
 		t.Error("a phone that hung up is still holding a call")
+	}
+}
+
+// A machine that syncs with this one holds a stream open for as long as the
+// pair is up, and while it does it is connected: the peer table has to say so,
+// or it calls a machine "listening" that the sync view calls connected. Before
+// the sync door registered its calls with holding, that is exactly what an
+// agent machine that only asks this instance to approve read as all day.
+func TestASyncStreamIsPresence(t *testing.T) {
+	t.Parallel()
+
+	agent := &storepb.TrustRecord{
+		Fingerprint: "SHA256:agent",
+		Name:        "goldie",
+		MayRequest:  true,
+		Tier:        trust.TierToWire(trust.TierPeerAgent),
+	}
+
+	node := tunnelNode(&memoryStore{records: []*storepb.TrustRecord{agent}}, nil)
+	node.reached = map[string]*reach{}
+	node.seen = map[string]time.Time{}
+	node.collecting = map[string]int{}
+	node.collectingTunnelled = map[string]int{}
+
+	inStream := make(chan struct{})
+	hangUp := make(chan struct{})
+
+	handler := node.syncHandler(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		close(inStream)
+		<-hangUp
+	}))
+
+	req := httptest.NewRequest(http.MethodPost,
+		"http://peer"+SyncPrefix+"peer.v1.SyncService/Stream", http.NoBody)
+	req = req.WithContext(transport.WithPeer(req.Context(),
+		&transport.PeerIdentity{Fingerprint: agent.GetFingerprint()}))
+
+	served := make(chan struct{})
+
+	go func() {
+		defer close(served)
+
+		handler.ServeHTTP(httptest.NewRecorder(), req)
+	}()
+
+	<-inStream
+
+	if !node.peerStatus(agent).GetOnline() {
+		t.Error("a machine holding a sync stream open is not reported as connected")
+	}
+
+	close(hangUp)
+	<-served
+
+	status := node.peerStatus(agent)
+
+	if status.GetOnline() {
+		t.Error("a machine whose sync stream ended is still reported as connected")
+	}
+
+	if status.GetLastSeenAt() == nil {
+		t.Error("the sync stream was not recorded as contact")
 	}
 }

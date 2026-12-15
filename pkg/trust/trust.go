@@ -486,9 +486,19 @@ func DescribeState(state PeerState, now time.Time) string {
 	}
 
 	// A peer that only asks this instance for approvals is never dialled from
-	// here, so there is no reachability to report about it at all.
+	// here, so like a phone it is described by when it was last here: it
+	// comes to us, to ask or to sync. This used to answer "listening"
+	// whatever the record said, which put a machine that called a minute ago
+	// and one that had not called since March under the same word.
+	// "listening" is left for when nothing is known, because last-seen is
+	// forgotten on every restart (peer.Node.seen) and what is true then is
+	// what this instance is doing, not anything about the peer.
 	if !state.MayApprove {
-		return "listening"
+		if !known(state.LastSeen) {
+			return "listening"
+		}
+
+		return "last seen " + DescribeAge(now.Sub(state.LastSeen))
 	}
 
 	if !state.Dialable {

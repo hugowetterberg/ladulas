@@ -423,8 +423,9 @@ func TestDescribeStateOfAMachineThatListens(t *testing.T) {
 		{"trying", false, true, "", "connecting"},
 		{"a dial failed", false, true, "connection refused", "offline"},
 		// A peer that only asks this instance to approve is never dialled from
-		// here, so there is nothing to report either way.
-		{"only asks", false, false, "", "listening"},
+		// here, so it is described by when it was last here, like a phone.
+		{"only asks", false, false, "", "last seen 2m ago"},
+		{"only asks, in contact", true, false, "", "connected"},
 	}
 
 	for _, test := range cases {
@@ -434,11 +435,24 @@ func TestDescribeStateOfAMachineThatListens(t *testing.T) {
 			Path:       trust.PathDirect,
 			MayApprove: test.mayApprove,
 			LastError:  test.lastError,
-			LastSeen:   now,
+			LastSeen:   now.Add(-2 * time.Minute),
 		}, now)
 
 		if state != test.want {
 			t.Errorf("%s: got %q, want %q", test.name, state, test.want)
+		}
+	}
+
+	// And with nothing heard since this instance started, what is true is what
+	// this instance is doing.
+	for _, lastSeen := range []time.Time{{}, time.Unix(0, 0)} {
+		state := trust.DescribeState(trust.PeerState{
+			Dialable: true,
+			LastSeen: lastSeen,
+		}, now)
+
+		if state != "listening" {
+			t.Errorf("a peer that only asks, unheard from since %v, is %q", lastSeen, state)
 		}
 	}
 }

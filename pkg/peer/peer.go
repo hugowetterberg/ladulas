@@ -707,7 +707,8 @@ func (n *Node) approverFor(
 //
 // Called from both authorisation chokepoints, which is what makes it complete:
 // every call a peer makes goes through one of them, whichever direction of the
-// pairing it is exercising.
+// pairing it is exercising. The sync door stamps it through holding instead,
+// which records the contact on the way in and again on the way out.
 func (n *Node) saw(fingerprint string) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
@@ -716,8 +717,10 @@ func (n *Node) saw(fingerprint string) {
 }
 
 // holding marks a call a peer is keeping open, and returns the function that
-// says it has ended. A collector long-polls, so this is the closest thing to a
-// link it has: while the count is above zero it is talking to this instance.
+// says it has ended. A collector long-polls, and a machine that syncs holds a
+// stream open for as long as the pair is up (syncHandler), so for either this
+// is the closest thing to a link it has: while the count is above zero it is
+// talking to this instance.
 //
 // tunnelled says the call came through the tunnel listener.
 func (n *Node) holding(fingerprint string, tunnelled bool) func() {

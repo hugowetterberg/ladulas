@@ -1629,6 +1629,19 @@ listed whether or not their holder is reachable. It said `connecting` forever
 before this, on a dial that was never going to succeed against a device that
 does not listen.
 
+**A peer that only asks this instance to approve is described the same way**,
+for the same reason: nothing here dials it either, because it approves
+nothing for us, so it is there when it comes to us — to ask, or to sync. It
+reads `connected` while it holds a call open, `last seen 4m ago` once it has
+hung up, and `listening` when this instance has heard nothing from it since
+it started. Until 2026-12-15 it read `listening` whatever was known, which put
+an agent machine that had called a minute ago and one silent since March
+under the same word, and — worse — said `listening` about a machine that had
+held a sync stream open all morning while the sync view called it connected.
+`listening` is kept for the unknown case rather than `waiting to hear from
+it` because the fact there is what this instance is doing, and an agent
+machine with nothing to ask is not something to wait for.
+
 Whether the peer is dialable is what tells the two apart, because it is what
 the dialling is decided on: nothing can dial a peer that is not (`trust.Dialable`,
 §3). Until 2026-10-14 this read "nothing can dial a peer whose record carries no
@@ -1680,7 +1693,14 @@ work or fetching the rest of a diff — and both record the contact
 (`peer.Node.saw`). A long poll for parked requests also registers as a
 call *held open* (`peer.Node.holding`), which is as connected as a device
 that does not listen ever gets, so a phone with the app open reads as
-`connected` and one in a pocket reads as when it was last used. Everything
+`connected` and one in a pocket reads as when it was last used. **So does
+every call through the sync door** (`syncHandler`, decision BI): a sync
+stream is held for as long as the pair is up, so a machine syncing with this
+one is connected for as long as it is. Before 2026-12-15 the sync door only
+stamped the contact, and the peer table and the sync process each kept their
+own idea of who was connected — the merge had joined the channel and not the
+bookkeeping. A new door on the peer channel that carries long-lived calls
+registers them with `holding`, or the two views part again. Everything
 a phone does is one of those calls: collecting what is parked for it, and
 announcing the keys it holds. (`approverFor` was called `publisherFor`
 while project browsing existed, which was the first call to run in that

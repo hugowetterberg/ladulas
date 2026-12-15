@@ -138,7 +138,16 @@ func (n *Node) syncHandler(inner http.Handler) http.Handler {
 			return
 		}
 
-		n.saw(identity.Fingerprint)
+		// A sync stream is held open for as long as the pair is up, so while
+		// it is, the peer is here as surely as a collector holding a poll:
+		// every surface that says whether a peer is connected reads this
+		// (Node.holding). Until it did, a machine that only asks this
+		// instance to approve and syncs with it all day was described as
+		// "listening" by the peer table while the sync view called it
+		// connected — two halves of one daemon disagreeing about one link.
+		// holding also stamps the contact, which is what saw did here.
+		done := n.holding(identity.Fingerprint, identity.Tunnelled)
+		defer done()
 
 		r = r.Clone(r.Context())
 		for _, h := range syncHeaders {
