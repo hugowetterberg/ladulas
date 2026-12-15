@@ -36,6 +36,12 @@ type Screen interface {
 	// changes, from whichever goroutine noticed, and must not call back
 	// into the Desktop before it returns.
 	SetTray(tray Tray)
+	// Observed is an event off the Observe stream (decision CE), after
+	// the desktop has redrawn the tray from it: the store's state for the
+	// gate and the sidebar, or that the stream broke. It is called from
+	// the stream's goroutine, and must hand its drawing over rather than
+	// wait for it.
+	Observed(event Observed)
 	// Notify is a passive system notification. A desktop with no
 	// notification daemon is an ordinary desktop, so a screen that cannot
 	// send one says nothing.

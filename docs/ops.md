@@ -844,6 +844,22 @@ attached, is the ordinary sealed store: nothing can sign, and the window shows
 the passphrase panel in place of its screens until it is unlocked — which it
 opens itself, once, the moment it attaches to a sealed instance.
 
+### The gate or the tray is slow to follow a seal
+
+The window learns the store's state from the daemon's `Observe` stream
+(decision CE), not from its 4 s reading, so a seal should put the gate up
+and the tray's dot on slate well inside a third of a second, window shown or
+not. With `LADULAS_LOG_LEVEL=debug` on `ladulas gui`, each event the window
+paints logs `observed event painted` with its `topic` and how long it `took`
+from arriving to being drawn; `the observe stream broke` says the stream is
+down and the window has gone back to its readings until it reconnects.
+
+**Action:** no `observed event painted` line at all after a seal means the
+stream is not up — a daemon too old to serve `Observe`, or the window on a
+different socket from the unit (above). Lines that arrive promptly but with
+a large `took` are the window's UI goroutine being busy, which is the
+window's fault and worth a report with the log.
+
 ### A card stays on one screen after another screen answered it
 
 Fixed, and worth recognising because it is what somebody sees rather than

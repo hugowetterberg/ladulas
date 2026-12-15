@@ -7511,6 +7511,20 @@ sheet reads its uses from the latest reading rather than from the card, so
 nothing goes stale for the card not being rebuilt. Anything Home draws that
 changes with ordinary use belongs with the clocks, not in the stamp.
 
+**A face or a line icon is a bitmap, drawn once** (2026-12-15). Both were
+SVG resources, and Fyne's `canvas.Image` parses an SVG resource again on
+every `Refresh` just to learn its aspect ratio, and draws it again on every
+`Resize` — so every page build paid a parse per face and per icon, however
+often the same machine had been drawn. `kit.Raster` now draws a document
+once per name and pixel size (the side in points times the screen's
+scale, `kit.PixelSide`), keeps the bitmap in a cache of 512, and the face
+or the `IconView` is handed the `image.Image`, which Fyne measures from its
+bounds and scales on the GPU. A face's flattening (`desktop.AvatarSVG`) is
+skipped too when its bitmap is already kept. **Do not hand a page's
+`canvas.Image` an SVG resource for a picture that is drawn on every
+build**; the icons on buttons are still resources, and are the next place
+to look if the heap grows again.
+
 **What must not come back:** a section that exists to say it is empty;
 an absolute timestamp where the question is how long is left.
 
@@ -8198,6 +8212,38 @@ the connection closes, and the daemon's stream would sit in the hub for as
 long. `localapi.Observer` — the client a front end holds, which keeps the
 stream open, reconnects with a backoff and sends the set again — closes
 both directions when its context ends.
+
+**The window holds one, from the moment it starts** (2026-12-15). The
+desktop (`internal/desktop`, `observe.go`) keeps a `localapi.Observer` on
+the streaming control client beside its approval stream, whether or not
+the window is on screen, with the global topics: `lock` and `children`
+(`desktop.GlobalTopics`). An event is taken on the stream's goroutine: the
+tray is redrawn from it first, then the window is handed it
+(`Screen.Observed`), which puts the gate up or takes it down and rewrites
+the sidebar's state line in one pass on the UI goroutine. Nothing in that
+path reads the instance or builds a page: a gate going up empties the pane
+under it, and the page an unlock reveals is built on the next pass, under
+the fade, so the gate never waits for it. The window then asks for a
+reading at once rather than at the next tick, because what an unlock makes
+readable — the keys, the grants, the machines — is still the poller's in
+this phase. The gate needs only the store's state, so a sealed store is
+gated from the stream before the first reading has come back.
+
+The stream's word on the store's state **wins over a reading's**: a reading
+is a dozen calls long and may have set out before the seal the stream has
+already reported, and drawing it would take the gate down again. The
+window overlays the stream's state on every reading (`UI.overlay`), and
+the poller no longer tells the tray anything; before this, the tray learnt
+the state from the window's poll, which ran only while the window was
+shown, so with the window closed a seal reached the tray only when the
+approval stream happened to drop. When the stream breaks, the window is
+told (`Observed.Lost`) and goes back to its readings until the stream is
+back; the desktop, likewise, reads the state with `Status` on attaching
+only while there is no stream. `ObservedLock` carries
+`passphrase_wrapping` and `keyring_enrolled` for this, as `Status` says
+them, since they are what the gate offers. At debug level the window logs
+each event's arrival-to-painted time per topic (`observed event painted`,
+`took`), which is where a broken 300 ms budget shows first.
 
 Rejected: shortening the poll (above); one stream of everything filtered
 in the client, which works out and sends topics nobody draws when "tell

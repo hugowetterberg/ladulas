@@ -12555,9 +12555,14 @@ type ObservedLock struct {
 	// sits behind a soft lock (decision BC). True while sealed.
 	Away bool `protobuf:"varint,4,opt,name=away,proto3" json:"away,omitempty"`
 	// Which prompt for the passphrase is standing, while one is.
-	UnlockPrompt  string `protobuf:"bytes,5,opt,name=unlock_prompt,json=unlockPrompt,proto3" json:"unlock_prompt,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	UnlockPrompt string `protobuf:"bytes,5,opt,name=unlock_prompt,json=unlockPrompt,proto3" json:"unlock_prompt,omitempty"`
+	// What the gate offers, as StatusResponse says them: whether the store has
+	// a passphrase wrapping, and whether it is enrolled to unlock from the
+	// keychain. keyring_enrolled is false while sealed, as it is in Status.
+	PassphraseWrapping bool `protobuf:"varint,6,opt,name=passphrase_wrapping,json=passphraseWrapping,proto3" json:"passphrase_wrapping,omitempty"`
+	KeyringEnrolled    bool `protobuf:"varint,7,opt,name=keyring_enrolled,json=keyringEnrolled,proto3" json:"keyring_enrolled,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *ObservedLock) Reset() {
@@ -12623,6 +12628,20 @@ func (x *ObservedLock) GetUnlockPrompt() string {
 		return x.UnlockPrompt
 	}
 	return ""
+}
+
+func (x *ObservedLock) GetPassphraseWrapping() bool {
+	if x != nil {
+		return x.PassphraseWrapping
+	}
+	return false
+}
+
+func (x *ObservedLock) GetKeyringEnrolled() bool {
+	if x != nil {
+		return x.KeyringEnrolled
+	}
+	return false
 }
 
 type ObservedChildren struct {
@@ -14302,13 +14321,15 @@ const file_ladulas_v1_local_proto_rawDesc = "" +
 	"\bactivity\x18\x13 \x01(\v2\x1c.ladulas.v1.ObservedActivityH\x00R\bactivity\x12:\n" +
 	"\bsettings\x18\x14 \x01(\v2\x1c.ladulas.v1.ObservedSettingsH\x00R\bsettings\x121\n" +
 	"\x05tools\x18\x15 \x01(\v2\x19.ladulas.v1.ObservedToolsH\x00R\x05toolsB\a\n" +
-	"\x05state\"\xbe\x01\n" +
+	"\x05state\"\x9a\x02\n" +
 	"\fObservedLock\x12+\n" +
 	"\x05state\x18\x01 \x01(\x0e2\x15.ladulas.v1.LockStateR\x05state\x120\n" +
 	"\x05since\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\x12\x16\n" +
 	"\x06reason\x18\x03 \x01(\tR\x06reason\x12\x12\n" +
 	"\x04away\x18\x04 \x01(\bR\x04away\x12#\n" +
-	"\runlock_prompt\x18\x05 \x01(\tR\funlockPrompt\"G\n" +
+	"\runlock_prompt\x18\x05 \x01(\tR\funlockPrompt\x12/\n" +
+	"\x13passphrase_wrapping\x18\x06 \x01(\bR\x12passphraseWrapping\x12)\n" +
+	"\x10keyring_enrolled\x18\a \x01(\bR\x0fkeyringEnrolled\"G\n" +
 	"\x10ObservedChildren\x123\n" +
 	"\bchildren\x18\x01 \x03(\v2\x17.ladulas.v1.ChildStatusR\bchildren\"\x87\x02\n" +
 	"\x15PendingRequestSummary\x12\x1d\n" +

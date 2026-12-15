@@ -46,11 +46,14 @@ type Options struct {
 // daemon through a front end, holding the queue, and telling the screen what
 // to draw.
 type Desktop struct {
-	front  *frontend.Frontend
-	api    *frontend.API
-	screen Screen
-	queue  *Queue
-	log    *slog.Logger
+	front *frontend.Frontend
+	// observer is the Observe stream the store's state and the children
+	// arrive on (decision CE).
+	observer *localapi.Observer
+	api      *frontend.API
+	screen   Screen
+	queue    *Queue
+	log      *slog.Logger
 
 	// trayMu orders the tray's redraws, so that two changes noticed at once
 	// cannot reach the screen in the opposite order. It is taken before mu.
@@ -58,13 +61,16 @@ type Desktop struct {
 
 	mu       sync.Mutex
 	attached bool
-	lock     bridge.LockView
+	// observing says the Observe stream is up, so lock is what it last
+	// said rather than what a Status call read.
+	observing bool
+	lock      bridge.LockView
 	// away is the daemon's word that nobody is here, so its tool rules are
 	// not answering (decision BC).
 	away bool
 	// sync is the sync process's part of the tray, from SetSync.
 	sync TrayPart
-	// children is the daemon's children's part, from ObserveChildren.
+	// children is the daemon's children's part, from the children topic.
 	children TrayPart
 	tray     Tray
 	drawn    bool
@@ -111,6 +117,8 @@ func New(opts Options) (*Desktop, error) {
 	front.SetPresenter(NewPresenter(d.queue, PresenterOptions{
 		Announced: d.announce,
 	}))
+
+	d.observer = d.newObserver(opts.Client.SocketPath())
 
 	return d, nil
 }
@@ -159,9 +167,19 @@ func (d *Desktop) Tray() Tray {
 func (d *Desktop) Run(ctx context.Context) error {
 	d.refreshTray()
 
+	observing := make(chan struct{})
+
+	go func() {
+		defer close(observing)
+
+		d.observe(ctx)
+	}()
+
 	err := d.front.Run(ctx)
 
 	d.queue.Quit()
+
+	<-observing
 
 	if err != nil {
 		return fmt.Errorf("run the approval stream: %w", err)
@@ -191,7 +209,7 @@ func (d *Desktop) Unlock(passphrase Passphrase) (bridge.LockView, error) {
 	away := d.away
 	d.mu.Unlock()
 
-	d.Observe(view, away)
+	d.observeLock(view, away)
 
 	return view, nil
 }
@@ -207,27 +225,17 @@ func (d *Desktop) Lock(seal bool) (bridge.LockView, error) {
 	away := d.away
 	d.mu.Unlock()
 
-	d.Observe(view, away)
+	d.observeLock(view, away)
 
 	return view, nil
 }
 
-// Observe takes a store state the window read, and whether the daemon says
-// nobody is here, so that the tray says what the window says.
-func (d *Desktop) Observe(lock bridge.LockView, away bool) {
+// observeLock takes a store state an unlock or a lock call answered with,
+// so that the tray says it at once rather than when the stream does.
+func (d *Desktop) observeLock(lock bridge.LockView, away bool) {
 	d.mu.Lock()
 	d.lock = lock
 	d.away = away
-	d.mu.Unlock()
-
-	d.refreshTray()
-}
-
-// ObserveChildren takes the daemon's children as the window read them, so
-// that the tray says when one is down (decision BO).
-func (d *Desktop) ObserveChildren(children []bridge.ChildView) {
-	d.mu.Lock()
-	d.children = ChildrenTray(children)
 	d.mu.Unlock()
 
 	d.refreshTray()
@@ -238,15 +246,30 @@ func (d *Desktop) ObserveChildren(children []bridge.ChildView) {
 // A sealed store opens the window at the gate the moment there is a daemon
 // to type the passphrase at, which is the ordinary way a desktop starts
 // since decision I.
+//
+// The Observe stream, while it is up, is what says the store's state: a
+// Status read here may be older than what the stream has already said, and
+// the approval stream breaking on its own does not make the store any
+// different. With no stream, the state is read here, as it was before
+// decision CE.
 func (d *Desktop) setAttached(attached bool) {
-	lock := bridge.LockView{State: bridge.StateNotRunning}
-	if attached {
-		lock = d.front.State()
+	d.mu.Lock()
+	observing := d.observing
+	d.mu.Unlock()
+
+	read := bridge.LockView{State: bridge.StateNotRunning}
+	if attached && !observing {
+		read = d.front.State()
 	}
 
 	d.mu.Lock()
 	d.attached = attached
-	d.lock = lock
+
+	if !d.observing {
+		d.lock = read
+	}
+
+	lock := d.lock
 	d.mu.Unlock()
 
 	d.refreshTray()

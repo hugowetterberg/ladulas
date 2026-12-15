@@ -3,6 +3,9 @@ package desktopui
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
+	"fmt"
+	"image"
 	"image/color"
 	"math"
 	"slices"
@@ -160,12 +163,7 @@ func (n *sidebar) set(in bridge.InstanceView) {
 
 	n.name.SetText(name)
 	n.avatar.set(in.Fingerprint)
-	if seg, ok := n.state.Segments[0].(*widget.TextSegment); ok {
-		seg.Text = stateWords(lockOf(in))
-		seg.Style.ColorName = stateColor(seg.Text)
-	}
-
-	n.state.Refresh()
+	n.setLock(lockOf(in))
 
 	n.home.SetBadge(count(len(in.Pending)))
 	// A key a paired machine handed this one waits on the Keys screen and
@@ -174,6 +172,24 @@ func (n *sidebar) set(in bridge.InstanceView) {
 
 	n.setPeers(in.Peers)
 	n.highlight(n.u.route)
+}
+
+// setLock draws the store's state under the instance's name. The Observe
+// stream calls it on its own, ahead of any reading (decision CE).
+func (n *sidebar) setLock(lock bridge.LockView) {
+	seg, ok := n.state.Segments[0].(*widget.TextSegment)
+	if !ok {
+		return
+	}
+
+	words := stateWords(lock)
+	if seg.Text == words {
+		return
+	}
+
+	seg.Text = words
+	seg.Style.ColorName = stateColor(words)
+	n.state.Refresh()
 }
 
 func (n *sidebar) setPeers(peers []bridge.PeerView) {
@@ -354,8 +370,10 @@ func count(n int) string {
 // drawn, which is the job the disc did on its own until 2026-12-09.
 type avatar struct {
 	fingerprint string
-	disc        *canvas.Rectangle
-	face        *canvas.Image
+	// size is the side the face is drawn at, in points.
+	size float32
+	disc *canvas.Rectangle
+	face *canvas.Image
 	// veil lies over the face of a machine that cannot be reached, so the
 	// face reads as greyed out (setDim).
 	veil *canvas.Rectangle
@@ -387,6 +405,7 @@ func newShapedAvatar(size, radius float32) *avatar {
 	stack := container.NewStack(disc, face, veil)
 
 	return &avatar{
+		size: size,
 		disc: disc,
 		face: face,
 		veil: veil,
@@ -417,7 +436,7 @@ func (a *avatar) set(fingerprint string) {
 
 	a.fingerprint = fingerprint
 
-	svg, err := desktop.AvatarSVG(fingerprint)
+	face, err := faceImage(fingerprint, a.size)
 	if err != nil {
 		a.face.Hide()
 		a.disc.FillColor = fingerprintColor(fingerprint)
@@ -427,11 +446,45 @@ func (a *avatar) set(fingerprint string) {
 		return
 	}
 
-	a.face.Resource = fyne.NewStaticResource(
-		"avatar-"+avatarName(fingerprint)+".svg", svg)
+	// A bitmap, not the SVG: Fyne parses an SVG resource again on every
+	// refresh, and every page build makes its faces anew (kit.Raster).
+	a.face.Resource = nil
+	a.face.Image = face
 	a.face.Show()
 	a.face.Refresh()
 	a.disc.Hide()
+}
+
+// faceImage is a machine's face as a bitmap of side points, drawn once per
+// fingerprint and pixel size (kit.Raster): the flattening in
+// desktop.AvatarSVG and the parse are paid the first time a face is shown at
+// a size, not on every page that shows it.
+func faceImage(fingerprint string, side float32) (image.Image, error) {
+	if fingerprint == "" {
+		return nil, errors.New("no fingerprint")
+	}
+
+	name := "avatar-" + avatarName(fingerprint) + ".svg"
+	pixels := kit.PixelSide(side)
+
+	// Raster finds a face it has drawn by name before it needs the
+	// document; flattening one is the expensive half, so it is asked for
+	// only when the face is not drawn yet.
+	if img, ok := kit.CachedRaster(name, pixels); ok {
+		return img, nil
+	}
+
+	svg, err := desktop.AvatarSVG(fingerprint)
+	if err != nil {
+		return nil, fmt.Errorf("draw the face: %w", err)
+	}
+
+	img, err := kit.Raster(name, svg, pixels)
+	if err != nil {
+		return nil, fmt.Errorf("draw the face: %w", err)
+	}
+
+	return img, nil
 }
 
 // avatarName is a fingerprint as a resource name: Fyne caches a drawn image

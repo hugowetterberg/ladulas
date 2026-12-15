@@ -41,6 +41,8 @@ func (s *desktopScreen) ShowMain(desktop.Route) {}
 
 func (s *desktopScreen) SetTray(desktop.Tray) {}
 
+func (s *desktopScreen) Observed(desktop.Observed) {}
+
 func (s *desktopScreen) Notify(string, string) {}
 
 func (s *desktopScreen) gone() []string {

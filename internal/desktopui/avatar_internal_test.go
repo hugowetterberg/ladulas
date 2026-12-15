@@ -2,10 +2,14 @@ package desktopui
 
 import (
 	"image/color"
+	"strconv"
 	"testing"
+	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
+
+	"github.com/hugowetterberg/ladulas/internal/desktopui/kit"
 )
 
 // TestAvatarDrawsTheFace renders a machine's picture through Fyne's own
@@ -44,6 +48,49 @@ func TestAvatarDrawsTheFace(t *testing.T) {
 	// The window is 30 by 30 samples; a face fills most of a disc of it.
 	if drawn < 300 {
 		t.Fatalf("only %d of 900 samples differ from the background", drawn)
+	}
+}
+
+// TestAvatarDrawsEachFaceOnce builds the same machine's picture twice, as two
+// page builds do, and holds it to one parse: the face is a bitmap the second
+// avatar reuses, and Fyne is never handed the SVG, which it would parse again
+// on every refresh.
+func TestAvatarDrawsEachFaceOnce(t *testing.T) {
+	test.NewTempApp(t)
+
+	// A fingerprint nothing has drawn in this process, so the cache starts
+	// without it however many times the test runs.
+	fingerprint := "SHA256:drawn-once-" + strconv.FormatInt(time.Now().UnixNano(), 36)
+
+	before := kit.RasterDraws()
+
+	first := newAvatar(57)
+	first.set(fingerprint)
+
+	second := newAvatar(57)
+	second.set(fingerprint)
+	second.face.Refresh()
+
+	if drawn := kit.RasterDraws() - before; drawn != 1 {
+		t.Fatalf("two avatars of one face drew it %d times", drawn)
+	}
+
+	for _, a := range []*avatar{first, second} {
+		if a.face.Resource != nil || a.face.Image == nil {
+			t.Fatal("the face was handed to Fyne as a resource rather than a bitmap")
+		}
+	}
+
+	if first.face.Image != second.face.Image {
+		t.Error("the second avatar did not reuse the first one's bitmap")
+	}
+
+	// Another size is another bitmap.
+	third := newAvatar(58)
+	third.set(fingerprint)
+
+	if drawn := kit.RasterDraws() - before; drawn != 2 {
+		t.Errorf("a face at a second size drew %d times in all, want 2", drawn)
 	}
 }
 

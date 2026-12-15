@@ -468,6 +468,8 @@ func (s *controlService) observedLock() *ladulasv1.ObservedLock {
 		out.Away = engine.Away()
 	}
 
+	out.PassphraseWrapping, out.KeyringEnrolled = s.wrapping()
+
 	return out
 }
 

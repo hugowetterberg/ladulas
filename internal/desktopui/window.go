@@ -125,15 +125,11 @@ func (u *UI) syncPoller() {
 // deliver is a reading that differs from the last. It runs on the poller's
 // goroutine: the store state goes to the desktop from here, because that
 // redraws the tray, which comes back to the UI goroutine by itself.
+//
+// The tray is not told from here any more: the store's state and the
+// children reach it from the Observe stream (decision CE), and a reading
+// that set out before a seal would have put the old state back on it.
 func (u *UI) deliver(snap desktop.Snapshot) {
-	if snap.Err == nil && snap.Instance.Lock != nil && u.host != nil {
-		u.host.Observe(*snap.Instance.Lock, snap.Instance.Away)
-	}
-
-	if snap.Err == nil && u.host != nil {
-		u.host.ObserveChildren(snap.Instance.Children)
-	}
-
 	u.do(func() {
 		u.apply(snap)
 	})
@@ -153,6 +149,7 @@ func (u *UI) apply(snap desktop.Snapshot) {
 
 	u.say("")
 
+	u.overlay(&snap.Instance)
 	u.snap = snap
 	u.read = true
 
@@ -196,10 +193,15 @@ func (u *UI) navigate(route desktop.Route) {
 // throw away somebody's scroll position to show them the same thing again.
 //
 // The gate replaces the pane wherever the reader is standing while the store
-// is gated, and is rebuilt only when what it says changes: it is the one
-// page with a text field in it, and a poll that rebuilt it would wipe what
-// somebody was typing (decision AF). Call it on the UI goroutine.
+// is gated (paintGate). Call it on the UI goroutine.
 func (u *UI) paint(force bool) {
+	// The gate needs nothing but the store's state, which the stream says
+	// before the first reading does.
+	gated, lifted := u.paintGate()
+	if gated {
+		return
+	}
+
 	if !u.read {
 		// Nothing to draw from yet: the first reading draws the page,
 		// whether or not the poll would repaint it.
@@ -208,9 +210,33 @@ func (u *UI) paint(force bool) {
 		return
 	}
 
-	if u.stale {
+	if u.stale || lifted {
 		u.stale = false
 		force = true
+	}
+
+	if force || desktop.Repaint(u.route, u.painted, u.snap) {
+		u.setPane(u.pageFor(u.route, u.snap.Instance))
+		u.painted = u.snap.Stamp(u.route)
+	}
+
+	// A request page is never repainted by the poll, but it does learn
+	// from it that the request it shows stopped waiting.
+	if u.req != nil {
+		u.req.observe(u.snap.Instance.Pending)
+	}
+}
+
+// paintGate puts the gate up while the store is gated or somebody asked to
+// unlock it, and takes it down otherwise. gated says it is up, lifted that it
+// was just taken down, leaving the pane empty for the page to be drawn into.
+//
+// The gate is rebuilt only when what it says changes: it is the one page
+// with a text field in it, and a poll that rebuilt it would wipe what
+// somebody was typing (decision AF). Call it on the UI goroutine.
+func (u *UI) paintGate() (gated, lifted bool) {
+	if !u.read && u.live == nil {
+		return false, false
 	}
 
 	lock := lockOf(u.snap.Instance)
@@ -229,30 +255,21 @@ func (u *UI) paint(force bool) {
 		if u.gate != nil && u.gate.shows == gate && u.gate.soft == !desktop.Gated(lock) {
 			u.gate.identify(u.snap.Instance)
 
-			return
+			return true, false
 		}
 
 		u.showGate(newGatePage(u, gate, !desktop.Gated(lock)))
 
-		return
+		return true, false
 	}
 
-	if u.gate != nil {
-		u.hideGate()
-
-		force = true
+	if u.gate == nil {
+		return false, false
 	}
 
-	if force || desktop.Repaint(u.route, u.painted, u.snap) {
-		u.setPane(u.pageFor(u.route, u.snap.Instance))
-		u.painted = u.snap.Stamp(u.route)
-	}
+	u.hideGate()
 
-	// A request page is never repainted by the poll, but it does learn
-	// from it that the request it shows stopped waiting.
-	if u.req != nil {
-		u.req.observe(u.snap.Instance.Pending)
-	}
+	return false, true
 }
 
 // setPane replaces what the pane shows. Replacing Add a machine, with

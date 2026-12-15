@@ -1518,12 +1518,16 @@ decision BZ), and a CI job builds it and runs sync's tests on a macOS
 runner. The desktop application and the SSH agent on a Mac have not been
 run.
 
-**The window still polls.** `ControlService.Observe` (decision CE) tells a
-front end what changed as it changes, and `localapi.Observer` is the client
-for it, but the window has not moved onto it: it still reads the whole
-instance every 4 s while it is shown, so a seal reaches the screen up to
-4 s late. In the daemon only the lock state announces its changes; every
-other topic is worked out again every 2 s and sent when it differs.
+**The window still polls for everything but the store's state.**
+`ControlService.Observe` (decision CE) tells a front end what changed as
+it changes. The window takes the store's state and the children from it —
+the gate, the tray and the sidebar's state line follow a seal at once,
+window shown or not — but every page's contents still come from reading
+the whole instance every 4 s while the window is shown, asked for at once
+after the store's state changes. In the daemon only the lock state
+announces its changes; every other topic is worked out again every 2 s
+and sent when it differs, so the children can reach the tray up to 2 s
+late.
 
 **A request made in the first moments after pairing can be refused for no
 better reason than timing.** Pairing writes the trust record; the link that

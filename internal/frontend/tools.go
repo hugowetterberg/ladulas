@@ -9,7 +9,6 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	"github.com/hugowetterberg/ladulas/internal/child"
 	"github.com/hugowetterberg/ladulas/pkg/bridge"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 )
@@ -283,20 +282,7 @@ func (f *Frontend) children() []bridge.ChildView {
 		return nil
 	}
 
-	var out []bridge.ChildView
-
-	for _, c := range status.GetChildren() {
-		out = append(out, bridge.ChildView{
-			Name:     c.GetName(),
-			State:    child.StateWord(c.GetState()),
-			Reason:   c.GetReason(),
-			Pid:      c.GetPid(),
-			Restarts: c.GetRestarts(),
-			LastExit: c.GetLastExit(),
-		})
-	}
-
-	return out
+	return ChildViews(status.GetChildren())
 }
 
 // TakeExecution tells the agent machines that may ask this one that this one

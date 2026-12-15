@@ -214,10 +214,6 @@ func (h *fakeHost) Observe(lock bridge.LockView, _ bool) {
 	h.observed = append(h.observed, lock)
 }
 
-func (h *fakeHost) ObserveChildren([]bridge.ChildView) {
-	// The window's children are not what these tests look at.
-}
-
 func (h *fakeHost) Quit() {
 	h.mu.Lock()
 	h.quit = true

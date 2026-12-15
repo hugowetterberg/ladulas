@@ -661,3 +661,27 @@ func TestToneOf(t *testing.T) {
 		}
 	}
 }
+
+// TestIconViewDrawsOnce refreshes an icon several times, as hovering and page
+// builds do, and holds it to drawing its bitmap once.
+func TestIconViewDrawsOnce(t *testing.T) {
+	test.NewTempApp(t)
+	kit.ForgetRasters()
+
+	before := kit.RasterDraws()
+
+	icon := kit.NewIconView(kit.IconCommit, theme.ColorNameForeground, 41)
+	win := test.NewWindow(icon)
+	defer win.Close()
+
+	for range 5 {
+		icon.Refresh()
+	}
+
+	other := kit.NewIconView(kit.IconCommit, theme.ColorNameForeground, 41)
+	other.Refresh()
+
+	if drawn := kit.RasterDraws() - before; drawn != 1 {
+		t.Fatalf("one icon at one size drew %d times", drawn)
+	}
+}

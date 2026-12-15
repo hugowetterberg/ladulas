@@ -57,12 +57,6 @@ type Host interface {
 	Unlock(passphrase desktop.Passphrase) (bridge.LockView, error)
 	// Lock suspends approval here, or with seal wipes the store key.
 	Lock(seal bool) (bridge.LockView, error)
-	// Observe takes a store state the window read, so that the tray says
-	// what the window says.
-	Observe(lock bridge.LockView, away bool)
-	// ObserveChildren takes the daemon's children the window read, so
-	// that the tray says when one is down (decision BO).
-	ObserveChildren(children []bridge.ChildView)
 	// Quit says the application is on its way out.
 	Quit()
 }
@@ -143,6 +137,11 @@ type UI struct {
 	painted desktop.Stamp
 	// stale says the pane does not show the page for route yet.
 	stale bool
+	// live is the store's state as the Observe stream last said it
+	// (decision CE), nil while there is no stream. It wins over what a
+	// reading says, since a reading may have set out before the change the
+	// stream has already reported.
+	live *liveLock
 
 	gate *gatePage
 	page fyne.CanvasObject

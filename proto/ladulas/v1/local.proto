@@ -2519,6 +2519,11 @@ message ObservedLock {
   bool away = 4;
   // Which prompt for the passphrase is standing, while one is.
   string unlock_prompt = 5;
+  // What the gate offers, as StatusResponse says them: whether the store has
+  // a passphrase wrapping, and whether it is enrolled to unlock from the
+  // keychain. keyring_enrolled is false while sealed, as it is in Status.
+  bool passphrase_wrapping = 6;
+  bool keyring_enrolled = 7;
 }
 
 message ObservedChildren {

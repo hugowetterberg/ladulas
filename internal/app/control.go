@@ -68,6 +68,19 @@ func (s *controlService) vault() (*keystore.Vault, error) {
 	return vault, nil
 }
 
+// wrapping is what an unlock can use: whether the store has a passphrase
+// wrapping, and whether it is enrolled to unlock from the keychain. Sealed,
+// the wrapping is read from the file beside the store and enrolment is not
+// known, so it is false — Status and Observe's lock topic say it alike.
+func (s *controlService) wrapping() (passphrase, keyring bool) {
+	vault := s.app.Vault()
+	if vault == nil {
+		return keystore.Exists(s.app.Config.DataDir), false
+	}
+
+	return vault.HasPassphraseWrapping(), vault.KeyringEnrolled()
+}
+
 // Status is answerable in every state, because being told what state an
 // instance is in is what a person reaching it over SSH needs first.
 func (s *controlService) Status(
@@ -111,7 +124,7 @@ func (s *controlService) Status(
 		// a sealed instance says them from the face written beside it the
 		// last time it was open (face.go), which is display and nothing
 		// else.
-		resp.PassphraseWrapping = keystore.Exists(s.app.Config.DataDir)
+		resp.PassphraseWrapping, _ = s.wrapping()
 
 		f := s.app.sealedFace()
 		resp.InstanceName = f.Name
@@ -124,8 +137,7 @@ func (s *controlService) Status(
 
 	resp.InstanceName = vault.InstanceName()
 	resp.Fingerprint = vault.Identity().Fingerprint()
-	resp.PassphraseWrapping = vault.HasPassphraseWrapping()
-	resp.KeyringEnrolled = vault.KeyringEnrolled()
+	resp.PassphraseWrapping, resp.KeyringEnrolled = s.wrapping()
 	resp.Keys = int32(len(vault.Keys())) //nolint:gosec // a key set that overflows an int32 is not a key set
 
 	grants, err := vault.Grants()
@@ -324,6 +336,9 @@ func (s *controlService) SetUnlockAtLogin(
 	if err := s.app.UnlockAtLogin(req.Msg.GetEnrol()); err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
+
+	// The lock topic says whether the gate offers the keychain.
+	s.app.hub.Touch(ladulasv1.ObserveTopic_OBSERVE_TOPIC_LOCK)
 
 	return connect.NewResponse(&ladulasv1.SetUnlockAtLoginResponse{
 		Enrolled: vault.KeyringEnrolled(),

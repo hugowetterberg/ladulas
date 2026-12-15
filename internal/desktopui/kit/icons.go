@@ -219,8 +219,23 @@ func (r *iconRenderer) MinSize() fyne.Size {
 	return fyne.NewSquareSize(r.v.size)
 }
 
+// Refresh draws the icon as a bitmap (Raster), so that refreshing it — which
+// a theme change, a hover and every page build do — does not have Fyne parse
+// its SVG again. An icon that cannot be drawn so is handed to Fyne as the SVG.
 func (r *iconRenderer) Refresh() {
-	r.img.Resource = LineIcon(r.v.name, theme.Color(r.v.color), r.v.width)
+	res := LineIcon(r.v.name, theme.Color(r.v.color), r.v.width)
+
+	img, err := Raster(res.Name(), res.Content(), PixelSide(r.v.size))
+	if err != nil {
+		r.img.Image = nil
+		r.img.Resource = res
+		r.img.Refresh()
+
+		return
+	}
+
+	r.img.Resource = nil
+	r.img.Image = img
 	r.img.Refresh()
 }
 
