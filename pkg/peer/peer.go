@@ -229,6 +229,9 @@ type Node struct {
 	server       *transport.Server
 	log          *slog.Logger
 	headless     bool
+	// neverListens is an instance whose listener is switched off: a phone.
+	// It decides what it may be introduced to (decision BV, mesh.go).
+	neverListens bool
 	heartbeat    time.Duration
 	floor        time.Duration
 	ceiling      time.Duration
@@ -390,6 +393,7 @@ func New(opts Options) (*Node, error) {
 		onChange:            opts.OnChange,
 		log:                 log,
 		headless:            opts.Headless,
+		neverListens:        transport.ListensNowhere(opts.Listen),
 		heartbeat:           orDuration(opts.Heartbeat, DefaultHeartbeat),
 		floor:               orDuration(opts.RetryFloor, DefaultRetryFloor),
 		ceiling:             orDuration(opts.RetryCeiling, DefaultRetryCeiling),

@@ -390,3 +390,75 @@ func waitOutboxEmpty(t *testing.T, side *instance) {
 	t.Fatalf("%s still has %d notices queued",
 		side.identity.Name(), len(side.vault.QueuedNotices("")))
 }
+
+// Two phones are never introduced: neither listens, so a pairing between them
+// could be agreed on both screens and never settled. A recipient phone refuses
+// one should a sender send it anyway, and a pairing introduced before that rule
+// is ended by the phone's own loop rather than left waiting.
+func TestTwoPhonesAreNeverIntroduced(t *testing.T) {
+	desk := newInstance(t, "desk")
+	one := newPhone(t, "one")
+	two := newPhone(t, "two")
+
+	pairAs(t, desk, one, trust.TierTrusted, false)
+	pairAs(t, desk, two, trust.TierTrusted, false)
+
+	pairs, err := desk.node.MeshAll()
+	if err != nil {
+		t.Fatalf("mesh: %v", err)
+	}
+
+	if len(pairs) != 0 {
+		t.Errorf("introduced %v", pairs)
+	}
+
+	deskOnOne, _ := one.store.Peer(desk.identity.Fingerprint())
+	twoOnDesk, _ := desk.store.Peer(two.identity.Fingerprint())
+
+	outcome, reason := one.node.acceptIntroduction(deskOnOne,
+		introduction("session", twoOnDesk, trust.TierTrusted))
+	if outcome != ladulasv1.NoticeOutcome_NOTICE_OUTCOME_REFUSED {
+		t.Errorf("a phone took another phone: %v (%s)", outcome, reason)
+	}
+
+	// The state the rule came too late for: both sides agreed.
+	err = one.store.PutPendingPairing(&storepb.PendingPairing{
+		SessionId:         "stuck",
+		Fingerprint:       two.identity.Fingerprint(),
+		Name:              "two",
+		IdentityPublicKey: twoOnDesk.GetIdentityPublicKey(),
+		OurAnswer:         ladulasv1.PairingAnswer_PAIRING_ANSWER_ACCEPTED,
+		IntroducedBy: &storepb.IntroducedBy{
+			Fingerprint: desk.identity.Fingerprint(),
+			Name:        "desk",
+		},
+	})
+	if err != nil {
+		t.Fatalf("write the pending pairing: %v", err)
+	}
+
+	one.node.convergeOnce(context.Background())
+
+	if _, pending := one.store.PendingPairing(two.identity.Fingerprint()); pending {
+		t.Error("a pairing two phones could never settle is still waiting")
+	}
+}
+
+// A phone is still introduced to a machine that listens.
+func TestAPhoneIsIntroducedToAMachineThatListens(t *testing.T) {
+	desk := newInstance(t, "desk")
+	laptop := newInstance(t, "laptop")
+	phone := newPhone(t, "phone")
+
+	pairAs(t, desk, laptop, trust.TierTrusted, false)
+	pairAs(t, desk, phone, trust.TierTrusted, false)
+
+	pairs, err := desk.node.MeshAll()
+	if err != nil {
+		t.Fatalf("mesh: %v", err)
+	}
+
+	if len(pairs) != 1 {
+		t.Errorf("introduced %v, want the phone and the laptop", pairs)
+	}
+}

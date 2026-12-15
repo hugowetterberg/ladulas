@@ -82,7 +82,9 @@ func introducible(record *storepb.TrustRecord) bool {
 // introductionTier is how a records x, when this instance introduces them,
 // and whether the two may be introduced at all: two trusted machines are
 // trusted to each other, an agent machine is approved for by a trusted one,
-// and two agent machines have nothing to pair for.
+// and two agent machines have nothing to pair for. Nor do two machines
+// neither of which can be dialled — two phones — because a pairing is
+// settled, and a paired machine reached, by one side dialling the other.
 func introductionTier(a, x *storepb.TrustRecord) (trust.Tier, bool) {
 	ta := trust.TierFromWire(a.GetTier())
 	tx := trust.TierFromWire(x.GetTier())
@@ -91,6 +93,9 @@ func introductionTier(a, x *storepb.TrustRecord) (trust.Tier, bool) {
 	case !introducible(a) || !introducible(x):
 		return trust.TierUnspecified, false
 	case a.GetFingerprint() == x.GetFingerprint():
+		return trust.TierUnspecified, false
+	case !reachable(a.GetAddresses(), a.GetTunnel()) &&
+		!reachable(x.GetAddresses(), x.GetTunnel()):
 		return trust.TierUnspecified, false
 	case ta == trust.TierTrusted && tx == trust.TierTrusted:
 		return trust.TierTrusted, true
@@ -101,6 +106,19 @@ func introductionTier(a, x *storepb.TrustRecord) (trust.Tier, bool) {
 	}
 
 	return trust.TierUnspecified, false
+}
+
+// unmeetable is why two machines that never listen are not paired.
+const unmeetable = "neither machine can dial the other, so they cannot pair"
+
+// reachable says whether anybody could dial a machine with these addresses
+// and this tunnel offer: a direct address, or an offer that names a server.
+// A phone has neither, since it never listens and its offer is a client key
+// only (decision BA). Whether this instance itself could raise a client
+// against the offer is beside the point: the question is about the two
+// machines being introduced, not about the introducer.
+func reachable(addresses []string, offer *ladulasv1.TunnelOffer) bool {
+	return len(trust.DirectAddresses(addresses)) > 0 || trust.TunnelServes(offer)
 }
 
 // introduction is what this instance tells a recipient about a subject.
@@ -530,6 +548,11 @@ func (n *Node) acceptIntroduction(
 		return already, "that is this machine"
 	case fingerprint == sender.GetFingerprint():
 		return already, "that is the machine introducing it"
+	case n.neverListens && !reachable(intro.GetAddresses(), intro.GetTunnel()):
+		// Two phones. Neither would ever dial the other, so the pairing
+		// could be agreed on both sides and never settled; until
+		// 2026-12-15 it was, and both sat waiting with nothing to say why.
+		return refused, unmeetable
 	}
 
 	// A record paired before the tiers is not a reason to stop. It can never
@@ -706,7 +729,9 @@ func (n *Node) applyRevocation(
 }
 
 // dropPendingFor ends a pending pairing with a machine that has been revoked,
-// without holding a refusal for it: nothing is owed a revoked machine.
+// or that this one can never meet, without holding a refusal for it: nothing
+// is owed a revoked machine, and a refusal could not be delivered to the
+// other.
 func (n *Node) dropPendingFor(fingerprint, reason string) {
 	n.pairingMu.Lock()
 	defer n.pairingMu.Unlock()

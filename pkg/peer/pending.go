@@ -703,6 +703,17 @@ func (n *Node) convergeOnce(ctx context.Context) {
 			return
 		}
 
+		// A pairing between two machines that never listen can be agreed
+		// and never settled, because settling is one side dialling the
+		// other. The mesh no longer introduces two phones (mesh.go), and
+		// this ends the ones it introduced before it stopped, which
+		// otherwise wait on both screens for good.
+		if n.neverListens && !reachable(pending.GetAddresses(), pending.GetTunnel()) {
+			n.dropPendingFor(pending.GetFingerprint(), unmeetable)
+
+			continue
+		}
+
 		if pending.GetOurAnswer() ==
 			ladulasv1.PairingAnswer_PAIRING_ANSWER_UNSPECIFIED {
 			n.raisePrompt(pending)

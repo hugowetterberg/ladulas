@@ -276,6 +276,17 @@ func explicitAddress(host, port string, allowPublic bool) (string, error) {
 	return net.JoinHostPort(host, port), nil
 }
 
+// ListensNowhere reports whether a bind specification switches the listener
+// off, which is what a phone's does: such an instance can only ever dial.
+func ListensNowhere(spec string) bool {
+	switch strings.TrimSpace(spec) {
+	case ListenNone, "off":
+		return true
+	}
+
+	return false
+}
+
 // splitSpec breaks a specification into its elements, resolving the two words
 // that mean something on their own.
 func splitSpec(spec string) ([]string, error) {

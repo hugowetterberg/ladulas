@@ -1414,6 +1414,18 @@ Two agent machines are never introduced, by anybody: the introducer does
 not send it, and the recipient refuses it, which is the first place that
 rule is enforced at all.
 
+**Nor are two machines that never listen** (2026-12-15). A pairing is
+settled, and a paired machine reached, by one side dialling the other,
+and a phone dials and is never dialled (§3), so two phones introduced to
+each other were both shown a card, both said yes, and then waited on both
+screens for good with nothing anywhere saying why. The introducer skips
+a pair when neither side has a direct address or a tunnel offer naming a
+server; a recipient that never listens refuses an introduction of such a
+machine; and a phone ends a pending pairing of that kind on its own loop,
+without a refusal, which is how the ones introduced before the rule go
+away. Two phones have nothing to pair for anyway: each approves for the
+machines that listen, and those are introduced to both.
+
 **An introduction is half of a pairing made by somebody else.**
 Introducer T, paired with A and X, mints one session id and sends A what
 its record says about X — key, name, direct addresses, tunnel offer, the
