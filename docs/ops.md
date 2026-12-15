@@ -131,7 +131,7 @@ calls a normal state.
 | Endpoint | Default | What is on it |
 |---|---|---|
 | Agent socket | `$XDG_RUNTIME_DIR/ladulas/agent.sock` | The SSH agent. `SSH_AUTH_SOCK` points here. 0600 in a 0700 directory, plus a peer-uid check |
-| Control socket | `$XDG_RUNTIME_DIR/ladulas/control.sock` | `SigningService` (`ladulas-sign`) and `ControlService` (the CLI). HTTP/1.1, and HTTP/2 with prior knowledge for the broker's `RemoteMCPSession` streams (decision BG). Same gate |
+| Control socket | `$XDG_RUNTIME_DIR/ladulas/control.sock` | `SigningService` (`ladulas-sign`) and `ControlService` (the CLI). HTTP/1.1, and HTTP/2 with prior knowledge for the broker's `RemoteMCPSession` streams (decision BG) and `Observe` (decision CE). Same gate |
 | Broker socket | `$XDG_RUNTIME_DIR/ladulas/broker.sock` | `BrokerService`: `ladulas exec`, `ladulas commands list` and the `ladulas mcp serve` sessions. HTTP/1.1 and HTTP/2 with prior knowledge, as the control socket. Same gate as the control socket |
 | Sync sockets | `$XDG_RUNTIME_DIR/ladulas/sync.sock`, `sync-mcp.sock` | The sync process's local API (`ladulas sync`, the window) and its MCP tools (`ladulas sync mcp`). Same gate as the control socket. None between it and `ladulasd` (decision BO) |
 | Peer channel | TCP 7373, on the tailnet **and** the local network, whichever the machine has; loopback only when it has neither | Pinned-TLS connect RPCs from paired instances. `ladulas listen` says what was chosen and what was passed over; public binds need `--peer-listen-public` |

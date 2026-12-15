@@ -55,6 +55,8 @@ const (
 	// ControlServiceAwaitStateProcedure is the fully-qualified name of the ControlService's AwaitState
 	// RPC.
 	ControlServiceAwaitStateProcedure = "/ladulas.v1.ControlService/AwaitState"
+	// ControlServiceObserveProcedure is the fully-qualified name of the ControlService's Observe RPC.
+	ControlServiceObserveProcedure = "/ladulas.v1.ControlService/Observe"
 	// ControlServiceKeyringStatusProcedure is the fully-qualified name of the ControlService's
 	// KeyringStatus RPC.
 	ControlServiceKeyringStatusProcedure = "/ladulas.v1.ControlService/KeyringStatus"
@@ -416,6 +418,17 @@ type ControlServiceClient interface {
 	// timeout is an answer here rather than an error, because "still sealed after
 	// ten minutes" is a fact about the store and not a failure of the call.
 	AwaitState(context.Context, *connect.Request[ladulasv1.AwaitStateRequest]) (*connect.Response[ladulasv1.AwaitStateResponse], error)
+	// Observe is how a front end is told what changed rather than asking
+	// (decision CE). The client sends the whole set of topics it wants, on
+	// opening and again whenever the set changes, and is sent each topic's
+	// whole state at once and again whenever it changes. A topic that did not
+	// change is not sent, and a gap in seq never means anything was lost.
+	//
+	// A sealed instance answers it: the lock, the children and the activity
+	// are answered from outside the store, and a topic that needs the store
+	// says sealed rather than ending the stream, so unlocking puts the real
+	// state on the same stream. It is not on the peer channel's admin list.
+	Observe(context.Context) *connect.BidiStreamForClient[ladulasv1.ObserveRequest, ladulasv1.ObserveEvent]
 	// KeyringStatus says whether this instance unlocks at login, and whether the
 	// passphrase that decision I calls primary is still there behind it.
 	KeyringStatus(context.Context, *connect.Request[ladulasv1.KeyringStatusRequest]) (*connect.Response[ladulasv1.KeyringStatusResponse], error)
@@ -872,6 +885,12 @@ func NewControlServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			httpClient,
 			baseURL+ControlServiceAwaitStateProcedure,
 			connect.WithSchema(controlServiceMethods.ByName("AwaitState")),
+			connect.WithClientOptions(opts...),
+		),
+		observe: connect.NewClient[ladulasv1.ObserveRequest, ladulasv1.ObserveEvent](
+			httpClient,
+			baseURL+ControlServiceObserveProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("Observe")),
 			connect.WithClientOptions(opts...),
 		),
 		keyringStatus: connect.NewClient[ladulasv1.KeyringStatusRequest, ladulasv1.KeyringStatusResponse](
@@ -1370,6 +1389,7 @@ type controlServiceClient struct {
 	unlock                   *connect.Client[ladulasv1.UnlockRequest, ladulasv1.UnlockResponse]
 	lock                     *connect.Client[ladulasv1.LockRequest, ladulasv1.LockResponse]
 	awaitState               *connect.Client[ladulasv1.AwaitStateRequest, ladulasv1.AwaitStateResponse]
+	observe                  *connect.Client[ladulasv1.ObserveRequest, ladulasv1.ObserveEvent]
 	keyringStatus            *connect.Client[ladulasv1.KeyringStatusRequest, ladulasv1.KeyringStatusResponse]
 	setUnlockAtLogin         *connect.Client[ladulasv1.SetUnlockAtLoginRequest, ladulasv1.SetUnlockAtLoginResponse]
 	peerListen               *connect.Client[ladulasv1.PeerListenRequest, ladulasv1.PeerListenResponse]
@@ -1476,6 +1496,11 @@ func (c *controlServiceClient) Lock(ctx context.Context, req *connect.Request[la
 // AwaitState calls ladulas.v1.ControlService.AwaitState.
 func (c *controlServiceClient) AwaitState(ctx context.Context, req *connect.Request[ladulasv1.AwaitStateRequest]) (*connect.Response[ladulasv1.AwaitStateResponse], error) {
 	return c.awaitState.CallUnary(ctx, req)
+}
+
+// Observe calls ladulas.v1.ControlService.Observe.
+func (c *controlServiceClient) Observe(ctx context.Context) *connect.BidiStreamForClient[ladulasv1.ObserveRequest, ladulasv1.ObserveEvent] {
+	return c.observe.CallBidiStream(ctx)
 }
 
 // KeyringStatus calls ladulas.v1.ControlService.KeyringStatus.
@@ -1919,6 +1944,17 @@ type ControlServiceHandler interface {
 	// timeout is an answer here rather than an error, because "still sealed after
 	// ten minutes" is a fact about the store and not a failure of the call.
 	AwaitState(context.Context, *connect.Request[ladulasv1.AwaitStateRequest]) (*connect.Response[ladulasv1.AwaitStateResponse], error)
+	// Observe is how a front end is told what changed rather than asking
+	// (decision CE). The client sends the whole set of topics it wants, on
+	// opening and again whenever the set changes, and is sent each topic's
+	// whole state at once and again whenever it changes. A topic that did not
+	// change is not sent, and a gap in seq never means anything was lost.
+	//
+	// A sealed instance answers it: the lock, the children and the activity
+	// are answered from outside the store, and a topic that needs the store
+	// says sealed rather than ending the stream, so unlocking puts the real
+	// state on the same stream. It is not on the peer channel's admin list.
+	Observe(context.Context, *connect.BidiStream[ladulasv1.ObserveRequest, ladulasv1.ObserveEvent]) error
 	// KeyringStatus says whether this instance unlocks at login, and whether the
 	// passphrase that decision I calls primary is still there behind it.
 	KeyringStatus(context.Context, *connect.Request[ladulasv1.KeyringStatusRequest]) (*connect.Response[ladulasv1.KeyringStatusResponse], error)
@@ -2371,6 +2407,12 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 		ControlServiceAwaitStateProcedure,
 		svc.AwaitState,
 		connect.WithSchema(controlServiceMethods.ByName("AwaitState")),
+		connect.WithHandlerOptions(opts...),
+	)
+	controlServiceObserveHandler := connect.NewBidiStreamHandler(
+		ControlServiceObserveProcedure,
+		svc.Observe,
+		connect.WithSchema(controlServiceMethods.ByName("Observe")),
 		connect.WithHandlerOptions(opts...),
 	)
 	controlServiceKeyringStatusHandler := connect.NewUnaryHandler(
@@ -2871,6 +2913,8 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 			controlServiceLockHandler.ServeHTTP(w, r)
 		case ControlServiceAwaitStateProcedure:
 			controlServiceAwaitStateHandler.ServeHTTP(w, r)
+		case ControlServiceObserveProcedure:
+			controlServiceObserveHandler.ServeHTTP(w, r)
 		case ControlServiceKeyringStatusProcedure:
 			controlServiceKeyringStatusHandler.ServeHTTP(w, r)
 		case ControlServiceSetUnlockAtLoginProcedure:
@@ -3060,6 +3104,10 @@ func (UnimplementedControlServiceHandler) Lock(context.Context, *connect.Request
 
 func (UnimplementedControlServiceHandler) AwaitState(context.Context, *connect.Request[ladulasv1.AwaitStateRequest]) (*connect.Response[ladulasv1.AwaitStateResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.AwaitState is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) Observe(context.Context, *connect.BidiStream[ladulasv1.ObserveRequest, ladulasv1.ObserveEvent]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("ladulas.v1.ControlService.Observe is not implemented"))
 }
 
 func (UnimplementedControlServiceHandler) KeyringStatus(context.Context, *connect.Request[ladulasv1.KeyringStatusRequest]) (*connect.Response[ladulasv1.KeyringStatusResponse], error) {

@@ -10,6 +10,7 @@ package ladulas.v1;
 import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
 import "ladulas/v1/approval.proto";
+import "ladulas/v1/audit.proto";
 import "ladulas/v1/broker.proto";
 import "ladulas/v1/child.proto";
 import "ladulas/v1/service.proto";
@@ -120,6 +121,18 @@ service ControlService {
   // timeout is an answer here rather than an error, because "still sealed after
   // ten minutes" is a fact about the store and not a failure of the call.
   rpc AwaitState(AwaitStateRequest) returns (AwaitStateResponse);
+
+  // Observe is how a front end is told what changed rather than asking
+  // (decision CE). The client sends the whole set of topics it wants, on
+  // opening and again whenever the set changes, and is sent each topic's
+  // whole state at once and again whenever it changes. A topic that did not
+  // change is not sent, and a gap in seq never means anything was lost.
+  //
+  // A sealed instance answers it: the lock, the children and the activity
+  // are answered from outside the store, and a topic that needs the store
+  // says sealed rather than ending the stream, so unlocking puts the real
+  // state on the same stream. It is not on the peer channel's admin list.
+  rpc Observe(stream ObserveRequest) returns (stream ObserveEvent);
 
   // KeyringStatus says whether this instance unlocks at login, and whether the
   // passphrase that decision I calls primary is still there behind it.
@@ -2426,3 +2439,175 @@ message FetchRequestDiffResponse {
 message ReloadRequest {}
 
 message ReloadResponse {}
+
+// ObserveTopic is a part of an instance's state that changes together
+// (decision CE). Topics are cut by what changes together, not by page.
+enum ObserveTopic {
+  OBSERVE_TOPIC_UNSPECIFIED = 0;
+  // The lock state, since when and why, and whether anybody is here.
+  // Answered while sealed.
+  OBSERVE_TOPIC_LOCK = 1;
+  // Each child process's state. Answered while sealed.
+  OBSERVE_TOPIC_CHILDREN = 2;
+  // The requests waiting for a person.
+  OBSERVE_TOPIC_PENDING = 3;
+  // The paired machines: names, states, addresses, last seen.
+  OBSERVE_TOPIC_PEERS = 4;
+  // Pairings under way, and introductions.
+  OBSERVE_TOPIC_PAIRINGS = 5;
+  // Stored, borrowed and local keys, and key offers.
+  OBSERVE_TOPIC_KEYS = 6;
+  // Live and ended grants, and delegations held.
+  OBSERVE_TOPIC_GRANTS = 7;
+  // The uses of one grant, named by ObserveRequest.grant_id.
+  OBSERVE_TOPIC_GRANT_USES = 8;
+  // Endorsements and retractions.
+  OBSERVE_TOPIC_ENDORSEMENTS = 9;
+  // Recent decisions, from the audit log. Append-only: the last few on
+  // subscribing, then each new one. Answered while sealed.
+  OBSERVE_TOPIC_ACTIVITY = 10;
+  // Policy, listen, tunnel, unlock at login, locations. Partly answered while
+  // sealed.
+  OBSERVE_TOPIC_SETTINGS = 11;
+  // Tool rules and their problems, and counts of servers, commands and
+  // secrets.
+  OBSERVE_TOPIC_TOOLS = 12;
+}
+
+message ObserveRequest {
+  // The whole set of topics wanted from now on. Sent once on opening and
+  // again whenever it changes; replaces the previous set. Sending the same set
+  // again sends nothing.
+  repeated ObserveTopic topics = 1;
+  // The grant whose uses OBSERVE_TOPIC_GRANT_USES carries. Naming another
+  // grant is changing the set: its state is sent at once.
+  string grant_id = 2;
+}
+
+message ObserveEvent {
+  ObserveTopic topic = 1;
+  // Raised for every event, per stream. A gap never means anything was lost:
+  // each event carries the topic's whole state, activity's excepted, whose
+  // events after the first carry only the new decisions.
+  uint64 seq = 2;
+  oneof state {
+    ObservedLock lock = 10;
+    ObservedChildren children = 11;
+    ObservedPending pending = 12;
+    ObservedPeers peers = 13;
+    ObservedPairings pairings = 14;
+    ObservedKeys keys = 15;
+    ObservedGrants grants = 16;
+    ObservedGrantUses grant_uses = 17;
+    ObservedEndorsements endorsements = 18;
+    ObservedActivity activity = 19;
+    ObservedSettings settings = 20;
+    ObservedTools tools = 21;
+  }
+}
+
+// Every topic that needs the store carries `sealed`: true when the store is
+// not open, sealed or never created, and then nothing else is set. The lock
+// topic says which.
+
+message ObservedLock {
+  LockState state = 1;
+  google.protobuf.Timestamp since = 2;
+  string reason = 3;
+  // Nobody is here to answer: no local front end attached, or the one that is
+  // sits behind a soft lock (decision BC). True while sealed.
+  bool away = 4;
+  // Which prompt for the passphrase is standing, while one is.
+  string unlock_prompt = 5;
+}
+
+message ObservedChildren {
+  repeated ChildStatus children = 1;
+}
+
+// PendingRequestSummary is one request waiting for a person, as much of it as a
+// list needs. The card itself is still fetched by id.
+message PendingRequestSummary {
+  string request_id = 1;
+  RequestKind kind = 2;
+  string title = 3;
+  string subject = 4;
+  RequesterInfo requester = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+
+message ObservedPending {
+  bool sealed = 1;
+  repeated PendingRequestSummary requests = 2;
+}
+
+message ObservedPeers {
+  bool sealed = 1;
+  repeated PeerStatus peers = 2;
+  repeated InboundTunnel inbound_tunnels = 3;
+  repeated string listen_addresses = 4;
+}
+
+message ObservedPairings {
+  bool sealed = 1;
+  repeated PendingPairingStatus pairings = 2;
+  int32 introductions = 3;
+}
+
+message ObservedKeys {
+  bool sealed = 1;
+  repeated KeyInfo stored = 2;
+  repeated BorrowedKeyStatus borrowed = 3;
+  repeated LocalKeyInfo local = 4;
+  repeated KeyOfferInfo offers = 5;
+}
+
+message ObservedGrants {
+  bool sealed = 1;
+  repeated Grant grants = 2;
+  repeated EndedGrant ended = 3;
+  repeated HeldDelegationInfo delegations = 4;
+}
+
+message ObservedGrantUses {
+  bool sealed = 1;
+  string grant_id = 2;
+  // False when no live or ended grant has that id.
+  bool found = 3;
+  uint32 use_count = 4;
+  repeated GrantUse uses = 5;
+}
+
+message ObservedEndorsements {
+  bool sealed = 1;
+  repeated HeldEndorsementInfo endorsements = 2;
+  repeated RetractionInfo retractions = 3;
+}
+
+message ObservedActivity {
+  // True on the first event of a subscription, which carries the latest
+  // decisions; false on the events after it, which carry only new ones.
+  bool snapshot = 1;
+  // Decision entries, oldest first, with the git diff left out: the full
+  // entry is fetched when one is opened.
+  repeated AuditEntry entries = 2;
+}
+
+message ObservedSettings {
+  // The parts that need the store (tunnel and unlock at login) are left
+  // out while it is sealed.
+  bool sealed = 1;
+  SettingsResponse policy = 2;
+  PeerListenState listen = 3;
+  TunnelState tunnel = 4;
+  KeyringStatusResponse keyring = 5;
+  InstanceLocations locations = 6;
+}
+
+message ObservedTools {
+  bool sealed = 1;
+  ToolRulesResponse rules = 2;
+  int32 mcp_servers = 3;
+  int32 published_commands = 4;
+  int32 secrets = 5;
+}

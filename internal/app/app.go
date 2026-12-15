@@ -108,6 +108,10 @@ type Config struct {
 	// state (decision BD). Nil imports nothing, which is what a test or a
 	// scratch instance wants: the daemon's command line sets the user's own.
 	Imports *credimport.Sources
+	// ObserveSlowTick is how often an Observe stream works out again the
+	// topics whose producers do not announce their changes yet (decision
+	// CE). Zero is DefaultObserveSlowTick; the tests shorten it.
+	ObserveSlowTick time.Duration
 	// Logger defaults to slog.Default().
 	Logger *slog.Logger
 }
@@ -140,6 +144,10 @@ func (c Config) WithDefaults() Config {
 
 	if c.Logger == nil {
 		c.Logger = slog.Default()
+	}
+
+	if c.ObserveSlowTick <= 0 {
+		c.ObserveSlowTick = DefaultObserveSlowTick
 	}
 
 	return c
@@ -323,6 +331,9 @@ type App struct {
 	// It has its own lock: a prompt is answered on one connection while it was
 	// raised on another, and neither is holding the instance's.
 	watched watchedRequests
+	// hub is what the Observe streams wait on (decision CE): a version per
+	// topic, raised by whatever changed the topic's source.
+	hub changeHub
 }
 
 // core is everything that needs the data encryption key. It is created by

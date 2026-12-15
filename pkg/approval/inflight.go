@@ -2,6 +2,8 @@ package approval
 
 import (
 	"context"
+	"slices"
+	"strings"
 	"sync"
 
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
@@ -323,6 +325,37 @@ func (e *Engine) mayAnswerLocked(h Handler, req *Request) bool {
 	}
 
 	return true
+}
+
+// Pending is the requests out with approvers right now, one per request id
+// however many roads it reached this instance by (decision BY), oldest first.
+// It is what the Observe stream's pending topic lists (decision CE).
+func (e *Engine) Pending() []*Request {
+	flights := e.waiting()
+
+	seen := make(map[string]bool, len(flights))
+	out := make([]*Request, 0, len(flights))
+
+	for _, flight := range flights {
+		id := flight.req.Msg.GetRequestId()
+		if seen[id] {
+			continue
+		}
+
+		seen[id] = true
+
+		out = append(out, flight.req)
+	}
+
+	slices.SortFunc(out, func(a, b *Request) int {
+		if c := a.Msg.GetCreatedAt().AsTime().Compare(b.Msg.GetCreatedAt().AsTime()); c != 0 {
+			return c
+		}
+
+		return strings.Compare(a.Msg.GetRequestId(), b.Msg.GetRequestId())
+	})
+
+	return out
 }
 
 // Waiting is how many requests are out with approvers right now. It is for the

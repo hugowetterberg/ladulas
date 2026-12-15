@@ -502,6 +502,71 @@ func Head(path string) (int64, error) {
 	return head.Int64, nil
 }
 
+// Decisions reads the decisions written after the row numbered after, at
+// most the newest limit of them, oldest first, and the sequence number of the
+// newest row of any kind. It is what the Observe stream's activity topic
+// follows the log with (decision CE): a reader keeps the head it was given and
+// asks again with it, and an unchanged head is an unchanged log. A log that
+// does not exist yet is empty.
+func Decisions(path string, after int64, limit int) ([]*ladulasv1.AuditEntry, int64, error) {
+	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+		return nil, 0, nil
+	}
+
+	db, err := open(path, true)
+	if err != nil {
+		return nil, 0, err
+	}
+
+	defer func() {
+		_ = db.Close()
+	}()
+
+	var head sql.NullInt64
+	if err := db.QueryRow(`SELECT max(seq) FROM audit`).Scan(&head); err != nil {
+		return nil, 0, fmt.Errorf("read the audit log: %w", err)
+	}
+
+	if head.Int64 <= after {
+		return nil, head.Int64, nil
+	}
+
+	rows, err := db.Query(
+		`SELECT entry FROM audit WHERE seq > ? AND event = ? ORDER BY seq DESC LIMIT ?`,
+		after, int32(ladulasv1.AuditEvent_AUDIT_EVENT_DECISION), limit)
+	if err != nil {
+		return nil, 0, fmt.Errorf("read the audit log: %w", err)
+	}
+
+	defer func() {
+		_ = rows.Close()
+	}()
+
+	var entries []*ladulasv1.AuditEntry
+
+	for rows.Next() {
+		var body []byte
+		if err := rows.Scan(&body); err != nil {
+			return nil, 0, fmt.Errorf("read the audit log: %w", err)
+		}
+
+		entry := &ladulasv1.AuditEntry{}
+		if err := readOptions.Unmarshal(body, entry); err != nil {
+			return nil, 0, fmt.Errorf("parse audit entry: %w", err)
+		}
+
+		entries = append(entries, entry)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, 0, fmt.Errorf("read the audit log: %w", err)
+	}
+
+	slices.Reverse(entries)
+
+	return entries, head.Int64, nil
+}
+
 // Verification is what walking the chain found.
 type Verification struct {
 	// Entries is how many rows were read.

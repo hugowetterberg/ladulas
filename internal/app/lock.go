@@ -106,6 +106,10 @@ func (a *App) RegisterApprover(h approval.Handler) func() {
 
 	a.mu.Unlock()
 
+	// A front end attaching is somebody arriving, which is the lock topic's
+	// away flag (decision CE).
+	a.hub.Touch(ladulasv1.ObserveTopic_OBSERVE_TOPIC_LOCK)
+
 	return func() {
 		a.mu.Lock()
 
@@ -125,6 +129,8 @@ func (a *App) RegisterApprover(h approval.Handler) func() {
 		if detach != nil {
 			detach()
 		}
+
+		a.hub.Touch(ladulasv1.ObserveTopic_OBSERVE_TOPIC_LOCK)
 	}
 }
 
@@ -436,6 +442,10 @@ func (a *App) setState(state ladulasv1.LockState, reason string) {
 		close(waiter)
 	}
 
+	// Every topic, not just the lock: what a topic that needs the store says
+	// depends on whether it is open (decision CE).
+	a.hub.TouchAll()
+
 	// Suspending local approval is the person leaving, as far as a phone's
 	// push is concerned (decision CA).
 	a.presenceChanged()
@@ -543,9 +553,10 @@ func (a *App) UnsealNotify() (<-chan struct{}, func()) {
 // whether nothing at all will happen until they type the unlock themselves.
 func (a *App) SetUnsealPrompt(how string) {
 	a.mu.Lock()
-	defer a.mu.Unlock()
-
 	a.prompt = how
+	a.mu.Unlock()
+
+	a.hub.Touch(ladulasv1.ObserveTopic_OBSERVE_TOPIC_LOCK)
 }
 
 // UnsealPrompt is how the instance is asking for the passphrase, or empty.

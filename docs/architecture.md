@@ -5089,7 +5089,8 @@ live. Four states:
   and left to the collector for the rest, rather than an absolute. The boot
   state, unless the keychain is enrolled. Almost nothing works: the control
   socket serves
-  `Status` and `Unlock`, the agent socket lists no keys and declines to
+  `Status` and `Unlock` — and `AwaitState`, and `Observe` with its
+  store-backed topics saying sealed (decision CE) — the agent socket lists no keys and declines to
   sign, and the peer listener is down — the identity key lives in the
   store, so a sealed instance cannot even authenticate the channel.
   Unsealing: the GUI passphrase dialog, `ladulas unlock` over the control
@@ -7930,8 +7931,9 @@ layer. Anyone with a shell as the user can already replace binaries and
 sockets; pretending the CLI needs more auth than the shell it runs in
 would be theater. The store passphrase is not a management credential
 either: it unlocks key material, not the right to run `status`. While
-sealed, the surface shrinks to what needs no store — `Status` and
-`Unlock` — because trust records live inside the encrypted store (§10)
+sealed, the surface shrinks to what needs no store — `Status`,
+`Unlock`, `AwaitState` and `Observe`, whose topics that need the store
+say so (decision CE) — because trust records live inside the encrypted store (§10)
 and there is nothing to list or mutate until the DEK is back. Before
 there is a store at all it is `Status` and `Initialize`, for the same
 reason one step earlier.
@@ -8127,6 +8129,81 @@ managing is reachable over SSH by construction (it is running an SSH
 agent). The `admin` request type stays reserved in the protocol (§8) in
 case a real need appears — phones administering desktops, say — but it
 is not designed until then.
+
+### Observe: the window is told, not asking — **decision CE** (2026-12-15)
+
+A front end that draws an instance has been finding out what changed by
+asking for all of it again. The window read the whole instance every 4 s
+while it was shown — `GET /api/v1/instance` through the bridge, a dozen
+control calls and an audit-log read, JSON-encoded and decoded — so a seal
+reached the screen up to 4 s late, and a reading that differed in any byte
+rebuilt the page. Shortening the interval halves the latency and doubles
+the cost; 300 ms, the point at which a person notices, would be thirteen
+readings a second.
+
+`ControlService.Observe` is one bidirectional stream. The client sends the
+**whole set of topics** it wants (`ObserveRequest.topics`), on opening and
+again whenever the set changes, and the daemon sends each topic's **whole
+state** when it joins the set and again whenever it changes
+(`ObserveEvent`, with a per-stream `seq`). The set is declarative rather
+than add/remove deltas, so sending it again sends nothing and a confused
+client fixes itself by sending it again; whole states rather than
+field-level diffs, because a topic is kilobytes and a client that missed a
+delta would be wrong until it reconnected. Reconnecting is starting again:
+a new stream, the set, the snapshots. There are no resume tokens.
+
+The topics are cut by what changes together, not by page: `lock` (state,
+since, reason, away, the standing unlock prompt), `children`, `pending`
+(the requests waiting for a person, as a list needs them — the card is
+still fetched by id), `peers`, `pairings`, `keys`, `grants`, `grant_uses`
+(one grant's ledger, named by `ObserveRequest.grant_id`), `endorsements`,
+`activity`, `settings` and `tools`. `activity` is the one append-only
+topic: the latest fifty decisions on subscribing, then only the ones
+written since, without the git diff, which opening the decision fetches.
+
+**How the daemon knows.** `internal/app` keeps a change hub (`hub.go`): a
+version per topic, raised by `Touch` after whatever changed the topic's
+source, and a doorbell for every open stream. A stream that is woken
+compares the versions of the topics it watches with the ones it last
+worked out, works the moved ones out again **in process**, from the same
+sources the unary calls read, and sends each only if it is not
+`proto.Equal` to what that stream last sent. `lock`, `pending` and
+`children` are sent the moment they change; `grants`, `grant_uses`,
+`activity` and `peers` are coalesced to one event per topic per 100 ms per
+stream, which caps an agent's burst at ten events a second and is still
+well inside the 300 ms. A lock transition touches every topic, because
+what a topic that needs the store says depends on whether it is open.
+
+**A topic whose producers do not touch yet is worked out again on a slow
+tick**, every 2 s (`Config.ObserveSlowTick`, `DefaultObserveSlowTick`),
+and sent only if it changed. That is a migration aid and goes when the
+last producer touches. As of this section only `lock` is hooked — every
+transition already went through `App.setState`, and the away flag moves
+with an approver registering or leaving and with the soft lock — so every
+other topic is correct but up to 2 s late.
+
+**A sealed instance answers it.** `lock`, `children` and `activity` come
+from outside the store (the audit log is decision BP's file, not store
+contents). A topic that needs the store sends `sealed: true` and nothing
+else rather than ending the stream, so unlocking puts the real state on
+the same stream; `settings` is partly answered, without the tunnel's
+keys and unlock at login. It is not on the peer channel's admin list:
+watching another machine's instance from this window is a feature of its
+own.
+
+**Hanging up has to be done explicitly.** Cancelling the client's context
+is not enough with the HTTP/2 transport on the socket: while the request
+body is open, neither the daemon nor a blocked `Receive` hears of it until
+the connection closes, and the daemon's stream would sit in the hub for as
+long. `localapi.Observer` — the client a front end holds, which keeps the
+stream open, reconnects with a backoff and sends the set again — closes
+both directions when its context ends.
+
+Rejected: shortening the poll (above); one stream of everything filtered
+in the client, which works out and sends topics nobody draws when "tell
+the service what it wants observed" is the requirement; a server stream
+per subscription, reopened on every navigation, which either re-sends the
+global topics or needs a second stream for them; and field-level deltas.
 
 ## 15. Migration from 1Password
 
@@ -8544,6 +8621,7 @@ Added 2026-12-13:
 | CB | Who may print a secret | **A trusted machine, as a reveal.** `ladulas secrets get` is a resolution flagged `reveal`, naming no env file; an agent machine refuses it itself and a holder refuses it from any peer not trusted. Agents get secrets resolved for what they run. Rationale in §9 |
 | CC | What the window's Home shows | **A dashboard.** The machines as tiles of their faces, the live grants as cards with the time they have left, the latest decisions as they happen, and sync's time to reconcile; "Waiting for you" only while something waits. Rationale in §12 |
 | CD | What happens to a grant when it ends | **It is kept, dimmed, for a day.** A grant that runs out or is revoked moves to the store's `ended_grants` with its ledger and how it ended, twelve at most; `ListGrants` returns them as `ended`, and Home draws them under the live cards without buttons. Matching never reads them. Rationale in §12 |
+| CE | How a front end learns what changed | **It is told, on one stream.** `ControlService.Observe` is bidirectional: the client sends the set of topics it wants, the daemon sends each one's whole state at once and on every change. Answered while sealed. Rationale in §14 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the
