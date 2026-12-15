@@ -1,6 +1,8 @@
 package desktopui
 
 import (
+	"slices"
+
 	"fyne.io/fyne/v2"
 
 	"github.com/hugowetterberg/ladulas/internal/desktop"
@@ -95,7 +97,26 @@ func (u *UI) visible(on bool) {
 		return
 	}
 
+	if !on {
+		u.forgetPageTopics()
+	}
+
 	u.watch()
+}
+
+// forgetPageTopics is the window being hidden, after which it is told
+// nothing a page draws. What those topics last said is forgotten: shown
+// again, possibly hours later, the window waits for the state the topics
+// joining bring rather than laying a page out from what it last saw and
+// building it again a moment later. Moving between pages keeps what the page
+// left behind; it is seconds old at worst, and the topic joining corrects it
+// at once (desktop.Repaint). Call it on the UI goroutine.
+func (u *UI) forgetPageTopics() {
+	for topic := range u.have {
+		if !slices.Contains(desktop.GlobalTopics, topic) {
+			delete(u.have, topic)
+		}
+	}
 }
 
 // watch tells the desktop what the window shows now. Call it on the UI
@@ -181,6 +202,7 @@ func (u *UI) paint(force bool) {
 // build builds the page at route from what the stream has said. Call it on
 // the UI goroutine.
 func (u *UI) build() {
+	u.builds++
 	u.setPane(u.pageFor(u.route, u.in))
 	u.drawn = u.in
 }

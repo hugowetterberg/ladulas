@@ -132,7 +132,8 @@ func Start(ctx context.Context, a fyne.App, opts Options) (*UI, error) {
 			// window, which the lifecycle cannot tell apart from it. So
 			// while a popup is up, only a main window already known to
 			// be shown counts; the cost is a tray click during a popup
-			// leaving the poller off until the window is next shown.
+			// watching only the global topics until the window is next
+			// shown, so the page waits for them (UI.ready).
 			if u.popup != nil && !u.shown.Load() {
 				return
 			}

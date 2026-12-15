@@ -180,7 +180,9 @@ func (h *Hub) Subscribers() int {
 // zero or less means no cap.
 //
 // The returned function stops it. A call already under way is let finish;
-// none starts after stop has returned.
+// none starts after stop has returned. Stop waits for that call, so it must
+// not be called from fn, or from anything fn waits on: a shell whose
+// callback synchronously takes its listener away deadlocks its own watch.
 func (h *Hub) Watch(
 	fn func(changed []ladulasv1.ObserveTopic), spacing time.Duration,
 ) (stop func()) {

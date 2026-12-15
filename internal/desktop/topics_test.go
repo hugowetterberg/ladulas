@@ -13,7 +13,7 @@ func instance() bridge.InstanceView {
 		Name:        "guppy",
 		Fingerprint: localFingerprint,
 		Keys:        []bridge.KeyView{*testKey()},
-		Peers:       []bridge.PeerView{{Name: "buildbox", State: "connected"}},
+		Peers:       []bridge.PeerView{{Name: "buildbox", Fingerprint: peerFingerprint, State: "connected"}},
 		Recent:      []bridge.ActivityView{{Title: "Sign a commit", Outcome: "approved"}},
 		Lock:        &bridge.LockView{State: bridge.StateUnlocked},
 	}
@@ -112,9 +112,9 @@ func TestAnEventRepaintsOnlyThePagesThatLayItOut(t *testing.T) {
 	}
 }
 
-// TestTheScreensThatOwnTheirDataAreNeverRebuilt: a request card, one decision,
-// a pairing being set up and a machine's page are not built again by an event,
-// whatever it changed.
+// TestTheScreensThatOwnTheirDataAreNeverRebuilt: a request card, one decision
+// and a pairing being set up are not built again by an event, whatever it
+// changed.
 func TestTheScreensThatOwnTheirDataAreNeverRebuilt(t *testing.T) {
 	moved := instance()
 	moved.Recent = nil
@@ -126,7 +126,6 @@ func TestTheScreensThatOwnTheirDataAreNeverRebuilt(t *testing.T) {
 		{Name: desktop.RoutePair},
 		{Name: desktop.RouteRequest, ID: "req"},
 		{Name: desktop.RouteActivity, ID: "decision"},
-		{Name: desktop.RoutePeer, ID: peerFingerprint},
 	} {
 		if desktop.Live(route) {
 			t.Errorf("%+v is live", route)
@@ -169,5 +168,36 @@ func TestTopicsFollowTheWindow(t *testing.T) {
 		}
 
 		seen[topic] = true
+	}
+}
+
+// TestAMachinesPageFollowsItsMachine: the page is built again when its own
+// machine changes, such as going offline, and not when another one does.
+func TestAMachinesPageFollowsItsMachine(t *testing.T) {
+	route := desktop.Route{Name: desktop.RoutePeer, ID: peerFingerprint}
+
+	drawn := instance()
+	if len(drawn.Peers) == 0 {
+		t.Fatal("the instance has no machines")
+	}
+
+	gone := instance()
+	gone.Peers = slices.Clone(gone.Peers)
+
+	for i := range gone.Peers {
+		if gone.Peers[i].Fingerprint == peerFingerprint {
+			gone.Peers[i].State = "offline"
+		}
+	}
+
+	if !desktop.Repaint(route, desktop.TopicPeers, drawn, gone) {
+		t.Error("the machine's page was not built again for its machine going offline")
+	}
+
+	other := instance()
+	other.Peers = append(slices.Clone(other.Peers), bridge.PeerView{Name: "other", Fingerprint: "SHA256:other"})
+
+	if desktop.Repaint(route, desktop.TopicPeers, drawn, other) {
+		t.Error("the machine's page was built again for another machine")
 	}
 }

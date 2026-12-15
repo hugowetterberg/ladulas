@@ -103,10 +103,14 @@ func (u *UI) repaint(topic desktop.Topic) {
 	}
 }
 
-// setToolCounts is the tools topic, which the sidebar counts. Call it on the
-// UI goroutine.
+// setToolCounts is the tools topic, which the sidebar counts. A sealed store
+// has nothing to count, so the counts go rather than outliving the seal
+// until the event after the unlock. Call it on the UI goroutine.
 func (u *UI) setToolCounts(tools frontend.ToolCounts) {
 	if tools.Sealed {
+		u.nav.setTools(0, 0, 0)
+		u.nav.setRuleProblems(0)
+
 		return
 	}
 

@@ -1,6 +1,7 @@
 package desktopui
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/hugowetterberg/ladulas/internal/desktop"
 	"github.com/hugowetterberg/ladulas/internal/desktopui/kit"
+	"github.com/hugowetterberg/ladulas/internal/frontend"
 	"github.com/hugowetterberg/ladulas/pkg/bridge"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 	"github.com/hugowetterberg/ladulas/pkg/trust"
@@ -268,5 +270,77 @@ func TestAPageSaysItsTimesByTheClock(t *testing.T) {
 
 	if got := read(onUI, func() string { return texts(u.page) }); !strings.Contains(got, "Goes in 31m.") {
 		t.Errorf("an hour later Keys says %q", got)
+	}
+}
+
+// TestASealBuildsNoPageBeforeTheGate: Home is up, and the seal's emptied lists
+// and the lock arrive as the daemon sends them, lock first. The gate goes up
+// on the lock, and the emptied lists after it build nothing under it.
+func TestASealBuildsNoPageBeforeTheGate(t *testing.T) {
+	lock := &fakeLock{state: bridge.StateUnlocked, passphrase: "x"}
+	u, _, onUI := newUI(t, bridge.Options{Lock: lock})
+
+	onUI(func() {
+		u.navigate(desktop.Home)
+	})
+	poll(u)
+
+	before := read(onUI, func() int { return u.builds })
+
+	sealed := lockEvent(u, onUI, bridge.StateSealed)
+	frontend.ForgetStore(&sealed.Instance)
+
+	u.Observed(sealed)
+
+	for _, topic := range []desktop.Topic{
+		desktop.TopicPending, desktop.TopicPeers, desktop.TopicPairings,
+		desktop.TopicKeys, desktop.TopicGrants,
+	} {
+		u.Observed(desktop.Observed{Topic: topic, Arrived: time.Now(), Instance: sealed.Instance})
+	}
+
+	u.Wait()
+
+	if read(onUI, func() *gatePage { return u.gate }) == nil {
+		t.Fatal("the seal did not put the gate up")
+	}
+
+	if built := read(onUI, func() int { return u.builds }) - before; built != 0 {
+		t.Errorf("the seal built %d pages", built)
+	}
+}
+
+// TestHidingTheWindowForgetsWhatAPageDraws: hidden, the window is told only
+// the global topics, so what the others last said is not kept as if it were
+// current; shown again, the page waits for them.
+func TestHidingTheWindowForgetsWhatAPageDraws(t *testing.T) {
+	lock := &fakeLock{state: bridge.StateUnlocked, passphrase: "x"}
+	u, _, onUI := newUI(t, bridge.Options{Lock: lock})
+
+	poll(u)
+
+	onUI(func() {
+		u.visible(true)
+		u.visible(false)
+	})
+
+	have := read(onUI, func() []desktop.Topic {
+		var out []desktop.Topic
+
+		for topic := range u.have {
+			out = append(out, topic)
+		}
+
+		return out
+	})
+
+	for _, topic := range have {
+		if !slices.Contains(desktop.GlobalTopics, topic) {
+			t.Errorf("a hidden window still holds %v", topic)
+		}
+	}
+
+	if !slices.Contains(have, desktop.TopicLock) {
+		t.Error("a hidden window forgot the lock")
 	}
 }

@@ -150,6 +150,10 @@ func (d *Desktop) observed(event *ladulasv1.ObserveEvent) {
 		d.observing = true
 		d.away = state.Lock.GetAway()
 		tray = true
+
+		if state.Lock.GetState() == ladulasv1.LockState_LOCK_STATE_SEALED {
+			frontend.ForgetStore(&d.model)
+		}
 	case *ladulasv1.ObserveEvent_Children:
 		d.children = ChildrenTray(d.model.Children)
 		tray = true

@@ -195,9 +195,11 @@ func TestTheWindowIsToldWhatItWatches(t *testing.T) {
 
 	held := screen.keys()
 
-	if !screen.saw(desktop.TopicEndorsements, start) {
-		t.Error("the Keys page's endorsements were not sent")
-	}
+	// The topics joining go out one after another, so the endorsements
+	// may follow the keys rather than come with them.
+	waitFor(t, "the Keys page's endorsements", func() bool {
+		return screen.saw(desktop.TopicEndorsements, start)
+	})
 
 	if screen.saw(desktop.TopicGrants, start) {
 		t.Error("the Keys page was told about grants, which it does not draw")

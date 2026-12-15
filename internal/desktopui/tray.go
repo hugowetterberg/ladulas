@@ -21,7 +21,8 @@ import (
 //
 // Fyne's SetSystemTrayWindow takes over the window's close button to hide
 // it, which is what this window does anyway — but it does so without the
-// poller being told, so the window's own intercept is put back after it.
+// window's topics being dropped from what the desktop watches (UI.visible),
+// so the window's own intercept is put back after it.
 // Call it on the UI goroutine, or before the app runs.
 func StartTray(u *UI, desk fynedesk.App) {
 	u.desk = desk

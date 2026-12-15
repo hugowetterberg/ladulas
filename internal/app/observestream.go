@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"time"
 
 	"connectrpc.com/connect"
@@ -32,6 +33,10 @@ import (
 // on one stream. It caps an agent's burst at ten events a second instead of
 // one per request, and is still well inside the 300 ms a person notices.
 const observeCoalesce = 100 * time.Millisecond
+
+// observeRetry is how long a topic that could not be worked out waits
+// before it is tried again.
+const observeRetry = time.Second
 
 // observeActivityLimit is how many decisions the activity topic's first
 // event carries, and the most any later one does.
@@ -262,7 +267,18 @@ func (o *observer) flush(ctx context.Context) (time.Time, error) {
 		o.dirty[topic] = true
 	}
 
+	// Dirty topics go out in the enum's order, which puts lock first. A seal
+	// or an unlock touches every topic, and a client that heard a sealed key
+	// list before the lock would rebuild a page of emptied lists before
+	// putting its gate up; map order made that a coin toss.
+	order := make([]ladulasv1.ObserveTopic, 0, len(o.dirty))
 	for topic := range o.dirty {
+		order = append(order, topic)
+	}
+
+	slices.Sort(order)
+
+	for _, topic := range order {
 		if coalescedTopics[topic] {
 			if at, sent := o.sentAt[topic]; sent {
 				due := at.Add(observeCoalesce)
@@ -289,8 +305,9 @@ func (o *observer) flush(ctx context.Context) (time.Time, error) {
 }
 
 // update works a topic out and sends it if it changed. A topic that cannot
-// be worked out this time is logged and left for the next change; only a
-// failure to send ends the stream.
+// be worked out this time is logged and tried again after
+// observeRetry, since a quiet store may have no next change to carry it;
+// only a failure to send ends the stream.
 func (o *observer) update(ctx context.Context, topic ladulasv1.ObserveTopic) error {
 	// The version is read before the state, so that a touch arriving while
 	// the state is being read marks the topic again rather than being lost.
@@ -300,6 +317,8 @@ func (o *observer) update(ctx context.Context, topic ladulasv1.ObserveTopic) err
 	if err != nil {
 		o.s.app.log.Debug("an observed topic could not be read",
 			"topic", topic.String(), "error", err.Error())
+
+		o.due[topic] = time.Now().Add(observeRetry)
 
 		return nil
 	}

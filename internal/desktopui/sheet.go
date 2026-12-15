@@ -229,9 +229,9 @@ func (s *sheet) whenClosed(fn func()) {
 
 // reread draws the page on screen again after a sheet changed something it
 // shows: the viewer's `state.refresh()`. A live page is built again by the
-// event if it lays out what moved; this is for the peer page, which events do
-// not build again by themselves, and which a rename or a change of key access
-// has just made stale.
+// event if it lays out what moved, the peer page included when its own
+// machine changes; this is the peer page after a rename or a change of key
+// access, which has just made it stale whatever the next event compares.
 //
 // The write's event may have arrived already or may be on its way, so the
 // page is drawn now from what the stream has said, and again when the peers

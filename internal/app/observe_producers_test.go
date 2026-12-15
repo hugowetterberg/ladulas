@@ -20,8 +20,9 @@ import (
 )
 
 // Every topic is pushed (decision CE): whatever changes a topic's source
-// says so, and the stream sends the new state at once — inside the 100 ms a
-// bursty topic is held to, for the coalesced ones. There is no slow tick to
+// says so, and the stream sends the new state at once: within 50 ms, and
+// within the 100 ms a bursty topic is held to on top of that for the
+// coalesced ones. There is no slow tick to
 // fall back on, so a producer that forgot to touch fails here by timing out.
 
 // observeLimit is how long a change may take to reach a client: the budget for
@@ -33,9 +34,9 @@ func observeLimit(topic ladulasv1.ObserveTopic) time.Duration {
 		ladulasv1.ObserveTopic_OBSERVE_TOPIC_GRANT_USES,
 		ladulasv1.ObserveTopic_OBSERVE_TOPIC_ACTIVITY,
 		ladulasv1.ObserveTopic_OBSERVE_TOPIC_PEERS:
-		return 200 * time.Millisecond
+		return 150 * time.Millisecond
 	default:
-		return 100 * time.Millisecond
+		return 50 * time.Millisecond
 	}
 }
 
@@ -260,8 +261,11 @@ func TestObserveEveryProducerTouchesItsTopic(t *testing.T) {
 				t.Fatalf("the first event is %v", first)
 			}
 
-			tc.act(t, inst)
+			// The clock starts before the act: a producer that touches
+			// inside the act has already started the stream's work, and
+			// the budget is from the change to the client.
 			acted := time.Now()
+			tc.act(t, inst)
 
 			limit := observeLimit(tc.topic)
 

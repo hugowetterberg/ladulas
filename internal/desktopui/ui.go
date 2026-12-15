@@ -130,6 +130,9 @@ type UI struct {
 	in    bridge.InstanceView
 	have  map[desktop.Topic]bool
 	drawn bridge.InstanceView
+	// builds counts the pages built, for the tests that hold an event to
+	// building none.
+	builds int
 	// stale says the pane does not show the page for route yet.
 	stale bool
 	// redraw is the topics whose next event draws the page on screen again

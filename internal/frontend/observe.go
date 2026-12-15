@@ -202,3 +202,23 @@ func applySettings(view *bridge.InstanceView, settings *ladulasv1.ObservedSettin
 		view.Locations = append(view.Locations, bridge.LocationView(location))
 	}
 }
+
+// ForgetStore empties what the instance view holds from the store, for a
+// host that hears the store was sealed. The stream says sealed for every
+// store topic it watches, but a host watching only some of them (a hidden
+// window watches the lock and its children) would otherwise keep the rest
+// in memory through the seal, and a sealed instance holds nothing from its
+// store (§10).
+func ForgetStore(view *bridge.InstanceView) {
+	view.Peers = nil
+	view.Pairings = nil
+	view.Keys = nil
+	view.Borrowed = nil
+	view.Offers = nil
+	view.LocalKeys = nil
+	view.Grants = nil
+	view.EndedGrants = nil
+	view.Delegations = nil
+	view.Endorsements = nil
+	view.Retractions = nil
+}

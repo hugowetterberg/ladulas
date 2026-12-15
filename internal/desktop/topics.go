@@ -139,6 +139,10 @@ func Shape(route Route, topic Topic, in bridge.InstanceView) any {
 		if topic == TopicActivity {
 			return in.Recent
 		}
+	case RoutePeer:
+		if topic == TopicPeers {
+			return peerShape(route.ID, in)
+		}
 	case RouteSettings:
 		switch topic {
 		case TopicLock:
@@ -181,6 +185,19 @@ func homeShape(topic Topic, in bridge.InstanceView) any {
 	}
 }
 
+// peerShape is the machine a machine's page draws, or nil while the
+// instance holds no such machine: another machine moving does not build it
+// again.
+func peerShape(fingerprint string, in bridge.InstanceView) any {
+	for _, peer := range in.Peers {
+		if peer.Fingerprint == fingerprint {
+			return peer
+		}
+	}
+
+	return nil
+}
+
 // withoutUses is grants as Home lays them out: everything but how often and
 // on what they were used.
 func withoutUses(grants []bridge.GrantSummaryView) []bridge.GrantSummaryView {
@@ -204,13 +221,18 @@ func withoutUses(grants []bridge.GrantSummaryView) []bridge.GrantSummaryView {
 // The rest own data they went and fetched — a request card, one decision out
 // of the log, a pairing somebody is halfway through setting up — and
 // redrawing those would throw away what somebody is looking at to show them
-// the same thing again. A machine's page is among them as it was in the
-// viewer; it is drawn from the peers topic, and its own sheet asks for it to
-// be drawn again after changing the pairing (UI.reread). No screen in this
-// set may hold a text field (decision AF).
+// the same thing again. No screen in this set may hold a text field
+// (decision AF).
+//
+// A machine's page was among those that own their data until the review of
+// decision CE: it asked for the peers topic and never drew it, so a machine
+// that went offline with its page open still said online until somebody
+// navigated. It is built again when its own machine changes, and only then
+// (peerShape); its sheets still ask for it to be drawn again after changing
+// the pairing (UI.reread), since the write's event may come before or after.
 func Live(route Route) bool {
 	switch route.Name {
-	case RouteHome, RouteKeys, RouteSettings:
+	case RouteHome, RouteKeys, RouteSettings, RoutePeer:
 		return true
 	case RouteActivity:
 		// The list is live; one decision opened out of it is not.

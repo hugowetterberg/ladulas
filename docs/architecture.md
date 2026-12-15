@@ -8309,9 +8309,31 @@ changed (`desktop.Repaint`); otherwise it moves values in place — Home's
 feed, use counts and names, the sidebar's dots and badges, the tray. The
 `Stamp` field lists became the shapes, a topic at a time. Pages that own
 their data (`desktop.Live` false) are never built by an event; a request
-page still learns from `pending` that its card was answered elsewhere, and
-a machine's page is drawn again after its own sheet's write and on the
-next `peers` event (`UI.reread`).
+page still learns from `pending` that its card was answered elsewhere.
+
+**What the review of the change found** (2026-12-15):
+
+* **Topics go out lock first.** A seal touches every topic, and the stream
+  sent the dirty ones in Go's map order, so a window could hear the emptied
+  key or pairing list before the lock, and rebuild Home under no gate
+  before putting it up: the lock waiting behind a page build, which this
+  decision exists to prevent. A stream now sends dirty topics in the enum's
+  order, which puts `lock` first.
+* **A topic that cannot be worked out is tried again** a second later
+  (`observeRetry`). It was logged and left for the next change, which a
+  quiet store may never make, so the client kept whatever it last had.
+* **A machine's page follows its machine.** It asked for `peers` and never
+  drew them, so a machine going offline with its page open still said
+  online until somebody navigated. It is live now, built again when its own
+  machine's row changes (`peerShape`) and not for any other; its sheets
+  still name the redraw after a write (`UI.reread`).
+* **Nothing from the store outlives a seal in the window.** A hidden window
+  watches only `lock` and `children`, so the rest of its model would have
+  kept the keys, grants and machines it last saw through the seal. A sealed
+  `lock` event empties them (`frontend.ForgetStore`), a sealed `tools`
+  event clears the sidebar's counts, and hiding the window forgets what the
+  page topics said, so a window shown again waits for them rather than
+  laying a page out from what it saw hours ago.
 
 **What went, and why it must not come back.** `desktop.Poller`,
 `Snapshot`, `Stamp` and `PollInterval`: the window read the whole instance

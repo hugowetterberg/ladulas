@@ -294,3 +294,29 @@ func TestObserverDeliversAndFollowsTheSet(t *testing.T) {
 		t.Fatal("run did not end")
 	}
 }
+
+// A seal touches every topic, and the lock goes first: a client that heard
+// the emptied key list before the lock would lay a page of empty lists out
+// before putting its gate up.
+func TestObserveASealSendsTheLockFirst(t *testing.T) {
+	inst := start(t)
+	o := observe(t, inst)
+
+	o.want(t,
+		ladulasv1.ObserveTopic_OBSERVE_TOPIC_KEYS,
+		ladulasv1.ObserveTopic_OBSERVE_TOPIC_PENDING,
+		ladulasv1.ObserveTopic_OBSERVE_TOPIC_PAIRINGS,
+		ladulasv1.ObserveTopic_OBSERVE_TOPIC_ENDORSEMENTS,
+		ladulasv1.ObserveTopic_OBSERVE_TOPIC_SETTINGS,
+		ladulasv1.ObserveTopic_OBSERVE_TOPIC_LOCK)
+
+	for range 6 {
+		o.next(t, 5*time.Second)
+	}
+
+	inst.lock(t, true)
+
+	if first := o.next(t, time.Second); first.GetTopic() != ladulasv1.ObserveTopic_OBSERVE_TOPIC_LOCK {
+		t.Fatalf("the first event after the seal is %v", first.GetTopic())
+	}
+}
