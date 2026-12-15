@@ -35,6 +35,9 @@ type NavRow struct {
 	// tint is the hover's strength and lean the chevron's, 0 to 1.
 	tint, lean float32
 	anim       *fyne.Animation
+
+	// r is the renderer, once there is one, for the hover's frames.
+	r *navRowRenderer
 }
 
 var (
@@ -110,13 +113,38 @@ func (n *NavRow) MouseOut() {
 // MouseDown implements desktop.Mouseable.
 func (n *NavRow) MouseDown(*desktop.MouseEvent) {
 	n.pressed = true
-	n.Refresh()
+	n.paintHover()
 }
 
 // MouseUp implements desktop.Mouseable.
 func (n *NavRow) MouseUp(*desktop.MouseEvent) {
 	n.pressed = false
-	n.Refresh()
+	n.paintHover()
+}
+
+// paintHover redraws what the hover and the press change — the wash and
+// where the chevron sits — and nothing else.
+//
+// It is not Refresh, and must not become it. A widget's Refresh refreshes
+// its content, and refreshing a canvas.Image that shows an SVG reads the
+// resource and parses it again, every face and icon in the row, every time.
+// Called from every frame of the hover's animation, that was gigabytes an
+// hour of garbage for a pointer passing over Home, and the likely start of
+// the window's 2.6 GB heap on 2026-12-15. The wash is repainted with
+// canvas.Refresh, which draws without refreshing, and the chevron is only
+// moved, which repaints by itself.
+func (n *NavRow) paintHover() {
+	if n.chevron != nil {
+		n.chevron.setLean(n.lean)
+	}
+
+	if n.r == nil {
+		return
+	}
+
+	n.r.bg.FillColor = n.r.wash()
+	n.r.Layout(n.Size())
+	canvas.Refresh(n.r.bg)
 }
 
 // move takes the tint and the lean to a state: the tint eased over
@@ -134,11 +162,7 @@ func (n *NavRow) move(to float32) {
 			n.lean = 0
 		}
 
-		if n.chevron != nil {
-			n.chevron.setLean(n.lean)
-		}
-
-		n.Refresh()
+		n.paintHover()
 	})
 }
 
@@ -150,6 +174,8 @@ func (n *NavRow) CreateRenderer() fyne.WidgetRenderer {
 		chevron: NewIconView(IconChevronRight, theme.ColorNamePlaceHolder, 16),
 	}
 	r.Refresh()
+
+	n.r = r
 
 	return r
 }
@@ -202,16 +228,20 @@ func (r *navRowRenderer) Layout(size fyne.Size) {
 func (r *navRowRenderer) Refresh() {
 	n := r.n
 
-	tint := WithAlpha(theme.Color(theme.ColorNameHover), n.tint)
-	if n.pressed {
-		tint = color.NRGBAModel.Convert(theme.Color(theme.ColorNamePressed)).(color.NRGBA) //nolint:forcetypeassert // the model's own type
-	}
-
-	r.bg.FillColor = tint
+	r.bg.FillColor = r.wash()
 	r.Layout(n.Size())
 	r.bg.Refresh()
 	r.chevron.Refresh()
 	n.Content.Refresh()
+}
+
+// wash is the background's colour for the hover and the press.
+func (r *navRowRenderer) wash() color.Color {
+	if r.n.pressed {
+		return color.NRGBAModel.Convert(theme.Color(theme.ColorNamePressed)).(color.NRGBA) //nolint:forcetypeassert // the model's own type
+	}
+
+	return WithAlpha(theme.Color(theme.ColorNameHover), r.n.tint)
 }
 
 func (r *navRowRenderer) Objects() []fyne.CanvasObject {
@@ -220,6 +250,10 @@ func (r *navRowRenderer) Objects() []fyne.CanvasObject {
 
 func (r *navRowRenderer) Destroy() {
 	stop(r.n.anim)
+
+	if r.n.r == r {
+		r.n.r = nil
+	}
 }
 
 // NavChevron is the chevron of a row that goes somewhere and lays itself
@@ -232,6 +266,7 @@ type NavChevron struct {
 	widget.BaseWidget
 
 	lean float32
+	r    *chevronRenderer
 }
 
 // NewNavChevron makes a chevron at rest.
@@ -242,14 +277,29 @@ func NewNavChevron() *NavChevron {
 	return c
 }
 
+// setLean leans the chevron towards where its row goes, 0 to 1. It moves
+// the icon rather than refreshing it, for NavRow.paintHover's
+// reason: a refresh parses the icon's SVG again, and this is called on every
+// frame of the hover.
 func (c *NavChevron) setLean(lean float32) {
+	if c.lean == lean {
+		return
+	}
+
 	c.lean = lean
-	c.Refresh()
+
+	if c.r == nil {
+		return
+	}
+
+	c.r.Layout(c.Size())
 }
 
 // CreateRenderer implements fyne.Widget.
 func (c *NavChevron) CreateRenderer() fyne.WidgetRenderer {
-	return &chevronRenderer{c: c, icon: NewIconView(IconChevronRight, theme.ColorNamePlaceHolder, 16)}
+	c.r = &chevronRenderer{c: c, icon: NewIconView(IconChevronRight, theme.ColorNamePlaceHolder, 16)}
+
+	return c.r
 }
 
 type chevronRenderer struct {
@@ -275,4 +325,8 @@ func (r *chevronRenderer) Objects() []fyne.CanvasObject {
 	return []fyne.CanvasObject{r.icon}
 }
 
-func (r *chevronRenderer) Destroy() {}
+func (r *chevronRenderer) Destroy() {
+	if r.c.r == r {
+		r.c.r = nil
+	}
+}

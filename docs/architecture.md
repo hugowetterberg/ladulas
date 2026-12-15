@@ -7495,10 +7495,20 @@ machine and Home is a picture of the set.
 the requester's name and fingerprint, and `GrantSummaryView` the
 fingerprint of the machine it was made to (`requesterFingerprint`: the
 delegate for a promise handed over, the scope's instance for one kept here)
-and `createdAt`, which with `expiresAt` makes the bar. The feed, the clocks
-and the badge move between readings without Home being built again — the
-poll's stamp for Home leaves the decisions out — so that a new decision or
-a second passing does not throw away the scroll position.
+and `createdAt`, which with `expiresAt` makes the bar. The feed, the clocks,
+the badge and each grant's use count move between readings without Home
+being built again — the poll's stamp for Home leaves the decisions and the
+grants' uses out — so that a new decision, a grant being used or a second
+passing does not throw away the scroll position.
+
+The uses were in the stamp until 2026-12-15, and that cost more than the
+scroll position. An agent working under a grant uses it on almost every
+request, so Home was built again on every poll for as long as the agent
+worked, and building it parses every face and icon on the page afresh. The
+window was found at 2.6 GB of Go heap after a day of that. The grant's
+sheet reads its uses from the latest reading rather than from the card, so
+nothing goes stale for the card not being rebuilt. Anything Home draws that
+changes with ordinary use belongs with the clocks, not in the stamp.
 
 **What must not come back:** a section that exists to say it is empty;
 an absolute timestamp where the question is how long is left.

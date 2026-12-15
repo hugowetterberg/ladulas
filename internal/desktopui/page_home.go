@@ -512,13 +512,12 @@ func (h *homeView) grantCard(grant bridge.GrantSummaryView) fyne.CanvasObject {
 		left.SetText(grant.Expires)
 	}
 
-	var uses fyne.CanvasObject
-
-	if grant.UseCount > 0 {
-		used := kit.Muted(desktop.UseCount(grant.UseCount))
-		used.SizeName = theme.SizeNameCaptionText
-		uses = used
-	}
+	// Always there, and hidden at zero, so that setUses has a label to
+	// move when the first use arrives without the page being built again.
+	uses := kit.Muted("")
+	uses.SizeName = theme.SizeNameCaptionText
+	showUses(uses, grant.UseCount)
+	h.uses[grant.ID] = uses
 
 	parts := []fyne.CanvasObject{
 		top,
@@ -553,7 +552,14 @@ func (h *homeView) grantCard(grant bridge.GrantSummaryView) fyne.CanvasObject {
 
 // openGrantSheet is a grant opened from its card: when it ends, to the
 // minute, and what it has covered.
+//
+// What it has covered is read from the latest reading rather than from the
+// card's copy: the card is not built again when a grant is used (Home's
+// stamp leaves the uses out), so its copy lists the uses as they stood when
+// Home was last drawn.
 func (u *UI) openGrantSheet(grant bridge.GrantSummaryView) {
+	grant = latestGrant(u.snap.Instance, grant)
+
 	u.openSheet(grant.Description, func(s *sheet) []fyne.CanvasObject {
 		parts := []fyne.CanvasObject{kit.Muted(desktop.GrantEnds(grant))}
 
@@ -573,6 +579,20 @@ func (u *UI) openGrantSheet(grant bridge.GrantSummaryView) {
 
 		return parts
 	})
+}
+
+// latestGrant is grant as the latest reading has it, live or ended, or
+// grant itself when the reading no longer lists it.
+func latestGrant(in bridge.InstanceView, grant bridge.GrantSummaryView) bridge.GrantSummaryView {
+	for _, list := range [][]bridge.GrantSummaryView{in.Grants, in.EndedGrants} {
+		for _, g := range list {
+			if g.ID == grant.ID {
+				return g
+			}
+		}
+	}
+
+	return grant
 }
 
 // openExtendSheet puts more time on a promise, counted from now (decision

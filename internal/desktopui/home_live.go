@@ -47,6 +47,10 @@ type homeView struct {
 	clocks  []*grantClock
 	ages    []*ageLabel
 	endings []*endedClock
+	// uses is each live grant's use count, by grant id, moved in place by
+	// setUses: Home's stamp leaves the uses out, so that a grant being used
+	// does not build the page again.
+	uses map[string]*widget.Label
 
 	// The feed, and the readings its rows were drawn from.
 	feed      *fyne.Container
@@ -82,7 +86,11 @@ type ageLabel struct {
 func newHomeView(u *UI) *homeView {
 	ctx, cancel := context.WithCancel(u.ctx)
 
-	return &homeView{u: u, ctx: ctx, cancel: cancel, names: map[string]string{}}
+	return &homeView{
+		u: u, ctx: ctx, cancel: cancel,
+		names: map[string]string{},
+		uses:  map[string]*widget.Label{},
+	}
 }
 
 // start sets the clocks going, and follows sync while the window watches it.
@@ -158,6 +166,27 @@ func setText(l *widget.Label, text string) {
 	if l.Text != text {
 		l.SetText(text)
 	}
+}
+
+// setUses moves the live grants' use counts to a reading's.
+func (h *homeView) setUses(grants []bridge.GrantSummaryView) {
+	for _, grant := range grants {
+		if label, ok := h.uses[grant.ID]; ok {
+			showUses(label, grant.UseCount)
+		}
+	}
+}
+
+// showUses puts a use count on its label, and hides it while there is none.
+func showUses(label *widget.Label, count int) {
+	if count == 0 {
+		label.Hide()
+
+		return
+	}
+
+	setText(label, desktop.UseCount(count))
+	label.Show()
 }
 
 // setPeople is who the faces belong to: this instance and its peers, by

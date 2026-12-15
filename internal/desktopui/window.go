@@ -164,6 +164,7 @@ func (u *UI) apply(snap desktop.Snapshot) {
 	if u.home != nil {
 		u.home.setPeople(snap.Instance)
 		u.home.setRecent(snap.Instance.Recent)
+		u.home.setUses(snap.Instance.Grants)
 	}
 
 	// The Tools counts are not in the instance view, so the sidebar reads

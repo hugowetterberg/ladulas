@@ -75,9 +75,16 @@ func (s Snapshot) Stamp(route Route) Stamp {
 
 	switch route.Name {
 	case RouteHome:
+		// A grant's uses are left out: Home draws only their count, and
+		// moves it in place (homeView.setUses). Stamped in, every use of a
+		// grant built Home again on the next poll, so an agent working
+		// under one rebuilt the page every four seconds for as long as it
+		// worked — throwing away the scroll position, and parsing every
+		// face and icon on the page again each time, which was the bulk of
+		// the window's 2.6 GB heap on 2026-12-15.
 		stamp.drawn = []any{
-			in.Delegations, in.EndedGrants, in.Grants, in.Offers, in.Pairings,
-			in.Peers, in.Pending,
+			in.Delegations, withoutUses(in.EndedGrants), withoutUses(in.Grants),
+			in.Offers, in.Pairings, in.Peers, in.Pending,
 		}
 	case RouteKeys:
 		// The viewer's list left the parked keys out, so a key a program
@@ -103,6 +110,24 @@ func (s Snapshot) Stamp(route Route) Stamp {
 	}
 
 	return stamp
+}
+
+// withoutUses is grants as Home's stamp sees them: everything but how often
+// and on what they were used.
+func withoutUses(grants []bridge.GrantSummaryView) []bridge.GrantSummaryView {
+	if grants == nil {
+		return nil
+	}
+
+	out := make([]bridge.GrantSummaryView, len(grants))
+
+	for i, grant := range grants {
+		grant.UseCount = 0
+		grant.Uses = nil
+		out[i] = grant
+	}
+
+	return out
 }
 
 // Live says the poll may repaint the screen at route under the reader.

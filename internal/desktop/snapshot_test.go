@@ -63,6 +63,36 @@ func TestStampIsStableAndFollowsWhatAScreenDraws(t *testing.T) {
 	}
 }
 
+func TestHomeDoesNotRepaintForAGrantBeingUsed(t *testing.T) {
+	home := desktop.Route{Name: desktop.RouteHome}
+
+	in := instance()
+	in.Grants = []bridge.GrantSummaryView{{ID: "g1", Description: "Sign commits", UseCount: 1}}
+	before := desktop.Snapshot{Instance: in}
+
+	used := instance()
+	used.Grants = []bridge.GrantSummaryView{{
+		ID: "g1", Description: "Sign commits", UseCount: 2,
+		Uses: []bridge.GrantUseView{{RequestID: "r2", Kind: "git_sign"}},
+	}}
+
+	if desktop.Repaint(home, before.Stamp(home), desktop.Snapshot{Instance: used}) {
+		t.Error("Home repainted for a grant's uses, which it moves in place")
+	}
+
+	// The reading still differs, so it is delivered and the count can move.
+	if before.Equal(desktop.Snapshot{Instance: used}) {
+		t.Error("a reading with a new use compares equal, so it would never be delivered")
+	}
+
+	extended := instance()
+	extended.Grants = []bridge.GrantSummaryView{{ID: "g1", Description: "Sign commits", UseCount: 1, ExpiresAt: "later"}}
+
+	if !desktop.Repaint(home, before.Stamp(home), desktop.Snapshot{Instance: extended}) {
+		t.Error("Home did not repaint for a grant that changed otherwise")
+	}
+}
+
 func TestStampNeverRepaintsTheScreensThatOwnTheirData(t *testing.T) {
 	moved := instance()
 	moved.Recent = nil
