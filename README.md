@@ -77,7 +77,7 @@ internal/         the desktop's and the daemon's own halves, which no phone
                   reaches and nothing outside this repository may import
   app/            the assembly: store, engine, sockets, lock states
   auditdb/        the audit log in SQLite, hash-chained (decision BP)
-  branding/       the app icon; icon-1024.png here is the master
+  branding/       the app icon and the tray glyph, composed from source/
   command/        the shared command tree of ladulas and ladulasd
   cpace/          the PIN exchange (CPace on ristretto255)
   desktop/        every decision the desktop window makes, with no toolkit:
@@ -1283,21 +1283,33 @@ and a few things came with the webview that Fyne does not have (decision BB):
 
 ### The icon, and the menu entry
 
-`internal/branding/icon-1024.png` is the master — the one drawing anybody makes
-by hand — and it reaches the desktop as bytes in the program and as files in the
-icon theme.
+The drawings made by hand are in `internal/branding/source/`: the sheaf, the
+background it sits on, and the tray glyph. `make icons` (ImageMagick) composes
+everything else from them:
 
-The **program's** copy is `internal/branding`'s embedded downscale: the tray is
-handed it with a dot drawn over it per state, and the windows and notifications
-are given it plain through Fyne's `App.SetIcon`. `make icons` regenerates that
-copy after the app icon changes, and the package's test fails until it is run,
-which is what makes keeping a copy safe.
+* `icon-1024.png`, the sheaf on the background in a rounded square: the app
+  icon's master, from which every app-icon size in the tree is derived, the
+  packages' icon-theme sizes included;
+* `icon-128.png`, its downscale, which the windows and notifications are given
+  through Fyne's `App.SetIcon`;
+* `tray-light-128.png` and `tray-dark-128.png`, the glyph as drawn for a light
+  bar and inverted for a dark one. The tray is handed the one for the bar's
+  shade with a dot drawn over it per state.
 
-`internal/branding/icon-1024.png` is the master, because the Linux packages need
-the drawing whatever else is ever built from it. The test in that package catches
-a stale `tray-128.png`, since both are in this repository; **a copy of the master
-kept anywhere else is compared by nothing here**, and going out of date silently
-is what such a copy does.
+The small copies are embedded in the program, and the package's test fails
+until `make icons` has been run after a drawing changes, which is what makes
+keeping a copy safe. **A copy kept anywhere else is compared by nothing here**,
+and going out of date silently is what such a copy does.
+
+**Which tray icon** depends on the bar, which a StatusNotifierItem cannot ask
+about, so the window works it out from the desktop's settings, first that says
+wins: `GTK_THEME` naming a dark or light theme; the portal's
+`org.freedesktop.appearance color-scheme` (prefer dark or prefer light); the
+GTK theme's name, from the portal or `settings.ini`, containing "dark"; and
+Fyne's own variant last. A desktop that changes its scheme or theme is
+followed through the portal's `SettingChanged`. Until 2026-12-15 the tray drew
+a downscale of the app icon, which lost its frosted glass at 22 pixels and was
+the same picture on a dark bar as a light one.
 
 The **menu entry's** icon, and the one a dock shows, is the desktop entry's
 `Icon=ladulas`, resolved against the icon theme, so it needs the icon installed

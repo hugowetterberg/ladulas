@@ -9697,10 +9697,11 @@ This is the part worth reading before concluding that something is fine.
   all — need a device and a signing identity that this repository's CI
   does not have (§20). A regression in `peer`, `agent` or `approval` that
   only a phone would notice is not noticed here.
-* **The icon.** `internal/branding/icon-1024.png` is the master, because
-  the Linux packages need the drawing whatever else is built from it. The
-  test in `internal/branding` catches a stale `tray-128.png`, since both
-  are in this repository; it cannot catch a copy of the master kept
+* **The icon.** The hand-made drawings are in `internal/branding/source/`,
+  and `make icons` composes the app icon's master
+  (`internal/branding/icon-1024.png`, which the Linux packages need) and
+  the embedded copies from them. The test in `internal/branding` catches a
+  stale copy of anything in this repository; it cannot catch a copy kept
   anywhere else.
 * **The daemon harness.** `startPeerInstance`, `buildCLI`, `buildSigner`
   and the `testutil` helpers are not exported. Publishing a test harness

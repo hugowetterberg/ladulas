@@ -371,10 +371,11 @@ aur_sources:
       # The icon, without which both of those entries have none. The windows
       # carry their own (branding.AppIcon); under GTK 4, which has no API that
       # takes an icon as bytes, this theme icon was the window's only one.
-      # It is generated here from the picture the phone app is built from, which
-      # is the only drawing of it in the tree: one master, every size derived,
-      # nothing to keep in step. Same set as `make install-desktop` writes into
-      # $HOME for a tree installed with `make install`.
+      # It is generated here from the app icon's master, which `make icons`
+      # composes from the drawings in internal/branding/source: one master,
+      # every size derived, nothing to keep in step. Same set as
+      # `make install-desktop` writes into $HOME for a tree installed with
+      # `make install`.
       for size in 16 22 24 32 48 64 128 256 512; do
         magick internal/branding/icon-1024.png \
           -resize "${size}x${size}" -strip "icon-${size}.png"

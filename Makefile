@@ -181,16 +181,34 @@ uninstall-launchd:
 	-launchctl bootout gui/$$(id -u)/$(LAUNCHD_LABEL)
 	rm -f $(LAUNCHD_PLIST)
 
-# ICON_MASTER is the one picture that is drawn by hand. Everything else — the
-# tray icon, the theme sizes below — is generated from it or copied from it.
+# ICON_MASTER is the app icon every size in the tree is derived from — the
+# theme sizes below, the packages', the windows'. It is itself composed by
+# `make icons` from the drawings in internal/branding/source/, which are the
+# only pictures made by hand.
 ICON_MASTER ?= internal/branding/icon-1024.png
+ICON_SOURCE = internal/branding/source
 
-# icons regenerates the copy internal/branding embeds for the tray. Run it after
-# changing the app icon; internal/branding's test fails until you do, which is
-# how a copy is allowed to exist at all.
+# icons composes the master from the sheaf and its background, in a rounded
+# square with transparent corners, and regenerates what internal/branding
+# embeds: the master's 128-pixel downscale for the windows, and the tray glyph
+# trimmed, squared and scaled, as drawn for a light bar and inverted for a dark
+# one. Run it after changing anything in source/; internal/branding's test fails
+# until you do, which is how a copy is allowed to exist at all.
 .PHONY: icons
 icons:
-	magick $(ICON_MASTER) -resize 128x128 -strip internal/branding/tray-128.png
+	magick -size 1024x1024 xc:none -fill white \
+		-draw "roundrectangle 32,32 991,991 216,216" \
+		\( $(ICON_SOURCE)/background.png -resize '1024x1024!' \) \
+		+swap -compose CopyOpacity -composite \
+		\( $(ICON_SOURCE)/sheaf.png -trim +repage -resize x680 \) \
+		-gravity center -geometry +0+6 -compose Over -composite \
+		-strip $(ICON_MASTER)
+	magick $(ICON_MASTER) -resize 128x128 -strip internal/branding/icon-128.png
+	magick $(ICON_SOURCE)/tray.png -trim +repage -background none -gravity center \
+		-extent '%[fx:max(w,h)*1.08]x%[fx:max(w,h)*1.08]' -resize 128x128 \
+		-strip internal/branding/tray-light-128.png
+	magick internal/branding/tray-light-128.png -channel RGB -negate +channel \
+		-strip internal/branding/tray-dark-128.png
 	go test ./internal/branding/
 
 # install-desktop puts the menu entry and the icon theme sizes in the user's own

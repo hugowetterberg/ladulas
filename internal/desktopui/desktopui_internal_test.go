@@ -928,6 +928,11 @@ func TestTray(t *testing.T) {
 
 	desk := &fakeDesk{}
 
+	// The bar's shade is the desktop's, so the test says which it is: light,
+	// until the end, where a dark bar gets the inverted glyph.
+	dark := false
+	u.readShade = func() bool { return dark }
+
 	onUI(func() {
 		StartTray(u, desk)
 	})
@@ -974,6 +979,21 @@ func TestTray(t *testing.T) {
 
 	if approval.Name() == icon.Name() {
 		t.Error("two ranks share a resource name, which Fyne caches by")
+	}
+
+	onUI(func() {
+		dark = true
+		u.barDark = u.readShade()
+		u.drawTray(u.tray)
+	})
+
+	onDark := read(onUI, func() fyne.Resource { return desk.icon })
+	if !bytes.Equal(onDark.Content(), branding.TrayIconFor(desktop.RankApproval, true)) {
+		t.Error("a dark bar does not get the inverted glyph")
+	}
+
+	if onDark.Name() == approval.Name() {
+		t.Error("the light and dark icons share a name, so Fyne's cache cannot tell them apart")
 	}
 
 	// An attention item deep-links.

@@ -3,6 +3,7 @@ package branding_test
 import (
 	"bytes"
 	"image"
+	"image/color"
 	_ "image/png"
 	"os"
 	"path/filepath"
@@ -15,6 +16,9 @@ import (
 // masterIcon is the drawing everything else is derived from, and the thing the
 // embedded copy is a downscale of.
 const masterIcon = "icon-1024.png"
+
+// trayGlyph is the drawing the tray icons are made from.
+const trayGlyph = "source/tray.png"
 
 func TestTrayIconIsAPNG(t *testing.T) {
 	t.Parallel()
@@ -44,18 +48,17 @@ func TestTrayIconIsAPNG(t *testing.T) {
 	}
 }
 
-// The embedded icon is a downscale of the master, and a copy is a thing that
-// goes stale. This is what makes it safe to keep one: replace the app icon
-// without running `make icons` and this says so, in the words of what to do
-// about it.
+// The embedded icons are copies, and a copy is a thing that goes stale. These
+// are what make it safe to keep them: change a drawing without running `make
+// icons` and one of them says so, in the words of what to do about it.
 //
-// It compares what survives scaling rather than bytes — a downscale is not
+// They compare what survives scaling rather than bytes — a downscale is not
 // reproducible across ImageMagick versions — which is enough to catch the
 // failure that matters: a new drawing in one size and the old one in another.
 //
-// What it cannot catch is a copy of the master kept outside this repository:
-// nothing here compares those, and going stale silently is what they do.
-func TestTrayIconIsTheAppIcon(t *testing.T) {
+// What they cannot catch is a copy kept outside this repository: nothing here
+// compares those, and going stale silently is what they do.
+func TestAppIconIsTheMaster(t *testing.T) {
 	t.Parallel()
 
 	master, err := os.ReadFile(filepath.Clean(masterIcon))
@@ -63,19 +66,108 @@ func TestTrayIconIsTheAppIcon(t *testing.T) {
 		t.Fatalf("the master icon is not beside the package that embeds it: %v", err)
 	}
 
-	want := blocks(t, master)
-	got := blocks(t, branding.TrayIcon(desktop.RankAllWell))
+	same(t, "the embedded app icon", masterIcon, blocks(t, master), blocks(t, branding.AppIcon()))
+}
+
+// The tray glyph is trimmed and squared on its way in, so the comparison is
+// of what the glyph covers in each, not of the whole canvas.
+func TestTrayIconIsTheGlyph(t *testing.T) {
+	t.Parallel()
+
+	source, err := os.ReadFile(filepath.Clean(trayGlyph))
+	if err != nil {
+		t.Fatalf("the tray glyph is not beside the package that embeds it: %v", err)
+	}
+
+	same(t, "the embedded light tray icon", trayGlyph,
+		blocksOf(t, trimmed(t, source)), blocksOf(t, trimmed(t, branding.TrayIconFor(desktop.RankAllWell, false))))
+}
+
+// The dark bar's glyph is the light bar's inverted, pixel for pixel where it
+// is drawn at all.
+func TestDarkTrayIconIsTheLightOneInverted(t *testing.T) {
+	t.Parallel()
+
+	light := decode(t, branding.TrayIconFor(desktop.RankAllWell, false))
+	dark := decode(t, branding.TrayIconFor(desktop.RankAllWell, true))
+
+	if light.Bounds() != dark.Bounds() {
+		t.Fatalf("the tray icons differ in size: %v and %v", light.Bounds(), dark.Bounds())
+	}
+
+	b := light.Bounds()
+
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		for x := b.Min.X; x < b.Max.X; x++ {
+			l := color.NRGBAModel.Convert(light.At(x, y)).(color.NRGBA) //nolint:forcetypeassert // the model's own type
+			d := color.NRGBAModel.Convert(dark.At(x, y)).(color.NRGBA)  //nolint:forcetypeassert // the model's own type
+
+			if l.A != d.A {
+				t.Fatalf("the dark tray icon is not shaped as the light one at %d,%d: "+
+					"run `make icons` to regenerate it", x, y)
+			}
+
+			if l.A < 0x80 {
+				continue
+			}
+
+			if diff(int(l.R), 255-int(d.R)) > 2 || diff(int(l.G), 255-int(d.G)) > 2 ||
+				diff(int(l.B), 255-int(d.B)) > 2 {
+				t.Fatalf("the dark tray icon is not the light one inverted at %d,%d: "+
+					"run `make icons` to regenerate it", x, y)
+			}
+		}
+	}
+}
+
+func same(t *testing.T, what, source string, want, got [16][3]int) {
+	t.Helper()
 
 	for i := range want {
 		for channel := range want[i] {
 			if diff(want[i][channel], got[i][channel]) > tolerance {
-				t.Fatalf(
-					"the embedded tray icon is not a copy of %s any more "+
-						"(block %d differs): run `make icons` to regenerate it",
-					masterIcon, i)
+				t.Fatalf("%s is not a copy of %s any more (block %d differs): "+
+					"run `make icons` to regenerate it", what, source, i)
 			}
 		}
 	}
+}
+
+func decode(t *testing.T, encoded []byte) image.Image {
+	t.Helper()
+
+	img, _, err := image.Decode(bytes.NewReader(encoded))
+	if err != nil {
+		t.Fatalf("decode an icon: %v", err)
+	}
+
+	return img
+}
+
+// trimmed is the part of an icon its alpha covers.
+func trimmed(t *testing.T, encoded []byte) image.Image {
+	t.Helper()
+
+	img := decode(t, encoded)
+	b := img.Bounds()
+	box := image.Rectangle{Min: b.Max, Max: b.Min}
+
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		for x := b.Min.X; x < b.Max.X; x++ {
+			if _, _, _, a := img.At(x, y).RGBA(); a>>8 > 0x10 {
+				box = box.Union(image.Rect(x, y, x+1, y+1))
+			}
+		}
+	}
+
+	sub, ok := img.(interface {
+		SubImage(r image.Rectangle) image.Image
+	})
+	if !ok {
+		t.Fatalf("an icon decodes to %T, which cannot be cropped", img)
+	}
+
+	return sub.SubImage(box)
 }
 
 // tolerance is how far one block's average channel may drift. Scaling and
@@ -89,10 +181,11 @@ const tolerance = 12
 func blocks(t *testing.T, encoded []byte) [16][3]int {
 	t.Helper()
 
-	img, _, err := image.Decode(bytes.NewReader(encoded))
-	if err != nil {
-		t.Fatalf("decode an icon: %v", err)
-	}
+	return blocksOf(t, decode(t, encoded))
+}
+
+func blocksOf(t *testing.T, img image.Image) [16][3]int {
+	t.Helper()
 
 	bounds := img.Bounds()
 	cellX := bounds.Dx() / 4

@@ -1,12 +1,21 @@
 // Package branding is the application's own picture, for the one place a desktop
 // needs it as bytes.
 //
-// icon-1024.png beside this file is the master — the one drawing anybody makes
-// by hand, and what every other size in the tree is derived from. What is
-// embedded here is a downscale of it, because a tray icon is sent to the bar as
-// pixels and 1024×1024 of them is a megabyte of binary to draw something 22
-// pixels wide. `make icons` regenerates it and a test in this package fails if
-// the two drift apart, which is the whole reason a copy is allowed to exist.
+// The drawings are in source/: the sheaf, the background it sits on, and the
+// tray glyph, each made by hand. `make icons` composes everything else from
+// them: icon-1024.png, the sheaf on the background in a rounded square, which
+// is the master every app-icon size in the tree is derived from; icon-128.png,
+// its downscale for the windows; and the tray icons, the glyph as drawn for a
+// light bar and inverted for a dark one. What is embedded is the small copies,
+// because an icon is handed over as pixels and 1024×1024 of them is a megabyte
+// of binary to draw something 22 pixels wide. The test in this package fails
+// when a copy drifts from what it was made from, which is the whole reason a
+// copy is allowed to exist.
+//
+// Until 2026-12-15 the tray drew a downscale of the app icon itself, and said
+// why: a crisper glyph would be a second drawing to keep in step. It lost the
+// frosted glass at 22 pixels and had no answer to a dark bar. The glyph is that
+// second drawing now, kept in step by the same test.
 //
 // The master lives here because the Linux packages need the drawing whatever
 // else is ever built from it, and a Go module cannot depend on a file in a
@@ -31,22 +40,26 @@ import (
 	"github.com/hugowetterberg/ladulas/internal/desktop"
 )
 
-// trayPNG is the icon at the size a bar draws it, give or take. A
-// StatusNotifierItem is one pixmap and the host scales it, so this is chosen to
-// have something left after being scaled down to 22 or 24 pixels rather than to
-// match any particular bar.
-//
-// What it loses at that size is the frosted glass: the barn is pale against pale
-// teal, and contrast is the first thing to go. It is still the app's icon, which
-// is the point — a crisper tray glyph would be a second drawing to keep in step
-// with this one, and that is a design decision rather than a build step.
-//
-//go:embed tray-128.png
-var trayPNG []byte
+// The tray glyph at the size a bar draws it, give or take: dark for a light
+// bar, and the same glyph inverted for a dark one. A StatusNotifierItem is one
+// pixmap and the host scales it, so 128 is chosen to have something left after
+// being scaled down to 22 or 24 pixels rather than to match any particular bar.
+var (
+	//go:embed tray-light-128.png
+	trayLightPNG []byte
+	//go:embed tray-dark-128.png
+	trayDarkPNG []byte
+)
 
-// AppIcon is the application's icon, as PNG bytes: the embedded downscale
-// with no dot, which is what Fyne's App.SetIcon is given for the windows and
-// the notifications.
+// appPNG is the app icon, the sheaf on its background, scaled down from the
+// master for the windows.
+//
+//go:embed icon-128.png
+var appPNG []byte
+
+// AppIcon is the application's icon, as PNG bytes: the master's downscale,
+// which is what Fyne's App.SetIcon is given for the windows and the
+// notifications.
 //
 // Under Wails this could not exist. GTK 4 has no API that takes an icon as
 // bytes, so the desktop entry's Icon= resolved against the icon theme was the
@@ -54,8 +67,8 @@ var trayPNG []byte
 // with no icon at all (decision BB). The entry still names the theme icon for
 // the menu; the windows no longer depend on it.
 func AppIcon() []byte {
-	out := make([]byte, len(trayPNG))
-	copy(out, trayPNG)
+	out := make([]byte, len(appPNG))
+	copy(out, appPNG)
 
 	return out
 }
@@ -63,18 +76,26 @@ func AppIcon() []byte {
 // TrayIcon is the tray icon for a rank, as PNG bytes, for a host that wants
 // pixels.
 //
+// It is the icon for a light bar; TrayIconFor chooses by the bar's theme.
+//
 // Fyne's tray has no label, so what the tray has to say is said by the
-// picture: the app's icon as it is when all is well, and the same icon with a
-// dot in its corner for anything else, coloured by how urgent it is
-// (desktop.Rank). The dot is drawn here, over the embedded icon, rather than
+// picture: the glyph as it is when all is well, and the same glyph with a dot
+// in its corner for anything else, coloured by how urgent it is
+// (desktop.Rank). The dot is drawn here, over the embedded glyph, rather than
 // kept as a second set of files: a copy is a thing that goes stale, and this
-// one is composed from the drawing the test below holds to the master.
+// one is composed from the drawing the test holds to its source.
 //
 // The slice is copied because the caller is handing it to a library: a toolkit
 // keeps the bytes it is given, and a cached slice that anything could write
 // through is a picture that could change under whoever is drawing it.
 func TrayIcon(rank desktop.Rank) []byte {
-	icon := trayIcon(rank)
+	return TrayIconFor(rank, false)
+}
+
+// TrayIconFor is the tray icon for a rank on a bar that is dark or not: the
+// glyph in its own dark colour for a light bar, inverted for a dark one.
+func TrayIconFor(rank desktop.Rank, dark bool) []byte {
+	icon := trayIcon(rank, dark)
 
 	out := make([]byte, len(icon))
 	copy(out, icon)
@@ -99,34 +120,46 @@ var TrayDot = map[desktop.Rank]color.NRGBA{
 	desktop.RankApproval: {R: 0xd0, G: 0x30, B: 0x30, A: 0xff},
 }
 
+type trayKey struct {
+	rank desktop.Rank
+	dark bool
+}
+
 var (
 	trayMu    sync.Mutex
-	trayCache = map[desktop.Rank][]byte{}
+	trayCache = map[trayKey][]byte{}
 )
 
 // trayIcon is the composed icon, made once per rank. A rank with no dot, or
 // one whose dot could not be drawn, is the plain icon: a tray with the wrong
 // badge is better than a tray with no icon at all, and the test of every rank
 // is what keeps the second case from happening.
-func trayIcon(rank desktop.Rank) []byte {
+func trayIcon(rank desktop.Rank, dark bool) []byte {
+	glyph := trayLightPNG
+	if dark {
+		glyph = trayDarkPNG
+	}
+
 	dot, ok := TrayDot[rank]
 	if !ok {
-		return trayPNG
+		return glyph
 	}
 
 	trayMu.Lock()
 	defer trayMu.Unlock()
 
-	if icon, ok := trayCache[rank]; ok {
+	key := trayKey{rank: rank, dark: dark}
+
+	if icon, ok := trayCache[key]; ok {
 		return icon
 	}
 
-	icon, err := withDot(trayPNG, dot)
+	icon, err := withDot(glyph, dot)
 	if err != nil {
-		return trayPNG
+		return glyph
 	}
 
-	trayCache[rank] = icon
+	trayCache[key] = icon
 
 	return icon
 }

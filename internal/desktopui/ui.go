@@ -157,6 +157,13 @@ type UI struct {
 	split     *kit.SideSplit
 
 	tray desktop.Tray
+	// trayDark is whether the tray icon up now is the dark bar's, and
+	// barDark whether the desktop last said its bar is dark (barshade.go).
+	trayDark bool
+	barDark  bool
+	// readShade reads whether the bar is dark. StartTray puts the
+	// desktop's in place unless a test has put its own.
+	readShade func() bool
 
 	// popup is the request window on screen (decision AA), and req the
 	// request page in the pane, when the window is on one.

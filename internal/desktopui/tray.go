@@ -5,6 +5,7 @@ import (
 
 	"fyne.io/fyne/v2"
 	fynedesk "fyne.io/fyne/v2/driver/desktop"
+	"fyne.io/fyne/v2/theme"
 
 	"github.com/hugowetterberg/ladulas/internal/branding"
 	"github.com/hugowetterberg/ladulas/internal/desktop"
@@ -30,6 +31,42 @@ func StartTray(u *UI, desk fynedesk.App) {
 	desk.SetSystemTrayWindow(u.Window)
 	u.Window.SetCloseIntercept(u.hideWindow)
 
+	// The tray sits on the system's bar, so it follows what the desktop
+	// says about its own shade rather than the window's appearance setting
+	// (barshade.go): the glyph is drawn dark for a light bar and inverted
+	// for a dark one. The desktop is read off the UI goroutine — it is a
+	// D-Bus round trip — at the start and whenever the portal or Fyne says
+	// a setting moved, and the icon is put up again only when the answer
+	// changed.
+	watch := u.readShade == nil
+	if watch {
+		u.readShade = func() bool { return darkBarFrom(readBarShade(fyneDark())) }
+	}
+
+	u.barDark = u.readShade()
+
+	reread := func() {
+		dark := u.readShade()
+
+		u.do(func() {
+			u.barDark = dark
+
+			if dark != u.trayDark {
+				u.drawTray(u.tray)
+			}
+		})
+	}
+
+	// A reader put in place beforehand is a test's, and the desktop it
+	// would watch is not the one under test.
+	if watch {
+		watchBarShade(u.ctx, func() { go reread() })
+
+		if app := fyne.CurrentApp(); app != nil {
+			app.Settings().AddListener(func(fyne.Settings) { go reread() })
+		}
+	}
+
 	tray := desktop.Combine()
 	if u.host != nil {
 		tray = u.host.Tray()
@@ -54,15 +91,44 @@ func (u *UI) drawTray(tray desktop.Tray) {
 		return
 	}
 
+	u.trayDark = u.darkBar()
+
 	u.desk.SetSystemTrayMenu(u.trayMenu(tray))
-	u.desk.SetSystemTrayIcon(TrayIcon(tray.Rank))
+	u.desk.SetSystemTrayIcon(trayIconFor(tray.Rank, u.trayDark))
 }
 
-// TrayIcon is the tray icon for a rank, as a resource. The name carries the
-// rank, so that Fyne's cache tells the variants apart.
+// darkBar is the best guess at whether the bar the tray is drawn on is
+// dark, as last read from the desktop.
+func (u *UI) darkBar() bool {
+	return u.barDark
+}
+
+// fyneDark is Fyne's own reading of the system's variant, which is the
+// portal's color-scheme where there is one.
+func fyneDark() bool {
+	app := fyne.CurrentApp()
+	if app == nil {
+		return false
+	}
+
+	return app.Settings().ThemeVariant() == theme.VariantDark
+}
+
+// TrayIcon is the tray icon for a rank on a light bar, as a resource.
 func TrayIcon(rank desktop.Rank) fyne.Resource {
-	return fyne.NewStaticResource(fmt.Sprintf("ladulas-tray-%d.png", int(rank)),
-		branding.TrayIcon(rank))
+	return trayIconFor(rank, false)
+}
+
+// trayIconFor is the tray icon for a rank on a light or dark bar. The name
+// carries both, so that Fyne's cache tells the variants apart.
+func trayIconFor(rank desktop.Rank, dark bool) fyne.Resource {
+	variant := "light"
+	if dark {
+		variant = "dark"
+	}
+
+	return fyne.NewStaticResource(fmt.Sprintf("ladulas-tray-%s-%d.png", variant, int(rank)),
+		branding.TrayIconFor(rank, dark))
 }
 
 // trayMenu is the menu for a tray: the title, which opens the window; the
