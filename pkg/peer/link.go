@@ -271,6 +271,8 @@ func (l *link) reached(via route) {
 
 	l.mu.Unlock()
 
+	l.node.changed()
+
 	// A link coming up is the moment to hand over anything this instance did
 	// under that peer's delegations while it could not be reached (decision P).
 	// It is what makes a machine that has been offline catch up the moment it
@@ -291,7 +293,6 @@ func (l *link) reached(via route) {
 // link (§8, decision AY).
 func (l *link) failed(err error) {
 	l.mu.Lock()
-	defer l.mu.Unlock()
 
 	l.online = false
 	l.offered = nil
@@ -301,6 +302,10 @@ func (l *link) failed(err error) {
 	if err != nil {
 		l.lastErr = err.Error()
 	}
+
+	l.mu.Unlock()
+
+	l.node.changed()
 }
 
 // offeredKeys is what the peer last said it would sign with for us, and can
@@ -400,6 +405,8 @@ func (l *link) setOffered(keys []*ladulasv1.KeyRef) {
 
 	l.node.log.Info("what a peer offers to sign with changed",
 		"peer", l.Name(), "keys", len(keys))
+
+	l.node.changed()
 }
 
 func sameKeys(a, b []*ladulasv1.KeyRef) bool {

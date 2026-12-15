@@ -537,7 +537,7 @@ func TestNewKeySheetSurvivesThePoll(t *testing.T) {
 // the opposite of what is, and redraw from the daemon's answer.
 func TestKeySheetSwitches(t *testing.T) {
 	u, r, onUI := newRig(t)
-	key := read(onUI, func() bridge.KeyView { return u.snap.Instance.Keys[0] })
+	key := read(onUI, func() bridge.KeyView { return u.in.Keys[0] })
 
 	onUI(func() {
 		u.openKeySheet(key)
@@ -574,7 +574,7 @@ func TestKeySheetSwitches(t *testing.T) {
 func TestRemoveKeyAsksTwice(t *testing.T) {
 	u, r, onUI := newRig(t)
 	sheetOf := currentSheet(onUI)
-	key := read(onUI, func() bridge.KeyView { return u.snap.Instance.Keys[0] })
+	key := read(onUI, func() bridge.KeyView { return u.in.Keys[0] })
 
 	open := func() *sheet {
 		onUI(func() {
@@ -622,7 +622,7 @@ func TestRemoveKeyAsksTwice(t *testing.T) {
 // the daemon, empties the field and wipes the bytes.
 func TestSendKeyAsksForThePassphraseAndWipesIt(t *testing.T) {
 	u, r, onUI := newRig(t)
-	key := read(onUI, func() bridge.KeyView { return u.snap.Instance.Keys[0] })
+	key := read(onUI, func() bridge.KeyView { return u.in.Keys[0] })
 
 	var card *sendKeyCard
 
@@ -751,7 +751,7 @@ func TestParkedKeyForgetAndInfo(t *testing.T) {
 	tap(t, u, onUI, button(read(onUI, func() fyne.CanvasObject { return u.page }), desktop.ParkedForget))
 	r.wasCalled(t, "forget SHA256:parked")
 
-	key := read(onUI, func() bridge.LocalKeyView { return u.snap.Instance.LocalKeys[0] })
+	key := read(onUI, func() bridge.LocalKeyView { return u.in.LocalKeys[0] })
 
 	onUI(func() {
 		u.openParkedSheet(key)
@@ -811,7 +811,7 @@ func TestPeerPageAndItsSheet(t *testing.T) {
 		t.Error("a machine this one dials has a reach card")
 	}
 
-	peer := read(onUI, func() bridge.PeerView { return u.snap.Instance.Peers[0] })
+	peer := read(onUI, func() bridge.PeerView { return u.in.Peers[0] })
 
 	onUI(func() {
 		u.openPairingSheet(peer)

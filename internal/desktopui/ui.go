@@ -27,7 +27,6 @@ import (
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
 	fynedesk "fyne.io/fyne/v2/driver/desktop"
-	"fyne.io/fyne/v2/widget"
 
 	"github.com/hugowetterberg/ladulas/internal/branding"
 	"github.com/hugowetterberg/ladulas/internal/desktop"
@@ -57,6 +56,10 @@ type Host interface {
 	Unlock(passphrase desktop.Passphrase) (bridge.LockView, error)
 	// Lock suspends approval here, or with seal wipes the store key.
 	Lock(seal bool) (bridge.LockView, error)
+	// Watch says what the window shows, so that the daemon is asked for
+	// the topics it draws (decision CE): the page at route, and whether the
+	// window is on screen at all.
+	Watch(route desktop.Route, shown bool)
 	// Quit says the application is on its way out.
 	Quit()
 }
@@ -93,17 +96,8 @@ type UI struct {
 	// desk is the tray, when the app has one.
 	desk fynedesk.App
 
-	poller   *desktop.Poller
 	toaster  *kit.Toaster
 	relayout *kit.Relayout
-
-	// pollMu orders starting and stopping the poller, and wantPoll is
-	// whether it should be running: the window is shown. The wish is an
-	// atomic so that the UI goroutine never waits on pollMu, which is held
-	// while stopping the poller waits for a reading that is handing itself
-	// to the UI goroutine.
-	pollMu   sync.Mutex
-	wantPoll atomic.Bool
 
 	// shown says the window is on screen, and is read off the UI
 	// goroutine to decide whether a result is worth a notification too.
@@ -129,19 +123,19 @@ type UI struct {
 	// not force it: a soft lock, lifted with the passphrase.
 	unlocking bool
 
-	// snap is the last reading of the instance and read whether there
-	// has been one; painted is the stamp the page on screen was drawn
-	// from.
-	snap    desktop.Snapshot
-	read    bool
-	painted desktop.Stamp
+	// in is everything the Observe stream has said, as the window draws it
+	// (decision CE), and have the topics it has said anything about. drawn
+	// is what the page on screen was built from, which an event is compared
+	// with to decide whether the page is built again (desktop.Repaint).
+	in    bridge.InstanceView
+	have  map[desktop.Topic]bool
+	drawn bridge.InstanceView
 	// stale says the pane does not show the page for route yet.
 	stale bool
-	// live is the store's state as the Observe stream last said it
-	// (decision CE), nil while there is no stream. It wins over what a
-	// reading says, since a reading may have set out before the change the
-	// stream has already reported.
-	live *liveLock
+	// redraw is the topics whose next event draws the page on screen again
+	// whatever it changed: a sheet's write the page does not lay out by
+	// itself (reread).
+	redraw map[desktop.Topic]bool
 
 	gate *gatePage
 	page fyne.CanvasObject
@@ -155,11 +149,9 @@ type UI struct {
 	slide *slider
 	// slideNext is how the next page put in the pane arrives
 	// (desktop.SlideOf), set by navigate and spent by setPane.
-	slideNext  int
-	message    *widget.Label
-	messageBox fyne.CanvasObject
-	nav        *sidebar
-	split      *kit.SideSplit
+	slideNext int
+	nav       *sidebar
+	split     *kit.SideSplit
 
 	tray desktop.Tray
 
@@ -189,9 +181,6 @@ type UI struct {
 	syncSocket string
 	syncUI     *appui.UI
 	drawnSync  drawnSync
-	// toolsCounted says the sidebar's Tools counts have been read since
-	// the window first saw an open store.
-	toolsCounted bool
 	// syncOpened is the route the sync pages were last opened at, or
 	// moved to by a link of their own; nil after a navigation to Sync,
 	// which opens them again whatever they show.
@@ -214,6 +203,8 @@ func New(ctx context.Context, a fyne.App, logger *slog.Logger) *UI {
 		do:       fyne.Do,
 		doWait:   fyne.DoAndWait,
 		relayout: kit.NewRelayout(),
+		have:     map[desktop.Topic]bool{},
+		redraw:   map[desktop.Topic]bool{},
 	}
 
 	u.Confirm = u.dialogConfirm
@@ -228,18 +219,15 @@ func New(ctx context.Context, a fyne.App, logger *slog.Logger) *UI {
 
 	u.toaster = kit.NewToaster(u.Window, kit.WithToastDo(u.runOnUI))
 
-	u.message = widget.NewLabel("")
-	u.message.Wrapping = fyne.TextWrapWord
-	u.message.Importance = widget.DangerImportance
-	u.messageBox = kit.Pad(8, 8, kit.PageMargin, kit.PageMargin, u.message)
-	u.messageBox.Hide()
-
 	u.pane = container.NewStack()
 	_, animated := u.Window.Canvas().(fynedesk.Canvas)
 	u.slide = &slider{pane: u.pane, animated: animated}
 	u.nav = newSidebar(&u)
 
-	body := container.NewBorder(u.messageBox, nil, nil, nil, newClip(u.pane))
+	// Until decision CE a line over the pane said when a reading of the
+	// instance failed. Nothing reads the instance any more: what the window
+	// draws is pushed, and a daemon that is not there is a lock state.
+	body := newClip(u.pane)
 	u.split = kit.NewSideSplit(a, u.nav.obj, body)
 
 	u.gateLayer = container.NewStack()
@@ -260,10 +248,9 @@ func New(ctx context.Context, a fyne.App, logger *slog.Logger) *UI {
 	return &u
 }
 
-// bind gives the window the desktop it draws, and the poller that reads it.
+// bind gives the window the desktop it draws.
 func (u *UI) bind(host Host) {
 	u.host = host
-	u.poller = desktop.NewPoller(0, host.API().Instance, u.deliver)
 }
 
 // runOnUI is do, late-bound, so that a test that replaces do after New
@@ -294,10 +281,9 @@ func (u *UI) Route() desktop.Route {
 	return route
 }
 
-// act runs a call off the UI goroutine, says how it went in a toast, and
-// reads the instance again either way, since a call is what moves it. done
+// act runs a call off the UI goroutine and says how it went in a toast. done
 // is the toast for a call that worked; the error is the toast for one that
-// did not.
+// did not. What the call moved arrives on the Observe stream (decision CE).
 //
 // A call made from the tray while the window is hidden says so in a
 // notification as well, since a toast on a hidden window says nothing.
@@ -313,8 +299,6 @@ func (u *UI) act(done string, fn func() error) {
 		if !u.shown.Load() {
 			u.Notify("Ladulås", say)
 		}
-
-		u.pollNow()
 	})
 }
 
@@ -322,23 +306,6 @@ func (u *UI) act(done string, fn func() error) {
 // goroutine.
 func (u *UI) toast(msg string) {
 	u.toaster.Show(msg, nil)
-}
-
-// pollNow reads the instance at once, outside the timer. Call it off the UI
-// goroutine.
-func (u *UI) pollNow() {
-	if u.poller == nil {
-		return
-	}
-
-	u.poller.Now()
-}
-
-// say shows an error over the pane, or clears it. Call it on the UI
-// goroutine.
-func (u *UI) say(text string) {
-	u.message.SetText(text)
-	kit.ShowIf(u.messageBox, text != "")
 }
 
 // confirmWidth is the width a question asks for: enough for its sentence
@@ -382,9 +349,9 @@ func (u *UI) dialogConfirm(title, message, action string, yes func()) {
 	d.Show()
 }
 
-// starting is the pane before the first reading: a blank window that turns
-// into an application a moment later is worse than one that says it is
-// starting.
+// starting is the pane before the stream has said what the page draws: a
+// blank window that turns into an application a moment later is worse than
+// one that says it is starting.
 func starting() fyne.CanvasObject {
 	return kit.Pad(24, 24, kit.PageMargin, kit.PageMargin, kit.Muted("Asking the daemon…"))
 }

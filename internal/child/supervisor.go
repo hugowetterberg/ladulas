@@ -79,6 +79,11 @@ type Options struct {
 	MinBackoff time.Duration
 	MaxBackoff time.Duration
 	HealthyRun time.Duration
+	// OnChange is told after any child's status changes: its state, its
+	// pid, its restarts or how it last ended. It is how the daemon's Observe
+	// stream hears of a child going down at once (decision CE). It is
+	// called with no lock held and must not block.
+	OnChange func()
 }
 
 // The defaults.
@@ -186,6 +191,7 @@ func New(opts Options, specs ...Spec) (*Supervisor, error) {
 				Since: timestamppb.Now(),
 			},
 			actions: make(chan ladulasv1.ChildAction, 1),
+			changed: opts.OnChange,
 		})
 	}
 
@@ -275,6 +281,8 @@ func (s *Supervisor) find(name string) *entry {
 type entry struct {
 	spec    Spec
 	actions chan ladulasv1.ChildAction
+	// changed is Options.OnChange, nil for none.
+	changed func()
 
 	mu        sync.Mutex
 	status    *ladulasv1.ChildStatus
@@ -290,7 +298,8 @@ func (e *entry) snapshot() *ladulasv1.ChildStatus {
 
 func (e *entry) set(state ladulasv1.ChildState, reason string) {
 	e.mu.Lock()
-	defer e.mu.Unlock()
+
+	moved := e.status.GetState() != state || e.status.GetReason() != reason
 
 	if e.status.GetState() != state {
 		e.status.Since = timestamppb.Now()
@@ -298,13 +307,28 @@ func (e *entry) set(state ladulasv1.ChildState, reason string) {
 
 	e.status.State = state
 	e.status.Reason = reason
+
+	e.mu.Unlock()
+
+	// A heartbeat that reports the same state again is not news.
+	if moved {
+		e.notify()
+	}
 }
 
 func (e *entry) update(fn func(st *ladulasv1.ChildStatus)) {
 	e.mu.Lock()
-	defer e.mu.Unlock()
-
 	fn(e.status)
+	e.mu.Unlock()
+
+	e.notify()
+}
+
+// notify says the child's status moved.
+func (e *entry) notify() {
+	if e.changed != nil {
+		e.changed()
+	}
 }
 
 func (e *entry) link(t *http.Transport) {

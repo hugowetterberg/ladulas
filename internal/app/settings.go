@@ -77,6 +77,8 @@ func (a *App) SetAnnounceAutoApprovals(announce bool) error {
 		what = "requests decided without asking are announced"
 	}
 
+	a.touch(ladulasv1.ObserveTopic_OBSERVE_TOPIC_SETTINGS)
+
 	a.LogLifecycle(what)
 
 	return nil
@@ -128,6 +130,8 @@ func (a *App) SetSignTimeout(d time.Duration) error {
 	if current := a.currentCore(); current != nil {
 		current.engine.SetPolicy(policy)
 	}
+
+	a.touch(ladulasv1.ObserveTopic_OBSERVE_TOPIC_SETTINGS)
 
 	a.LogLifecycle(fmt.Sprintf("signing requests now wait up to %s",
 		approval.HumanDuration(d)))

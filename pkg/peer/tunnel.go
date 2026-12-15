@@ -272,6 +272,10 @@ func (n *Node) observedTunnel(event string) {
 	if n.observeTunnel != nil {
 		n.observeTunnel(event)
 	}
+
+	// A tunnel event moves a path word or an inbound tunnel more often
+	// than not.
+	n.changed()
 }
 
 // SetTunnel gives the node a tunnel, replaces the one it has, or takes it away

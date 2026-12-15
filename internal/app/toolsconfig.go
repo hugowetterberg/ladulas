@@ -162,6 +162,9 @@ func configError(err error) error {
 func (s *controlService) SaveMCPServer(
 	_ context.Context, req *connect.Request[ladulasv1.SaveMCPServerRequest],
 ) (*connect.Response[ladulasv1.ToolsConfigResponse], error) {
+	// The tools topic counts the servers and the commands (decision CE).
+	defer s.app.touch(ladulasv1.ObserveTopic_OBSERVE_TOPIC_TOOLS)
+
 	wire := req.Msg.GetServer()
 
 	env, err := variablesFromWire(wire.GetEnv())
@@ -204,6 +207,9 @@ func (s *controlService) SaveMCPServer(
 func (s *controlService) DeleteMCPServer(
 	_ context.Context, req *connect.Request[ladulasv1.DeleteMCPServerRequest],
 ) (*connect.Response[ladulasv1.ToolsConfigResponse], error) {
+	// The tools topic counts the servers and the commands (decision CE).
+	defer s.app.touch(ladulasv1.ObserveTopic_OBSERVE_TOPIC_TOOLS)
+
 	configMu.Lock()
 	err := broker.DeleteServer(s.app.serversPath(), req.Msg.GetName())
 	configMu.Unlock()
@@ -221,6 +227,9 @@ func (s *controlService) DeleteMCPServer(
 func (s *controlService) SavePublishedCommand(
 	_ context.Context, req *connect.Request[ladulasv1.SavePublishedCommandRequest],
 ) (*connect.Response[ladulasv1.ToolsConfigResponse], error) {
+	// The tools topic counts the servers and the commands (decision CE).
+	defer s.app.touch(ladulasv1.ObserveTopic_OBSERVE_TOPIC_TOOLS)
+
 	wire := req.Msg.GetCommand()
 
 	env, err := variablesFromWire(wire.GetEnv())
@@ -257,6 +266,9 @@ func (s *controlService) SavePublishedCommand(
 func (s *controlService) DeletePublishedCommand(
 	_ context.Context, req *connect.Request[ladulasv1.DeletePublishedCommandRequest],
 ) (*connect.Response[ladulasv1.ToolsConfigResponse], error) {
+	// The tools topic counts the servers and the commands (decision CE).
+	defer s.app.touch(ladulasv1.ObserveTopic_OBSERVE_TOPIC_TOOLS)
+
 	configMu.Lock()
 	err := broker.DeleteCommand(s.app.commandsPath(), req.Msg.GetName())
 	configMu.Unlock()
@@ -276,6 +288,9 @@ func (s *controlService) DeletePublishedCommand(
 func (s *controlService) MoveHeaderToSecret(
 	_ context.Context, req *connect.Request[ladulasv1.MoveHeaderToSecretRequest],
 ) (*connect.Response[ladulasv1.ToolsConfigResponse], error) {
+	// The tools topic counts the servers and the commands (decision CE).
+	defer s.app.touch(ladulasv1.ObserveTopic_OBSERVE_TOPIC_TOOLS)
+
 	vault, err := s.vault()
 	if err != nil {
 		return nil, err

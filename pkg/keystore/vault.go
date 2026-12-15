@@ -25,6 +25,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"filippo.io/age"
@@ -185,6 +186,26 @@ type Vault struct {
 	dek      *age.X25519Identity
 	doc      *storepb.StoreDocument
 	identity *identity.Identity
+
+	// changed is told after every write of the document (OnChange).
+	changed atomic.Pointer[func()]
+}
+
+// OnChange registers what is told after every write of the store's document:
+// a key, a grant or a use of one, a peer, a pairing, an endorsement, a secret
+// or a setting. It is how the daemon's Observe stream learns that something
+// in the store moved (decision CE) without each of the writers having to say
+// so. fn is called with the store's lock held, so it must not call back into
+// the store; it should ring a bell and return. A later call replaces the
+// earlier one, and nil stops the calls.
+func (v *Vault) OnChange(fn func()) {
+	if fn == nil {
+		v.changed.Store(nil)
+
+		return
+	}
+
+	v.changed.Store(&fn)
 }
 
 // Exists reports whether a store has been created in dir.
@@ -744,7 +765,7 @@ func (v *Vault) save() error {
 
 	recipient := v.dek.Recipient()
 
-	return writeFileAtomic(filepath.Join(v.dir, storeFile), 0o600, func(f io.Writer) error {
+	err = writeFileAtomic(filepath.Join(v.dir, storeFile), 0o600, func(f io.Writer) error {
 		w, err := age.Encrypt(f, recipient)
 		if err != nil {
 			return fmt.Errorf("encrypt store: %w", err)
@@ -760,6 +781,15 @@ func (v *Vault) save() error {
 
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+
+	if changed := v.changed.Load(); changed != nil {
+		(*changed)()
+	}
+
+	return nil
 }
 
 func decryptBytes(raw []byte, dek *age.X25519Identity) ([]byte, error) {

@@ -157,8 +157,6 @@ func (u *UI) parkedRow(key bridge.LocalKeyView) fyne.CanvasObject {
 					forget.SetText(sentence(err.Error()))
 				}
 			})
-
-			u.pollNow()
 		})
 	})
 
@@ -244,8 +242,6 @@ func (u *UI) endorsementRow(item bridge.EndorsementSummaryView) fyne.CanvasObjec
 
 				u.openRetractedSheet(item, result)
 			})
-
-			u.pollNow()
 		})
 	})
 
@@ -481,7 +477,7 @@ func (u *UI) openOfferSheet(offer bridge.KeyOfferView) {
 // cannot be undone — handing the key over and removing it — each behind a
 // second press.
 func (u *UI) openKeySheet(key bridge.KeyView) {
-	peers := u.snap.Instance.Peers
+	peers := u.in.Peers
 
 	u.openSheet(key.Label, func(s *sheet) []fyne.CanvasObject {
 		head := []fyne.CanvasObject{
@@ -545,8 +541,6 @@ func (u *UI) agentUseCard(key bridge.KeyView) *toggleCard {
 				offered = now.AgentUse
 				c.set(desktop.AgentUseOf(offered))
 			})
-
-			u.pollNow()
 		})
 	})
 
@@ -579,8 +573,6 @@ func (u *UI) enabledCard(key bridge.KeyView) *toggleCard {
 				disabled = now.Disabled
 				c.set(desktop.EnabledOf(disabled))
 			})
-
-			u.pollNow()
 		})
 	})
 
@@ -670,8 +662,6 @@ func (u *UI) newSendKeyCard(s *sheet, key bridge.KeyView, peers []bridge.PeerVie
 				c.send.button.SetText(desktop.Sent(name))
 				setSaid(c.send.said, desktop.SentNote)
 			})
-
-			u.pollNow()
 		})
 	}
 
@@ -709,8 +699,6 @@ func (u *UI) removeKeyPress(s *sheet, key bridge.KeyView) *pressButton {
 				// The sheet was about a key that no longer exists.
 				s.close()
 			})
-
-			u.pollNow()
 		})
 	})
 

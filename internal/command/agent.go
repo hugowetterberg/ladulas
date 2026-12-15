@@ -109,6 +109,8 @@ func startChildren(ctx context.Context, instance *app.App) (func(), error) {
 	opts := child.Options{
 		Version: version.String(),
 		Logger:  instance.Config.Logger,
+		// A child going down reaches the window at once (decision CE).
+		OnChange: instance.ChildrenChanged,
 	}
 
 	for env, field := range map[string]*time.Duration{

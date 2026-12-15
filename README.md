@@ -1250,8 +1250,8 @@ made the request to set the mark (decision BS); a desktop card for another
 machine's request does not offer it yet.
 
 **Every form is in a sheet** over the window rather than on a page, so the
-four-second poll never empties a field — except the Tools pages' editors,
-which the poll never repaints — and everything that cannot be undone —
+page being built again never empties a field — except the Tools pages'
+editors, which nothing rebuilds — and everything that cannot be undone —
 handing a key over, removing one, ending a pairing, taking a promise back —
 asks twice, the first press turning the button into the sentence it would
 carry out.
@@ -1518,16 +1518,13 @@ decision BZ), and a CI job builds it and runs sync's tests on a macOS
 runner. The desktop application and the SSH agent on a Mac have not been
 run.
 
-**The window still polls for everything but the store's state.**
-`ControlService.Observe` (decision CE) tells a front end what changed as
-it changes. The window takes the store's state and the children from it —
-the gate, the tray and the sidebar's state line follow a seal at once,
-window shown or not — but every page's contents still come from reading
-the whole instance every 4 s while the window is shown, asked for at once
-after the store's state changes. In the daemon only the lock state
-announces its changes; every other topic is worked out again every 2 s
-and sent when it differs, so the children can reach the tray up to 2 s
-late.
+**The phone and `ladulas tui` still read the whole instance.** The window
+draws everything from `ControlService.Observe` (decision CE) and reads the
+instance on no timer — it read all of it every 4 s while shown until
+2026-12-15 — but the bridge's `GET /api/v1/instance` stays for the other
+front ends until they move onto the stream. A peer's last-seen time moving
+while it stays online is not announced, and the broker's files edited by
+hand outside the daemon are picked up on a reload.
 
 **A request made in the first moments after pairing can be refused for no
 better reason than timing.** Pairing writes the trust record; the link that

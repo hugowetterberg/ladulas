@@ -227,17 +227,24 @@ func (s *sheet) whenClosed(fn func()) {
 	s.onClose = append(s.onClose, fn)
 }
 
-// reread reads the instance again after something changed it, and draws the
-// page on screen again whatever its stamp says: the viewer's
-// `state.refresh()`. A live page would have been repainted by the reading if
-// it drew what moved; this is for the peer page, which the poll never
-// repaints, and which a rename or a change of key access has just made
-// stale. Call it off the UI goroutine.
+// reread draws the page on screen again after a sheet changed something it
+// shows: the viewer's `state.refresh()`. A live page is built again by the
+// event if it lays out what moved; this is for the peer page, which events do
+// not build again by themselves, and which a rename or a change of key access
+// has just made stale.
+//
+// The write's event may have arrived already or may be on its way, so the
+// page is drawn now from what the stream has said, and again when the peers
+// topic next says anything (decision CE). Call it off the UI goroutine.
 func (u *UI) reread() {
-	u.pollNow()
-
 	u.do(func() {
-		if u.route.Name == desktop.RoutePeer && u.gate == nil && u.read {
+		if u.route.Name != desktop.RoutePeer {
+			return
+		}
+
+		u.redraw[desktop.TopicPeers] = true
+
+		if u.gate == nil && u.ready() {
 			u.paint(true)
 		}
 	})

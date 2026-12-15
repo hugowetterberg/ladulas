@@ -108,10 +108,6 @@ type Config struct {
 	// state (decision BD). Nil imports nothing, which is what a test or a
 	// scratch instance wants: the daemon's command line sets the user's own.
 	Imports *credimport.Sources
-	// ObserveSlowTick is how often an Observe stream works out again the
-	// topics whose producers do not announce their changes yet (decision
-	// CE). Zero is DefaultObserveSlowTick; the tests shorten it.
-	ObserveSlowTick time.Duration
 	// Logger defaults to slog.Default().
 	Logger *slog.Logger
 }
@@ -144,10 +140,6 @@ func (c Config) WithDefaults() Config {
 
 	if c.Logger == nil {
 		c.Logger = slog.Default()
-	}
-
-	if c.ObserveSlowTick <= 0 {
-		c.ObserveSlowTick = DefaultObserveSlowTick
 	}
 
 	return c
@@ -532,6 +524,12 @@ func build(cfg Config) (*App, error) {
 	// whichever one is current rather than holding one.
 	tools.OnChange(instance.toolRulesChanged)
 
+	// Every entry in the log is a decision or something the instance did:
+	// the activity topic follows the log (decision CE).
+	auditLog.Observe(func(*ladulasv1.AuditEntry) {
+		instance.touch(ladulasv1.ObserveTopic_OBSERVE_TOPIC_ACTIVITY)
+	})
+
 	// A resolution naming a strict secret is a person's, whatever a rule
 	// says (decision BP). The marks are in the store, so a sealed instance
 	// has none — and no rules or engine to ask about them.
@@ -609,6 +607,9 @@ func (a *App) buildCore(vault *keystore.Vault) (*core, error) {
 		GrantUses:    vault,
 		Audit:        a.Audit,
 		Logger:       cfg.Logger,
+		OnPending: func() {
+			a.touch(ladulasv1.ObserveTopic_OBSERVE_TOPIC_PENDING)
+		},
 	})
 	if err != nil {
 		return nil, err
@@ -617,6 +618,9 @@ func (a *App) buildCore(vault *keystore.Vault) (*core, error) {
 	a.loadToolRules(vault)
 
 	engine.SetToolRules(a.Tools)
+
+	// Every write of the store is news to the Observe streams (decision CE).
+	vault.OnChange(a.storeChanged)
 
 	a.removeRetiredDirs(cfg.DataDir)
 
@@ -746,6 +750,15 @@ func (a *App) buildPeerNode(built *core) (*peer.Node, error) {
 			if observe := a.tunnelObserver(); observe != nil {
 				observe(event)
 			}
+
+			// What the tunnel switch says beside it is the settings
+			// topic's; the node tells the peers topic itself.
+			a.touch(ladulasv1.ObserveTopic_OBSERVE_TOPIC_SETTINGS)
+		},
+		// A borrowed key is available while its holder's link is up, so a
+		// peer moving moves the keys topic too.
+		OnChange: func() {
+			a.touch(ladulasv1.ObserveTopic_OBSERVE_TOPIC_PEERS, ladulasv1.ObserveTopic_OBSERVE_TOPIC_KEYS)
 		},
 	})
 	if err != nil {
@@ -848,6 +861,8 @@ func (a *App) Engine() *approval.Engine {
 // toolRulesChanged has the current engine look at its waiting tool requests
 // again. A sealed instance has none waiting.
 func (a *App) toolRulesChanged() {
+	a.touch(ladulasv1.ObserveTopic_OBSERVE_TOPIC_TOOLS)
+
 	if engine := a.Engine(); engine != nil {
 		engine.ReconsiderToolRequests()
 	}
@@ -1042,6 +1057,9 @@ func (a *App) Reload() error {
 	if current.peer != nil {
 		current.peer.Reconcile()
 	}
+
+	// Everything may have moved: the store, the policy, the rules.
+	a.hub.TouchAll()
 
 	a.lifecycle("store and policy reloaded")
 

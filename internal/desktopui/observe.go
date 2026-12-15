@@ -5,21 +5,13 @@ import (
 	"time"
 
 	"github.com/hugowetterberg/ladulas/internal/desktop"
-	"github.com/hugowetterberg/ladulas/pkg/bridge"
+	"github.com/hugowetterberg/ladulas/internal/frontend"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 )
 
-// liveLock is the store's state as the Observe stream said it.
-type liveLock struct {
-	lock bridge.LockView
-	away bool
-}
-
 // Observed implements desktop.Screen: an event off the Observe stream
-// (decision CE), after the desktop has redrawn the tray from it. The gate and
-// the sidebar take it on the UI goroutine at once, ahead of any page: what a
-// seal changes reaches the screen without waiting for the instance to be
-// read, or for a page to be built from the reading.
+// (decision CE), after the desktop has redrawn the tray from it. Everything
+// the window draws arrives this way; nothing reads the instance on a timer.
 func (u *UI) Observed(event desktop.Observed) {
 	u.do(func() {
 		u.observed(event)
@@ -27,55 +19,99 @@ func (u *UI) Observed(event desktop.Observed) {
 }
 
 // observed is Observed on the UI goroutine.
+//
+// The sidebar and the gate take a lock event at once, ahead of any page:
+// what a seal changes reaches the screen without waiting for a page to be
+// built. Lifting the gate leaves the pane empty under the fade, and the page
+// is built on a later pass, so that the gate and the sidebar are not held up
+// by it. Any other event moves in place what a page can move, and builds the
+// page again only when it changes what the page lays out (desktop.Repaint).
 func (u *UI) observed(event desktop.Observed) {
 	defer u.logPainted(event)
 
-	switch {
-	case event.Lost:
-		// What the stream said no longer holds; a reading says what does,
-		// until the stream is back.
-		u.live = nil
+	u.in = event.Instance
 
-		u.Go(u.pollNow)
-
-		return
-	case event.Topic != ladulasv1.ObserveTopic_OBSERVE_TOPIC_LOCK:
-		// The children are the tray's, which the desktop has drawn.
-		return
+	topic := event.Topic
+	if event.Lost {
+		// The desktop says what it knows of the store without the stream.
+		topic = desktop.TopicLock
 	}
 
-	next := liveLock{lock: event.Lock, away: event.Away}
-	changed := u.live == nil || *u.live != next
-	u.live = &next
+	u.have[topic] = true
 
-	if !changed {
+	if topic == desktop.TopicTools {
+		u.setToolCounts(event.Tools)
+
 		return
 	}
 
-	u.overlay(&u.snap.Instance)
+	u.nav.set(u.in)
 
-	u.nav.setLock(lockOf(u.snap.Instance))
+	if topic == desktop.TopicLock {
+		gated, lifted := u.paintGate()
+		if gated {
+			return
+		}
 
-	// The gate first, and nothing else in this pass: lifting it leaves
-	// the pane empty under the fade, and the page is built on the next
-	// one, so that the gate and the sidebar are not held up by it.
-	gated, lifted := u.paintGate()
-	if lifted && !u.read {
-		u.stale = true
-	}
+		if lifted {
+			u.stale = true
 
-	if !gated && u.read {
-		u.Go(func() {
-			u.do(func() {
-				u.paint(lifted)
+			u.Go(func() {
+				u.do(func() {
+					u.paint(false)
+				})
 			})
-		})
+
+			return
+		}
+	} else if u.gate != nil {
+		return
 	}
 
-	// What else the store's state changes — the keys, the grants, the
-	// machines an unlock makes readable — is read at once rather than at
-	// the next tick.
-	u.Go(u.pollNow)
+	u.repaint(topic)
+}
+
+// repaint draws a topic's event on the page on screen: by building the page
+// again when the event changed what it lays out, or what somebody asked to
+// see again, and by moving values in place otherwise. Call it on the UI
+// goroutine.
+func (u *UI) repaint(topic desktop.Topic) {
+	if u.stale || !u.ready() {
+		u.paint(false)
+
+		return
+	}
+
+	again := u.redraw[topic]
+	delete(u.redraw, topic)
+
+	if again || desktop.Repaint(u.route, topic, u.drawn, u.in) {
+		u.build()
+	}
+
+	// Home's feed, its counts of uses and the names on it move between the
+	// events that build it again, which leave them out of what they
+	// compare.
+	if u.home != nil {
+		u.home.setPeople(u.in)
+		u.home.setRecent(u.in.Recent)
+		u.home.setUses(u.in.Grants)
+	}
+
+	if u.req != nil {
+		u.req.observe(u.in.Pending)
+	}
+}
+
+// setToolCounts is the tools topic, which the sidebar counts. Call it on the
+// UI goroutine.
+func (u *UI) setToolCounts(tools frontend.ToolCounts) {
+	if tools.Sealed {
+		return
+	}
+
+	u.nav.setTools(tools.Servers, tools.Commands, tools.Secrets)
+	u.nav.setRuleProblems(tools.RuleProblems)
 }
 
 // logPainted logs how long an event took from the stream to the screen, which
@@ -85,19 +121,6 @@ func (u *UI) logPainted(event desktop.Observed) {
 		"topic", topicName(event.Topic),
 		"lost", event.Lost,
 		"took", time.Since(event.Arrived))
-}
-
-// overlay puts the stream's word on the store's state over a reading's. The
-// reading's own view is left alone, since the poller compares it with the
-// next one.
-func (u *UI) overlay(in *bridge.InstanceView) {
-	if u.live == nil {
-		return
-	}
-
-	lock := u.live.lock
-	in.Lock = &lock
-	in.Away = u.live.away
 }
 
 // topicName is a topic as a log says it: "lock" rather than

@@ -847,12 +847,16 @@ opens itself, once, the moment it attaches to a sealed instance.
 ### The gate or the tray is slow to follow a seal
 
 The window learns the store's state from the daemon's `Observe` stream
-(decision CE), not from its 4 s reading, so a seal should put the gate up
+(decision CE), as it does everything it draws, so a seal should put the gate up
 and the tray's dot on slate well inside a third of a second, window shown or
 not. With `LADULAS_LOG_LEVEL=debug` on `ladulas gui`, each event the window
 paints logs `observed event painted` with its `topic` and how long it `took`
 from arriving to being drawn; `the observe stream broke` says the stream is
-down and the window has gone back to its readings until it reconnects.
+down: the window's pages stay as they were drawn until it reconnects, when
+every watched topic is sent again. Nothing reads the instance on a timer
+any more, so a page that is stale after a change the daemon made is a
+producer that does not touch its topic (architecture §14, decision CE) —
+not something a longer wait will fix.
 
 **Action:** no `observed event painted` line at all after a seal means the
 stream is not up — a daemon too old to serve `Observe`, or the window on a
@@ -985,8 +989,8 @@ has to run there: `desktopui.Run` is called from `runShell` on the goroutine
 that runs actions elsewhere — leaves the first main-thread call waiting for a
 loop that is not running (§12). The other way to stop it is the UI goroutine
 waiting on something that is waiting on it: `fyne.DoAndWait` called from the
-UI goroutine, or a lock the UI goroutine takes while a poll reading that holds
-it hands itself back to the UI goroutine. The shell's tests found the second
+UI goroutine, or a lock the UI goroutine takes while something that holds it —
+the poller's reading, until decision CE — hands itself back to the UI goroutine. The shell's tests found the second
 as a hang; production's asynchronous `fyne.Do` hides it. **Look at what `Run`
 is called from, and at any new lock the UI goroutine takes.**
 

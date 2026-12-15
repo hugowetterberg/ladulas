@@ -244,8 +244,6 @@ func (u *UI) unlockAtLoginCard(view bridge.UnlockAtLoginView) fyne.CanvasObject 
 					c.fail(err)
 				})
 			}
-
-			u.pollNow()
 		})
 	})
 
@@ -270,8 +268,6 @@ func (u *UI) tunnelCard(view bridge.TunnelView) fyne.CanvasObject {
 					c.fail(err)
 				})
 			}
-
-			u.pollNow()
 		})
 	})
 
@@ -352,8 +348,6 @@ func (u *UI) openListenSheet(view bridge.ListenView) {
 
 					setSaid(said, desktop.ListenSaid(change))
 				})
-
-				u.pollNow()
 			})
 		}
 
@@ -463,8 +457,6 @@ func (u *UI) openSignTimeoutSheet(settings bridge.SettingsView) {
 
 					s.close()
 				})
-
-				u.pollNow()
 			})
 		})
 

@@ -604,6 +604,9 @@ func (a *App) LogKeyTransfer(detail, fingerprint string) {
 // of added keys legible, and a log line somebody has to parse is a column
 // nobody can filter on.
 func (a *App) logLocalKey(event agent.LocalKeyEvent) {
+	// Added, forgotten, expired or promoted, the keys topic lists it.
+	a.touch(ladulasv1.ObserveTopic_OBSERVE_TOPIC_KEYS)
+
 	detail := fmt.Sprintf("parked key %s: %s",
 		event.Kind, agent.LocalKeyDescription(event.Key))
 

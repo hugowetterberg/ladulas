@@ -48,8 +48,8 @@ type homeView struct {
 	ages    []*ageLabel
 	endings []*endedClock
 	// uses is each live grant's use count, by grant id, moved in place by
-	// setUses: Home's stamp leaves the uses out, so that a grant being used
-	// does not build the page again.
+	// setUses: what Home lays out of the grants (desktop.Shape) leaves the
+	// uses out, so that a grant being used does not build the page again.
 	uses map[string]*widget.Label
 
 	// The feed, and the readings its rows were drawn from.

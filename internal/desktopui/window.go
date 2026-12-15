@@ -86,90 +86,42 @@ func (u *UI) hideWindow() {
 	u.visible(false)
 }
 
-// visible says whether the window is on screen, which is whether the poller
-// runs. The tray's left click shows the window without asking this package,
-// which is why entering the foreground says so too (see Start).
+// visible says whether the window is on screen, which is whether the daemon
+// is asked for what it draws (desktop.TopicsFor). The tray's left click shows
+// the window without asking this package, which is why entering the
+// foreground says so too (see Start).
 func (u *UI) visible(on bool) {
 	if u.shown.Swap(on) == on {
 		return
 	}
 
-	u.wantPoll.Store(on)
-
-	// Off the UI goroutine: hiding waits for a reading in flight, and the
-	// reading hands its result back to this goroutine.
-	u.Go(u.syncPoller)
+	u.watch()
 }
 
-// syncPoller starts or stops the poller to match the window. Changes made
-// in quick succession are applied in whatever order their goroutines run,
-// and each applies the latest wish rather than its own, so the last one
-// wins whichever that is.
-func (u *UI) syncPoller() {
-	u.pollMu.Lock()
-	defer u.pollMu.Unlock()
-
-	if u.poller == nil {
+// watch tells the desktop what the window shows now. Call it on the UI
+// goroutine.
+func (u *UI) watch() {
+	if u.host == nil {
 		return
 	}
 
-	if u.wantPoll.Load() {
-		u.poller.Show(u.ctx)
-
-		return
-	}
-
-	u.poller.Hide()
+	u.host.Watch(u.route, u.shown.Load())
 }
 
-// deliver is a reading that differs from the last. It runs on the poller's
-// goroutine: the store state goes to the desktop from here, because that
-// redraws the tray, which comes back to the UI goroutine by itself.
-//
-// The tray is not told from here any more: the store's state and the
-// children reach it from the Observe stream (decision CE), and a reading
-// that set out before a seal would have put the old state back on it.
-func (u *UI) deliver(snap desktop.Snapshot) {
-	u.do(func() {
-		u.apply(snap)
-	})
-}
-
-// apply draws a reading: the title, the sidebar, and the pane if what it
-// draws changed. Call it on the UI goroutine.
-func (u *UI) apply(snap desktop.Snapshot) {
-	if snap.Err != nil {
-		// The bridge is this process's own handler, so this is the
-		// window's half broken rather than a daemon that is down — that
-		// arrives as a lock state (decision Z). What was drawn stays.
-		u.say(sentence(snap.Err.Error()))
-
-		return
+// ready says the stream has said everything the page at route draws, so
+// that it can be drawn without a blank where a list goes.
+func (u *UI) ready() bool {
+	if !u.have[desktop.TopicLock] {
+		return false
 	}
 
-	u.say("")
-
-	u.overlay(&snap.Instance)
-	u.snap = snap
-	u.read = true
-
-	u.nav.set(snap.Instance)
-	u.paint(false)
-
-	// Home's feed follows the log between the readings that build Home
-	// again, which leave the decisions out of what they compare.
-	if u.home != nil {
-		u.home.setPeople(snap.Instance)
-		u.home.setRecent(snap.Instance.Recent)
-		u.home.setUses(snap.Instance.Grants)
+	for _, topic := range desktop.PageTopics(u.route) {
+		if !u.have[topic] {
+			return false
+		}
 	}
 
-	// The Tools counts are not in the instance view, so the sidebar reads
-	// them once the store is open, and the Tools pages keep them current.
-	if !u.toolsCounted && u.host != nil && u.host.Tools() != nil && !desktop.Gated(lockOf(snap.Instance)) {
-		u.toolsCounted = true
-		u.Go(u.refreshToolCounts)
-	}
+	return true
 }
 
 // navigate moves the pane to a route. Nothing navigates on its own: a route
@@ -184,27 +136,27 @@ func (u *UI) navigate(route desktop.Route) {
 	}
 
 	u.nav.highlight(route)
+	u.watch()
 	u.paint(true)
 }
 
 // paint puts the right thing in the pane. force is a navigation, which
-// draws the page whatever its stamp; without it the page is drawn again only
-// when desktop.Repaint says what it draws has changed, so the poll does not
-// throw away somebody's scroll position to show them the same thing again.
+// builds the page whatever it shows; without it the page is built only when
+// it is not on screen yet. An event that changes what a page lays out builds
+// it through repaint instead.
 //
 // The gate replaces the pane wherever the reader is standing while the store
 // is gated (paintGate). Call it on the UI goroutine.
 func (u *UI) paint(force bool) {
-	// The gate needs nothing but the store's state, which the stream says
-	// before the first reading does.
+	// The gate needs nothing but the store's state.
 	gated, lifted := u.paintGate()
 	if gated {
 		return
 	}
 
-	if !u.read {
-		// Nothing to draw from yet: the first reading draws the page,
-		// whether or not the poll would repaint it.
+	if !u.ready() {
+		// Nothing to draw from yet: the event that brings the last of
+		// what the page draws builds it.
 		u.stale = true
 
 		return
@@ -215,16 +167,22 @@ func (u *UI) paint(force bool) {
 		force = true
 	}
 
-	if force || desktop.Repaint(u.route, u.painted, u.snap) {
-		u.setPane(u.pageFor(u.route, u.snap.Instance))
-		u.painted = u.snap.Stamp(u.route)
+	if force {
+		u.build()
 	}
 
-	// A request page is never repainted by the poll, but it does learn
-	// from it that the request it shows stopped waiting.
+	// A request page is never built again by an event, but it does learn
+	// from the pending topic that the request it shows stopped waiting.
 	if u.req != nil {
-		u.req.observe(u.snap.Instance.Pending)
+		u.req.observe(u.in.Pending)
 	}
+}
+
+// build builds the page at route from what the stream has said. Call it on
+// the UI goroutine.
+func (u *UI) build() {
+	u.setPane(u.pageFor(u.route, u.in))
+	u.drawn = u.in
 }
 
 // paintGate puts the gate up while the store is gated or somebody asked to
@@ -232,14 +190,14 @@ func (u *UI) paint(force bool) {
 // was just taken down, leaving the pane empty for the page to be drawn into.
 //
 // The gate is rebuilt only when what it says changes: it is the one page
-// with a text field in it, and a poll that rebuilt it would wipe what
+// with a text field in it, and an event that rebuilt it would wipe what
 // somebody was typing (decision AF). Call it on the UI goroutine.
 func (u *UI) paintGate() (gated, lifted bool) {
-	if !u.read && u.live == nil {
+	if !u.have[desktop.TopicLock] {
 		return false, false
 	}
 
-	lock := lockOf(u.snap.Instance)
+	lock := lockOf(u.in)
 	gate := desktop.GateOf(lock)
 
 	if u.unlocking && gate.Open {
@@ -247,13 +205,13 @@ func (u *UI) paintGate() (gated, lifted bool) {
 	}
 
 	if desktop.Gated(lock) || u.unlocking {
-		u.painted = desktop.Stamp{}
+		u.drawn = bridge.InstanceView{}
 		// The gate goes up in place, and a page under it does not slide
 		// in later as if it had just been asked for.
 		u.slideNext = desktop.SlideNone
 
 		if u.gate != nil && u.gate.shows == gate && u.gate.soft == !desktop.Gated(lock) {
-			u.gate.identify(u.snap.Instance)
+			u.gate.identify(u.in)
 
 			return true, false
 		}

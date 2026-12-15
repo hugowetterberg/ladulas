@@ -100,10 +100,9 @@ func (p *requestPage) answered(body bridge.AnswerBody, err error) {
 	}
 
 	// The toast hands itself to the UI goroutine, so it is said from off
-	// it, with the reading that takes the request off Home.
+	// it. The pending topic takes the request off Home.
 	p.u.Go(func() {
 		p.u.toast(said)
-		p.u.pollNow()
 	})
 }
 

@@ -2,9 +2,9 @@
 // toolkit in it (§12, decision AA).
 //
 // It holds the popup queue, the card and the grant picker composed from the
-// bridge's views, the redraw stamps, the gate's words, the tray's state and
-// the single-instance socket. What it does not hold is a pixel: the window
-// is reached through Screen, so that a toolkit draws what it is told and
+// bridge's views, the topics a page draws and what it lays out of them, the
+// gate's words, the tray's state and the single-instance socket. What it does
+// not hold is a pixel: the window is reached through Screen, so that a toolkit draws what it is told and
 // decides nothing, and everything here is testable without a display. The
 // Fyne shell in internal/desktopui is the toolkit that draws it (decision
 // BB).
@@ -58,11 +58,15 @@ type Desktop struct {
 	// trayMu orders the tray's redraws, so that two changes noticed at once
 	// cannot reach the screen in the opposite order. It is taken before mu.
 	trayMu sync.Mutex
+	// tellMu orders what the screen is told about the model, so that a
+	// lock state worked out without the stream cannot land after, and undo,
+	// an event the stream delivered meanwhile.
+	tellMu sync.Mutex
 
 	mu       sync.Mutex
 	attached bool
-	// observing says the Observe stream is up, so lock is what it last
-	// said rather than what a Status call read.
+	// observing says the Observe stream is up and has said something, so
+	// lock is what it last said rather than what a Status call read.
 	observing bool
 	lock      bridge.LockView
 	// away is the daemon's word that nobody is here, so its tool rules are
@@ -72,8 +76,11 @@ type Desktop struct {
 	sync TrayPart
 	// children is the daemon's children's part, from the children topic.
 	children TrayPart
-	tray     Tray
-	drawn    bool
+	// model is every topic the Observe stream has said, as the window draws
+	// it (frontend.ApplyObserved).
+	model bridge.InstanceView
+	tray  Tray
+	drawn bool
 }
 
 // New builds a desktop. It makes no call: a desktop starts whether or not a
@@ -273,6 +280,12 @@ func (d *Desktop) setAttached(attached bool) {
 	d.mu.Unlock()
 
 	d.refreshTray()
+
+	// Without the stream, the window hears of the daemon coming and going
+	// from here.
+	if !observing {
+		d.tellLock(false)
+	}
 
 	if attached && Gated(lock) {
 		d.screen.ShowMain(Route{Name: RouteSettings})

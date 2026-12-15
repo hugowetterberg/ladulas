@@ -12,6 +12,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/hugowetterberg/ladulas/internal/auditdb"
+	"github.com/hugowetterberg/ladulas/pkg/keystore"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 )
 
@@ -23,9 +24,9 @@ import (
 // from the sources the unary calls read, and compared with proto.Equal, so a
 // change that changes nothing a client draws is not sent at all.
 //
-// When it looks is the hub's business (hub.go): a touch for a hooked topic,
-// a lock transition for all of them, and the slow tick for the topics whose
-// producers do not touch yet.
+// When it looks is the hub's business (hub.go): a producer's touch for the
+// topics it moved, a lock transition for all of them — and, for what changes
+// with time alone, the instant the stream worked out it would (observer.due).
 
 // observeCoalesce is the least time between two events for one bursty topic
 // on one stream. It caps an agent's burst at ten events a second instead of
@@ -81,9 +82,6 @@ func (s *controlService) Observe(
 
 	o := newObserver(s, stream.Send)
 
-	tick := time.NewTicker(s.app.Config.ObserveSlowTick)
-	defer tick.Stop()
-
 	var (
 		wait  *time.Timer
 		waitC <-chan time.Time
@@ -130,8 +128,6 @@ func (s *controlService) Observe(
 			o.setTopics(req)
 		case <-sub.notify:
 			o.moved()
-		case <-tick.C:
-			o.unhooked()
 		case <-waitC:
 		}
 	}
@@ -152,6 +148,9 @@ type observer struct {
 	// sentAt is when each coalesced topic was last sent.
 	sentAt map[ladulasv1.ObserveTopic]time.Time
 	dirty  map[ladulasv1.ObserveTopic]bool
+	// due is when each topic next changes by itself, with nothing written:
+	// the first grant to run out, the first ended one to leave the list.
+	due map[ladulasv1.ObserveTopic]time.Time
 	// activityHead is the audit log's newest row when activity was last
 	// read; zero before the first read.
 	activityHead int64
@@ -169,6 +168,7 @@ func newObserver(
 		seen:   map[ladulasv1.ObserveTopic]uint64{},
 		sentAt: map[ladulasv1.ObserveTopic]time.Time{},
 		dirty:  map[ladulasv1.ObserveTopic]bool{},
+		due:    map[ladulasv1.ObserveTopic]time.Time{},
 	}
 }
 
@@ -222,6 +222,7 @@ func (o *observer) forget(topic ladulasv1.ObserveTopic) {
 	delete(o.seen, topic)
 	delete(o.sentAt, topic)
 	delete(o.dirty, topic)
+	delete(o.due, topic)
 
 	if topic == ladulasv1.ObserveTopic_OBSERVE_TOPIC_ACTIVITY {
 		o.activityHead = 0
@@ -238,15 +239,6 @@ func (o *observer) moved() {
 	}
 }
 
-// unhooked marks the watched topics nothing touches yet, for the slow tick.
-func (o *observer) unhooked() {
-	for topic := range o.wanted {
-		if !hookedTopics[topic] {
-			o.dirty[topic] = true
-		}
-	}
-}
-
 // flush works out and sends every dirty topic that may be sent now, and
 // returns when the earliest one held back by coalescing may be, or zero when
 // none is.
@@ -255,14 +247,27 @@ func (o *observer) flush(ctx context.Context) (time.Time, error) {
 
 	now := time.Now()
 
+	sooner := func(at time.Time) {
+		if next.IsZero() || at.Before(next) {
+			next = at
+		}
+	}
+
+	for topic, at := range o.due {
+		if now.Before(at) {
+			continue
+		}
+
+		delete(o.due, topic)
+		o.dirty[topic] = true
+	}
+
 	for topic := range o.dirty {
 		if coalescedTopics[topic] {
 			if at, sent := o.sentAt[topic]; sent {
 				due := at.Add(observeCoalesce)
 				if now.Before(due) {
-					if next.IsZero() || due.Before(next) {
-						next = due
-					}
+					sooner(due)
 
 					continue
 				}
@@ -274,6 +279,10 @@ func (o *observer) flush(ctx context.Context) (time.Time, error) {
 		if err := o.update(ctx, topic); err != nil {
 			return time.Time{}, err
 		}
+	}
+
+	for _, at := range o.due {
+		sooner(at)
 	}
 
 	return next, nil
@@ -297,6 +306,12 @@ func (o *observer) update(ctx context.Context, topic ladulasv1.ObserveTopic) err
 
 	if event == nil {
 		return nil
+	}
+
+	if at := dueOf(event, time.Now()); at.IsZero() {
+		delete(o.due, topic)
+	} else {
+		o.due[topic] = at
 	}
 
 	if topic != ladulasv1.ObserveTopic_OBSERVE_TOPIC_ACTIVITY {
@@ -469,6 +484,7 @@ func (s *controlService) observedLock() *ladulasv1.ObservedLock {
 	}
 
 	out.PassphraseWrapping, out.KeyringEnrolled = s.wrapping()
+	out.InstanceName, out.Fingerprint = s.identity()
 
 	return out
 }
@@ -702,4 +718,56 @@ func (s *controlService) observedTools(ctx context.Context) (*ladulasv1.Observed
 		PublishedCommands: int32(len(config.GetCommands())),   //nolint:gosec // likewise
 		Secrets:           int32(len(secrets.Msg.GetNames())), //nolint:gosec // likewise
 	}, nil
+}
+
+// dueOf is when what event says next changes with time alone, zero when
+// nothing in it does. Only grants and endorsements run out by themselves;
+// everything else changes because something was written, and a write
+// touches its topic.
+//
+// A parked key's lifetime is not here: the agent ends it with a timer of its
+// own and says so (agent.LocalKeysOptions.OnEvent), which touches the keys
+// topic.
+func dueOf(event *ladulasv1.ObserveEvent, now time.Time) time.Time {
+	var next time.Time
+
+	consider := func(at time.Time) {
+		if !at.After(now) {
+			return
+		}
+
+		if next.IsZero() || at.Before(next) {
+			next = at
+		}
+	}
+
+	switch state := event.GetState().(type) {
+	case *ladulasv1.ObserveEvent_Grants:
+		for _, grant := range state.Grants.GetGrants() {
+			if grant.GetExpiresAt() != nil {
+				consider(grant.GetExpiresAt().AsTime())
+			}
+		}
+
+		// An ended grant is listed for a day, then leaves the list.
+		for _, ended := range state.Grants.GetEnded() {
+			if ended.GetEndedAt() != nil {
+				consider(ended.GetEndedAt().AsTime().Add(keystore.EndedGrantRetention))
+			}
+		}
+
+		for _, held := range state.Grants.GetDelegations() {
+			if at := held.GetDelegation().GetExpiresAt(); at != nil {
+				consider(at.AsTime())
+			}
+		}
+	case *ladulasv1.ObserveEvent_Endorsements:
+		for _, held := range state.Endorsements.GetEndorsements() {
+			if at := held.GetEndorsement().GetExpiresAt(); at != nil {
+				consider(at.AsTime())
+			}
+		}
+	}
+
+	return next
 }

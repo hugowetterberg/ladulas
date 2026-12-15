@@ -56,7 +56,6 @@ func (n *Node) noteReach(fingerprint string, via pathKind, err error) {
 	}
 
 	n.mu.Lock()
-	defer n.mu.Unlock()
 
 	state := n.reached[fingerprint]
 	if state == nil {
@@ -64,18 +63,29 @@ func (n *Node) noteReach(fingerprint string, via pathKind, err error) {
 		n.reached[fingerprint] = state
 	}
 
+	before := *state
+
 	if err != nil {
 		state.online = false
 		state.path = pathNone
 		state.lastErr = err.Error()
-
-		return
+	} else {
+		state.online = true
+		state.path = via
+		state.lastErr = ""
+		state.lastSeen = time.Now()
 	}
 
-	state.online = true
-	state.path = via
-	state.lastErr = ""
-	state.lastSeen = time.Now()
+	// A dial that went as the last one did is not news, however recently
+	// it was made: the time it was made is what Online already says.
+	moved := before.online != state.online || before.path != state.path ||
+		before.lastErr != state.lastErr
+
+	n.mu.Unlock()
+
+	if moved {
+		n.changed()
+	}
 }
 
 func (n *Node) reachOf(fingerprint string) *reach {

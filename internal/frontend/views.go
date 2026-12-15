@@ -80,7 +80,12 @@ func instanceName(status *ladulasv1.StatusResponse) string {
 }
 
 func locations(status *ladulasv1.StatusResponse) []bridge.Location {
-	where := status.GetLocations()
+	return locationsOf(status.GetLocations())
+}
+
+// locationsOf is where an instance keeps its files, as the settings page
+// lists them, from Status or from the Observe stream's settings topic.
+func locationsOf(where *ladulasv1.InstanceLocations) []bridge.Location {
 	if where == nil {
 		return nil
 	}
@@ -250,24 +255,7 @@ func (f *Frontend) delegations() ([]bridge.Delegation, error) {
 		return nil, nil //nolint:nilerr // sealed: nothing to list, as above
 	}
 
-	held := resp.Msg.GetDelegations()
-	out := make([]bridge.Delegation, 0, len(held))
-
-	for _, item := range held {
-		view := bridge.Delegation{
-			Delegation: item.GetDelegation(),
-			UseCount:   int(item.GetUseCount()),
-			Unreported: int(item.GetUnreportedUses()),
-		}
-
-		if received := item.GetReceivedAt(); received != nil {
-			view.ReceivedAt = received.AsTime()
-		}
-
-		out = append(out, view)
-	}
-
-	return out, nil
+	return bridge.DelegationsOf(resp.Msg.GetDelegations()), nil
 }
 
 func (f *Frontend) peers() []bridge.PeerView {
@@ -736,39 +724,8 @@ func (f *Frontend) endorsements() ([]bridge.Endorsement, []bridge.Retraction, er
 		return nil, nil, nil //nolint:nilerr // see above
 	}
 
-	held := resp.Msg.GetEndorsements()
-	out := make([]bridge.Endorsement, 0, len(held))
-
-	for _, item := range held {
-		view := bridge.Endorsement{
-			Endorsement:  item.GetEndorsement(),
-			Published:    item.GetPublished(),
-			InertBecause: item.GetInertBecause(),
-			UseCount:     int(item.GetUseCount()),
-			Unreported:   int(item.GetUnreportedUses()),
-		}
-
-		if received := item.GetReceivedAt(); received != nil {
-			view.ReceivedAt = received.AsTime()
-		}
-
-		out = append(out, view)
-	}
-
-	taken := resp.Msg.GetRetractions()
-	back := make([]bridge.Retraction, 0, len(taken))
-
-	for _, item := range taken {
-		view := bridge.Retraction{Retraction: item.GetRetraction()}
-
-		if received := item.GetReceivedAt(); received != nil {
-			view.ReceivedAt = received.AsTime()
-		}
-
-		back = append(back, view)
-	}
-
-	return out, back, nil
+	return bridge.EndorsementsOf(resp.Msg.GetEndorsements()),
+		bridge.RetractionsOf(resp.Msg.GetRetractions()), nil
 }
 
 func (f *Frontend) retractEndorsement(

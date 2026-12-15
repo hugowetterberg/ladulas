@@ -12561,8 +12561,14 @@ type ObservedLock struct {
 	// keychain. keyring_enrolled is false while sealed, as it is in Status.
 	PassphraseWrapping bool `protobuf:"varint,6,opt,name=passphrase_wrapping,json=passphraseWrapping,proto3" json:"passphrase_wrapping,omitempty"`
 	KeyringEnrolled    bool `protobuf:"varint,7,opt,name=keyring_enrolled,json=keyringEnrolled,proto3" json:"keyring_enrolled,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// The instance's name and identity fingerprint, as Status says them: from
+	// the store while it is open, and from the face written beside it while it
+	// is sealed. They are here rather than in a topic of their own because
+	// they change with the lock state and almost never otherwise.
+	InstanceName  string `protobuf:"bytes,8,opt,name=instance_name,json=instanceName,proto3" json:"instance_name,omitempty"`
+	Fingerprint   string `protobuf:"bytes,9,opt,name=fingerprint,proto3" json:"fingerprint,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ObservedLock) Reset() {
@@ -12642,6 +12648,20 @@ func (x *ObservedLock) GetKeyringEnrolled() bool {
 		return x.KeyringEnrolled
 	}
 	return false
+}
+
+func (x *ObservedLock) GetInstanceName() string {
+	if x != nil {
+		return x.InstanceName
+	}
+	return ""
+}
+
+func (x *ObservedLock) GetFingerprint() string {
+	if x != nil {
+		return x.Fingerprint
+	}
+	return ""
 }
 
 type ObservedChildren struct {
@@ -14321,7 +14341,7 @@ const file_ladulas_v1_local_proto_rawDesc = "" +
 	"\bactivity\x18\x13 \x01(\v2\x1c.ladulas.v1.ObservedActivityH\x00R\bactivity\x12:\n" +
 	"\bsettings\x18\x14 \x01(\v2\x1c.ladulas.v1.ObservedSettingsH\x00R\bsettings\x121\n" +
 	"\x05tools\x18\x15 \x01(\v2\x19.ladulas.v1.ObservedToolsH\x00R\x05toolsB\a\n" +
-	"\x05state\"\x9a\x02\n" +
+	"\x05state\"\xe1\x02\n" +
 	"\fObservedLock\x12+\n" +
 	"\x05state\x18\x01 \x01(\x0e2\x15.ladulas.v1.LockStateR\x05state\x120\n" +
 	"\x05since\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\x12\x16\n" +
@@ -14329,7 +14349,9 @@ const file_ladulas_v1_local_proto_rawDesc = "" +
 	"\x04away\x18\x04 \x01(\bR\x04away\x12#\n" +
 	"\runlock_prompt\x18\x05 \x01(\tR\funlockPrompt\x12/\n" +
 	"\x13passphrase_wrapping\x18\x06 \x01(\bR\x12passphraseWrapping\x12)\n" +
-	"\x10keyring_enrolled\x18\a \x01(\bR\x0fkeyringEnrolled\"G\n" +
+	"\x10keyring_enrolled\x18\a \x01(\bR\x0fkeyringEnrolled\x12#\n" +
+	"\rinstance_name\x18\b \x01(\tR\finstanceName\x12 \n" +
+	"\vfingerprint\x18\t \x01(\tR\vfingerprint\"G\n" +
 	"\x10ObservedChildren\x123\n" +
 	"\bchildren\x18\x01 \x03(\v2\x17.ladulas.v1.ChildStatusR\bchildren\"\x87\x02\n" +
 	"\x15PendingRequestSummary\x12\x1d\n" +

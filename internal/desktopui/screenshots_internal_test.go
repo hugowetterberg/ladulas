@@ -235,7 +235,7 @@ func drawScreenshots(t *testing.T, dir string, size fyne.Size) {
 	// snap is the reading the window drew from. Read it before onUI: the
 	// lock onUI takes is not reentrant.
 	snap := func() bridge.InstanceView {
-		return read(onUI, func() bridge.InstanceView { return u.snap.Instance })
+		return read(onUI, func() bridge.InstanceView { return u.in })
 	}
 
 	// The sidebar's own pages, and what each opens.

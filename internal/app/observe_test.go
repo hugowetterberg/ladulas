@@ -7,9 +7,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/types/known/durationpb"
 
-	"github.com/hugowetterberg/ladulas/internal/app"
 	"github.com/hugowetterberg/ladulas/internal/localapi"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 )
@@ -17,9 +15,9 @@ import (
 // The Observe stream (decision CE): told, not asking. What is worth proving
 // is the budget — a seal reaches a client well inside the 300 ms a person
 // notices — and the shape of the conversation: a topic that joins the set is
-// answered at once, sending the set again sends nothing, a topic nothing
-// touches yet still arrives by the slow tick, and a client that hangs up
-// leaves nothing behind in the daemon.
+// answered at once, sending the set again sends nothing, every topic's
+// producer announces its change, what runs out by itself is sent when it
+// does, and a client that hangs up leaves nothing behind in the daemon.
 
 // observation is one open stream and the events arriving on it.
 type observation struct {
@@ -72,7 +70,13 @@ func observe(t *testing.T, inst *instance) *observation {
 func (o *observation) want(t *testing.T, topics ...ladulasv1.ObserveTopic) {
 	t.Helper()
 
-	if err := o.stream.Send(&ladulasv1.ObserveRequest{Topics: topics}); err != nil {
+	o.wantGrant(t, "", topics...)
+}
+
+func (o *observation) wantGrant(t *testing.T, grant string, topics ...ladulasv1.ObserveTopic) {
+	t.Helper()
+
+	if err := o.stream.Send(&ladulasv1.ObserveRequest{Topics: topics, GrantId: grant}); err != nil {
 		t.Fatalf("send the set: %v", err)
 	}
 }
@@ -106,14 +110,8 @@ func (o *observation) quiet(t *testing.T, limit time.Duration) {
 	}
 }
 
-// slowTickNever keeps the slow tick out of a test that is about something
-// else.
-func slowTickNever(cfg *app.Config) {
-	cfg.ObserveSlowTick = time.Hour
-}
-
 func TestObserveSealReachesTheClientAtOnce(t *testing.T) {
-	inst := startWith(t, slowTickNever)
+	inst := start(t)
 	o := observe(t, inst)
 
 	o.want(t, ladulasv1.ObserveTopic_OBSERVE_TOPIC_LOCK)
@@ -146,7 +144,7 @@ func TestObserveSealReachesTheClientAtOnce(t *testing.T) {
 }
 
 func TestObserveSendsATopicThatJoinsTheSetAtOnce(t *testing.T) {
-	inst := startWith(t, slowTickNever)
+	inst := start(t)
 	o := observe(t, inst)
 
 	o.want(t, ladulasv1.ObserveTopic_OBSERVE_TOPIC_LOCK)
@@ -167,7 +165,7 @@ func TestObserveSendsATopicThatJoinsTheSetAtOnce(t *testing.T) {
 }
 
 func TestObserveSendingTheSetAgainSendsNothing(t *testing.T) {
-	inst := startWith(t, slowTickNever)
+	inst := start(t)
 	o := observe(t, inst)
 
 	set := []ladulasv1.ObserveTopic{
@@ -183,40 +181,10 @@ func TestObserveSendingTheSetAgainSendsNothing(t *testing.T) {
 	o.quiet(t, 300*time.Millisecond)
 }
 
-func TestObserveSlowTickSendsAChange(t *testing.T) {
-	inst := startWith(t, func(cfg *app.Config) {
-		cfg.ObserveSlowTick = 50 * time.Millisecond
-	})
-	o := observe(t, inst)
-
-	o.want(t, ladulasv1.ObserveTopic_OBSERVE_TOPIC_SETTINGS)
-
-	first := o.next(t, 5*time.Second)
-	before := first.GetSettings().GetPolicy().GetSignTimeout().AsDuration()
-
-	// Unchanged, the tick sends nothing.
-	o.quiet(t, 200*time.Millisecond)
-
-	changed := before + time.Minute
-
-	_, err := inst.client.Control().SetSignTimeout(context.Background(),
-		connect.NewRequest(&ladulasv1.SetSignTimeoutRequest{
-			SignTimeout: durationpb.New(changed),
-		}))
-	if err != nil {
-		t.Fatalf("set the signing timeout: %v", err)
-	}
-
-	event := o.next(t, 2*time.Second)
-	if got := event.GetSettings().GetPolicy().GetSignTimeout().AsDuration(); got != changed {
-		t.Errorf("the settings event says %v, want %v", got, changed)
-	}
-}
-
 // A topic that needs the store says sealed rather than ending the stream, and
 // unlocking puts the real state on the same stream at once.
 func TestObserveSealedTopicsComeBackOnUnlock(t *testing.T) {
-	inst := startWith(t, slowTickNever)
+	inst := start(t)
 	o := observe(t, inst)
 
 	o.want(t, ladulasv1.ObserveTopic_OBSERVE_TOPIC_KEYS)
@@ -241,7 +209,7 @@ func TestObserveSealedTopicsComeBackOnUnlock(t *testing.T) {
 }
 
 func TestObserveHangingUpLeavesNoWaiter(t *testing.T) {
-	inst := startWith(t, slowTickNever)
+	inst := start(t)
 	o := observe(t, inst)
 
 	o.want(t, ladulasv1.ObserveTopic_OBSERVE_TOPIC_LOCK)
@@ -266,7 +234,7 @@ func TestObserveHangingUpLeavesNoWaiter(t *testing.T) {
 
 // The client helper reconnects on its own and sends the set again.
 func TestObserverDeliversAndFollowsTheSet(t *testing.T) {
-	inst := startWith(t, slowTickNever)
+	inst := start(t)
 
 	events := make(chan *ladulasv1.ObserveEvent, 16)
 

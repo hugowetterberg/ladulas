@@ -457,8 +457,6 @@ func (p *pairPage) joinNearby() {
 		p.u.do(func() {
 			p.joinDone(p.nearbyJoin, p.nearbySaid, joined, err)
 		})
-
-		p.u.pollNow()
 	})
 }
 
@@ -502,8 +500,6 @@ func (p *pairPage) joinTyped() {
 		p.u.do(func() {
 			p.joinDone(p.join, p.joinSaid, joined, err)
 		})
-
-		p.u.pollNow()
 	})
 }
 

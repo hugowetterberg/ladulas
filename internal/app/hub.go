@@ -2,7 +2,6 @@ package app
 
 import (
 	"sync"
-	"time"
 
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 )
@@ -24,16 +23,36 @@ import (
 // is worked out by the stream, in this process, from the same sources the
 // unary calls read; the hub only says when to look.
 
-// DefaultObserveSlowTick is how often a stream works out again the topics
-// whose producers are not hooked to the hub yet, and sends any that changed.
-// It is a migration aid: each topic leaves it as its producers learn to
-// Touch, and it goes when the last one has.
-const DefaultObserveSlowTick = 2 * time.Second
+// Every topic is announced through the hub: a producer that changes one
+// touches it after the write. Until 2026-12-15 a topic whose producers did not
+// touch yet was worked out again on a slow tick, every 2 s
+// (DefaultObserveSlowTick, Config.ObserveSlowTick), which let the stream ship
+// with only the lock hooked; the tick went when the last producer was hooked.
+// Do not bring it back for a new topic: hook the producer. A tick makes a
+// topic up to a tick late, and every stream pay for working out topics that
+// did not move.
+//
+// What changes with time alone rather than with a write — a grant running
+// out, an ended grant leaving the list a day later — is not a producer to
+// hook. The stream that worked such a topic out knows when it next changes by
+// itself, and looks again then (observer.due).
 
-// hookedTopics are the topics whose every change is announced through the
-// hub, so the slow tick leaves them alone.
-var hookedTopics = map[ladulasv1.ObserveTopic]bool{
-	ladulasv1.ObserveTopic_OBSERVE_TOPIC_LOCK: true,
+// storeTopics are what a write of the store can move: a key, a grant or a use
+// of one, a peer's record, a pairing, an endorsement, a secret, a stored
+// setting, the instance's own name. The store says it was written, not what
+// was written (keystore.Vault.OnChange), so a write touches them all, and
+// each stream works out again only the ones it watches and sends only the
+// ones that differ.
+var storeTopics = []ladulasv1.ObserveTopic{
+	ladulasv1.ObserveTopic_OBSERVE_TOPIC_LOCK,
+	ladulasv1.ObserveTopic_OBSERVE_TOPIC_PEERS,
+	ladulasv1.ObserveTopic_OBSERVE_TOPIC_PAIRINGS,
+	ladulasv1.ObserveTopic_OBSERVE_TOPIC_KEYS,
+	ladulasv1.ObserveTopic_OBSERVE_TOPIC_GRANTS,
+	ladulasv1.ObserveTopic_OBSERVE_TOPIC_GRANT_USES,
+	ladulasv1.ObserveTopic_OBSERVE_TOPIC_ENDORSEMENTS,
+	ladulasv1.ObserveTopic_OBSERVE_TOPIC_SETTINGS,
+	ladulasv1.ObserveTopic_OBSERVE_TOPIC_TOOLS,
 }
 
 type changeHub struct {
@@ -139,4 +158,22 @@ func (h *changeHub) subscribers() int {
 // for a metric; nothing decides anything with it.
 func (a *App) Observers() int {
 	return a.hub.subscribers()
+}
+
+// touch raises topics: what a producer that is not a write of the store calls
+// after its change.
+func (a *App) touch(topics ...ladulasv1.ObserveTopic) {
+	a.hub.Touch(topics...)
+}
+
+// storeChanged is the store's word that it was written (keystore.Vault.OnChange).
+func (a *App) storeChanged() {
+	a.hub.Touch(storeTopics...)
+}
+
+// ChildrenChanged is the children's supervisor saying a child's status moved
+// (child.Options.OnChange). The daemon's command wires it up when it starts
+// the supervisor.
+func (a *App) ChildrenChanged() {
+	a.hub.Touch(ladulasv1.ObserveTopic_OBSERVE_TOPIC_CHILDREN)
 }

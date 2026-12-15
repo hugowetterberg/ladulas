@@ -73,7 +73,7 @@ func newGatePage(u *UI, gate desktop.Gate, soft bool) *gatePage {
 	g.name.SizeName = theme.SizeNameHeadingText
 	g.name.Truncation = fyne.TextTruncateEllipsis
 
-	g.identify(u.snap.Instance)
+	g.identify(u.in)
 
 	words := centred(gate.Words)
 	words.Importance = widget.LowImportance
@@ -212,8 +212,6 @@ func (g *gatePage) submit(u *UI, passphrase desktop.Passphrase) {
 			// Until then the spinner stays.
 			u.unlocking = false
 		})
-
-		u.pollNow()
 	})
 }
 
@@ -310,7 +308,7 @@ func (u *UI) focus(entry *widget.Entry) {
 // a store whose state allows unlocking, and Settings otherwise, where the
 // state is explained. Call it on the UI goroutine.
 func (u *UI) startUnlock() {
-	if !u.read || !desktop.LockActionsOf(lockOf(u.snap.Instance)).Unlock {
+	if !u.have[desktop.TopicLock] || !desktop.LockActionsOf(lockOf(u.in)).Unlock {
 		u.show(desktop.Route{Name: desktop.RouteSettings})
 
 		return

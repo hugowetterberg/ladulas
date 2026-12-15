@@ -115,9 +115,9 @@ func reachCard(reach desktop.PeerReach) fyne.CanvasObject {
 // and ending it, asked twice. What the pairing is for is not here and is not
 // meant to be (decision AD).
 func (u *UI) openPairingSheet(peer bridge.PeerView) {
-	held := u.snap.Instance.Keys
+	held := u.in.Keys
 
-	introduced := desktop.IntroducedHere(u.snap.Instance, peer)
+	introduced := desktop.IntroducedHere(u.in, peer)
 
 	u.openSheet(desktop.PairingSheetTitle(peer), func(s *sheet) []fyne.CanvasObject {
 		// The machines this one introduced stay paired unless asked
@@ -334,8 +334,6 @@ func (u *UI) endPairingPress(s *sheet, peer bridge.PeerView, cascade func() bool
 				s.close()
 				u.navigate(desktop.Home)
 			})
-
-			u.pollNow()
 		})
 	})
 

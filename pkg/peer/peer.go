@@ -174,6 +174,14 @@ type Options struct {
 	// ObserveTunnel is told about every tunnel event, for the metrics port
 	// (internal/observe). Optional.
 	ObserveTunnel func(event string)
+	// OnChange is told when what PeerStatuses, InboundTunnels or
+	// BorrowedKeys would say has moved: a link coming up, going down or
+	// changing path, a peer's offered keys, a phone starting or ending a
+	// held call, a tunnel event. It is how the daemon's Observe stream hears
+	// of a peer at once (decision CE). It may be told more often than
+	// anything moved, never less; it is called with no lock of the node's
+	// held, and must not block. Optional.
+	OnChange func()
 	// Dial makes every direct TCP connection to a peer: the probes that race
 	// a peer's addresses and the connections calls are made over. Nil is a
 	// plain net.Dialer. It exists for an embedder that has to decide how
@@ -202,6 +210,9 @@ const (
 
 // Node is an instance's peer machinery.
 type Node struct {
+	// onChange is Options.OnChange, nil for none.
+	onChange func()
+
 	identity     *identity.Identity
 	trust        Store
 	engine       *approval.Engine
@@ -376,6 +387,7 @@ func New(opts Options) (*Node, error) {
 		endorsements:        opts.Endorsements,
 		mesh:                opts.Mesh,
 		strict:              opts.Strict,
+		onChange:            opts.OnChange,
 		log:                 log,
 		headless:            opts.Headless,
 		heartbeat:           orDuration(opts.Heartbeat, DefaultHeartbeat),
@@ -732,9 +744,12 @@ func (n *Node) holding(fingerprint string, tunnelled bool) func() {
 	n.seen[fingerprint] = time.Now()
 	n.mu.Unlock()
 
+	// Every hold is said, not only the first: whether every call held came
+	// through the tunnel is part of what a listing says too.
+	n.changed()
+
 	return func() {
 		n.mu.Lock()
-		defer n.mu.Unlock()
 
 		n.collecting[fingerprint]--
 		if n.collecting[fingerprint] <= 0 {
@@ -749,6 +764,19 @@ func (n *Node) holding(fingerprint string, tunnelled bool) func() {
 		}
 
 		n.seen[fingerprint] = time.Now()
+
+		n.mu.Unlock()
+
+		n.changed()
+	}
+}
+
+// changed says what a peer listing would say may have moved (Options.OnChange).
+// A link built without a node, as the link's own tests build one, has nobody
+// to tell.
+func (n *Node) changed() {
+	if n != nil && n.onChange != nil {
+		n.onChange()
 	}
 }
 

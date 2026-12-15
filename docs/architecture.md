@@ -4313,8 +4313,9 @@ its limits, and its rules, one link away. A variable whose value is one
 one, starts a Vault reference, or writes a new secret, whose reference is
 put in the row when it is saved. **These editors are pages, not sheets**,
 which is a departure from decision AF's rule that every form is a sheet:
-AF's reason is the poll emptying a field, and the poll never repaints the
-Tools pages (`desktop.Live`), as it never repaints a Rules group. A
+AF's reason is a repaint emptying a field — the poll's until decision CE,
+an event's since — and neither ever rebuilt the Tools pages
+(`desktop.Live`), as neither rebuilt a Rules group. A
 secret's value is the exception, and is typed only in a sheet that hides
 it. Secrets are browsed one folder at a time — a name is its path, so the
 folders are the slashes in the names, at any depth — with a breadcrumb,
@@ -6742,7 +6743,8 @@ anywhere changes the instance payload, and a repaint four seconds later
 emptied the box. A sheet is outside the pane, so the screen is back in the
 set and there is nothing under the poll to empty. **What must not come back
 is a text field drawn into a screen the poll repaints**, whichever screen
-grows one next.
+grows one next. Since decision CE it is an event that rebuilds a screen
+rather than the poll, and the rule is the same.
 
 *Accept a key* is the third, and it is the receiving half of decision S. A
 portable key handed over by a paired machine waits in the store and is not
@@ -7005,7 +7007,8 @@ decision it needs was moved into `internal/desktop` first.
 * The Fyne loop run off main's goroutine (above).
 * A second approver per launch: the single-instance claim comes before the
   toolkit starts.
-* A text field in a page the poll redraws. Forms are sheets.
+* A text field in a page an event rebuilds (the poll did, until decision
+  CE). Forms are sheets.
 * A toolkit split as a package split, as `ladulas-gtk3` was.
 
 ### Where a page keeps its buttons: the footer
@@ -7498,8 +7501,9 @@ fingerprint of the machine it was made to (`requesterFingerprint`: the
 delegate for a promise handed over, the scope's instance for one kept here)
 and `createdAt`, which with `expiresAt` makes the bar. The feed, the clocks,
 the badge and each grant's use count move between readings without Home
-being built again — the poll's stamp for Home leaves the decisions and the
-grants' uses out — so that a new decision, a grant being used or a second
+being built again — what Home lays out of the grants and the activity
+(`desktop.Shape`, the poll's stamp until decision CE) leaves the decisions
+and the grants' uses out — so that a new decision, a grant being used or a second
 passing does not throw away the scroll position.
 
 The uses were in the stamp until 2026-12-15, and that cost more than the
@@ -8188,13 +8192,15 @@ stream, which caps an agent's burst at ten events a second and is still
 well inside the 300 ms. A lock transition touches every topic, because
 what a topic that needs the store says depends on whether it is open.
 
-**A topic whose producers do not touch yet is worked out again on a slow
-tick**, every 2 s (`Config.ObserveSlowTick`, `DefaultObserveSlowTick`),
-and sent only if it changed. That is a migration aid and goes when the
-last producer touches. As of this section only `lock` is hooked — every
-transition already went through `App.setState`, and the away flag moves
-with an approver registering or leaving and with the soft lock — so every
-other topic is correct but up to 2 s late.
+**There was a slow tick, and it is gone.** Until every producer touched,
+a topic whose producers did not was worked out again every 2 s
+(`Config.ObserveSlowTick`, `DefaultObserveSlowTick`) and sent if it had
+changed, which let the stream ship with only `lock` hooked and every other
+topic correct but up to 2 s late. It was a migration aid and went when the
+last producer was hooked (below). Do not bring it back for a new topic:
+hook the topic's producer. A tick makes the topic a tick late, which for
+`pending` and `children` was outside the 300 ms, and makes every stream
+work out topics that did not move.
 
 **A sealed instance answers it.** `lock`, `children` and `activity` come
 from outside the store (the audit log is decision BP's file, not store
@@ -8223,27 +8229,95 @@ tray is redrawn from it first, then the window is handed it
 the sidebar's state line in one pass on the UI goroutine. Nothing in that
 path reads the instance or builds a page: a gate going up empties the pane
 under it, and the page an unlock reveals is built on the next pass, under
-the fade, so the gate never waits for it. The window then asks for a
-reading at once rather than at the next tick, because what an unlock makes
-readable — the keys, the grants, the machines — is still the poller's in
-this phase. The gate needs only the store's state, so a sealed store is
-gated from the stream before the first reading has come back.
+the fade, so the gate never waits for it. The gate needs only the store's
+state, so a sealed store is gated from the stream before anything else has
+arrived.
 
-The stream's word on the store's state **wins over a reading's**: a reading
-is a dozen calls long and may have set out before the seal the stream has
-already reported, and drawing it would take the gate down again. The
-window overlays the stream's state on every reading (`UI.overlay`), and
-the poller no longer tells the tray anything; before this, the tray learnt
+For as long as the window still polled for its pages (until the next
+section's change), it asked for a reading at once after a lock event, and
+the stream's word on the store's state **won over a reading's**: a reading
+was a dozen calls long and could have set out before the seal the stream
+had already reported, and drawing it would have taken the gate down again,
+so the window overlaid the stream's state on every reading (`UI.overlay`).
+The poll stopped telling the tray anything then; before, the tray learnt
 the state from the window's poll, which ran only while the window was
 shown, so with the window closed a seal reached the tray only when the
 approval stream happened to drop. When the stream breaks, the window is
-told (`Observed.Lost`) and goes back to its readings until the stream is
-back; the desktop, likewise, reads the state with `Status` on attaching
-only while there is no stream. `ObservedLock` carries
+told (`Observed.Lost`); the desktop reads the state with `Status` on
+attaching only while there is no stream — counted from the stream's first
+`lock` event, not from its connecting, since a stream that was up but had
+said nothing yet left the attach with no state and sent an open store to
+the gate. `ObservedLock` carries
 `passphrase_wrapping` and `keyring_enrolled` for this, as `Status` says
 them, since they are what the gate offers. At debug level the window logs
 each event's arrival-to-painted time per topic (`observed event painted`,
 `took`), which is where a broken 300 ms budget shows first.
+
+**Every topic is pushed, and the window polls for nothing** (2026-12-15).
+Every producer touches its topic, and the window's pages draw from the
+stream:
+
+* **The store says it was written.** `keystore.Vault.OnChange` is told
+  after every write of the document, which `buildCore` points at the hub;
+  a write touches every topic the store holds (`storeTopics`: keys,
+  grants and their uses, peers' records, pairings, endorsements, secrets,
+  stored settings, and `lock` for the instance's own name). The store does
+  not say what it wrote, and sixty-odd mutators saying it each would be
+  sixty places to forget; a stream works out only the touched topics it
+  watches and sends only those that differ, so the cost of the coarse
+  touch is a few in-process listings.
+* **What lives outside the store says so itself.** The engine's pending
+  set (`approval.Options.OnPending`, on a request starting and stopping to
+  wait), the audit log (`AuditLog.Observe`, for `activity`), the parked
+  keys (their `OnEvent`, expiry included), the tool rules
+  (`toolrules.Store.OnChange`), the children (`child.Options.OnChange`,
+  through `App.ChildrenChanged`), the peer node (`peer.Options.OnChange`:
+  a link up, down or changing path, a peer's offered keys, a phone's held
+  call starting or ending, a dial that went differently from the last, a
+  tunnel event — touching `peers` and `keys`, since a borrowed key is
+  available while its holder is), the policy (`SetSignTimeout`,
+  `SetAnnounceAutoApprovals`), unlock at login, the tunnel's events, a
+  rebind, and the broker's files (the tools-configuration writes). `Reload`
+  touches everything.
+* **What changes with time alone is not a producer.** A grant running out,
+  an ended grant leaving the list after a day, a delegation or an
+  endorsement expiring: the stream that worked the topic out knows when it
+  next changes by itself (`dueOf`) and works it out again then.
+* **Not hooked, deliberately:** a peer's last-seen moving while it is
+  online (every call moves it, and an online peer's row does not draw it),
+  and the broker's files edited by hand outside the daemon, which a reload
+  picks up.
+
+The window keeps a model, not a poller. The desktop applies each event to
+an instance view (`frontend.ApplyObserved`: `GET /api/v1/instance`
+assembled a topic at a time from the same conversions, so a page drawn from
+it says what it said) and hands the window the event with the view
+(`Observed.Instance`). It watches `desktop.TopicsFor(route, shown)`: the
+global topics always, and while the window is shown the window's own
+(`pending`, `peers`, `keys` for the sidebar's badge, `tools` for its
+counts) and the page's (`desktop.PageTopics`), sent again on every
+navigation. A page names what it lays out of each topic
+(`desktop.Shape`), and an event builds the page again only when that
+changed (`desktop.Repaint`); otherwise it moves values in place — Home's
+feed, use counts and names, the sidebar's dots and badges, the tray. The
+`Stamp` field lists became the shapes, a topic at a time. Pages that own
+their data (`desktop.Live` false) are never built by an event; a request
+page still learns from `pending` that its card was answered elsewhere, and
+a machine's page is drawn again after its own sheet's write and on the
+next `peers` event (`UI.reread`).
+
+**What went, and why it must not come back.** `desktop.Poller`,
+`Snapshot`, `Stamp` and `PollInterval`: the window read the whole instance
+every 4 s while shown, and every write asked for a reading at once
+(`pollNow`). It cost a seal up to 4 s on the gate; a reading delivered
+every minute with nothing having happened, because a field ticked by
+itself; and Home rebuilt on every poll while an agent used a grant, which
+re-parsed every face and icon on the page and was the bulk of a window
+found at 2.6 GB of Go heap. With nothing reading the instance, the line
+over the pane that said a reading had failed went too. The bridge's
+`GET /api/v1/instance` stays, for the phone and `ladulas tui`, until they
+are moved onto the stream. A page that wants something the stream does not
+carry gets a topic, or a field on one — not a timer.
 
 Rejected: shortening the poll (above); one stream of everything filtered
 in the client, which works out and sends topics nobody draws when "tell
@@ -8667,7 +8741,7 @@ Added 2026-12-13:
 | CB | Who may print a secret | **A trusted machine, as a reveal.** `ladulas secrets get` is a resolution flagged `reveal`, naming no env file; an agent machine refuses it itself and a holder refuses it from any peer not trusted. Agents get secrets resolved for what they run. Rationale in §9 |
 | CC | What the window's Home shows | **A dashboard.** The machines as tiles of their faces, the live grants as cards with the time they have left, the latest decisions as they happen, and sync's time to reconcile; "Waiting for you" only while something waits. Rationale in §12 |
 | CD | What happens to a grant when it ends | **It is kept, dimmed, for a day.** A grant that runs out or is revoked moves to the store's `ended_grants` with its ledger and how it ended, twelve at most; `ListGrants` returns them as `ended`, and Home draws them under the live cards without buttons. Matching never reads them. Rationale in §12 |
-| CE | How a front end learns what changed | **It is told, on one stream.** `ControlService.Observe` is bidirectional: the client sends the set of topics it wants, the daemon sends each one's whole state at once and on every change. Answered while sealed. Rationale in §14 |
+| CE | How a front end learns what changed | **It is told, on one stream.** `ControlService.Observe` is bidirectional: the client sends the set of topics it wants, the daemon sends each one's whole state at once and on every change. Answered while sealed. Since 2026-12-15 every producer touches its topic, the slow tick is gone, and the window draws every page from the stream — `desktop.Poller`, `Stamp` and `PollInterval` were removed. Rationale in §14 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the

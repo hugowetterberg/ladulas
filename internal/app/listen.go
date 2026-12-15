@@ -321,6 +321,10 @@ func (a *App) startPeerOn(current *core, setting listenSetting) error {
 	current.peer = node
 	a.mu.Unlock()
 
+	// A channel somewhere else, or none: the peers, the pairings, the
+	// borrowed keys and the listen setting all say something new.
+	a.touch(ladulasv1.ObserveTopic_OBSERVE_TOPIC_PEERS, ladulasv1.ObserveTopic_OBSERVE_TOPIC_PAIRINGS, ladulasv1.ObserveTopic_OBSERVE_TOPIC_KEYS, ladulasv1.ObserveTopic_OBSERVE_TOPIC_SETTINGS)
+
 	if node == nil {
 		a.lifecycle("peering switched off")
 

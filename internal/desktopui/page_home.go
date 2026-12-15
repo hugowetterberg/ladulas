@@ -256,8 +256,6 @@ func (u *UI) callOffButton(session string) *kit.Button {
 				u.do(b.Enable)
 				u.toast(sentence(err.Error()))
 			}
-
-			u.pollNow()
 		})
 	})
 
@@ -553,12 +551,12 @@ func (h *homeView) grantCard(grant bridge.GrantSummaryView) fyne.CanvasObject {
 // openGrantSheet is a grant opened from its card: when it ends, to the
 // minute, and what it has covered.
 //
-// What it has covered is read from the latest reading rather than from the
-// card's copy: the card is not built again when a grant is used (Home's
-// stamp leaves the uses out), so its copy lists the uses as they stood when
-// Home was last drawn.
+// What it has covered is read from the latest grants event rather than from
+// the card's copy: the card is not built again when a grant is used (what
+// Home lays out of the grants leaves the uses out), so its copy lists the
+// uses as they stood when Home was last drawn.
 func (u *UI) openGrantSheet(grant bridge.GrantSummaryView) {
-	grant = latestGrant(u.snap.Instance, grant)
+	grant = latestGrant(u.in, grant)
 
 	u.openSheet(grant.Description, func(s *sheet) []fyne.CanvasObject {
 		parts := []fyne.CanvasObject{kit.Muted(desktop.GrantEnds(grant))}
@@ -600,7 +598,7 @@ func latestGrant(in bridge.InstanceView, grant bridge.GrantSummaryView) bridge.G
 // and one that could not be delivered did not happen: the error is said and
 // the sheet stays open on it, since closing would say the extension took.
 func (u *UI) openExtendSheet(grant bridge.GrantSummaryView) {
-	clock := desktop.NewExtendClock(u.snap.Instance.Settings)
+	clock := desktop.NewExtendClock(u.in.Settings)
 
 	u.openSheet(desktop.ExtendTitle, func(s *sheet) []fyne.CanvasObject {
 		said := newSaid()
@@ -626,8 +624,6 @@ func (u *UI) openExtendSheet(grant bridge.GrantSummaryView) {
 
 					s.close()
 				})
-
-				u.pollNow()
 			})
 		})
 

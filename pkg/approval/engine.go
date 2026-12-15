@@ -231,6 +231,11 @@ type Options struct {
 	Logger *slog.Logger
 	// Now defaults to time.Now, and exists so tests can control expiry.
 	Now func() time.Time
+	// OnPending is told whenever a request starts or stops waiting for an
+	// approver, which is what changes Pending. It is how the daemon's
+	// Observe stream hears of the pending set at once (decision CE). It is
+	// called with no lock of the engine's held, and must not block.
+	OnPending func()
 }
 
 // Engine decides requests.
@@ -256,6 +261,8 @@ type Engine struct {
 	audit *AuditLog
 	log   *slog.Logger
 	now   func() time.Time
+	// onPending is Options.OnPending, nil for none.
+	onPending func()
 
 	mu       sync.RWMutex
 	policy   *Policy
@@ -311,6 +318,7 @@ func New(opts Options) (*Engine, error) {
 		log:          log,
 		now:          now,
 		policy:       policy,
+		onPending:    opts.OnPending,
 	}, nil
 }
 

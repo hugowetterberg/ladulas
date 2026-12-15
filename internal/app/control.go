@@ -81,6 +81,22 @@ func (s *controlService) wrapping() (passphrase, keyring bool) {
 	return vault.HasPassphraseWrapping(), vault.KeyringEnrolled()
 }
 
+// identity is the instance's name and fingerprint as Status and Observe's
+// lock topic say them: from the store while it is open, and from the face
+// written beside it while it is sealed, which is display and nothing else.
+func (s *controlService) identity() (name, fingerprint string) {
+	vault := s.app.Vault()
+	if vault == nil {
+		f := s.app.sealedFace()
+
+		return f.Name, f.Fingerprint
+	}
+
+	s.app.rememberFace(vault)
+
+	return vault.InstanceName(), vault.Identity().Fingerprint()
+}
+
 // Status is answerable in every state, because being told what state an
 // instance is in is what a person reaching it over SSH needs first.
 func (s *controlService) Status(
@@ -125,18 +141,12 @@ func (s *controlService) Status(
 		// last time it was open (face.go), which is display and nothing
 		// else.
 		resp.PassphraseWrapping, _ = s.wrapping()
-
-		f := s.app.sealedFace()
-		resp.InstanceName = f.Name
-		resp.Fingerprint = f.Fingerprint
+		resp.InstanceName, resp.Fingerprint = s.identity()
 
 		return connect.NewResponse(resp), nil
 	}
 
-	s.app.rememberFace(vault)
-
-	resp.InstanceName = vault.InstanceName()
-	resp.Fingerprint = vault.Identity().Fingerprint()
+	resp.InstanceName, resp.Fingerprint = s.identity()
 	resp.PassphraseWrapping, resp.KeyringEnrolled = s.wrapping()
 	resp.Keys = int32(len(vault.Keys())) //nolint:gosec // a key set that overflows an int32 is not a key set
 
@@ -337,8 +347,9 @@ func (s *controlService) SetUnlockAtLogin(
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
 
-	// The lock topic says whether the gate offers the keychain.
-	s.app.hub.Touch(ladulasv1.ObserveTopic_OBSERVE_TOPIC_LOCK)
+	// The lock topic says whether the gate offers the keychain, and the
+	// settings topic draws the switch.
+	s.app.touch(ladulasv1.ObserveTopic_OBSERVE_TOPIC_LOCK, ladulasv1.ObserveTopic_OBSERVE_TOPIC_SETTINGS)
 
 	return connect.NewResponse(&ladulasv1.SetUnlockAtLoginResponse{
 		Enrolled: vault.KeyringEnrolled(),

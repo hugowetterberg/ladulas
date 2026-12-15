@@ -61,12 +61,39 @@ func (s *observingScreen) lockSaid(state string, since time.Time) (time.Time, bo
 
 	for _, o := range s.observed {
 		if !o.at.Before(since) && !o.v.Lost &&
-			o.v.Topic == ladulasv1.ObserveTopic_OBSERVE_TOPIC_LOCK && o.v.Lock.State == state {
+			o.v.Topic == ladulasv1.ObserveTopic_OBSERVE_TOPIC_LOCK &&
+			o.v.Instance.Lock != nil && o.v.Instance.Lock.State == state {
 			return o.at, true
 		}
 	}
 
 	return time.Time{}, false
+}
+
+// saw says the window was told about topic, at or after since.
+func (s *observingScreen) saw(topic desktop.Topic, since time.Time) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	for _, o := range s.observed {
+		if !o.at.Before(since) && o.v.Topic == topic {
+			return true
+		}
+	}
+
+	return false
+}
+
+// keys is how many stored keys the last event's model lists.
+func (s *observingScreen) keys() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if len(s.observed) == 0 {
+		return 0
+	}
+
+	return len(s.observed[len(s.observed)-1].v.Instance.Keys)
 }
 
 // trayRanked is when the tray was first drawn at rank, at or after since.
@@ -86,42 +113,11 @@ func (s *observingScreen) trayRanked(rank desktop.Rank, since time.Time) (time.T
 // TestALockEventReachesTheTrayAndTheGate seals a running daemon under a
 // desktop and holds the store's new state to reaching the tray and the
 // window's gate inside the 300 ms a person notices (decision CE). Nothing in
-// the path reads the instance or builds a page: the desktop has no poller,
-// and the window is told by the stream alone.
+// the path reads the instance or builds a page: the window is told by the
+// stream alone.
 func TestALockEventReachesTheTrayAndTheGate(t *testing.T) {
 	socket := startDaemon(t)
-
-	screen := &observingScreen{}
-
-	desk, err := desktop.New(desktop.Options{
-		Client: localapi.NewClient(socket),
-		Screen: screen,
-		Logger: quietLogger(),
-	})
-	if err != nil {
-		t.Fatalf("build the desktop: %v", err)
-	}
-
-	ctx, cancel := context.WithCancel(context.Background())
-	stopped := make(chan struct{})
-
-	go func() {
-		defer close(stopped)
-
-		if err := desk.Run(ctx); err != nil {
-			t.Errorf("run the desktop: %v", err)
-		}
-	}()
-
-	t.Cleanup(func() {
-		cancel()
-
-		select {
-		case <-stopped:
-		case <-time.After(10 * time.Second):
-			t.Error("the desktop did not stop")
-		}
-	})
+	screen, desk := runDesktop(t, socket)
 
 	start := time.Now()
 
@@ -133,7 +129,7 @@ func TestALockEventReachesTheTrayAndTheGate(t *testing.T) {
 
 	sealed := time.Now()
 
-	_, err = localapi.NewClient(socket).Control().Lock(context.Background(),
+	_, err := localapi.NewClient(socket).Control().Lock(context.Background(),
 		connect.NewRequest(&ladulasv1.LockRequest{Seal: true}))
 	if err != nil {
 		t.Fatalf("seal: %v", err)
@@ -170,7 +166,98 @@ func TestALockEventReachesTheTrayAndTheGate(t *testing.T) {
 	if desk.Tray().Rank != desktop.RankSealed {
 		t.Errorf("the desktop's tray says %v", desk.Tray().Rank)
 	}
+}
 
+// TestTheWindowIsToldWhatItWatches: a hidden window is told the store's state
+// and nothing a page draws; shown, it is told its page's topics, as the model
+// the page draws from, and a write reaches it without anybody asking.
+func TestTheWindowIsToldWhatItWatches(t *testing.T) {
+	socket := startDaemon(t)
+	screen, desk := runDesktop(t, socket)
+
+	start := time.Now()
+
+	waitFor(t, "the lock topic", func() bool {
+		_, ok := screen.lockSaid(bridge.StateUnlocked, start)
+
+		return ok
+	})
+
+	if screen.saw(desktop.TopicKeys, start) {
+		t.Fatal("a hidden window was told about keys")
+	}
+
+	desk.Watch(desktop.Route{Name: desktop.RouteKeys}, true)
+
+	waitFor(t, "the keys topic", func() bool {
+		return screen.saw(desktop.TopicKeys, start)
+	})
+
+	held := screen.keys()
+
+	if !screen.saw(desktop.TopicEndorsements, start) {
+		t.Error("the Keys page's endorsements were not sent")
+	}
+
+	if screen.saw(desktop.TopicGrants, start) {
+		t.Error("the Keys page was told about grants, which it does not draw")
+	}
+
+	generated := time.Now()
+
+	_, err := localapi.NewClient(socket).Control().GenerateKey(context.Background(),
+		connect.NewRequest(&ladulasv1.GenerateKeyRequest{Label: "fresh"}))
+	if err != nil {
+		t.Fatalf("generate a key: %v", err)
+	}
+
+	waitFor(t, "the new key", func() bool {
+		return screen.keys() == held+1
+	})
+
+	if took := time.Since(generated); took > 300*time.Millisecond {
+		t.Errorf("the new key took %v to reach the window", took)
+	}
+}
+
+// runDesktop runs a desktop against the daemon at socket, drawing on a screen
+// that records what it is told.
+func runDesktop(t *testing.T, socket string) (*observingScreen, *desktop.Desktop) {
+	t.Helper()
+
+	screen := &observingScreen{}
+
+	desk, err := desktop.New(desktop.Options{
+		Client: localapi.NewClient(socket),
+		Screen: screen,
+		Logger: quietLogger(),
+	})
+	if err != nil {
+		t.Fatalf("build the desktop: %v", err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	stopped := make(chan struct{})
+
+	go func() {
+		defer close(stopped)
+
+		if err := desk.Run(ctx); err != nil {
+			t.Errorf("run the desktop: %v", err)
+		}
+	}()
+
+	t.Cleanup(func() {
+		cancel()
+
+		select {
+		case <-stopped:
+		case <-time.After(10 * time.Second):
+			t.Error("the desktop did not stop")
+		}
+	})
+
+	return screen, desk
 }
 
 // startDaemon is a running instance with an open store, and its control
@@ -199,8 +286,6 @@ func startDaemon(t *testing.T) string {
 		InstanceName:  "desktop",
 		PeerListen:    "127.0.0.1:0",
 		NoKeyring:     true,
-		// Nothing here is on the slow tick's account.
-		ObserveSlowTick: time.Hour,
 		Passphrase: func(string, bool) ([]byte, error) {
 			return []byte("the store passphrase"), nil
 		},

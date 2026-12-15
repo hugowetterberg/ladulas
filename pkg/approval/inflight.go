@@ -101,13 +101,23 @@ func (e *Engine) takeoff(flight *inflight, handlers []Handler) {
 	}
 
 	e.flightMu.Lock()
-	defer e.flightMu.Unlock()
 
 	if e.flights == nil {
 		e.flights = map[string]*inflight{}
 	}
 
 	e.flights[flightKey(flight.req)] = flight
+
+	e.flightMu.Unlock()
+
+	e.pendingChanged()
+}
+
+// pendingChanged says the set Pending lists moved.
+func (e *Engine) pendingChanged() {
+	if e.onPending != nil {
+		e.onPending()
+	}
 }
 
 // land takes a request out of the set that can be joined. It is called when
@@ -125,6 +135,8 @@ func (e *Engine) land(flight *inflight) {
 	e.flightMu.Unlock()
 
 	e.leave(flight)
+
+	e.pendingChanged()
 }
 
 // waiting is the requests that could still be joined, copied out so that

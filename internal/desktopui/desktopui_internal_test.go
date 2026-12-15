@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"net/http"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -93,10 +94,16 @@ type fakeHost struct {
 	queue   *desktop.Queue
 	session *bridge.Session
 
+	// u is the window the host draws through, for pushing to it.
+	u *UI
+
 	mu       sync.Mutex
 	observed []bridge.LockView
 	quit     bool
 	windows  []*testWindow
+	// watching is the route and visibility the window last said it shows.
+	watching *desktop.Route
+	shown    bool
 }
 
 // testWindow is a popup's window on the test driver, with the two things
@@ -191,7 +198,7 @@ func (h *fakeHost) Unlock(passphrase desktop.Passphrase) (bridge.LockView, error
 		return bridge.LockView{}, err
 	}
 
-	h.Observe(view, false)
+	h.record(view)
 
 	return view, nil
 }
@@ -202,16 +209,102 @@ func (h *fakeHost) Lock(seal bool) (bridge.LockView, error) {
 		return bridge.LockView{}, err
 	}
 
-	h.Observe(view, false)
+	h.record(view)
 
 	return view, nil
 }
 
-func (h *fakeHost) Observe(lock bridge.LockView, _ bool) {
+// record keeps a store state an unlock or a lock answered with, as the
+// desktop puts it on the tray.
+func (h *fakeHost) record(lock bridge.LockView) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
 	h.observed = append(h.observed, lock)
+}
+
+// Watch is the window saying what it shows. Showing it is the daemon's cue to
+// send what it draws, which here is everything (push).
+func (h *fakeHost) Watch(route desktop.Route, shown bool) {
+	h.mu.Lock()
+	h.watching = &route
+	joined := shown && !h.shown
+	h.shown = shown
+	h.mu.Unlock()
+
+	if joined {
+		h.u.Go(h.push)
+	}
+}
+
+// pushedTopics are the topics the stub daemon pushes, the lock first, as the
+// window's own set opens with it.
+var pushedTopics = []desktop.Topic{
+	desktop.TopicLock, desktop.TopicChildren, desktop.TopicPending,
+	desktop.TopicPeers, desktop.TopicPairings, desktop.TopicKeys,
+	desktop.TopicGrants, desktop.TopicEndorsements, desktop.TopicActivity,
+	desktop.TopicSettings, desktop.TopicTools,
+}
+
+// push is the stub daemon telling the window everything: every topic's state,
+// as the stub session's instance view says it. It is what the real daemon's
+// Observe stream does when a topic joins the set or changes (decision CE),
+// with the instance view standing in for the stream's own conversion of it.
+func (h *fakeHost) push() {
+	in, err := h.api.Instance()
+	if err != nil {
+		return
+	}
+
+	counts := h.toolCounts()
+
+	for _, topic := range pushedTopics {
+		h.u.Observed(desktop.Observed{
+			Topic:    topic,
+			Arrived:  time.Now(),
+			Instance: in,
+			Tools:    counts,
+		})
+	}
+}
+
+// toolCounts is the tools topic as the stub's tools say it.
+func (h *fakeHost) toolCounts() frontend.ToolCounts {
+	if h.tools == nil {
+		return frontend.ToolCounts{Sealed: true}
+	}
+
+	counts := frontend.ToolCounts{Servers: -1, Commands: -1, Secrets: -1}
+
+	if config, err := h.tools.ToolsConfig(); err == nil {
+		counts.Servers = len(config.Servers)
+		counts.Commands = len(config.Commands)
+	}
+
+	if names, err := h.tools.SecretNames(); err == nil {
+		counts.Secrets = len(names)
+	}
+
+	if h.rules != nil {
+		if rules, err := h.rules.ToolRules("", nil); err == nil {
+			counts.RuleProblems = len(rules.Problems)
+		}
+	}
+
+	return counts
+}
+
+// pushing is the stub daemon's half of a write: whatever a call through the
+// bridge changed is pushed once it has answered, as the real daemon's
+// producers touch their topics after a write.
+func (h *fakeHost) pushing(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(w, r)
+
+		if r.Method != http.MethodGet && h.u != nil {
+			h.u.Go(h.push)
+		}
+	})
 }
 
 func (h *fakeHost) Quit() {
@@ -254,7 +347,7 @@ func newUI(t *testing.T, opts bridge.Options) (*UI, *fakeHost, func(func())) {
 	u.do, u.doWait = onUI, onUI
 	u.started = true
 
-	h := &fakeHost{}
+	h := &fakeHost{u: u}
 
 	u.newWindow = func(title string) fyne.Window {
 		w := &testWindow{Window: a.NewWindow(title)}
@@ -281,24 +374,13 @@ func newUI(t *testing.T, opts bridge.Options) (*UI, *fakeHost, func(func())) {
 	opts.Logger = quiet()
 
 	h.session = bridge.NewSession(opts)
-	h.api = frontend.NewAPI(h.session.Handler())
+	h.api = frontend.NewAPI(h.pushing(h.session.Handler()))
 
 	u.bind(h)
 
 	// Fyne keeps some drawing state globally: what this window started
 	// has to be over before the next test draws.
-	//
-	// The order matters: a showing still on its way to syncPoller would
-	// start the poller again after it was stopped, and a poller started on
-	// a context that has ended still reads once.
-	t.Cleanup(func() {
-		u.Wait()
-
-		u.pollMu.Lock()
-		u.wantPoll.Store(false)
-		u.poller.Hide()
-		u.pollMu.Unlock()
-	})
+	t.Cleanup(u.Wait)
 
 	return u, h, onUI
 }
@@ -341,10 +423,15 @@ func tap[B pressable](t *testing.T, u *UI, onUI func(func()), b B) {
 	u.Wait()
 }
 
-// poll reads the instance as the poller does, and waits for what that
-// started.
+// poll is the stub daemon pushing every topic, as it does when they join the
+// set or change, and waits for what that started.
 func poll(u *UI) {
-	u.pollNow()
+	h, ok := u.host.(*fakeHost)
+	if !ok {
+		return
+	}
+
+	h.push()
 	u.Wait()
 }
 
@@ -998,8 +1085,8 @@ func TestSealedBeforeStart(t *testing.T) {
 }
 
 // TestStart builds the shell the way Run does, against a control socket
-// nobody listens on, and stops it: the desktop is bound, the poller reads
-// through it, and the approval stream ends with the context.
+// nobody listens on, and stops it: the desktop is bound, and the approval
+// and Observe streams end with the context.
 func TestStart(t *testing.T) {
 	a := test.NewTempApp(t)
 
@@ -1014,7 +1101,7 @@ func TestStart(t *testing.T) {
 		t.Fatalf("start: %v", err)
 	}
 
-	if u.host == nil || u.poller == nil {
+	if u.host == nil {
 		t.Fatal("Start did not bind the window to a desktop")
 	}
 
