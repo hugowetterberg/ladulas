@@ -19,6 +19,7 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -31,6 +32,7 @@ import (
 	"github.com/hugowetterberg/ladulas/internal/localapi"
 	syncapp "github.com/hugowetterberg/ladulas/internal/sync/app"
 	"github.com/hugowetterberg/ladulas/pkg/bridge"
+	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 )
 
 // ID names this approver in the audit log, so that a decision reads "approved
@@ -75,6 +77,27 @@ func Run(ctx context.Context, client *localapi.Client, logger *slog.Logger) erro
 	m.tools = front
 	m.projects = syncedProjects(ctx, localapi.DefaultSyncSocketPath())
 
+	// The Observe stream (decision CE) on the streaming client, which is the
+	// one that hangs up when this ends. The model says what its screens draw
+	// and the observer sends it on; every event goes to the program, like
+	// everything else that happens to it.
+	observer := localapi.NewObserver(
+		localapi.NewStreamingControlClient(client.SocketPath()),
+		func(event *ladulasv1.ObserveEvent) {
+			program.Send(observedMsg{event: event})
+		},
+		localapi.WithObserverState(func(connected bool, _ error) {
+			if !connected {
+				program.Send(observeLostMsg{})
+			}
+		}),
+	)
+
+	m.watch = func(topics []desktop.Topic) {
+		observer.SetTopics(topics, "")
+	}
+	m.watchTopics()
+
 	// The alternate screen is asked for by the view (model.View), which is
 	// where Bubble Tea v2 takes it.
 	program = tea.NewProgram(m, tea.WithContext(ctx))
@@ -93,6 +116,14 @@ func Run(ctx context.Context, client *localapi.Client, logger *slog.Logger) erro
 	go func() {
 		if err := front.Run(ctx); err != nil {
 			logger.Debug("the front end stopped", "error", err.Error())
+		}
+	}()
+
+	// The observer, too, keeps trying until the context ends.
+	go func() {
+		err := observer.Run(ctx)
+		if err != nil && !errors.Is(err, context.Canceled) {
+			logger.Debug("the observe stream stopped", "error", err.Error())
 		}
 	}()
 

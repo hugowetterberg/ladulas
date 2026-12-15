@@ -7216,7 +7216,9 @@ words every other surface uses, with the way out of it, which is the same
 thing the window does by drawing the passphrase panel in place of its
 screens (§10). A soft lock says the keys are still here and paired
 approvers still answer; a state this build has no branch for says so rather
-than guessing.
+than guessing. Since decision CE the state comes off the Observe stream,
+so a seal in another window is on this screen as soon as it happens (§14,
+"The terminal on the stream").
 
 **What is in a terminal that is not in the window.** The answer keys are
 drawn at the bottom whatever is scrolled where, which is the same rule the
@@ -8320,8 +8322,8 @@ itself; and Home rebuilt on every poll while an agent used a grant, which
 re-parsed every face and icon on the page and was the bulk of a window
 found at 2.6 GB of Go heap. With nothing reading the instance, the line
 over the pane that said a reading had failed went too. The bridge's
-`GET /api/v1/instance` stays, for the phone and `ladulas tui`, until they
-are moved onto the stream. A page that wants something the stream does not
+`GET /api/v1/instance` stays, for the phone, until it is moved onto the
+stream. A page that wants something the stream does not
 carry gets a topic, or a field on one — not a timer.
 
 **Time is absolute, on the wire and in the model** (2026-12-15). No
@@ -8348,6 +8350,33 @@ it: every topic worked out again a second later, with a key counting down,
 a grant running and a peer, sends nothing. `ladulas peers list` and
 anything else that prints once still uses `trust.DescribeState`, which
 says the age.
+
+**The terminal on the stream** (2026-12-15). `ladulas tui` never read the
+whole instance: it read two things, the lock state and the settings (for
+"a signing request waits up to …"), through the bridge every fourth tick
+of its one-second clock (`statePoll`), and once more on attaching. So a
+seal in the window reached the terminal up to 4 s late, and the two reads
+ran for as long as a terminal stayed open. Now it holds a
+`localapi.Observer` on `NewStreamingControlClient` beside the approval
+stream, and its model says what the screen on view draws
+(`model.topics`): `lock` and `settings` everywhere, and `tools` as well
+while the Tools pages are open. A topic event is a Bubble Tea message like
+any other; `frontend.ApplyObserved` folds it into an `InstanceView` the
+model keeps, and the screen draws from that. A `tools` event while the
+Tools pages are up reads the pages again, so an entry or a rule written in
+the window or by the CLI appears without leaving them; the pages still read
+their own data, as the window's do, since the topic carries counts and
+rules rather than the configuration. From the first `lock` event the stream
+is the only word on the store's state, as in the window: a read that set
+out before a seal is dropped, and the unlock answer does not overwrite it.
+When the stream breaks the state is read once (`stateCmd`) — on the
+transition, not on every reconnection attempt — and once when the approval
+stream attaches while the stream is down. The one-second tick stays: it
+moves the waiting clock and the arming bar, and asks the daemon nothing.
+Answers, unlocking and every other write still go through the bridge
+(decision AK). `statePoll` must not come back: a timer that re-reads what a
+topic already pushes is the poll this decision removed, at a smaller
+scale.
 
 Rejected: shortening the poll (above); one stream of everything filtered
 in the client, which works out and sends topics nobody draws when "tell

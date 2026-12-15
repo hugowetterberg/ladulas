@@ -182,6 +182,16 @@ type model struct {
 	settings *bridge.SettingsView
 	lock     *bridge.LockView
 
+	// in is the instance as the Observe stream has told it (decision CE),
+	// assembled a topic at a time; lock and settings are drawn from it.
+	// observing says the stream has said the store's state, and is the only
+	// word on it until it breaks. watch hands the stream the topics the
+	// screen draws, and watching is the set it was last handed.
+	in        bridge.InstanceView
+	observing bool
+	watch     func([]desktop.Topic)
+	watching  []desktop.Topic
+
 	mode       mode
 	helpScroll int
 	// helpFrom is the screen the key table closes back onto.
@@ -199,8 +209,7 @@ type model struct {
 	// dismissal that follows is not reported as somebody else having answered.
 	answered map[string]bool
 
-	now   time.Time
-	ticks int
+	now time.Time
 
 	// clock is the time arming is measured by: time.Now, unless a test
 	// stands it still. front is the card arming was last started for, and
@@ -226,7 +235,7 @@ func newModel(api *frontend.API, socket string) *model {
 }
 
 func (m *model) Init() tea.Cmd {
-	return tea.Batch(tickCmd(), m.stateCmd())
+	return tickCmd()
 }
 
 func tickCmd() tea.Cmd {
@@ -237,7 +246,9 @@ func tickCmd() tea.Cmd {
 
 // stateCmd asks the daemon the two things this screen says about it when there
 // is nothing on it: how long a request will wait, and whether one could be
-// answered at all.
+// answered at all. The Observe stream tells both (observe.go); this is for
+// while it is down, read once when the stream breaks or the approval stream
+// attaches without it, never on a clock.
 //
 // Both are allowed to fail without a word. A daemon that is not up yet has
 // neither to give, which is an ordinary state here — the header already says
@@ -259,17 +270,13 @@ func (m *model) stateCmd() tea.Cmd {
 	}
 }
 
-// statePoll is how many ticks apart the two are re-read. The lock state is the
-// one that changes under this screen — somebody unlocks the store in another
-// window — and four seconds is what the desktop's own pane settles for.
-const statePoll = 4
-
 // Update is every message, and after it the arming of whatever card is in
 // front: started when a card comes to the front, and redrawn while it fills.
 func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	model, cmd := m.update(msg)
 
 	m.armFront()
+	m.watchTopics()
 
 	if tick := m.armTick(); tick != nil {
 		cmd = tea.Batch(cmd, tick)
@@ -302,35 +309,31 @@ func (m *model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case tickMsg:
 		m.now = time.Time(msg)
-		m.ticks++
-
-		if m.ticks%statePoll == 0 {
-			return m, tea.Batch(tickCmd(), m.stateCmd())
-		}
 
 		return m, tickCmd()
 
 	case attachedMsg:
 		m.attached = bool(msg)
 
-		if m.attached {
-			// Both are the daemon's, so they are worth asking for again once
-			// there is a daemon to ask.
+		if m.attached && !m.observing {
+			// Both are the daemon's, so they are worth asking for once
+			// there is a daemon to ask — unless the stream has already
+			// said them, and says them from here on.
 			return m, m.stateCmd()
 		}
 
 		return m, nil
 
 	case stateMsg:
-		if msg.settings != nil {
-			m.settings = msg.settings
-		}
-
-		if msg.lock != nil {
-			m.lock = msg.lock
-		}
+		m.stated(msg)
 
 		return m, nil
+
+	case observedMsg:
+		return m, m.observed(msg.event)
+
+	case observeLostMsg:
+		return m, m.observeLost()
 
 	case presentMsg:
 		m.present(msg)
@@ -628,6 +631,23 @@ func (m *model) card(id string) *card {
 	return nil
 }
 
+// stated is a read of the store's state and the settings. While the stream
+// is up it says both, and a read that set out before a seal must not open the
+// screen again, so it is dropped.
+func (m *model) stated(msg stateMsg) {
+	if m.observing {
+		return
+	}
+
+	if msg.settings != nil {
+		m.settings = msg.settings
+	}
+
+	if msg.lock != nil {
+		m.lock = msg.lock
+	}
+}
+
 // lockWord and lockReason are the store's state as this screen needs it: the
 // word every surface uses, or nothing at all when the daemon has not been
 // asked yet. Not-asked is not the same as "unknown" and must not draw as a
@@ -819,8 +839,13 @@ func (m *model) unlocked(msg unlockedMsg) {
 		return
 	}
 
-	view := msg.lock
-	m.lock = &view
+	// The stream says the store opened as well, and while it is up it is
+	// the one that says so; without it the answer is all there is.
+	if !m.observing {
+		view := msg.lock
+		m.lock = &view
+	}
+
 	m.mode = modeCard
 
 	m.say("The store is open. Requests raised here come to this terminal.")

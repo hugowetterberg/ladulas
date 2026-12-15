@@ -864,6 +864,12 @@ different socket from the unit (above). Lines that arrive promptly but with
 a large `took` are the window's UI goroutine being busy, which is the
 window's fault and worth a report with the log.
 
+`ladulas tui` follows the same stream and says the store's state on its
+idle screen. If the terminal still shows the store open after the window
+shows it sealed, the terminal is on a different control socket from the
+unit (`--control-socket`, `LADULAS_SOCK`), or is a build from before
+decision CE, which re-read the state every 4 s.
+
 ### A card stays on one screen after another screen answered it
 
 Fixed, and worth recognising because it is what somebody sees rather than

@@ -243,7 +243,9 @@ the diff a file at a time — with the same answers under it, including
 "approve for a while". It is a client of the daemon like `ladulas gui`
 (decision AK), so it opens no store and holds no key, and quitting takes
 only this approver away: anything still waiting goes on waiting for the
-window, the phone or whoever else can answer.
+window, the phone or whoever else can answer. It hears of a seal or an
+unlock elsewhere as it happens, on the same stream the window draws from
+(decision CE).
 
 `enter` and `a` approve once, `w` opens the promise, `d` denies, and `?` lists
 the rest. It needs a terminal to draw on and says so if it is given a pipe.
@@ -1519,15 +1521,16 @@ decision BZ), and a CI job builds it and runs sync's tests on a macOS
 runner. The desktop application and the SSH agent on a Mac have not been
 run.
 
-**The phone and `ladulas tui` still read the whole instance.** The window
-draws everything from `ControlService.Observe` (decision CE) and reads the
-instance on no timer — it read all of it every 4 s while shown until
-2026-12-15 — but the bridge's `GET /api/v1/instance` stays for the other
-front ends until they move onto the stream. Nothing on the stream is a
-relative time: the window says "4m ago" and "in 2h 31m" with its own
-clocks. A peer's last-seen time moving
-while it stays online is not announced, and the broker's files edited by
-hand outside the daemon are picked up on a reload.
+**The phone still reads the whole instance.** The window and
+`ladulas tui` draw what they show from `ControlService.Observe` (decision
+CE) and read nothing on a timer — the window read the whole instance every
+4 s while shown, and the terminal its lock state and settings every 4 s,
+until 2026-12-15 — but the bridge's `GET /api/v1/instance` stays for the
+phone until it moves onto the stream. Nothing on the stream is a relative
+time: the window says "4m ago" and "in 2h 31m" with its own clocks. A
+peer's last-seen time moving while it stays online is not announced, and
+the broker's files edited by hand outside the daemon are picked up on a
+reload.
 
 **A request made in the first moments after pairing can be refused for no
 better reason than timing.** Pairing writes the trust record; the link that
