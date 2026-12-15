@@ -782,7 +782,7 @@ JSON-RPC error saying who refused.
 
 ```
 ladulas mcp list                    # what this machine can use
-ladulas mcp install                 # claude mcp add-json for each of them
+ladulas mcp install                 # claude mcp add-json for each, replacing one by the same name
 ladulas mcp install grafana --print # the claude command, without running it
 ladulas --on guppy mcp list         # what one trusted machine publishes
 ```

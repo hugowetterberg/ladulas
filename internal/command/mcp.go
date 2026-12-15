@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"text/tabwriter"
 
 	"connectrpc.com/connect"
@@ -227,6 +228,10 @@ func runMCPInstall(ctx context.Context, cmd *cli.Command) error {
 		}
 	}
 
+	scope := cmd.String("scope")
+
+	var failed []string
+
 	for _, server := range names {
 		entry, err := json.Marshal(map[string]any{
 			"type":    "stdio",
@@ -237,24 +242,66 @@ func runMCPInstall(ctx context.Context, cmd *cli.Command) error {
 			return fmt.Errorf("describe %s: %w", server, err)
 		}
 
-		args := []string{"mcp", "add-json", server, string(entry), "--scope", cmd.String("scope")}
-
 		if cmd.Bool("print") {
-			fmt.Printf("claude mcp add-json %s '%s' --scope %s\n", server, entry, cmd.String("scope"))
+			fmt.Printf("claude mcp add-json %s '%s' --scope %s\n", server, entry, scope)
 
 			continue
 		}
 
-		claude := exec.CommandContext(ctx, "claude", args...)
-		claude.Stdout = os.Stdout
-		claude.Stderr = os.Stderr
+		if err := registerMCP(ctx, server, string(entry), scope); err != nil {
+			fmt.Fprintf(os.Stderr, "ladulas: %v\n", err)
 
-		if err := claude.Run(); err != nil {
-			return fmt.Errorf("register %s with claude: %w", server, err)
+			failed = append(failed, server)
 		}
 	}
 
+	if len(failed) > 0 {
+		return fmt.Errorf("%d of %d not registered: %s",
+			len(failed), len(names), strings.Join(failed, ", "))
+	}
+
 	return nil
+}
+
+// registerMCP adds a server to Claude Code's configuration, and replaces
+// it when one by that name is already there in the same scope.
+//
+// `claude mcp add-json` refuses a name that exists, which made install fail
+// on every server registered before — the docat entries it is there to
+// replace among them — so a second run of install was an error rather than
+// a no-op. Replacing is remove and add again: there is no update verb.
+func registerMCP(ctx context.Context, server, entry, scope string) error {
+	out, err := runClaude(ctx, "mcp", "add-json", server, entry, "--scope", scope)
+	if err == nil {
+		fmt.Printf("registered %s (%s config)\n", server, scope)
+
+		return nil
+	}
+
+	if !strings.Contains(out, "already exists") {
+		return fmt.Errorf("register %s with claude: %w: %s", server, err, strings.TrimSpace(out))
+	}
+
+	if out, err := runClaude(ctx, "mcp", "remove", server, "--scope", scope); err != nil {
+		return fmt.Errorf("replace %s: remove the old entry: %w: %s", server, err, strings.TrimSpace(out))
+	}
+
+	if out, err := runClaude(ctx, "mcp", "add-json", server, entry, "--scope", scope); err != nil {
+		return fmt.Errorf("replace %s: the old entry is removed and the new one was refused: %w: %s",
+			server, err, strings.TrimSpace(out))
+	}
+
+	fmt.Printf("replaced %s (%s config)\n", server, scope)
+
+	return nil
+}
+
+// runClaude runs the claude CLI and returns what it said, standard output and
+// error together, since it reports refusals on either.
+func runClaude(ctx context.Context, args ...string) (string, error) {
+	out, err := exec.CommandContext(ctx, "claude", args...).CombinedOutput()
+
+	return string(out), err
 }
 
 func runMCPLogin(ctx context.Context, cmd *cli.Command) error {
