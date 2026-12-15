@@ -113,9 +113,17 @@ func OutcomeWords(outcome string) string {
 	return strings.ToUpper(outcome[:1]) + outcome[1:]
 }
 
-// Denied says an outcome was a refusal, which the feed draws in red.
+// Denied says an outcome was a refusal or a failure, which the feed draws in
+// red.
 func Denied(outcome string) bool {
-	return outcome == "denied"
+	return outcome == "denied" || outcome == "failed"
+}
+
+// Approved says an outcome let the request through, which the feed draws in
+// green: "approved", or "approved for" a while. What is neither, a request
+// that timed out or had nobody to ask, is drawn as a warning.
+func Approved(outcome string) bool {
+	return strings.HasPrefix(outcome, "approved")
 }
 
 // Home's headings.

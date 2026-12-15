@@ -134,3 +134,67 @@ func TestAnActivityRowNamesWhoAsked(t *testing.T) {
 		t.Errorf("the row names %q / %q", recent[0].Requester, recent[0].RequesterFingerprint)
 	}
 }
+
+// TestTheFeedSaysWhatDecided: a copy withdrawn because another approver
+// answered first is not this machine's activity, and a refusal nobody made
+// says what happened rather than "denied". The Observe activity topic goes
+// through the same conversion (ActivityFromAudit), so it is held here too.
+func TestTheFeedSaysWhatDecided(t *testing.T) {
+	entry := func(id string, decision ladulasv1.Decision, source ladulasv1.DecisionSource) *ladulasv1.AuditEntry {
+		return &ladulasv1.AuditEntry{
+			EntryId:   id,
+			Event:     ladulasv1.AuditEvent_AUDIT_EVENT_DECISION,
+			RequestId: "req-" + id,
+			Request:   remoteGitRequest(t, "req-"+id, parentCommit).Msg,
+			Response:  &ladulasv1.ApprovalResponse{Decision: decision, Source: source},
+		}
+	}
+
+	deny := ladulasv1.Decision_DECISION_DENY
+	entries := []*ladulasv1.AuditEntry{
+		entry("approved", ladulasv1.Decision_DECISION_APPROVE, ladulasv1.DecisionSource_DECISION_SOURCE_USER),
+		entry("denied", deny, ladulasv1.DecisionSource_DECISION_SOURCE_USER),
+		entry("withdrawn", deny, ladulasv1.DecisionSource_DECISION_SOURCE_CANCELLED),
+		entry("timeout", deny, ladulasv1.DecisionSource_DECISION_SOURCE_TIMEOUT),
+		entry("nobody", deny, ladulasv1.DecisionSource_DECISION_SOURCE_NO_APPROVER),
+		entry("error", deny, ladulasv1.DecisionSource_DECISION_SOURCE_ERROR),
+		entry("rule", deny, ladulasv1.DecisionSource_DECISION_SOURCE_HARD_RULE),
+	}
+
+	want := map[string]string{
+		"approved": "approved",
+		"denied":   "denied",
+		"timeout":  "timed out",
+		"nobody":   "no approver",
+		"error":    "failed",
+		"rule":     "denied",
+	}
+
+	session := bridge.NewSession(bridge.Options{
+		Name: "laptop",
+		History: func(_ int) ([]*ladulasv1.AuditEntry, error) {
+			return entries, nil
+		},
+	})
+
+	for name, recent := range map[string][]bridge.ActivityView{
+		"the listing":    session.Recent(),
+		"the conversion": bridge.ActivityFromAudit(entries),
+	} {
+		got := make(map[string]string, len(recent))
+
+		for _, item := range recent {
+			got[item.ID] = item.Outcome
+		}
+
+		if _, ok := got["withdrawn"]; ok {
+			t.Errorf("%s lists a withdrawn copy", name)
+		}
+
+		for id, outcome := range want {
+			if got[id] != outcome {
+				t.Errorf("%s says %q for %s, want %q", name, got[id], id, outcome)
+			}
+		}
+	}
+}

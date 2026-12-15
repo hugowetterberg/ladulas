@@ -876,6 +876,17 @@ func (s *Session) Recent() []ActivityView {
 // one read back from the log a week later are described in the same words: both
 // go through approval.RenderPrompt, which is the same function that worded the
 // card at the time.
+//
+// A request withdrawn before this instance answered it is left out
+// (DECISION_SOURCE_CANCELLED): the requester gave up, or another approver
+// answered first. The second is every request a phone answers that reached
+// this machine as a copy (decision BY), which the feed used to list as
+// "denied", twice when two copies arrived, for a request the person had just
+// approved somewhere else. Nothing was decided here, so it is not this
+// machine's activity; the log keeps the entry, which is the audit trail of
+// what happened to the copy. This is the one function both the bridge's
+// listing and the Observe activity topic go through, so the two cannot
+// disagree about it.
 func activityFromAudit(entries []*ladulasv1.AuditEntry) []ActivityView {
 	out := make([]ActivityView, 0, len(entries))
 
@@ -883,6 +894,10 @@ func activityFromAudit(entries []*ladulasv1.AuditEntry) []ActivityView {
 		entry := entries[i]
 
 		if entry.GetEvent() != ladulasv1.AuditEvent_AUDIT_EVENT_DECISION {
+			continue
+		}
+
+		if entry.GetResponse().GetSource() == ladulasv1.DecisionSource_DECISION_SOURCE_CANCELLED {
 			continue
 		}
 
@@ -1011,9 +1026,22 @@ func describeDecider(resp *ladulasv1.ApprovalResponse) string {
 	return "Answered at " + who
 }
 
+// describeDecision is a logged decision's outcome in a word or two. A refusal
+// nobody made says what happened instead of "denied": a request that waited
+// out its time, one with nobody to ask and one that failed are not somebody
+// saying no, and a feed that said so made them indistinguishable from it.
 func describeDecision(response *ladulasv1.ApprovalResponse) string {
 	if response.GetDecision() != ladulasv1.Decision_DECISION_APPROVE {
-		return "denied"
+		switch response.GetSource() {
+		case ladulasv1.DecisionSource_DECISION_SOURCE_TIMEOUT:
+			return "timed out"
+		case ladulasv1.DecisionSource_DECISION_SOURCE_NO_APPROVER:
+			return "no approver"
+		case ladulasv1.DecisionSource_DECISION_SOURCE_ERROR:
+			return "failed"
+		default:
+			return "denied"
+		}
 	}
 
 	// A grant on the response is an answer that covered more than the one

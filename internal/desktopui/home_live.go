@@ -252,10 +252,13 @@ func (h *homeView) feedRow(item bridge.ActivityView) fyne.CanvasObject {
 	outcome := widget.NewLabel(desktop.OutcomeWords(item.Outcome))
 	outcome.Truncation = fyne.TextTruncateEllipsis
 	outcome.SizeName = theme.SizeNameCaptionText
-	outcome.Importance = widget.SuccessImportance
-
-	if desktop.Denied(item.Outcome) {
+	switch {
+	case desktop.Approved(item.Outcome):
+		outcome.Importance = widget.SuccessImportance
+	case desktop.Denied(item.Outcome):
 		outcome.Importance = widget.DangerImportance
+	default:
+		outcome.Importance = widget.WarningImportance
 	}
 
 	age := kit.Muted("")

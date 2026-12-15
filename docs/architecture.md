@@ -3728,6 +3728,19 @@ the time, with the decision and the log's own recorded prompt beside it —
 rather than a summary written after the fact, which is what a record of
 what somebody was told must not be.
 
+**The list is what this instance decided** (2026-12-15). A request
+withdrawn before this instance answered it (`DECISION_SOURCE_CANCELLED`:
+the requester gave up, or another approver answered first) is logged but
+not listed. Until then the list took every logged decision, so a request
+approved on the phone that had also reached the laptop as a copy
+(decision BY) showed on the laptop as "denied", twice when two copies
+arrived: nothing was refused, and nothing was decided there. And a refusal
+nobody made says what happened — "timed out", "no approver", "failed" —
+rather than "denied", which made a person saying no indistinguishable
+from a person not being there. Both are `pkg/bridge`'s `activityFromAudit`
+and `describeDecision`, which the bridge's listing and the Observe
+`activity` topic share.
+
 ### Tools and secrets: the second kind of rule — **decision BC**
 
 *Added 2026-12-09, step 2 of merging docat, ttrun and psync into
