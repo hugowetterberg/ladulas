@@ -1401,11 +1401,14 @@ tray icon is one of the things it draws.
 `ladulas gui` is a client of a daemon (decision Z), so the automatic locks
 and the flags below are the daemon's and the passphrase dialog is the
 desktop's answer to `--unlock`. Beside the global `--control-socket` it takes
-one flag of its own, for its own runtime:
+one flag of its own, for its own runtime. Its variable is not the daemon's,
+so the window never contends for the daemon's port, and it is off unless set
+because a heap profile is a copy of what the window has shown — the cards,
+the activity, a revealed secret.
 
 | Flag | Environment | Default | What it does |
 |---|---|---|---|
-| `--debug-listen` | `LADULAS_GUI_DEBUG_ADDR` | **off** | Address for the window's Go runtime metrics and pprof. A variable of its own, so the window never contends for the daemon's port. Off unless set, because a heap profile is a copy of what the window has shown — the cards, the activity, a revealed secret |
+| `--debug-listen` | `LADULAS_GUI_DEBUG_ADDR` | **off** | Address for the window's Go runtime metrics and pprof |
 
 The daemon's:
 
