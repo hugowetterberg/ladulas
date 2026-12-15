@@ -1,8 +1,6 @@
 package app
 
 import (
-	"sync"
-
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 )
 
@@ -37,127 +35,14 @@ import (
 // hook. The stream that worked such a topic out knows when it next changes by
 // itself, and looks again then (observer.due).
 
-// storeTopics are what a write of the store can move: a key, a grant or a use
-// of one, a peer's record, a pairing, an endorsement, a secret, a stored
-// setting, the instance's own name. The store says it was written, not what
-// was written (keystore.Vault.OnChange), so a write touches them all, and
-// each stream works out again only the ones it watches and sends only the
-// ones that differ.
-var storeTopics = []ladulasv1.ObserveTopic{
-	ladulasv1.ObserveTopic_OBSERVE_TOPIC_LOCK,
-	ladulasv1.ObserveTopic_OBSERVE_TOPIC_PEERS,
-	ladulasv1.ObserveTopic_OBSERVE_TOPIC_PAIRINGS,
-	ladulasv1.ObserveTopic_OBSERVE_TOPIC_KEYS,
-	ladulasv1.ObserveTopic_OBSERVE_TOPIC_GRANTS,
-	ladulasv1.ObserveTopic_OBSERVE_TOPIC_GRANT_USES,
-	ladulasv1.ObserveTopic_OBSERVE_TOPIC_ENDORSEMENTS,
-	ladulasv1.ObserveTopic_OBSERVE_TOPIC_SETTINGS,
-	ladulasv1.ObserveTopic_OBSERVE_TOPIC_TOOLS,
-}
-
-type changeHub struct {
-	mu       sync.Mutex
-	versions map[ladulasv1.ObserveTopic]uint64
-	subs     map[*hubSubscriber]struct{}
-}
-
-// hubSubscriber is one stream's doorbell. It holds at most one ring: a
-// stream that is busy sending is woken once afterwards however many touches
-// arrived meanwhile, and then compares versions, which is what it would have
-// done for each of them.
-type hubSubscriber struct {
-	notify chan struct{}
-}
-
-// Touch raises the versions of the topics and wakes every stream.
-func (h *changeHub) Touch(topics ...ladulasv1.ObserveTopic) {
-	h.mu.Lock()
-
-	if h.versions == nil {
-		h.versions = map[ladulasv1.ObserveTopic]uint64{}
-	}
-
-	for _, topic := range topics {
-		h.versions[topic]++
-	}
-
-	subs := make([]*hubSubscriber, 0, len(h.subs))
-	for sub := range h.subs {
-		subs = append(subs, sub)
-	}
-
-	h.mu.Unlock()
-
-	for _, sub := range subs {
-		select {
-		case sub.notify <- struct{}{}:
-		default:
-		}
-	}
-}
-
-// TouchAll raises every topic. A lock transition does: what a topic that
-// needs the store says depends on whether the store is open, and unsealing
-// has to put the real state on the stream at once rather than at the next
-// tick.
-func (h *changeHub) TouchAll() {
-	topics := make([]ladulasv1.ObserveTopic, 0, len(ladulasv1.ObserveTopic_name))
-
-	for value := range ladulasv1.ObserveTopic_name {
-		topic := ladulasv1.ObserveTopic(value)
-		if topic == ladulasv1.ObserveTopic_OBSERVE_TOPIC_UNSPECIFIED {
-			continue
-		}
-
-		topics = append(topics, topic)
-	}
-
-	h.Touch(topics...)
-}
-
-// version is the topic's version now.
-func (h *changeHub) version(topic ladulasv1.ObserveTopic) uint64 {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-
-	return h.versions[topic]
-}
-
-// subscribe adds a stream, and returns the function that takes it out again.
-// The function must be called however the stream ends; a stream that is not
-// taken out is woken for ever.
-func (h *changeHub) subscribe() (*hubSubscriber, func()) {
-	sub := &hubSubscriber{notify: make(chan struct{}, 1)}
-
-	h.mu.Lock()
-
-	if h.subs == nil {
-		h.subs = map[*hubSubscriber]struct{}{}
-	}
-
-	h.subs[sub] = struct{}{}
-
-	h.mu.Unlock()
-
-	return sub, func() {
-		h.mu.Lock()
-		delete(h.subs, sub)
-		h.mu.Unlock()
-	}
-}
-
-// subscribers is how many streams are open.
-func (h *changeHub) subscribers() int {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-
-	return len(h.subs)
-}
+// The hub itself is pkg/changes, since 2026-12-15, so that a phone's core
+// can hold the same one (changes.Hub, changes.StoreTopics). What is here is
+// how the daemon's producers reach it.
 
 // Observers is how many Observe streams are open. It is for the tests and
 // for a metric; nothing decides anything with it.
 func (a *App) Observers() int {
-	return a.hub.subscribers()
+	return a.hub.Subscribers()
 }
 
 // touch raises topics: what a producer that is not a write of the store calls
@@ -168,7 +53,7 @@ func (a *App) touch(topics ...ladulasv1.ObserveTopic) {
 
 // storeChanged is the store's word that it was written (keystore.Vault.OnChange).
 func (a *App) storeChanged() {
-	a.hub.Touch(storeTopics...)
+	a.hub.TouchStore()
 }
 
 // ChildrenChanged is the children's supervisor saying a child's status moved

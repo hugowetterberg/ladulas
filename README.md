@@ -60,6 +60,7 @@ pkg/              what a mobile core binds against, and so what is
   approval/       engine, policies, grants, prompts, audit log
   avatar/         the picture drawn beside a fingerprint (decoration)
   bridge/         the one http.Handler every GUI host serves
+  changes/        the change hub: a version per Observe topic (CE)
   gitctx/         commit object parsing and diff collection
   hardware/       the seam to a platform's secure element
   identity/       instance keys, fingerprints, signed artifacts
@@ -1521,16 +1522,18 @@ decision BZ), and a CI job builds it and runs sync's tests on a macOS
 runner. The desktop application and the SSH agent on a Mac have not been
 run.
 
-**The phone still reads the whole instance.** The window and
-`ladulas tui` draw what they show from `ControlService.Observe` (decision
-CE) and read nothing on a timer — the window read the whole instance every
-4 s while shown, and the terminal its lock state and settings every 4 s,
-until 2026-12-15 — but the bridge's `GET /api/v1/instance` stays for the
-phone until it moves onto the stream. Nothing on the stream is a relative
-time: the window says "4m ago" and "in 2h 31m" with its own clocks. A
-peer's last-seen time moving while it stays online is not announced, and
-the broker's files edited by hand outside the daemon are picked up on a
-reload.
+**The phones still redraw on a timer.** The window and `ladulas tui` draw
+what they show from `ControlService.Observe` (decision CE) and read nothing
+on a timer — the window read the whole instance every 4 s while shown, and
+the terminal its lock state and settings every 4 s, until 2026-12-15. A
+phone's core has no control socket, but it holds the same change hub
+(`pkg/changes`), its producers touch it, and the apps' `mobile` package
+tells the shell which topics moved; the iOS and Android shells still
+re-read `GET /api/v1/instance` every 3 s until they are moved onto that
+callback. Nothing on the stream is a relative time: the window says "4m
+ago" and "in 2h 31m" with its own clocks. A peer's last-seen time moving
+while it stays online is not announced, and the broker's files edited by
+hand outside the daemon are picked up on a reload.
 
 **A request made in the first moments after pairing can be refused for no
 better reason than timing.** Pairing writes the trust record; the link that

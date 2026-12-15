@@ -36,6 +36,7 @@ import (
 	"github.com/hugowetterberg/ladulas/internal/toolrules"
 	"github.com/hugowetterberg/ladulas/pkg/agent"
 	"github.com/hugowetterberg/ladulas/pkg/approval"
+	"github.com/hugowetterberg/ladulas/pkg/changes"
 	"github.com/hugowetterberg/ladulas/pkg/keystore"
 	"github.com/hugowetterberg/ladulas/pkg/peer"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
@@ -325,7 +326,7 @@ type App struct {
 	watched watchedRequests
 	// hub is what the Observe streams wait on (decision CE): a version per
 	// topic, raised by whatever changed the topic's source.
-	hub changeHub
+	hub changes.Hub
 }
 
 // core is everything that needs the data encryption key. It is created by

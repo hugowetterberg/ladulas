@@ -8322,9 +8322,10 @@ itself; and Home rebuilt on every poll while an agent used a grant, which
 re-parsed every face and icon on the page and was the bulk of a window
 found at 2.6 GB of Go heap. With nothing reading the instance, the line
 over the pane that said a reading had failed went too. The bridge's
-`GET /api/v1/instance` stays, for the phone, until it is moved onto the
-stream. A page that wants something the stream does not
-carry gets a topic, or a field on one — not a timer.
+`GET /api/v1/instance` stays, for the phone, which reads it when it is
+told something moved ("The phone's core is told too", below). A page
+that wants something the stream does not carry gets a topic, or a field
+on one — not a timer.
 
 **Time is absolute, on the wire and in the model** (2026-12-15). No
 relative time crosses the stream or sits in the views the window draws
@@ -8377,6 +8378,30 @@ Answers, unlocking and every other write still go through the bridge
 (decision AK). `statePoll` must not come back: a timer that re-reads what a
 topic already pushes is the poll this decision removed, at a smaller
 scale.
+
+**The phone's core is told too** (2026-12-15). A phone's core is its own
+instance, assembled out of `pkg/` in the apps' repository, and it has no
+control socket for an Observe stream to run on: its management surface is
+its own screen (§12). So the hub moved out of `internal/app` into
+`pkg/changes` — the versions, `Touch`, `TouchStore` (what
+`changes.StoreTopics` a store write moves) and `TouchAll`, the doorbell
+(`Subscribe`) — and gained what a phone wants instead of a stream:
+`Hub.Watch(fn, spacing)`, which calls `fn` with the topics whose versions
+moved since its last call, the first change after a quiet spell at once
+and a burst gathered into one call per spacing. The daemon's Observe
+stream holds the same hub and is unchanged. The phone's core touches it
+from the producers it shares with the daemon — `Vault.OnChange`, the
+engine's `OnPending`, `AuditLog.Observe`, `peer.Options.OnChange` — and
+from its own lock transitions and settings writes, and its `mobile`
+package hands `Watch`'s calls to the shell as topic names
+(`changes.Name`: `lock`, `grant_uses`). What the phone does not have is
+the stream's per-topic states: the shell is told *which* topics moved and
+reads the instance view through the bridge, which on a phone is a function
+call and a JSON encode, not a dozen control calls. The topic list and the
+daemon's are one enum, so a topic added for the window is one the phone
+can be told about. The apps' Swift and Kotlin shells still re-read on a
+3 s timer until they are moved onto the callback; that is the apps'
+repository's to record.
 
 Rejected: shortening the poll (above); one stream of everything filtered
 in the client, which works out and sends topics nobody draws when "tell

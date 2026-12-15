@@ -57,7 +57,7 @@ func (s *controlService) Observe(
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
-	sub, unsubscribe := s.app.hub.subscribe()
+	sub, unsubscribe := s.app.hub.Subscribe()
 	defer unsubscribe()
 
 	requests := make(chan *ladulasv1.ObserveRequest, 1)
@@ -126,7 +126,7 @@ func (s *controlService) Observe(
 			return err
 		case req := <-requests:
 			o.setTopics(req)
-		case <-sub.notify:
+		case <-sub.C():
 			o.moved()
 		case <-waitC:
 		}
@@ -233,7 +233,7 @@ func (o *observer) forget(topic ladulasv1.ObserveTopic) {
 // last worked out.
 func (o *observer) moved() {
 	for topic := range o.wanted {
-		if o.s.app.hub.version(topic) != o.seen[topic] {
+		if o.s.app.hub.Version(topic) != o.seen[topic] {
 			o.dirty[topic] = true
 		}
 	}
@@ -294,7 +294,7 @@ func (o *observer) flush(ctx context.Context) (time.Time, error) {
 func (o *observer) update(ctx context.Context, topic ladulasv1.ObserveTopic) error {
 	// The version is read before the state, so that a touch arriving while
 	// the state is being read marks the topic again rather than being lost.
-	o.seen[topic] = o.s.app.hub.version(topic)
+	o.seen[topic] = o.s.app.hub.Version(topic)
 
 	event, err := o.state(ctx, topic)
 	if err != nil {
