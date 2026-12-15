@@ -1447,8 +1447,10 @@ func TestParkedKeysAreListedAndForgotten(t *testing.T) {
 		t.Errorf("added by %q, want the session walk", parked.AddedBy)
 	}
 
-	if parked.Expires != "in 11h 48m" {
-		t.Errorf("expires %q", parked.Expires)
+	// On the clock, not "in 11h 48m": how long is left is the drawer's to
+	// say (decision CE).
+	if want := expires.Local().Format(time.RFC1123); parked.Expires != want {
+		t.Errorf("expires %q, want %q", parked.Expires, want)
 	}
 
 	if _, err := time.Parse(time.RFC3339, parked.ExpiresAt); err != nil {

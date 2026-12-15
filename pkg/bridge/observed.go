@@ -50,13 +50,12 @@ func KeyOfferViews(offers []*ladulasv1.KeyOfferInfo) []KeyOfferView {
 	return out
 }
 
-// LocalKeyViews is the keys programs have parked in the agent (decision AU),
-// with their remaining lifetimes said as of now.
-func LocalKeyViews(keys []*ladulasv1.LocalKeyInfo, now time.Time) []LocalKeyView {
+// LocalKeyViews is the keys programs have parked in the agent (decision AU).
+func LocalKeyViews(keys []*ladulasv1.LocalKeyInfo) []LocalKeyView {
 	var out []LocalKeyView
 
 	for _, key := range keys {
-		out = append(out, localKeyView(key, now))
+		out = append(out, localKeyView(key))
 	}
 
 	return out

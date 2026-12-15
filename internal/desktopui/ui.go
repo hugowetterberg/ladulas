@@ -172,6 +172,10 @@ type UI struct {
 	// home is Home while it is on screen: its clocks, its feed and its sync
 	// badge move between readings (decision CC).
 	home *homeView
+	// clocks move the page on screen's times as the clock does, and
+	// building collects them while a page is built (UI.ticking).
+	clocks   *pageClocks
+	building []func(now time.Time)
 	// sheet is the sheet up over the window, if one is (decision AF).
 	sheet *sheet
 

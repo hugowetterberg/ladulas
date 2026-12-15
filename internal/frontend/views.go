@@ -286,11 +286,12 @@ func peerView(peer *ladulasv1.PeerStatus) bridge.PeerView {
 			peer.GetMayApprove(), peer.GetMayRequest()),
 		Summary: trust.DescribeShort(
 			peer.GetMayApprove(), peer.GetMayRequest()),
-		State:       trust.DescribeStatus(peer, time.Now()),
+		State:       trust.DescribeStatusWords(peer),
 		Dialable:    trust.StatusDialable(peer),
 		Path:        peer.GetPath(),
 		Tunnel:      peer.GetTunnel(),
-		LastSeen:    peerLastSeen(peer),
+		LastSeen:    peerLastSeen(peer, time.RFC1123),
+		LastSeenAt:  peerLastSeen(peer, time.RFC3339),
 		Addresses:   peer.GetAddresses(),
 		MayUseKeys:  peer.GetAllKeys(),
 		AllowedKeys: peer.GetAllowedKeys(),
@@ -314,14 +315,15 @@ func keyAccessWord(peer *ladulasv1.PeerStatus) string {
 	}
 }
 
-// peerLastSeen is when a peer that is not connected last was, on the clock. It
-// is empty for one that is connected now, which is what the state already says.
-func peerLastSeen(peer *ladulasv1.PeerStatus) string {
+// peerLastSeen is when a peer that is not connected last was, on the clock, in
+// a layout. It is empty for one that is connected now, which is what the state
+// already says.
+func peerLastSeen(peer *ladulasv1.PeerStatus, layout string) string {
 	if peer.GetOnline() || peer.GetLastSeenAt() == nil {
 		return ""
 	}
 
-	return peer.GetLastSeenAt().AsTime().Local().Format(time.RFC1123)
+	return peer.GetLastSeenAt().AsTime().Local().Format(layout)
 }
 
 // pairings and withdrawPairing are the desktop's half of §7's promise that a

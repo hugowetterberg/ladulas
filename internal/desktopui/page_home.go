@@ -320,7 +320,7 @@ func (u *UI) machineTile(peer bridge.PeerView) fyne.CanvasObject {
 	name := widget.NewLabelWithStyle(peer.Name, fyne.TextAlignCenter, fyne.TextStyle{Bold: true})
 	name.Truncation = fyne.TextTruncateEllipsis
 
-	state := container.NewCenter(kit.NewPill(peer.State))
+	state := container.NewCenter(u.peerPill(peer))
 
 	content := container.New(kit.TightVBox{},
 		kit.Pad(8, 0, 0, 0, face.obj), name, kit.Pad(-homeTuck+6, 6, 0, 0, state))

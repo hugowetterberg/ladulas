@@ -138,7 +138,7 @@ func (d *Desktop) observed(event *ladulasv1.ObserveEvent) {
 
 	d.mu.Lock()
 
-	frontend.ApplyObserved(&d.model, event, arrived)
+	frontend.ApplyObserved(&d.model, event)
 
 	tray := false
 

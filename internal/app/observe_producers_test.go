@@ -2,12 +2,15 @@ package app_test
 
 import (
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
 	"net/http"
 	"sync"
 	"testing"
 	"time"
 
 	"connectrpc.com/connect"
+	sshagent "golang.org/x/crypto/ssh/agent"
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -371,4 +374,67 @@ func (c *fakeChildren) Control(
 
 func (c *fakeChildren) Transport(string) http.RoundTripper {
 	return http.DefaultTransport
+}
+
+// Time passing is not a change (decision CE). Every topic carries instants
+// rather than "in 4h 31m" or "last seen 4m ago", so a topic worked out again
+// a second later — with a parked key counting down, a grant running, and a
+// phone last seen a while ago — is the state already sent, and nothing goes
+// out. A field that ticked by itself would be an event every minute that
+// carries no news, which is what made the window's old poll deliver with
+// nothing having happened.
+func TestObserveTimePassingSendsNothing(t *testing.T) {
+	inst := start(t)
+
+	addGrant(t, inst, "grant-1", time.Hour)
+
+	_, private, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatalf("make a key: %v", err)
+	}
+
+	err = inst.Parked.Add(sshagent.AddedKey{
+		PrivateKey:   private,
+		Comment:      "parked",
+		LifetimeSecs: 3600,
+	}, nil)
+	if err != nil {
+		t.Fatalf("park a key: %v", err)
+	}
+
+	err = inst.Vault().PutPeer(&storepb.TrustRecord{
+		Name:        "phone",
+		Fingerprint: "SHA256:phone",
+	})
+	if err != nil {
+		t.Fatalf("put a peer: %v", err)
+	}
+
+	var every []ladulasv1.ObserveTopic
+
+	for value := range ladulasv1.ObserveTopic_name {
+		if topic := ladulasv1.ObserveTopic(value); topic != ladulasv1.ObserveTopic_OBSERVE_TOPIC_UNSPECIFIED {
+			every = append(every, topic)
+		}
+	}
+
+	o := observe(t, inst)
+	o.wantGrant(t, "grant-1", every...)
+
+	seen := map[ladulasv1.ObserveTopic]bool{}
+	for len(seen) < len(every) {
+		seen[o.next(t, 5*time.Second).GetTopic()] = true
+	}
+
+	o.quiet(t, 300*time.Millisecond)
+
+	// Long enough for a second, or a minute's half-minute rounding, to read
+	// differently; then every topic worked out again.
+	time.Sleep(1100 * time.Millisecond)
+
+	if err := inst.Reload(); err != nil {
+		t.Fatalf("reload: %v", err)
+	}
+
+	o.quiet(t, 300*time.Millisecond)
 }

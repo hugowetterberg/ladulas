@@ -1629,6 +1629,11 @@ listed whether or not their holder is reachable. It said `connecting` forever
 before this, on a dial that was never going to succeed against a device that
 does not listen.
 
+The age is said by whoever draws it, against their own clock: a view that
+is kept carries `last seen` and the instant (`trust.DescribeStateWords`,
+`PeerView.LastSeenAt`), and the window adds "4m ago" as it draws and as the
+minutes pass (§14, decision CE, "Time is absolute").
+
 **A peer that only asks this instance to approve is described the same way**,
 for the same reason: nothing here dials it either, because it approves
 nothing for us, so it is there when it comes to us — to ask, or to sync. It
@@ -8318,6 +8323,31 @@ over the pane that said a reading had failed went too. The bridge's
 `GET /api/v1/instance` stays, for the phone and `ladulas tui`, until they
 are moved onto the stream. A page that wants something the stream does not
 carry gets a topic, or a field on one — not a timer.
+
+**Time is absolute, on the wire and in the model** (2026-12-15). No
+relative time crosses the stream or sits in the views the window draws
+from: the topics carry timestamps, and `frontend.ApplyObserved` reads no
+clock. Two values in the views used to be worked out against `now`: a
+parked key's `Expires` was "in 4h 31m" (`bridge.LocalKeyView`), and a peer
+described by when it was last here had "last seen 4m ago" in its `State`.
+Kept in a model, those are wrong a minute later; worked out again on every
+event, they make the same topic differ with nothing having happened, and a
+page whose shape held them was built again for it — the "reading every
+minute" above. Now `Expires` is the time on the clock beside `ExpiresAt`;
+a peer's `State` is `trust.DescribeStateWords` — `last seen` with no age,
+`trust.LastSeenWords` — and `PeerView.LastSeenAt` carries the instant,
+which `PeerView.StateAt(now)` turns into "last seen 4m ago" when it is
+drawn. The window says how long ago or how long left with its own clocks:
+Home's every second, as before (`homeView.tick`), and any other page
+registers what it says against the clock while it is built (`UI.ticking`),
+which the window moves every few seconds while the page is on screen
+(`pageClocks`) — a machine's state pill on Home and on its page, a parked
+key's "Goes in 2h 31m." on Keys. A page with no clock starts no ticker.
+`TestObserveTimePassingSendsNothing` (`internal/app`) holds the daemon to
+it: every topic worked out again a second later, with a key counting down,
+a grant running and a peer, sends nothing. `ladulas peers list` and
+anything else that prints once still uses `trust.DescribeState`, which
+says the age.
 
 Rejected: shortening the poll (above); one stream of everything filtered
 in the client, which works out and sends topics nobody draws when "tell

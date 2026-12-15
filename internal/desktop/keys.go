@@ -3,6 +3,7 @@ package desktop
 import (
 	"fmt"
 	"strconv"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -388,13 +389,39 @@ func ParkedPills(key bridge.LocalKeyView) []string {
 	return pills
 }
 
-// ParkedExpiry says when it goes.
-func ParkedExpiry(key bridge.LocalKeyView) string {
+// ParkedExpiry says when it goes, as of now: "Goes in 4h 31m." The view
+// carries the instant (decision CE), and the Keys page says this again as the
+// clock moves rather than waiting for the key to change.
+func ParkedExpiry(key bridge.LocalKeyView, now time.Time) string {
 	if key.Expires == "" {
 		return "Stays until the daemon restarts or the store is sealed."
 	}
 
-	return "Goes " + key.Expires + "."
+	at, err := time.Parse(time.RFC3339, key.ExpiresAt)
+	if err != nil {
+		return "Goes " + key.Expires + "."
+	}
+
+	return "Goes in " + RoughDuration(at.Sub(now)) + "."
+}
+
+// RoughDuration is a length of time as a card says it: "11h 48m", "3d 2h",
+// "40m", "moments" for anything shorter than a minute.
+func RoughDuration(d time.Duration) string {
+	const day = 24 * time.Hour
+
+	d = d.Round(time.Minute)
+
+	switch {
+	case d >= day:
+		return fmt.Sprintf("%dd %dh", d/day, (d%day)/time.Hour)
+	case d >= time.Hour:
+		return fmt.Sprintf("%dh %dm", d/time.Hour, (d%time.Hour)/time.Minute)
+	case d >= time.Minute:
+		return fmt.Sprintf("%dm", d/time.Minute)
+	default:
+		return "moments"
+	}
 }
 
 // ParkedForget is the one-press Forget: forgetting drops a cached credential

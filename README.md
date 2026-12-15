@@ -1160,7 +1160,8 @@ that stays there. On the Keys screen itself a key wears *off*, *not offered*,
 and the certificate Teleport's `tsh` pushes in on every login (decision
 AU) — are a section of their own under the store's keys, titled *Added
 through the agent*. Each row says who parked it, as the session walk a
-prompt uses, when it goes, and has a one-press *Forget*; the (i) carries
+prompt uses, how long it has left — counted down in place while the page
+is up — and has a one-press *Forget*; the (i) carries
 the fingerprints and the constraints. They are held in memory rather than
 in the store, never lent to a paired machine, and dropped by a restart or
 a seal, and the section is drawn only when there is one. `ladulas keys
@@ -1522,7 +1523,9 @@ run.
 draws everything from `ControlService.Observe` (decision CE) and reads the
 instance on no timer — it read all of it every 4 s while shown until
 2026-12-15 — but the bridge's `GET /api/v1/instance` stays for the other
-front ends until they move onto the stream. A peer's last-seen time moving
+front ends until they move onto the stream. Nothing on the stream is a
+relative time: the window says "4m ago" and "in 2h 31m" with its own
+clocks. A peer's last-seen time moving
 while it stays online is not announced, and the broker's files edited by
 hand outside the daemon are picked up on a reload.
 

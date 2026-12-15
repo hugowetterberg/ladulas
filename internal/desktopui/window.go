@@ -243,6 +243,8 @@ func (u *UI) setPane(obj fyne.CanvasObject) {
 		u.home = nil
 	}
 
+	u.startClocks()
+
 	dir := u.slideNext
 	u.slideNext = desktop.SlideNone
 

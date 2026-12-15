@@ -1,8 +1,6 @@
 package frontend
 
 import (
-	"time"
-
 	"github.com/hugowetterberg/ladulas/internal/child"
 	"github.com/hugowetterberg/ladulas/pkg/bridge"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
@@ -72,9 +70,14 @@ func ToolCountsOf(tools *ladulasv1.ObservedTools) ToolCounts {
 // sealed instance's listings did. Activity is the one topic that is added to
 // rather than replaced: its first event is the latest decisions and the ones
 // after it only the new ones. The tools topic carries nothing the instance
-// view holds; ToolCountsOf reads it. now is what a parked key's remaining
-// lifetime is said against.
-func ApplyObserved(view *bridge.InstanceView, event *ladulasv1.ObserveEvent, now time.Time) {
+// view holds; ToolCountsOf reads it.
+//
+// Nothing here reads the clock (decision CE): the view carries instants and
+// the words that do not go stale, and the window says how long ago or how
+// long left when it draws. A view that said "in 4h 31m" or "last seen 4m
+// ago" would be wrong a minute after the event that brought it, and the same
+// topic applied again would differ with nothing having happened.
+func ApplyObserved(view *bridge.InstanceView, event *ladulasv1.ObserveEvent) {
 	switch state := event.GetState().(type) {
 	case *ladulasv1.ObserveEvent_Lock:
 		lock := LockViewOf(state.Lock)
@@ -114,7 +117,7 @@ func ApplyObserved(view *bridge.InstanceView, event *ladulasv1.ObserveEvent, now
 		view.Keys = bridge.KeyViews(keys.GetStored())
 		view.Borrowed = bridge.BorrowedKeyViews(keys.GetBorrowed())
 		view.Offers = bridge.KeyOfferViews(keys.GetOffers())
-		view.LocalKeys = bridge.LocalKeyViews(keys.GetLocal(), now)
+		view.LocalKeys = bridge.LocalKeyViews(keys.GetLocal())
 	case *ladulasv1.ObserveEvent_Grants:
 		grants := state.Grants
 

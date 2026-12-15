@@ -1,14 +1,18 @@
 package desktopui
 
 import (
+	"strings"
 	"testing"
 	"time"
 
+	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/hugowetterberg/ladulas/internal/desktop"
+	"github.com/hugowetterberg/ladulas/internal/desktopui/kit"
 	"github.com/hugowetterberg/ladulas/pkg/bridge"
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
+	"github.com/hugowetterberg/ladulas/pkg/trust"
 )
 
 // lockEvent is the lock topic saying state, over what the window last drew
@@ -181,5 +185,88 @@ func TestAnEventBuildsOnlyThePagesThatLayItOut(t *testing.T) {
 
 	if page() != home {
 		t.Error("a grant being used built Home again")
+	}
+}
+
+// What the window is told carries instants (decision CE), and a page says how
+// long ago or how long left by its own clock, moving the words in place as
+// the clock moves: a machine's "last seen" on Home and a parked key's time
+// left on Keys, with no event and no page built again.
+func TestAPageSaysItsTimesByTheClock(t *testing.T) {
+	lock := &fakeLock{state: bridge.StateUnlocked, passphrase: "x"}
+	u, _, onUI := newUI(t, bridge.Options{Lock: lock})
+
+	now := time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC)
+
+	onUI(func() {
+		u.clock = func() time.Time { return now }
+	})
+
+	poll(u)
+
+	in := read(onUI, func() bridge.InstanceView { return u.in })
+	in.Peers = []bridge.PeerView{{
+		Name: "phone", Fingerprint: "SHA256:phone", State: trust.LastSeenWords,
+		LastSeenAt: now.Add(-4 * time.Minute).Format(time.RFC3339),
+	}}
+	in.LocalKeys = []bridge.LocalKeyView{{
+		Fingerprint: "SHA256:parked", Label: "parked",
+		Expires:   "Tue, 15 Dec 2026 12:31:00 UTC",
+		ExpiresAt: now.Add(2*time.Hour + 31*time.Minute).Format(time.RFC3339),
+	}}
+
+	u.Observed(desktop.Observed{Topic: desktop.TopicPeers, Arrived: time.Now(), Instance: in})
+	u.Observed(desktop.Observed{Topic: desktop.TopicKeys, Arrived: time.Now(), Instance: in})
+	u.Wait()
+
+	pills := func() string {
+		return read(onUI, func() string {
+			var out []string
+
+			walk(u.page, func(o fyne.CanvasObject) {
+				if p, ok := o.(*kit.Pill); ok {
+					out = append(out, p.Text())
+				}
+			})
+
+			return strings.Join(out, "\n")
+		})
+	}
+
+	tick := func(by time.Duration) {
+		onUI(func() {
+			now = now.Add(by)
+			u.clocks.tick(u.now())
+		})
+	}
+
+	home := read(onUI, func() any { return u.page })
+
+	if got := pills(); !strings.Contains(got, "last seen 4m ago") {
+		t.Fatalf("Home's machine says %q", got)
+	}
+
+	tick(time.Hour)
+
+	if got := pills(); !strings.Contains(got, "last seen 1h ago") {
+		t.Errorf("an hour later Home's machine says %q", got)
+	}
+
+	if read(onUI, func() any { return u.page }) != home {
+		t.Error("the clock built Home again")
+	}
+
+	onUI(func() {
+		u.navigate(desktop.Route{Name: desktop.RouteKeys})
+	})
+
+	if got := read(onUI, func() string { return texts(u.page) }); !strings.Contains(got, "Goes in 1h 31m.") {
+		t.Fatalf("Keys says %q", got)
+	}
+
+	tick(time.Hour)
+
+	if got := read(onUI, func() string { return texts(u.page) }); !strings.Contains(got, "Goes in 31m.") {
+		t.Errorf("an hour later Keys says %q", got)
 	}
 }

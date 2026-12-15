@@ -563,3 +563,28 @@ func TestAnOlderBuildStillReadsTheCode(t *testing.T) {
 			decoded.GetPin(), decoded.GetSecret())
 	}
 }
+
+// The words a kept view carries leave the age off (decision CE): "last seen 4m
+// ago" is wrong a minute later, so the view says "last seen" and the instant,
+// and the surface adds the age with its own clock when it draws.
+func TestDescribeStateWordsCarryNoAge(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC)
+	seen := now.Add(-4 * time.Minute)
+	phone := trust.PeerState{MayApprove: true, LastSeen: seen}
+
+	if words := trust.DescribeStateWords(phone); words != trust.LastSeenWords {
+		t.Errorf("a phone seen four minutes ago is %q without the clock", words)
+	}
+
+	if state := trust.DescribeLastSeen(seen, now.Add(time.Hour)); state != "last seen 1h ago" {
+		t.Errorf("an hour later the phone is %q", state)
+	}
+
+	connected := trust.PeerState{Online: true, MayApprove: true, LastSeen: seen}
+	if words := trust.DescribeStateWords(connected); words != trust.DescribeState(connected, now) {
+		t.Errorf("a connected peer reads %q without the clock and %q with it",
+			words, trust.DescribeState(connected, now))
+	}
+}

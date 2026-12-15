@@ -1368,10 +1368,8 @@ func (s *Session) handleInstance(w http.ResponseWriter, _ *http.Request) {
 	}
 
 	if s.opts.LocalKeys != nil {
-		now := time.Now()
-
 		for _, key := range s.opts.LocalKeys() {
-			view.LocalKeys = append(view.LocalKeys, localKeyView(key, now))
+			view.LocalKeys = append(view.LocalKeys, localKeyView(key))
 		}
 	}
 

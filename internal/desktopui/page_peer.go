@@ -1,6 +1,8 @@
 package desktopui
 
 import (
+	"time"
+
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/layout"
@@ -29,7 +31,7 @@ func (u *UI) peerPage(in bridge.InstanceView, fingerprint string) fyne.CanvasObj
 	}
 
 	sections := []fyne.CanvasObject{
-		peerCard(peer, iconButton(kit.IconSettings, func() {
+		peerCard(peer, u.peerPill(peer), iconButton(kit.IconSettings, func() {
 			u.openPairingSheet(peer)
 		})),
 	}
@@ -64,14 +66,14 @@ func (u *UI) peerPage(in bridge.InstanceView, fingerprint string) fyne.CanvasObj
 // size from one machine to the next. It is inset by kit.TextInset on every
 // side, which lines it up with the text in the cards below and puts its top
 // level with the top of the name.
-func peerCard(peer bridge.PeerView, cog fyne.CanvasObject) fyne.CanvasObject {
+func peerCard(peer bridge.PeerView, state *kit.Pill, cog fyne.CanvasObject) fyne.CanvasObject {
 	name := widget.NewLabelWithStyle(peer.Name, fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
 	name.SizeName = theme.SizeNameHeadingText
 	name.Truncation = fyne.TextTruncateEllipsis
 
 	title := kit.NewFitRow(
 		kit.FitItem{Obj: name, Main: true},
-		kit.FitItem{Obj: container.NewCenter(kit.NewPill(peer.State)), Prio: kit.PrioKeep},
+		kit.FitItem{Obj: container.NewCenter(state), Prio: kit.PrioKeep},
 	)
 
 	direction := kit.Muted(peer.Direction)
@@ -90,6 +92,19 @@ func peerCard(peer bridge.PeerView, cog fyne.CanvasObject) fyne.CanvasObject {
 		kit.Pad(inset, inset, inset, faceGap, face.obj),
 		container.NewVBox(cog, layout.NewSpacer()),
 		text))
+}
+
+// peerPill is a machine's state, said again as the clock moves: "last seen
+// 4m ago" is worked out here, from the instant the view carries (decision
+// CE). Call it on the UI goroutine, while building a page.
+func (u *UI) peerPill(peer bridge.PeerView) *kit.Pill {
+	pill := kit.NewPill("")
+
+	u.ticking(func(now time.Time) {
+		pill.Set(peer.StateAt(now))
+	})
+
+	return pill
 }
 
 // faceGap is the room between the picture and the text.

@@ -526,7 +526,27 @@ type PeerView struct {
 	// now. It is the absolute time rather than "4m ago" because a screen that
 	// wants a countdown has State for that, and a screen that wants to know
 	// whether a phone has been near this machine today wants the clock.
-	LastSeen string `json:"lastSeen,omitempty"`
+	// LastSeenAt is the same instant as RFC 3339, for StateAt.
+	LastSeen   string `json:"lastSeen,omitempty"`
+	LastSeenAt string `json:"lastSeenAt,omitempty"`
+}
+
+// StateAt is the peer's state as of now. A State of trust.LastSeenWords is a
+// peer described by when it was last here, and the age is said here, against
+// the drawer's clock, rather than carried: a view that carried "last seen 4m
+// ago" would be wrong a minute later, or be a change every minute with nothing
+// having happened (decision CE).
+func (p PeerView) StateAt(now time.Time) string {
+	if p.State != trust.LastSeenWords {
+		return p.State
+	}
+
+	at, err := time.Parse(time.RFC3339, p.LastSeenAt)
+	if err != nil {
+		return p.State
+	}
+
+	return trust.DescribeLastSeen(at, now)
 }
 
 // InvitationView is a pairing code as a screen shows it (§7, decisions AD and
@@ -739,9 +759,14 @@ type LocalKeyView struct {
 	// AddedBy is the walk from the program to its session, the way a prompt
 	// names an asker (decision U): "tsh ← zsh ← kitty".
 	AddedBy string `json:"addedBy,omitempty"`
-	// Added and Expires are sentences for the card; AddedAt and ExpiresAt the
-	// stamps behind them. Expires is empty for a key that lives until the
-	// daemon restarts.
+	// Added and Expires are the times on the clock, for a card; AddedAt and
+	// ExpiresAt the stamps behind them. Expires is empty for a key that lives
+	// until the daemon restarts.
+	//
+	// Until decision CE's absolute times Expires was "in 4h 31m", worked out
+	// when the view was made. A view that is kept goes stale with that in it,
+	// and one worked out again changes every minute with nothing having
+	// happened; how long is left is the drawer's to say, from ExpiresAt.
 	Added     string `json:"added,omitempty"`
 	AddedAt   string `json:"addedAt,omitempty"`
 	Expires   string `json:"expires,omitempty"`
@@ -750,7 +775,7 @@ type LocalKeyView struct {
 	Confirm bool `json:"confirm,omitempty"`
 }
 
-func localKeyView(key *ladulasv1.LocalKeyInfo, now time.Time) LocalKeyView {
+func localKeyView(key *ladulasv1.LocalKeyInfo) LocalKeyView {
 	view := LocalKeyView{
 		Label:          key.GetLabel(),
 		Fingerprint:    key.GetFingerprint(),
@@ -783,30 +808,11 @@ func localKeyView(key *ladulasv1.LocalKeyInfo, now time.Time) LocalKeyView {
 	if at := key.GetExpiresAt(); at != nil {
 		local := at.AsTime().Local()
 
-		view.Expires = "in " + roughDuration(local.Sub(now))
+		view.Expires = local.Format(time.RFC1123)
 		view.ExpiresAt = local.Format(time.RFC3339)
 	}
 
 	return view
-}
-
-// roughDuration is a length of time as a card says it: "11h 48m", "3d 2h",
-// "40m", "moments" for anything shorter than a minute.
-func roughDuration(d time.Duration) string {
-	const day = 24 * time.Hour
-
-	d = d.Round(time.Minute)
-
-	switch {
-	case d >= day:
-		return fmt.Sprintf("%dd %dh", d/day, (d%day)/time.Hour)
-	case d >= time.Hour:
-		return fmt.Sprintf("%dh %dm", d/time.Hour, (d%time.Hour)/time.Minute)
-	case d >= time.Minute:
-		return fmt.Sprintf("%dm", d/time.Minute)
-	default:
-		return "moments"
-	}
 }
 
 // InstanceView is the status pane.

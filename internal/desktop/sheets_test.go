@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/hugowetterberg/ladulas/internal/desktop"
 	"github.com/hugowetterberg/ladulas/internal/frontend"
@@ -456,8 +457,26 @@ func TestParkedWords(t *testing.T) {
 		t.Errorf("facts %+v", facts)
 	}
 
-	if desktop.ParkedExpiry(bridge.LocalKeyView{Expires: "in 2h"}) != "Goes in 2h." {
-		t.Error("expiry")
+	// The view carries the instant, and the row says how long is left as of
+	// the clock it is drawn by (decision CE).
+	now := time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC)
+	expires := now.Add(2*time.Hour + 31*time.Minute)
+	parked := bridge.LocalKeyView{
+		Expires:   expires.Format(time.RFC1123),
+		ExpiresAt: expires.Format(time.RFC3339),
+	}
+
+	if got := desktop.ParkedExpiry(parked, now); got != "Goes in 2h 31m." {
+		t.Errorf("expiry %q", got)
+	}
+
+	if got := desktop.ParkedExpiry(parked, now.Add(time.Hour)); got != "Goes in 1h 31m." {
+		t.Errorf("expiry an hour later %q", got)
+	}
+
+	if got := desktop.ParkedExpiry(bridge.LocalKeyView{}, now); got !=
+		"Stays until the daemon restarts or the store is sealed." {
+		t.Errorf("expiry of a key that stays %q", got)
 	}
 }
 

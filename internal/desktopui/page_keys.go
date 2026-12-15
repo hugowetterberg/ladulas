@@ -1,6 +1,8 @@
 package desktopui
 
 import (
+	"time"
+
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/widget"
@@ -160,12 +162,18 @@ func (u *UI) parkedRow(key bridge.LocalKeyView) fyne.CanvasObject {
 		})
 	})
 
+	expiry := note("")
+
+	u.ticking(func(now time.Time) {
+		setText(expiry, desktop.ParkedExpiry(key, now))
+	})
+
 	return container.New(kit.TightVBox{},
 		kit.Row([]fyne.CanvasObject{
 			kit.Bold(desktop.ParkedTitle(key)),
 			kit.Muted(desktop.ParkedBy(key)),
 		}, right...),
-		note(desktop.ParkedExpiry(key)),
+		expiry,
 		buttons(forget))
 }
 

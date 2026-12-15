@@ -477,6 +477,36 @@ func DescribeShort(mayApprove, mayRequest bool) string {
 // path a peer is on is the first thing anybody asks once there is more than
 // one.
 func DescribeState(state PeerState, now time.Time) string {
+	words := DescribeStateWords(state)
+	if words == LastSeenWords {
+		return DescribeLastSeen(state.LastSeen, now)
+	}
+
+	return words
+}
+
+// LastSeenWords is what DescribeStateWords says of a peer it describes by when
+// it was last here. The age that follows them is the surface's to add, against
+// its own clock (DescribeLastSeen).
+const LastSeenWords = "last seen"
+
+// DescribeLastSeen is "last seen 4m ago": LastSeenWords and how long before
+// now the peer was last here.
+func DescribeLastSeen(at, now time.Time) string {
+	return LastSeenWords + " " + DescribeAge(now.Sub(at))
+}
+
+// DescribeStateWords is DescribeState without the clock: the same words, with
+// the age left off a peer described by when it was last here, which then reads
+// LastSeenWords alone.
+//
+// A view that is kept and drawn again later carries these rather than
+// DescribeState's sentence (decision CE). "last seen 4m ago" is true for a
+// minute; kept, it is wrong the minute after, and worked out again it is a
+// change every minute with nothing having happened — which is what made the
+// window's old poll deliver a reading every minute. The instant goes beside
+// the words, and the surface says the age when it draws.
+func DescribeStateWords(state PeerState) string {
 	if state.Online {
 		if state.Path == "" || state.Path == PathDirect {
 			return "connected"
@@ -498,7 +528,7 @@ func DescribeState(state PeerState, now time.Time) string {
 			return "listening"
 		}
 
-		return "last seen " + DescribeAge(now.Sub(state.LastSeen))
+		return LastSeenWords
 	}
 
 	if !state.Dialable {
@@ -509,7 +539,7 @@ func DescribeState(state PeerState, now time.Time) string {
 			return "waiting to hear from it"
 		}
 
-		return "last seen " + DescribeAge(now.Sub(state.LastSeen))
+		return LastSeenWords
 	}
 
 	if state.LastError != "" {
@@ -547,6 +577,11 @@ type PeerState struct {
 // six-line adapter.
 func DescribeStatus(status *ladulasv1.PeerStatus, now time.Time) string {
 	return DescribeState(StateOf(status), now)
+}
+
+// DescribeStatusWords is DescribeStateWords over the control API's peer.
+func DescribeStatusWords(status *ladulasv1.PeerStatus) string {
+	return DescribeStateWords(StateOf(status))
 }
 
 // StateOf reads a PeerState out of the control API's peer.
