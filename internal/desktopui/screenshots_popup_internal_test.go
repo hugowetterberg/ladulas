@@ -93,7 +93,7 @@ func TestPopupScreenshots(t *testing.T) {
 			clock := standStill(onUI, u)
 
 			onUI(func() {
-				kit.SetAppearance(u.App, appearance)
+				kit.SetAppearance(u.App, appearance, kit.ShadeUnknown)
 			})
 
 			req := r.req(t)
@@ -164,7 +164,7 @@ func TestKitScreenshots(t *testing.T) {
 
 	for _, appearance := range []kit.Appearance{kit.AppearanceLight, kit.AppearanceDark} {
 		a := test.NewTempApp(t)
-		kit.SetAppearance(a, appearance)
+		kit.SetAppearance(a, appearance, kit.ShadeUnknown)
 
 		pressed := kit.NewButton("Pressed", kit.ButtonSecondary, nil)
 		pressed.MouseDown(&fynedesktop.MouseEvent{})

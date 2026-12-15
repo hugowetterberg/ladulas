@@ -155,7 +155,11 @@ func ExtendDelegatedNote(grant bridge.GrantSummaryView) string {
 
 // The signing budget (decision AJ).
 const (
-	ApprovalsHeading     = "Approvals"
+	ApprovalsHeading = "Approvals"
+	// SettingsGeneralTab and SettingsSystemTab name two of Settings' tabs;
+	// the other two are PeerChannelHeading and ApprovalsHeading.
+	SettingsGeneralTab   = "General"
+	SettingsSystemTab    = "System"
 	SignTimeoutSheet     = "How long a signing request waits"
 	SignTimeoutClock     = "Hours and minutes"
 	SignTimeoutChange    = "Change"

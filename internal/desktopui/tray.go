@@ -9,6 +9,7 @@ import (
 
 	"github.com/hugowetterberg/ladulas/internal/branding"
 	"github.com/hugowetterberg/ladulas/internal/desktop"
+	"github.com/hugowetterberg/ladulas/internal/desktopui/kit"
 )
 
 // The tray: the icon, by rank, and a menu built from desktop.Tray.
@@ -44,12 +45,20 @@ func StartTray(u *UI, desk fynedesk.App) {
 	}
 
 	u.barDark = u.readShade()
+	u.applyTheme()
 
 	reread := func() {
 		dark := u.readShade()
 
 		u.do(func() {
+			moved := dark != u.barDark
 			u.barDark = dark
+
+			// An automatic window follows the same reading: Fyne's
+			// own is the portal's color-scheme alone (kit.Theme).
+			if moved {
+				u.applyTheme()
+			}
 
 			if dark != u.trayDark {
 				u.drawTray(u.tray)
@@ -188,4 +197,34 @@ func (u *UI) quit() {
 	}
 
 	u.App.Quit()
+}
+
+// applyTheme puts the window's theme up with the appearance chosen in
+// Settings, and the desktop's shade as last read for an automatic one. Call
+// it on the UI goroutine.
+func (u *UI) applyTheme() {
+	if u.App == nil {
+		return
+	}
+
+	desktopShade := kit.ShadeUnknown
+	if u.readShade != nil {
+		desktopShade = kit.ShadeOf(u.barDark)
+	}
+
+	u.App.Settings().SetTheme(kit.Theme{
+		Appearance: kit.SavedAppearance(u.App),
+		Desktop:    desktopShade,
+	})
+}
+
+// setAppearance is the choice in Settings: kept, and the window drawn in it
+// at once. Call it on the UI goroutine.
+func (u *UI) setAppearance(ap kit.Appearance) {
+	if u.App == nil {
+		return
+	}
+
+	u.App.Preferences().SetString(kit.PrefAppearance, string(ap))
+	u.applyTheme()
 }

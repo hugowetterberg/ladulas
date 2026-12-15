@@ -1,15 +1,18 @@
 package desktopui
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"image"
 	"image/color"
+	"image/png"
 	"math"
 	"slices"
 	"strconv"
+	"sync"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
@@ -18,6 +21,7 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	"github.com/hugowetterberg/ladulas/internal/branding"
 	"github.com/hugowetterberg/ladulas/internal/desktop"
 	"github.com/hugowetterberg/ladulas/internal/desktopui/kit"
 	"github.com/hugowetterberg/ladulas/internal/sync/appui"
@@ -93,8 +97,12 @@ func newSidebar(u *UI) *sidebar {
 	// The state is a small line drawn up under the name, in the colour of
 	// what it says, so that the two read as one label: "Horatio, unlocked".
 	// With each label's own padding between them it was a second paragraph.
+	//
+	// The application's own icon heads the row, the size and shape of the
+	// machine's face beside it, so that the window carries its brand
+	// somewhere other than the title bar a tiling desktop does not draw.
 	identity := container.NewBorder(nil, nil,
-		kit.Pad(0, 0, 4, 6, n.avatar.obj), nil,
+		kit.Pad(0, 0, 4, 6, container.New(layout.NewCustomPaddedHBoxLayout(6), appBadge(34), n.avatar.obj)), nil,
 		container.NewVBox(layout.NewSpacer(), container.New(kit.TightVBox{},
 			n.name, kit.Pad(-identityTuck, 0, 0, 0, n.state)), layout.NewSpacer()))
 
@@ -538,3 +546,58 @@ func hsv(hue, saturation, value float64) color.NRGBA {
 
 	return color.NRGBA{R: channel(r), G: channel(g), B: channel(b), A: 0xff}
 }
+
+// appBadge is the application's icon as a disc of side points, like the
+// machine faces beside it. It is the embedded bitmap (branding.AppIcon),
+// cut to a disc once: 128 pixels is enough for a 34-point disc at twice the
+// scale.
+func appBadge(side float32) fyne.CanvasObject {
+	img := canvas.NewImageFromImage(appIconDisc())
+	img.FillMode = canvas.ImageFillContain
+	img.ScaleMode = canvas.ImageScaleSmooth
+
+	return container.NewCenter(container.NewGridWrap(fyne.NewSize(side, side), img))
+}
+
+// appIconInset is the share of the app icon's side that is transparent
+// margin around its rounded square (32 of 1024, in `make icons`).
+const appIconInset = 32.0 / 1024
+
+// appIconDisc is branding.AppIcon with its margin cut away and its corners
+// masked to a disc, once. The disc is cut in the bitmap rather than by the
+// image's corner radius, which not every painter honours: cut that way, the
+// margin left it a smaller rounded square beside the machine's disc.
+var appIconDisc = sync.OnceValue(func() image.Image {
+	src, err := png.Decode(bytes.NewReader(branding.AppIcon()))
+	if err != nil {
+		// The icon is embedded and its test decodes it, so this is a
+		// broken build; the row goes without its icon rather than
+		// without its window.
+		return image.NewNRGBA(image.Rect(0, 0, 1, 1))
+	}
+
+	b := src.Bounds()
+	inset := int(math.Round(float64(b.Dx()) * appIconInset))
+	side := b.Dx() - 2*inset
+	out := image.NewNRGBA(image.Rect(0, 0, side, side))
+	r := float64(side) / 2
+
+	for y := range side {
+		for x := range side {
+			// Coverage of the pixel by the disc, softened over one
+			// pixel at the rim so that the edge is not stepped.
+			d := math.Hypot(float64(x)+0.5-r, float64(y)+0.5-r)
+			cover := math.Max(0, math.Min(1, r-d+0.5))
+
+			if cover == 0 {
+				continue
+			}
+
+			c := color.NRGBAModel.Convert(src.At(b.Min.X+inset+x, b.Min.Y+inset+y)).(color.NRGBA)
+			c.A = uint8(float64(c.A) * cover)
+			out.SetNRGBA(x, y, c)
+		}
+	}
+
+	return out
+})

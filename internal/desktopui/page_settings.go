@@ -14,52 +14,152 @@ import (
 )
 
 // settingsPage is who this is, what its store is doing and the buttons that
-// change that, whether it unlocks at login, where the peer channel listens
-// and whether it may tunnel, where things are, how long a signing request
-// waits, and Reload — the settings a window may change (decision AS). Each is
-// drawn only on a host that offers it. The poll redraws it, so it holds no
-// text field (decision AF): the listen setting and the signing budget are
-// changed in sheets. Call it on the UI goroutine.
+// change that, how the window looks, whether it unlocks at login, where the
+// peer channel listens and whether it may tunnel, how long a signing request
+// waits, what the daemon runs, where things are, and Reload — the settings a
+// window may change (decision AS). Each is drawn only on a host that offers
+// it, and a tab with nothing in it is not drawn.
+//
+// It is in tabs rather than one long page: it had grown to a dozen cards
+// that went on for three screens, with the store's buttons and the paths to
+// its files on the same scroll. The tab on screen is kept across the
+// rebuilds an event makes (settingsTab), which would otherwise put the
+// reader back on the first one under their pointer.
+//
+// Events build it again, so it holds no text field (decision AF): the listen
+// setting and the signing budget are changed in sheets. Call it on the UI
+// goroutine.
 func (u *UI) settingsPage(in bridge.InstanceView) fyne.CanvasObject {
 	lock := lockOf(in)
 
-	sections := []fyne.CanvasObject{
-		kit.Heading("Settings"),
+	general := []fyne.CanvasObject{
 		identityCard(in, lock),
 		kit.Section("Identity", "The other machine shows this when you pair. "+
 			"They have to match.", selectable(kit.Mono(in.Fingerprint))),
 		u.storeSection(lock),
 	}
 
-	if len(in.Children) > 0 {
-		sections = append(sections, childrenSection(in.Children))
+	if in.UnlockAtLogin != nil {
+		general = append(general, u.unlockAtLoginCard(*in.UnlockAtLogin))
 	}
 
-	if in.UnlockAtLogin != nil {
-		sections = append(sections, u.unlockAtLoginCard(*in.UnlockAtLogin))
-	}
+	general = append(general, u.appearanceCard())
+
+	var network []fyne.CanvasObject
 
 	if in.Listen != nil {
-		sections = append(sections, heading(desktop.PeerChannelHeading),
-			u.listenCard(*in.Listen))
+		network = append(network, u.listenCard(*in.Listen))
 
 		if in.Tunnel != nil {
-			sections = append(sections, u.tunnelCard(*in.Tunnel))
+			network = append(network, u.tunnelCard(*in.Tunnel))
 		}
 	}
 
-	if len(in.Locations) > 0 {
-		sections = append(sections, locationsSection(in.Locations))
-	}
+	var approvals []fyne.CanvasObject
 
 	if in.Settings != nil {
-		sections = append(sections, heading(desktop.ApprovalsHeading),
-			u.signTimeoutCard(*in.Settings), u.announceCard(*in.Settings))
+		approvals = append(approvals, u.signTimeoutCard(*in.Settings), u.announceCard(*in.Settings))
 	}
 
-	sections = append(sections, u.daemonSection())
+	var system []fyne.CanvasObject
 
-	return page(sections...)
+	if len(in.Children) > 0 {
+		system = append(system, childrenSection(in.Children))
+	}
+
+	if len(in.Locations) > 0 {
+		system = append(system, locationsSection(in.Locations))
+	}
+
+	system = append(system, u.daemonSection())
+
+	var items []*kit.TabItem
+
+	for _, tab := range []struct {
+		name  string
+		cards []fyne.CanvasObject
+	}{
+		{desktop.SettingsGeneralTab, general},
+		{desktop.PeerChannelHeading, network},
+		{desktop.ApprovalsHeading, approvals},
+		{desktop.SettingsSystemTab, system},
+	} {
+		if len(tab.cards) == 0 {
+			continue
+		}
+
+		items = append(items, &kit.TabItem{Text: tab.name, Content: kit.PageScroll(cards(tab.cards...))})
+	}
+
+	tabs := kit.NewTabs(items...)
+
+	for i, it := range items {
+		if it.Text == u.settingsTab {
+			tabs.SelectIndex(i)
+		}
+	}
+
+	tabs.OnSelected = func(it *kit.TabItem) {
+		u.settingsTab = it.Text
+	}
+
+	return container.NewBorder(kit.Pad(16, 8, kit.PageMargin, kit.PageMargin, kit.Heading("Settings")),
+		nil, nil, nil, tabs.Object())
+}
+
+// pageCardGap is the room between two cards on a page of them: enough that
+// each reads as a card of its own. Stacked with the theme's padding they
+// were 4 pixels apart and read as the rows of one long panel.
+const pageCardGap = 16
+
+// cards stacks a page's cards with room between them.
+func cards(objs ...fyne.CanvasObject) fyne.CanvasObject {
+	return container.New(&gapVBox{gap: pageCardGap}, objs...)
+}
+
+// appearanceCard is whether the window is light or dark, or follows the
+// desktop. The tray is not in it: it sits on the desktop's bar, and follows
+// that whatever the window does (barshade.go).
+func (u *UI) appearanceCard() fyne.CanvasObject {
+	choices := []struct {
+		label string
+		ap    kit.Appearance
+	}{
+		{"Automatic", kit.AppearanceAuto},
+		{"Light", kit.AppearanceLight},
+		{"Dark", kit.AppearanceDark},
+	}
+
+	labels := make([]string, len(choices))
+	for i, c := range choices {
+		labels[i] = c.label
+	}
+
+	radio := widget.NewRadioGroup(labels, nil)
+	radio.Horizontal = true
+	radio.Required = true
+
+	if u.App != nil {
+		saved := kit.SavedAppearance(u.App)
+
+		for _, c := range choices {
+			if c.ap == saved {
+				radio.Selected = c.label
+			}
+		}
+	}
+
+	radio.OnChanged = func(label string) {
+		for _, c := range choices {
+			if c.label == label {
+				u.setAppearance(c.ap)
+			}
+		}
+	}
+
+	return kit.Section("Appearance", "Automatic follows the desktop: its colour "+
+		"scheme where it says one, and otherwise whether its theme is a dark one.",
+		kit.InsetLeading(radio))
 }
 
 // childrenSection is the processes the daemon starts (decision BO): one

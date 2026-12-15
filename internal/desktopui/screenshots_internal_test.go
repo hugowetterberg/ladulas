@@ -1,6 +1,7 @@
 package desktopui
 
 import (
+	"fmt"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -153,7 +154,7 @@ func drawScreenshots(t *testing.T, dir string, size fyne.Size) {
 	u, h, onUI := newUI(t, opts)
 
 	onUI(func() {
-		kit.SetAppearance(u.App, kit.AppearanceLight)
+		kit.SetAppearance(u.App, kit.AppearanceLight, kit.ShadeUnknown)
 		u.Window.Resize(size)
 		u.Window.Show()
 	})
@@ -260,7 +261,20 @@ func drawScreenshots(t *testing.T, dir string, size fyne.Size) {
 
 	at(desktop.Route{Name: desktop.RouteSync}, "ladulas-sync", "04-sync")
 
-	at(desktop.Route{Name: desktop.RouteSettings}, desktop.PeerChannelHeading, "05-settings")
+	at(desktop.Route{Name: desktop.RouteSettings}, "The store", "05-settings")
+
+	for i, tab := range []string{desktop.PeerChannelHeading, desktop.ApprovalsHeading, desktop.SettingsSystemTab} {
+		onUI(func() {
+			u.settingsTab = tab
+			u.build()
+		})
+
+		shot(fmt.Sprintf("05%c-settings-%s", 'c'+i, strings.ToLower(strings.ReplaceAll(tab, " ", "-"))))
+	}
+
+	onUI(func() {
+		u.settingsTab = ""
+	})
 	sheetShot("05a-settings-listen-sheet", func() { u.openListenSheet(*in.Listen) })
 	sheetShot("05b-settings-timeout-sheet", func() { u.openSignTimeoutSheet(*in.Settings) })
 

@@ -112,3 +112,34 @@ func sameColour(a, b color.Color) bool {
 
 	return ar == br && ag == bg && ab == bb && aa == ba
 }
+
+// TestTheAppIconIsADisc: the sidebar's app icon is cut to a disc in the
+// bitmap, filling it as the machine's face does: clear at the corners,
+// opaque at the centre and at the middle of each edge.
+func TestTheAppIconIsADisc(t *testing.T) {
+	img := appIconDisc()
+	b := img.Bounds()
+
+	alpha := func(x, y int) uint32 {
+		_, _, _, a := img.At(x, y).RGBA()
+
+		return a >> 8
+	}
+
+	if b.Dx() != b.Dy() || b.Dx() < 68 {
+		t.Fatalf("the icon is %v, too small for a 34-point disc at twice the scale", b)
+	}
+
+	for _, corner := range [][2]int{{0, 0}, {b.Dx() - 1, 0}, {0, b.Dy() - 1}, {b.Dx() - 1, b.Dy() - 1}} {
+		if a := alpha(corner[0], corner[1]); a != 0 {
+			t.Errorf("corner %v has alpha %d", corner, a)
+		}
+	}
+
+	mid := b.Dx() / 2
+	for _, p := range [][2]int{{mid, mid}, {mid, 1}, {1, mid}, {mid, b.Dy() - 2}, {b.Dx() - 2, mid}} {
+		if a := alpha(p[0], p[1]); a < 200 {
+			t.Errorf("%v has alpha %d, so the disc is not filled to its edge", p, a)
+		}
+	}
+}

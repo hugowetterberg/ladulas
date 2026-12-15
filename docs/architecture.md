@@ -6539,7 +6539,10 @@ the sidebar, one entry each with its own face and its own state dot, and
 "This phone" becomes Settings at the bottom of it. Home, Keys and Activity
 are the phone's tabs (Documents was a fourth until §6 was removed), over
 the same `/api/v1/instance` JSON, and a peer's entry opens the screen
-`PeerDetailView` draws. In Fyne (decision BB) the sidebar and the routing
+`PeerDetailView` draws. The sidebar is headed by the application's icon,
+cut to the same disc as the machine's face beside it (2026-12-15), which is
+where the window carries its brand on a tiling desktop that draws no title
+bar. In Fyne (decision BB) the sidebar and the routing
 are `internal/desktopui`'s `sidebar.go` over `desktop.Route`, each entry a
 `page_*.go`, and the card is one `cardView` composed by `desktop.CardOf` —
 the same in the popup and in the pane, because a request being answered
@@ -6889,6 +6892,24 @@ store that stops opening at login because a field was misspelled.
 Until 2026-12-07 the same heading listed what this instance published to
 its approvers, with a switch for publishing automatically and a sheet for
 publishing a directory by hand. All of it went with §6.
+
+**Settings is in tabs** (2026-12-15): General (who this is, the store, unlock
+at login and the window's appearance), the peer channel, Approvals, and
+System (the daemon's children, where things are, Reload). It had grown to a
+dozen cards on one scroll three screens long, stacked 4 pixels apart so that
+they read as the rows of one panel; the cards on each tab now have room
+between them. An event builds the page again, so the tab on screen is kept
+on the UI rather than on the page, or every seal and every stored setting
+would put the reader back on General.
+
+**The window's appearance** is a choice on General: automatic, light or
+dark, kept in Fyne's preferences rather than the daemon's store, since it is
+this window's and not the instance's (decision AS draws that line).
+Automatic follows the shade the tray works out for the bar (README, "The
+icon, and the menu entry") rather than Fyne's reading, which is the
+portal's color-scheme alone and drew the window light on a desktop with a
+dark GTK theme and no scheme set. The tray is not governed by the choice:
+it sits on the desktop's bar, not in the window.
 
 **Three rules the sidebar screens follow, all three learned on the phone.**
 A poll that found nothing new redraws nothing: the instance is re-read every

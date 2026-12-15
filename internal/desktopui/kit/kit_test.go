@@ -261,7 +261,7 @@ func TestAppearance(t *testing.T) {
 		t.Fatalf("appearance at first = %q", ap)
 	}
 
-	kit.SetAppearance(a, kit.AppearanceDark)
+	kit.SetAppearance(a, kit.AppearanceDark, kit.ShadeUnknown)
 
 	if ap := kit.SavedAppearance(a); ap != kit.AppearanceDark {
 		t.Errorf("saved appearance = %q", ap)
@@ -283,6 +283,18 @@ func TestAppearance(t *testing.T) {
 
 	if auto.Color(theme.ColorNameBackground, theme.VariantDark) != dark {
 		t.Error("automatic does not follow a dark desktop")
+	}
+
+	// The shade the window worked out wins over Fyne's reading, which is
+	// the portal's color-scheme alone.
+	shaded := kit.Theme{Appearance: kit.AppearanceAuto, Desktop: kit.ShadeDark}
+	if shaded.Color(theme.ColorNameBackground, theme.VariantLight) != dark {
+		t.Error("automatic does not follow the worked-out dark shade")
+	}
+
+	lightShade := kit.Theme{Appearance: kit.AppearanceAuto, Desktop: kit.ShadeLight}
+	if lightShade.Color(theme.ColorNameBackground, theme.VariantDark) != light {
+		t.Error("automatic does not follow the worked-out light shade")
 	}
 
 	if auto.Color(kit.ColorNameBorder, theme.VariantLight) == auto.Color(kit.ColorNameBorder, theme.VariantDark) {

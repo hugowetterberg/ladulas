@@ -16,6 +16,31 @@ import (
 // Appearance picks light or dark, or follows the desktop.
 type Theme struct {
 	Appearance Appearance
+	// Desktop is the desktop's shade as the window works it out, which
+	// AppearanceAuto follows when it is known. Fyne's own reading is the
+	// portal's color-scheme alone, which a desktop with a dark GTK theme
+	// often leaves unset, so a window following only that drew itself
+	// light on a dark desktop.
+	Desktop Shade
+}
+
+// Shade is whether the desktop is light or dark, or that nobody has said.
+type Shade int
+
+// The shades.
+const (
+	ShadeUnknown Shade = iota
+	ShadeLight
+	ShadeDark
+)
+
+// ShadeOf is a shade from a dark-or-not answer.
+func ShadeOf(dark bool) Shade {
+	if dark {
+		return ShadeDark
+	}
+
+	return ShadeLight
 }
 
 // Appearance is whether the app is light, dark, or follows the desktop.
@@ -44,10 +69,11 @@ func SavedAppearance(a fyne.App) Appearance {
 	return AppearanceAuto
 }
 
-// SetAppearance keeps an appearance and redraws the app in it.
-func SetAppearance(a fyne.App, ap Appearance) {
+// SetAppearance keeps an appearance and redraws the app in it, with
+// desktop as the shade an automatic appearance follows.
+func SetAppearance(a fyne.App, ap Appearance, desktop Shade) {
 	a.Preferences().SetString(PrefAppearance, string(ap))
-	a.Settings().SetTheme(Theme{Appearance: ap})
+	a.Settings().SetTheme(Theme{Appearance: ap, Desktop: desktop})
 }
 
 // variant is the variant to draw, given the desktop's.
@@ -58,6 +84,14 @@ func (t Theme) variant(desktop fyne.ThemeVariant) fyne.ThemeVariant {
 	case AppearanceDark:
 		return theme.VariantDark
 	case AppearanceAuto:
+	}
+
+	switch t.Desktop {
+	case ShadeLight:
+		return theme.VariantLight
+	case ShadeDark:
+		return theme.VariantDark
+	case ShadeUnknown:
 	}
 
 	return desktop

@@ -139,6 +139,9 @@ type UI struct {
 	// whatever it changed: a sheet's write the page does not lay out by
 	// itself (reread).
 	redraw map[desktop.Topic]bool
+	// settingsTab is the Settings tab last put on screen, which a rebuild
+	// of the page keeps.
+	settingsTab string
 
 	gate *gatePage
 	page fyne.CanvasObject
@@ -224,6 +227,8 @@ func New(ctx context.Context, a fyne.App, logger *slog.Logger) *UI {
 	u.Confirm = u.dialogConfirm
 	u.newWindow = a.NewWindow
 
+	// The desktop's shade is not known until StartTray has read it, which
+	// puts the theme up again with it (applyTheme).
 	a.Settings().SetTheme(kit.Theme{Appearance: kit.SavedAppearance(a)})
 	a.SetIcon(fyne.NewStaticResource("ladulas.png", branding.AppIcon()))
 

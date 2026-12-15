@@ -919,7 +919,7 @@ func TestSettingsSheets(t *testing.T) {
 
 	mustSay(t, "Settings", pageWords(),
 		"Asks for the passphrase after every restart", "anybody logged in as this user",
-		desktop.PeerChannelHeading, "Listening on 2 addresses", "Nobody has said, so the policy decides.",
+		"Listening on 2 addresses", "Nobody has said, so the policy decides.", "Appearance",
 		"docker0 — a container bridge", "Peers dial",
 		"The tunnel is off — peers are reached at their addresses only",
 		"Turning this on is a public exposure.", "The DERP operator learns who pairs with whom.",
