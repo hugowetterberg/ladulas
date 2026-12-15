@@ -1398,10 +1398,16 @@ usage and starts nothing, which is why the desktop entry runs
 `ladulas gui` (decision Y). The verb is `gui` and not `tray` because the
 tray icon is one of the things it draws.
 
-`ladulas gui` takes no flags of its own beyond the global `--control-socket`:
-it is a client of a daemon (decision Z), so the automatic locks and the debug
-listener below are the daemon's and the passphrase dialog is the desktop's
-answer to `--unlock`.
+`ladulas gui` is a client of a daemon (decision Z), so the automatic locks
+and the flags below are the daemon's and the passphrase dialog is the
+desktop's answer to `--unlock`. Beside the global `--control-socket` it takes
+one flag of its own, for its own runtime:
+
+| Flag | Environment | Default | What it does |
+|---|---|---|---|
+| `--debug-listen` | `LADULAS_GUI_DEBUG_ADDR` | **off** | Address for the window's Go runtime metrics and pprof. A variable of its own, so the window never contends for the daemon's port. Off unless set, because a heap profile is a copy of what the window has shown — the cards, the activity, a revealed secret |
+
+The daemon's:
 
 | Flag | Environment | Default | What it does |
 |---|---|---|---|

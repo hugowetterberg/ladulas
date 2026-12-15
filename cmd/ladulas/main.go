@@ -27,6 +27,7 @@ import (
 
 	"github.com/hugowetterberg/ladulas/internal/command"
 	"github.com/hugowetterberg/ladulas/internal/localapi"
+	"github.com/hugowetterberg/ladulas/internal/observe"
 	synccli "github.com/hugowetterberg/ladulas/internal/sync/cli"
 	"github.com/hugowetterberg/ladulas/internal/tunnel"
 	"github.com/hugowetterberg/ladulas/internal/version"
@@ -61,6 +62,16 @@ func main() {
 				Name:   "gui",
 				Usage:  "run the desktop application: the tray, the windows and the prompts",
 				Before: command.NoArguments,
+				Flags: []cli.Flag{
+					&cli.StringFlag{
+						Name: "debug-listen",
+						Usage: "address for the window's own Prometheus metrics and pprof, " +
+							"or `off`. Off unless set: a heap profile is a copy of " +
+							"what the window holds, which is what it has shown",
+						Value:   observe.Off,
+						Sources: cli.EnvVars("LADULAS_GUI_DEBUG_ADDR"),
+					},
+				},
 				Action: runGUI,
 			}),
 		Action: command.Usage,
@@ -91,11 +102,14 @@ func main() {
 // runGUI starts the desktop application, which is a client of a running daemon
 // and nothing more (decision Z).
 //
-// It takes no flags of its own. The ones it used to take — the debug listener,
-// the automatic locks — were an instance's, and this is not one: the daemon
-// serving the agent socket is where a lock trigger belongs, and where the heap
-// a profile would dump actually holds a key. What is left is the global
-// --control-socket, which is how it finds the instance to draw.
+// Its one flag of its own is --debug-listen. The flags it lost with decision Z
+// — the automatic locks, and a debug listener that was the instance's — were
+// an instance's, and this is not one: the daemon serving the agent socket is
+// where a lock trigger belongs. The debug listener came back on its own terms
+// once the window was found holding 2.6 GB of Go heap with nothing to profile
+// it by: it is the window's own runtime, under a variable of its own so that
+// it never contends for the daemon's port, and off unless named (§14). The
+// global --control-socket is how it finds the instance to draw.
 //
 // The verb is `gui` rather than `tray` because the tray icon is one of the
 // things it draws, and it does not prompt on the terminal the way `ladulas
@@ -106,7 +120,20 @@ func runGUI(ctx context.Context, cmd *cli.Command) error {
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	logger := command.Logger(cmd)
+
+	// Built here and bound by the shell, after it has claimed the session: a
+	// second launch only hands over, and must not fail on the port the first
+	// one holds.
+	debug, err := observe.New(observe.Options{
+		Addr:   cmd.String("debug-listen"),
+		Logger: logger,
+	})
+	if err != nil {
+		return err
+	}
+
 	return runShell(ctx,
 		localapi.NewClient(cmd.String("control-socket")),
-		command.Logger(cmd))
+		logger, debug)
 }

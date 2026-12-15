@@ -10,6 +10,7 @@ import (
 
 	"github.com/hugowetterberg/ladulas/internal/desktopui"
 	"github.com/hugowetterberg/ladulas/internal/localapi"
+	"github.com/hugowetterberg/ladulas/internal/observe"
 	"github.com/hugowetterberg/ladulas/internal/sync/appui"
 )
 
@@ -28,7 +29,9 @@ const appID = "nu.wetterberg.ladulas"
 // goroutine to the main OS thread when it is imported, and its loop must run
 // there (desktopui.Run). urfave/cli calls an action on the goroutine it was
 // run from, so nothing between main and here may move it.
-func runShell(ctx context.Context, client *localapi.Client, logger *slog.Logger) error {
+func runShell(
+	ctx context.Context, client *localapi.Client, logger *slog.Logger, debug *observe.Server,
+) error {
 	// The claim comes first, before the toolkit is started: a second
 	// launch asks the first to show Home and has nothing left to do.
 	handover, first, err := desktopui.Claim(logger)
@@ -46,6 +49,28 @@ func runShell(ctx context.Context, client *localapi.Client, logger *slog.Logger)
 		if err := handover.Close(); err != nil {
 			logger.Debug("could not give up the session", "error", err.Error())
 		}
+	}()
+
+	// The debug port is bound only by the launch that won the claim. A nil
+	// server, the default, does nothing here.
+	if err := debug.Listen(); err != nil {
+		return err
+	}
+
+	serving, stopServing := context.WithCancel(ctx)
+	served := make(chan struct{})
+
+	go func() {
+		defer close(served)
+
+		if err := debug.Serve(serving); err != nil {
+			logger.Warn("the debug listener stopped", "error", err.Error())
+		}
+	}()
+
+	defer func() {
+		stopServing()
+		<-served
 	}()
 
 	// psync's window is now the Sync page; its preferences come across

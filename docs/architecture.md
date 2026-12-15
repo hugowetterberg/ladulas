@@ -8072,6 +8072,22 @@ on a host somebody operates, and it says the same thing about its own
 heap: what is in it is a push key and a device list. Either way a
 non-loopback bind is logged as the widening it is.
 
+**The desktop application has a debug port of its own, off by default**
+— `ladulas gui --debug-listen`, or `LADULAS_GUI_DEBUG_ADDR`. It lost the
+one it had with decision Z, when the flag was the instance's and the
+instance moved into the daemon, and for a while it had none, on the
+argument that the daemon's heap is the one worth profiling. That held
+until the window itself was found at 2.6 GB of Go heap after a day, with
+no way to see what was in it: `ptrace_scope` keeps a core dump out of
+reach, and the process cannot be asked. It carries the Go runtime and
+process collectors and pprof, nothing of the instance's. The variable is
+its own so that an environment naming the daemon's address never sends
+the window to contend for the same port, and it is bound only by the
+launch that wins the session claim, so a second `ladulas gui` that only
+hands over does not fail on the first one's port. Its heap holds no key,
+but it holds what the window has drawn — cards, activity, a revealed
+secret — so it is off unless named, for the same reason as the daemon's.
+
 What the ports carry is counts and states and nothing else. No
 fingerprint, no request id, no instance id, no payload: the metrics
 surface is the least protected one an instance has and the one whose
@@ -8082,8 +8098,8 @@ second seam in every subsystem — every request, decision, signature,
 grant and key transfer already passes through it, so the instrumentation
 is wherever the audit trail is by construction — and its gauges are read
 off the instance at scrape time, so a sealed store reports no key count
-rather than a key count of zero. Only the two server binaries link a
-metrics library at all; the packages that produce the numbers expose a
+rather than a key count of zero. Only `ladulasd`, the relay and
+`ladulas` (for the window's runtime, above) link a metrics library at all; the packages that produce the numbers expose a
 seam and nothing more, so the phone, which links several of them through
 gomobile, does not carry a Prometheus client for a scraper that will never
 call it.

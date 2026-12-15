@@ -8,6 +8,7 @@ import (
 	"log/slog"
 
 	"github.com/hugowetterberg/ladulas/internal/localapi"
+	"github.com/hugowetterberg/ladulas/internal/observe"
 )
 
 // errNoGUI is what `ladulas gui` says in a build without the desktop
@@ -24,6 +25,6 @@ var errNoGUI = errors.New(
 		"to approve at the terminal")
 
 // runShell reports that there is no desktop application to run.
-func runShell(context.Context, *localapi.Client, *slog.Logger) error {
+func runShell(context.Context, *localapi.Client, *slog.Logger, *observe.Server) error {
 	return errNoGUI
 }
