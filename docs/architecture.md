@@ -1427,19 +1427,21 @@ away. Two phones have nothing to pair for anyway: each approves for the
 machines that listen, and those are introduced to both.
 
 **An introduction is half of a pairing made by somebody else.**
-Introducer T, paired with A and X, mints one session id and sends A what
-its record says about X — key, name, direct addresses, tunnel offer, the
-tier as A is to record it, and when T paired with X — and X the same
-about A. Each writes a pending pairing as if a PIN exchange had just
-succeeded, with `introduced_by` naming T, and from there it is an
-ordinary pending pairing (above): the person on each side confirms on
-that side, `SettlePairing` converges the two answers, and
-`completePending` writes the records. T's word replaces the PIN, the
-way a scanned code pins a key. A dishonest T can only introduce a key it
-chose, and the card says plainly that there is no code and whose word it
-is. Until the second side has its half, its gate refuses the first side's
-identity at the handshake. The first side reads that as unreachable and
-tries again, so the halves may arrive in either order.
+Introducer T, paired with A and X, sends A what its record says about X —
+key, name, direct addresses, tunnel offer, the tier as A is to record it,
+and when T paired with X — and X the same about A, both under the one
+session T's ledger keeps for that pair (decision CF, below). Each writes
+a pending pairing as if a PIN exchange had just succeeded, with
+`introduced_by` naming T, and from there it is an ordinary pending
+pairing (above): the person on each side confirms on that side,
+`SettlePairing` converges the two answers, and `completePending` writes
+the records. T's word replaces the PIN, the way a scanned code pins a
+key. A dishonest T can only introduce a key it chose, and the card says
+plainly that there is no code and whose word it is. Until the second side
+has its half, its gate refuses the first side's identity at the
+handshake. The first side reads that as unreachable and tries again, so
+the halves may arrive in either order. How the halves are kept, settled
+and ended when the two cannot settle it alone is decision CF.
 
 **A record from before the tiers does not stop an introduction.** A
 recipient answers "already paired" only for a record with a tier of its
@@ -1455,27 +1457,6 @@ on every run, each recipient turned it away, and nothing anywhere said so.
 That is how a headless box and a phone paired before the tiers never
 meshed. **Do not reinstate a blanket "already paired"**; an introduction
 over a tiered record still changes nothing.
-
-**A newer introduction replaces the one it supersedes** (2026-12-16).
-A pairing waiting here that the same machine introduced is dropped and
-replaced by the newer session. Since the introducer sends both halves at
-once, the other machine is getting the newer one too. Until then the
-waiting half answered "already under way", and a pair could be stranded:
-one side kept the half of one session, the other dropped it when told
-there was no such pairing and took a later one, and from then on each
-asked about a session the other had never heard of. No mesh could reach
-either, because each turned the next introduction away. A pairing under
-way by code, or introduced by another machine, still answers "already
-under way".
-
-**Two crossing introductions are not a pairing ending** (2026-12-16).
-Asked about a session it has not heard of while it holds a pairing with
-the asker under another session, a machine answers that the pairing is
-under way, not gone. The newer half is still on its way to whichever side
-holds the older one, and replaces it when it arrives. Answering "gone"
-made the asker drop the newer half first, so lazlo, offline while guppy
-sent the newer session, came back, took its half, and was approved with
-nobody waiting on the phone's side.
 
 **Who may introduce is written at pairing**: the sender's record must be
 tier TRUSTED, or THIS_AGENT on an agent machine, which is the same rule
@@ -1508,7 +1489,10 @@ recipient has answered them. A machine that can be dialled is sent its
 notices on the convergence cadence (`MeshService.DeliverNotices`). A
 phone collects its own on every poll (`CollectNotices`). Any answer
 counts as delivery, and a recipient that is no longer paired has its
-notices dropped.
+notices dropped. One introduction or settlement is queued per recipient,
+kind and session, replaced in place, and a full outbox gives up
+introduction traffic before a revocation: the ledger sends a lost
+introduction again, and nothing sends a lost revocation again.
 
 **Revocation travels.** `RevokePeer` on a trusted machine queues a
 revocation notice for every machine it is trusted for, and each removes
@@ -1534,6 +1518,130 @@ local act: `Mesh` is on the socket and not on the remote-administration
 list, and an introduction is not a pairing made remotely. It is a notice
 whose only effect is a pending pairing that this machine's person, or an
 agent machine's own rule, answers.
+
+### Introductions settled by the pair — **decision CF** (2026-12-16)
+
+**An introduced pairing is the two machines, not a session.** Each name
+for it — a session — is only somebody's word for the same pair, and the
+mechanism below is arranged so that no two words can strand it.
+
+**The introducer keeps a ledger** (`introductions` in its store): one
+entry per pair it introduced, with one random session reused by every
+run until somebody asks again on purpose, and how each side last said it
+stands. Running `ladulas mesh` again, or an Observe loop running it a
+hundred times, re-sends a half only to a side that needs one, under the
+same session. A closed entry stays closed: one closed by a person's or
+an agent machine's "no" until `ladulas mesh --again a b`, which retires
+it and opens a new one marked `asked_again`; one closed for any other
+reason (paired, expired, one-sided, refused by a rule, revoked) is
+reopened by the next plain run.
+
+**A recipient holds one pending pairing per subject**, whoever
+introduced it. Each introducer's word is an alias on it — introducer,
+session, whether it keeps a ledger, and whether the other side reports
+to it — at most eight, one per introducer, a newer session from the same
+introducer replacing its own older one. The pending pairing's own
+session never changes, because the prompt, the watchers and a held
+refusal are keyed on it; it answers to its own session and every
+alias's. A second introducer's word is added only when it agrees about
+what the pairing is: a different tier, or a pairing under way by code,
+is answered `DEFERRED`, and the key and the tunnel client key stay those
+the first introduction pinned, so a second introducer cannot swap what
+is admitted.
+
+**Settling matches by identity.** `SettlePairing` from a newer caller
+names every session its pairing holds and the tier it records the
+responder at. A responder holding an introduced pairing with the
+caller's authenticated fingerprint settles against it when the tiers
+mirror, whatever sessions either holds, and says so (`by_subject`).
+Against an older responder the caller tries each of its aliases'
+sessions in turn. A session held here for somebody else is answered as
+if it were not held at all: "gone", not "belongs to another identity",
+which told anybody let in to ask that the session was in use.
+
+**Each side reports to its introducer, unprompted**, on the contacts
+that already exist: in the answer to a delivery, and in the first
+request of a phone's collection, and only to a machine that administers
+it. A report lists its alias from that introducer on each pairing under
+way, every pairing it holds (with the sessions it came out of, its tier
+and its age), and every decline it remembers. A side that reports is
+marked `reports_introductions`, and the introducer dials it for a report
+on the convergence cadence while it has an open entry, with nothing
+queued. From the reports the introducer does what only it can do:
+
+* **Relays a yes.** When both sides have said yes, each side that has
+  not heard the other's answer is sent `IntroductionSettled` with it,
+  so two machines that cannot reach each other still pair. A recipient
+  takes a settlement only from an introducer whose alias it holds under
+  exactly that session; from anybody else it is dropped.
+* **Relays a no, and remembers it.** A side's decline is sent to the
+  other and closes the entry.
+* **Ends what will not happen.** A side that holds the other from a
+  pairing older than this introduction, or at another tier, has not said
+  yes to it: "PAIRED" counts as a yes only when the record came out of
+  this introduction's session, or out of an introduction younger than
+  this entry (ages, never the two machines' clocks), at the tier
+  introduced. Otherwise the entry closes one-sided and the side still
+  waiting is sent "ended", so it is neither paired without its peer's
+  person nor left to wait. An end from one introducer removes only that
+  introducer's alias.
+* **Sends a lost half again**, at most every ten minutes, to a side that
+  reports holding nothing about the other, and only to sides that
+  report. An explicit run sends once more to the rest.
+
+**"No record" ends a half only when nobody will settle it.** A half whose
+partner answers `GONE` holds on while one of its introducers keeps a
+ledger, is still paired here and administers this machine, and said at
+hand-over that the partner reports to it; that introducer will settle or
+end it. Otherwise the half drops, as before. A half holding on is not
+held for ever: an introduced pending pairing, and an open ledger entry,
+both end after thirty days with nothing settled.
+
+**A decline is remembered by subject** (`declined_introductions`, thirty
+days, 256 at most), whichever side said it, so that the next run of
+anybody's mesh, the ledger's re-send, or an agent machine's standing
+rule does not ask again. Only a person's or an agent machine's decision
+writes one; an introduction refused by a rule (unmeetable, a tier, a
+revocation) is recomputed every time and never remembered. Only an
+introduction marked `asked_again` passes one, and a pairing completed
+with the subject forgets it.
+
+**Revoking either machine closes the entry**, and a recipient that
+revokes an introducer takes that introducer's alias off every pairing
+under way, ending those left with none.
+
+**Older machines in the mesh.** An older recipient reports nothing, so it
+is never sent a settlement and never sent its half again except by an
+explicit run, and its partner's half carries `partner_reports = false`
+and drops on "gone" as before. A newer recipient keeps an older
+introducer's session as that introducer's alias, so an older core
+running its mesh in a loop is one alias, not hundreds. A notice's result
+is read by the kind of notice it answered: an older core's "does not
+understand" to a settlement is nobody's refusal.
+
+**What it replaced, and what must not come back.** Until 2026-12-16 an
+introduction was an event: each run minted a fresh random session and
+queued both halves, and the two sides settled only by dialling each
+other. On 2026-12-16 that cost a morning. lazlo was offline across a run
+and came back holding a different session from Nord; goldie held an
+older random session against a newer one and each side asked the other
+about a session it had never heard of; Observe's loop ran the mesh
+hundreds of times and queued hundreds of rival sessions; and a phone that
+could not reach its partner showed an approved card on one side and
+nothing on the other. Three patches that day (a newer introduction
+replacing its own older half, a crossed introduction answered "under
+way" rather than "gone", Observe not introducing) each closed one
+ordering and left the next. **Do not reintroduce:**
+
+* **a random session per run** — the pair's session lives in the ledger
+  and outlives runs;
+* **"no record" as the end of an introduced half** while an introducer
+  that will settle it stands behind it — "gone" means both "ended" and
+  "not here yet", and only the introducer knows which;
+* **a tie-break between introducers** — the second revision of this
+  design chose one introducer's session by fingerprint, and a pair
+  deadlocked when the winning introducer went away. Aliases make every
+  introducer's word name the same pairing instead.
 
 ### Across networks: the pairing server — **decision AZ**
 
@@ -8971,7 +9079,7 @@ Added 2026-12-13:
 | # | Decision | Resolution |
 |---|----------|------------|
 | BU | How the relay runs without a machine | **A Cloudflare Worker in `contrib/cloudflare-push`, in TypeScript on D1, serving the same `RelayService`.** `ladulas-relay` stays the reference and the way to self-host on a box. Rationale in §11 |
-| BV | How several machines get paired without a PIN each | **A trusted machine introduces the machines it is trusted for to each other.** An introduction is half of a pending pairing, pinned on the introducer's word. Each trusted side's person confirms with no code. An agent machine accepts a trusted machine from its own approvers, and a pairing made with "bring in my other machines" accepts the other side's introductions for an hour. Revocation travels and is remembered; it does not cascade by default. A pairing from before the tiers does not stop an introduction, which replaces it once both sides confirm (2026-12-13). Rationale in §7 |
+| BV | How several machines get paired without a PIN each | **Mechanics revised by CF (2026-12-16).** **A trusted machine introduces the machines it is trusted for to each other.** An introduction is half of a pending pairing, pinned on the introducer's word. Each trusted side's person confirms with no code. An agent machine accepts a trusted machine from its own approvers, and a pairing made with "bring in my other machines" accepts the other side's introductions for an hour. Revocation travels and is remembered; it does not cascade by default. A pairing from before the tiers does not stop an introduction, which replaces it once both sides confirm (2026-12-13). Rationale in §7 |
 | BW | How a parent folder reaches another machine | **It is shared from the machine that has it.** An agent machine joins at once through remote admin, at the path mirrored from the sharer's home; a trusted machine gets an invitation it accepts, at that path or another, or declines; only trusted machines invite or are invited, and sharing through remote admin is refused. Sharing can start the machine seeding: until the sharer's `RoundDone` has been applied it announces nothing and takes every peer's version over its own, kept as a conflict loser; with mirror, the files no peer has then go to its trash, except what is ignored, held back as large, under `.git` or in a project the sharer does not announce. Rationale in §8 |
 | BX | What becomes of the files lying directly in a parent folder | **They are the root project, `.`: flat, never a directory or a reserved name, and synced like a project.** Nothing reaches through it into the folder, applying or serving; it is never gone, never opted out of, and paused instead; the directory wins over a loose file of the same name; it travels in `FolderState.root`, so only a peer that knows it, and has scanned it, is sent it, and never a phone; it is no project to git cards, runs, chat or `cwd_allow`. `.git` became a reserved project name, and the default ignores cover OS and editor droppings. Rationale in §8 |
 | BY | Whether a request from another machine reaches the person's other devices | **Yes, one hop, and every holder of a borrowed key at once.** Every approver is the same person; a request from a peer is passed on, marked (`relay`), to each device that draws where it started, never back and never further. Copies of one request share one card and one push; the answer goes to one road. A promise is placed on the machine the person picks. Supersedes AT's order. Rationale in §9 |
@@ -8981,6 +9089,12 @@ Added 2026-12-13:
 | CC | What the window's Home shows | **A dashboard.** The machines as tiles of their faces, the live grants as cards with the time they have left, the latest decisions as they happen, and sync's time to reconcile; "Waiting for you" only while something waits. Rationale in §12 |
 | CD | What happens to a grant when it ends | **It is kept, dimmed, for a day.** A grant that runs out or is revoked moves to the store's `ended_grants` with its ledger and how it ended, twelve at most; `ListGrants` returns them as `ended`, and Home draws them under the live cards without buttons. Matching never reads them. Rationale in §12 |
 | CE | How a front end learns what changed | **It is told, on one stream.** `ControlService.Observe` is bidirectional: the client sends the set of topics it wants, the daemon sends each one's whole state at once and on every change. Answered while sealed. Since 2026-12-15 every producer touches its topic, the slow tick is gone, and the window draws every page from the stream — `desktop.Poller`, `Stamp` and `PollInterval` were removed. Rationale in §14 |
+
+Added 2026-12-16:
+
+| # | Decision | Resolution |
+|---|----------|------------|
+| CF | How an introduced pairing is settled | **By the pair, through the introducer.** One session per pair in a ledger; one pending per subject with an alias per introducer; settled by fingerprint; reports, relayed yes and no, ends and re-sends; declines remembered 30 days. Rationale in §7 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the

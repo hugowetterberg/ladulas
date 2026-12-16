@@ -266,6 +266,10 @@ func (n *Node) completePending(
 	// withdrawal looks like.
 	record.PairingSessionId = pending.GetSessionId()
 
+	// And every session it answered to, each introducer's included, so that
+	// a peer asking under any of them is told it completed (decision CF).
+	record.PairingSessionIds = sessionsOf(pending)
+
 	// The tier is written down in its own words (decision BF): it is what
 	// admits a peer to administration, which the flags alone never did. The
 	// flags already are the tier — they came from the one answer on the
@@ -289,6 +293,13 @@ func (n *Node) completePending(
 	// the peer's introductions for a while after.
 	record.IntroducedBy = pending.GetIntroducedBy()
 
+	for _, alias := range aliasesOf(pending) {
+		record.Introducers = append(record.Introducers, &storepb.IntroducedBy{
+			Fingerprint: alias.GetIntroducer(),
+			Name:        alias.GetIntroducerName(),
+		})
+	}
+
 	if pending.GetMesh() {
 		record.AcceptIntroductionsUntil = timestamppb.New(
 			time.Now().Add(IntroductionWindow))
@@ -303,6 +314,12 @@ func (n *Node) completePending(
 	if n.mesh != nil {
 		if err := n.mesh.ForgetRevoked(record.GetFingerprint()); err != nil {
 			n.log.Warn("could not forget an old revocation",
+				"peer", record.GetName(), "error", err.Error())
+		}
+
+		// And a decline remembered about it, for the same reason.
+		if err := n.mesh.ForgetDeclinedIntroduction(record.GetFingerprint()); err != nil {
+			n.log.Warn("could not forget an old decline",
 				"peer", record.GetName(), "error", err.Error())
 		}
 	}
@@ -345,6 +362,17 @@ func (n *Node) dropPending(pending *storepb.PendingPairing, message, reason stri
 	}
 
 	n.cancelPrompt(pending.GetSessionId())
+
+	// An introduced pairing somebody said no to is remembered by its subject,
+	// whichever side said it (decision CF), so that the next run of anybody's
+	// mesh does not ask again. The refusal hold below is in memory and is let
+	// go as soon as the peer hears, which is too soon to stand for that.
+	switch {
+	case refusal(pending.GetOurAnswer()):
+		n.rememberDecline(pending, pending.GetOurAnswer(), reason)
+	case refusal(pending.GetTheirAnswer()):
+		n.rememberDecline(pending, pending.GetTheirAnswer(), reason)
+	}
 
 	// A pairing refused here is held until the peer has heard, with its client
 	// key still admitted so it can ask (refusal.go); one the peer ended itself
@@ -457,6 +485,43 @@ func (n *Node) tellPeer(
 func (n *Node) callSettle(
 	ctx context.Context, pending *storepb.PendingPairing, reason string,
 ) (*ladulasv1.SettlePairingResponse, error) {
+	return n.callSettleAs(ctx, pending, reason, pending.GetSessionId())
+}
+
+// callSettleAliases is callSettle for the convergence loop: an older peer
+// matches a pairing by its exact session alone, and an introduced pairing here
+// may hold several (decision CF), so when the peer says it has no record and
+// cannot match by identity, each of the other sessions is tried before
+// believing it.
+func (n *Node) callSettleAliases(
+	ctx context.Context, pending *storepb.PendingPairing, reason string,
+) (*ladulasv1.SettlePairingResponse, error) {
+	resp, err := n.callSettle(ctx, pending, reason)
+	if err != nil || !introduced(pending) || resp.GetBySubject() ||
+		resp.GetState() != ladulasv1.PairingRecordState_PAIRING_RECORD_STATE_GONE ||
+		refusal(resp.GetAnswer()) {
+		return resp, err
+	}
+
+	for _, session := range sessionsOf(pending)[1:] {
+		other, err := n.callSettleAs(ctx, pending, reason, session)
+		if err != nil {
+			continue
+		}
+
+		if other.GetState() != ladulasv1.PairingRecordState_PAIRING_RECORD_STATE_GONE ||
+			refusal(other.GetAnswer()) {
+			return other, nil
+		}
+	}
+
+	return resp, nil
+}
+
+// callSettleAs is one settle under a chosen session.
+func (n *Node) callSettleAs(
+	ctx context.Context, pending *storepb.PendingPairing, reason, session string,
+) (*ladulasv1.SettlePairingResponse, error) {
 	if !n.pendingDialable(pending) {
 		return nil, ErrNoAddress
 	}
@@ -478,9 +543,17 @@ func (n *Node) callSettle(
 	defer client.CloseIdle()
 
 	msg := &ladulasv1.SettlePairingRequest{
-		SessionId: pending.GetSessionId(),
+		SessionId: session,
 		Answer:    pending.GetOurAnswer(),
 		Reason:    reason,
+	}
+
+	// An introduced pairing says every session it holds and the tier it
+	// records the peer at, so a newer peer can match it by identity
+	// (decision CF).
+	if introduced(pending) {
+		msg.Sessions = sessionsOf(pending)
+		msg.Tier = int32(trust.TierToWire(pendingTier(pending)))
 	}
 
 	addresses := pending.GetAddresses()
@@ -611,8 +684,8 @@ func (n *Node) applySettlement(
 
 	// The entry is re-read rather than reused: an answer may have been recorded
 	// here while the call was out.
-	pending, ok := n.trust.PendingPairing(session)
-	if !ok || pending.GetSessionId() != session {
+	pending, ok := n.pendingBySession(session)
+	if !ok {
 		return nil
 	}
 
@@ -630,6 +703,15 @@ func (n *Node) applySettlement(
 		if answer := resp.GetAnswer(); refusal(answer) {
 			pending.TheirAnswer = answer
 			message = refusalMessage(pending.GetOurAnswer(), answer, resp.GetReason())
+		} else if introduced(pending) && n.introducerWillSettle(pending) {
+			// Unless an introducer will settle it (decision CF). "No record"
+			// is said both of a pairing that ended and of a half that has not
+			// arrived yet, and for an introduction the introducer is the one
+			// that knows which: it settles or ends it with
+			// IntroductionSettled. Until 2026-12-16 this dropped the half, and
+			// the other side's half, arriving a moment later, was approved
+			// with nobody waiting.
+			return nil
 		}
 
 		n.dropPending(pending, message, "")
@@ -714,6 +796,17 @@ func (n *Node) convergeOnce(ctx context.Context) {
 			continue
 		}
 
+		// Nothing introduced waits for ever (decision CF): a month with
+		// nothing settled is a pairing whose other side, or whose
+		// introducer, is not coming back.
+		if introduced(pending) && pending.GetStartedAt() != nil &&
+			time.Since(pending.GetStartedAt().AsTime()) > IntroductionExpiry {
+			n.dropPendingFor(pending.GetFingerprint(),
+				"nobody settled the introduction in "+IntroductionExpiry.String())
+
+			continue
+		}
+
 		if pending.GetOurAnswer() ==
 			ladulasv1.PairingAnswer_PAIRING_ANSWER_UNSPECIFIED {
 			n.raisePrompt(pending)
@@ -749,7 +842,7 @@ func (n *Node) settleWithin(
 	ctx, cancel := context.WithTimeout(ctx, settleTimeout)
 	defer cancel()
 
-	return n.callSettle(ctx, pending, "")
+	return n.callSettleAliases(ctx, pending, "")
 }
 
 // shouldSettle paces the reconciliation. A peer that cannot be dialled is never

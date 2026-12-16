@@ -55,6 +55,18 @@ type MeshStore interface {
 	NoteRevoked(revoked *storepb.RevokedPeer) error
 	Revoked(fingerprint string) (time.Time, bool)
 	ForgetRevoked(fingerprint string) error
+
+	// The introducer's ledger and the recipient's memory of declines
+	// (decision CF).
+	Introductions() []*storepb.IntroductionEntry
+	PutIntroduction(entry *storepb.IntroductionEntry) error
+	RemoveIntroduction(session string) error
+	DeclinedIntroductions() []*storepb.DeclinedIntroduction
+	PutDeclinedIntroduction(declined *storepb.DeclinedIntroduction) error
+	ForgetDeclinedIntroduction(subject string) error
+	QueueIntroductionNotice(queued *storepb.QueuedNotice) error
+	DropSessionNotices(session string) (int, error)
+	QueuedNotice(recipient, id string) (*storepb.QueuedNotice, bool)
 }
 
 // ErrNoMesh is returned by the mesh's operations on an instance without a
@@ -136,63 +148,29 @@ func introduction(
 	}
 }
 
-// introducePairs queues an introduction for each pair, both halves, and
-// returns the pairs it introduced in words.
+// introducePairs introduces each pair through the ledger (decision CF): the
+// pair's one session, reused, and a half queued to each side that needs one.
+// It returns the pairs it introduced in words.
 func (n *Node) introducePairs(pairs [][2]*storepb.TrustRecord) ([]string, error) {
 	if n.mesh == nil {
 		return nil, ErrNoMesh
 	}
 
-	var (
-		queued []*storepb.QueuedNotice
-		named  []string
-	)
-
-	now := timestamppb.Now()
+	var named []string
 
 	for _, pair := range pairs {
-		a, x := pair[0], pair[1]
-
-		tier, ok := introductionTier(a, x)
-		if !ok {
-			continue
+		introduced, err := n.introducePair(pair[0], pair[1], false)
+		if err != nil {
+			return named, err
 		}
 
-		session := identity.NewRequestID()
-
-		queued = append(queued,
-			&storepb.QueuedNotice{
-				Recipient: a.GetFingerprint(),
-				QueuedAt:  now,
-				Notice: &ladulasv1.Notice{
-					Id:       identity.NewRequestID(),
-					IssuedAt: now,
-					Body: &ladulasv1.Notice_Introduction{
-						Introduction: introduction(session, x, tier),
-					},
-				},
-			},
-			&storepb.QueuedNotice{
-				Recipient: x.GetFingerprint(),
-				QueuedAt:  now,
-				Notice: &ladulasv1.Notice{
-					Id:       identity.NewRequestID(),
-					IssuedAt: now,
-					Body: &ladulasv1.Notice_Introduction{
-						Introduction: introduction(session, a, tier.Mirror()),
-					},
-				},
-			})
-
-		named = append(named, a.GetName()+" ↔ "+x.GetName())
+		if introduced {
+			named = append(named, pair[0].GetName()+" ↔ "+pair[1].GetName())
+		}
 	}
 
-	if len(queued) == 0 {
+	if len(named) == 0 {
 		return nil, nil
-	}
-
-	if err := n.mesh.QueueNotices(queued); err != nil {
-		return nil, fmt.Errorf("queue the introductions: %w", err)
 	}
 
 	n.engine.LogLifecycle("introduced " + strings.Join(named, ", "))
@@ -204,7 +182,8 @@ func (n *Node) introducePairs(pairs [][2]*storepb.TrustRecord) ([]string, error)
 // MeshAll introduces every pair of the machines this instance is trusted for
 // (decision BV). A pair that is already paired is told so by its recipients
 // and nothing changes; that is what lets this send every pair without first
-// asking who knows whom.
+// asking who knows whom. A pair keeps its ledger entry and session across
+// runs, and one closed by a decline stays closed (decision CF).
 func (n *Node) MeshAll() ([]string, error) {
 	peers := n.trust.Peers()
 
@@ -242,9 +221,30 @@ func (n *Node) meshNew(record *storepb.TrustRecord) {
 
 // Mesh is the control call behind `ladulas mesh`.
 func (n *Node) Mesh(
-	_ context.Context, _ *connect.Request[ladulasv1.MeshRequest],
+	_ context.Context, req *connect.Request[ladulasv1.MeshRequest],
 ) (*connect.Response[ladulasv1.MeshResponse], error) {
-	pairs, err := n.MeshAll()
+	var (
+		pairs []string
+		err   error
+	)
+
+	switch again := req.Msg.GetAgain(); len(again) {
+	case 0:
+		pairs, err = n.MeshAll()
+	case 2:
+		var pair string
+
+		pair, err = n.MeshAgain(again[0], again[1])
+		if errors.Is(err, trust.ErrNoSuchPeer) {
+			return nil, connect.NewError(connect.CodeNotFound, err)
+		}
+
+		pairs = []string{pair}
+	default:
+		return nil, connect.NewError(connect.CodeInvalidArgument,
+			errors.New("asking again names exactly two machines"))
+	}
+
 	if err != nil {
 		if errors.Is(err, ErrNoMesh) {
 			return nil, connect.NewError(connect.CodeUnimplemented, err)
@@ -296,6 +296,28 @@ func (n *Node) deliverNotices(ctx context.Context) {
 
 		n.deliverTo(ctx, record, queued)
 	}
+
+	// A machine with an open introduction that reports is dialled for its
+	// report even with nothing queued: a report is how the ledger learns
+	// anything (decision CF).
+	for _, recipient := range n.reportRecipients() {
+		if ctx.Err() != nil {
+			return
+		}
+
+		if _, queued := byRecipient[recipient]; queued {
+			continue
+		}
+
+		record, ok := n.trust.Peer(recipient)
+		if !ok || !n.dialable(record) || !n.dueFor(meshKey(recipient)) {
+			continue
+		}
+
+		n.deliverReportsTo(ctx, record)
+	}
+
+	n.tendIntroductions()
 }
 
 // dueFor paces one recipient by the pairing retry, as shouldSettle does a
@@ -322,10 +344,14 @@ func (n *Node) deliverTo(
 
 	notices := make([]*ladulasv1.Notice, 0, len(queued))
 	for _, q := range queued {
-		notices = append(notices, q.GetNotice())
+		notices = append(notices, n.handout(q.GetNotice()))
 	}
 
-	var results []*ladulasv1.NoticeResult
+	var (
+		results []*ladulasv1.NoticeResult
+		reports []*ladulasv1.IntroductionReport
+		capable bool
+	)
 
 	err := n.call(ctx, record, func(
 		ctx context.Context, client *http.Client, baseURL string,
@@ -338,6 +364,8 @@ func (n *Node) deliverTo(
 		}
 
 		results = resp.Msg.GetResults()
+		reports = resp.Msg.GetReports()
+		capable = resp.Msg.GetReportsIntroductions()
 
 		return nil
 	})
@@ -349,11 +377,16 @@ func (n *Node) deliverTo(
 	}
 
 	n.noteResults(record, results)
+	n.noteReports(record, reports, capable)
 }
 
 // noteResults forgets the notices a recipient answered, and logs what it
 // made of them.
 func (n *Node) noteResults(record *storepb.TrustRecord, results []*ladulasv1.NoticeResult) {
+	// What the recipient made of each introduction, before the notices
+	// are forgotten and with them what each result was about.
+	n.noteNoticeResults(record.GetFingerprint(), results)
+
 	ids := make([]string, 0, len(results))
 
 	for _, result := range results {
@@ -387,15 +420,24 @@ func (n *Node) collectNotices(ctx context.Context, record *storepb.TrustRecord) 
 
 	// Bounded: each round answers the last, so a peer that keeps handing over
 	// the same notices is a peer with a bug, not a reason to spin.
-	for range 4 {
+	for round := range 4 {
 		var notices []*ladulasv1.Notice
+
+		req := &ladulasv1.CollectNoticesRequest{Results: results}
+
+		// How this machine stands with what the peer introduced, unprompted,
+		// in the first request of the poll (decision CF). Only to a machine
+		// that administers this one, checked above.
+		if round == 0 {
+			req.Reports = n.buildReports(record.GetFingerprint())
+			req.ReportsIntroductions = true
+		}
 
 		err := n.call(ctx, record, func(
 			ctx context.Context, client *http.Client, baseURL string,
 		) error {
 			resp, err := ladulasv1connect.NewMeshServiceClient(client, baseURL).
-				CollectNotices(ctx, connect.NewRequest(
-					&ladulasv1.CollectNoticesRequest{Results: results}))
+				CollectNotices(ctx, connect.NewRequest(req))
 			if err != nil {
 				return err //nolint:wrapcheck // call wraps it with the address
 			}
@@ -430,9 +472,19 @@ func (s *peerService) DeliverNotices(
 		return nil, err
 	}
 
-	return connect.NewResponse(&ladulasv1.DeliverNoticesResponse{
+	resp := &ladulasv1.DeliverNoticesResponse{
 		Results: s.node.handleNotices(record, req.Msg.GetNotices()),
-	}), nil
+	}
+
+	// How this machine stands with what the caller introduced, after the
+	// notices are applied (decision CF). Only to a machine that administers
+	// this one: it may already see all of it, and nobody else may.
+	if trust.Administers(record) {
+		resp.Reports = s.node.buildReports(record.GetFingerprint())
+		resp.ReportsIntroductions = true
+	}
+
+	return connect.NewResponse(resp), nil
 }
 
 // CollectNotices is the sender's half of a collection.
@@ -458,11 +510,13 @@ func (s *peerService) CollectNotices(
 		s.node.noteResults(record, results)
 	}
 
+	s.node.noteReports(record, req.Msg.GetReports(), req.Msg.GetReportsIntroductions())
+
 	queued := s.node.mesh.QueuedNotices(record.GetFingerprint())
 
 	notices := make([]*ladulasv1.Notice, 0, len(queued))
 	for _, q := range queued {
-		notices = append(notices, q.GetNotice())
+		notices = append(notices, s.node.handout(q.GetNotice()))
 	}
 
 	return connect.NewResponse(&ladulasv1.CollectNoticesResponse{Notices: notices}), nil
@@ -521,6 +575,8 @@ func (n *Node) handleNotice(
 		return n.acceptIntroduction(sender, body.Introduction)
 	case *ladulasv1.Notice_Revocation:
 		return n.applyRevocation(sender, body.Revocation)
+	case *ladulasv1.Notice_Settled:
+		return n.applyIntroductionSettled(sender, body.Settled)
 	}
 
 	return ladulasv1.NoticeOutcome_NOTICE_OUTCOME_REFUSED,
@@ -548,7 +604,13 @@ func (n *Node) acceptIntroduction(
 		return already, "that is this machine"
 	case fingerprint == sender.GetFingerprint():
 		return already, "that is the machine introducing it"
-	case n.neverListens && !reachable(intro.GetAddresses(), intro.GetTunnel()):
+	case n.neverListens &&
+		!reachable(intro.GetAddresses(), n.normalizeOffer(intro.GetName(), intro.GetTunnel())):
+		// Judged on the offer as this machine would keep it: one whose server
+		// it refuses (a region it will not use) reaches nothing from here,
+		// and accepting it only to drop it on the next loop is a card that
+		// comes and goes (decision CF).
+		//
 		// Two phones. Neither would ever dial the other, so the pairing
 		// could be agreed on both sides and never settled; until
 		// 2026-12-15 it was, and both sat waiting with nothing to say why.
@@ -595,28 +657,37 @@ func (n *Node) acceptIntroduction(
 		}
 	}
 
+	// Somebody here said no to this machine, and nobody asked again on
+	// purpose: another run of anybody's mesh, the introducer's re-send, or
+	// an agent machine's standing rule does not get to overrule that
+	// (decision CF).
+	if declined, ok := n.declinedSubject(fingerprint); ok && !intro.GetAskedAgain() {
+		return ladulasv1.NoticeOutcome_NOTICE_OUTCOME_DECLINED,
+			refusalMessage(declined.GetAnswer(), ladulasv1.PairingAnswer_PAIRING_ANSWER_UNSPECIFIED,
+				declined.GetReason())
+	}
+
 	n.pairingMu.Lock()
 	defer n.pairingMu.Unlock()
 
-	if existing, pending := n.trust.PendingPairing(fingerprint); pending {
-		if existing.GetSessionId() == intro.GetSessionId() {
-			return ladulasv1.NoticeOutcome_NOTICE_OUTCOME_PENDING, "already written down"
-		}
+	alias := &storepb.IntroductionAlias{
+		Introducer:     sender.GetFingerprint(),
+		IntroducerName: sender.GetName(),
+		SessionId:      intro.GetSessionId(),
+		ReceivedAt:     timestamppb.Now(),
+		Ledger:         intro.GetLedger(),
+		PartnerReports: intro.GetPartnerReports(),
+	}
 
-		// A newer introduction from the machine that made the one waiting
-		// here replaces it. The introducer sends both halves of a session
-		// together, so the other machine is being handed the new session
-		// too, and keeping the old one is what strands a pair: each side
-		// holds a session the other has never heard of, each asks about its
-		// own, each is told there is no such pairing, and no later
-		// introduction can reach either, because each answers "already
-		// under way" (2026-12-16). Any other pairing under way — one made
-		// by code, or vouched for by somebody else — still stands.
-		if existing.GetIntroducedBy().GetFingerprint() != sender.GetFingerprint() {
-			return already, "a pairing with it is already under way"
-		}
+	if existing, pending := n.pendingWith(fingerprint); pending {
+		return n.aliasIntroduction(sender, existing, alias, tier)
+	}
 
-		n.dropPending(existing, "a newer introduction by "+sender.GetName()+" replaced it", "")
+	// A session is one pairing's name: one already held for another machine
+	// is not taken over by an introduction.
+	if other, held := n.pendingBySession(intro.GetSessionId()); held &&
+		other.GetFingerprint() != fingerprint {
+		return refused, "that session belongs to another pairing here"
 	}
 
 	accept, why := n.autoAccepts(sender, tier)
@@ -638,6 +709,7 @@ func (n *Node) acceptIntroduction(
 			Fingerprint: sender.GetFingerprint(),
 			Name:        sender.GetName(),
 		},
+		Aliases: []*storepb.IntroductionAlias{alias},
 	}
 
 	if accept {
@@ -668,6 +740,134 @@ func (n *Node) acceptIntroduction(
 	n.pokeConvergence()
 
 	return ladulasv1.NoticeOutcome_NOTICE_OUTCOME_PENDING, "waiting for this machine's person"
+}
+
+// aliasIntroduction adds an introducer's word to a pairing already under way
+// with the subject (decision CF). Callers hold pairingMu.
+//
+// Until 2026-12-16 a second introduction of a subject was refused as "already
+// under way", or replaced the first when it came from the same introducer;
+// two introducers, or one introducer's two runs, therefore left the two sides
+// holding different sessions, each asking the other about one it had never
+// heard of. An alias is what lets the pairing answer to both. What the alias
+// may not do is change what the pairing is: a different tier is deferred
+// rather than merged, and the key and the tunnel client key stay the ones the
+// first introduction pinned, so a second introducer cannot swap what is
+// admitted.
+func (n *Node) aliasIntroduction(
+	sender *storepb.TrustRecord, existing *storepb.PendingPairing,
+	alias *storepb.IntroductionAlias, tier trust.Tier,
+) (ladulasv1.NoticeOutcome, string) {
+	deferred := ladulasv1.NoticeOutcome_NOTICE_OUTCOME_DEFERRED
+
+	if !introduced(existing) {
+		return deferred, "a pairing with it is already under way by code"
+	}
+
+	if pendingTier(existing) != tier {
+		return deferred, "a pairing with it is already under way at another tier"
+	}
+
+	if current := aliasFrom(existing, sender.GetFingerprint()); current != nil &&
+		current.GetSessionId() == alias.GetSessionId() &&
+		current.GetLedger() == alias.GetLedger() &&
+		current.GetPartnerReports() == alias.GetPartnerReports() {
+		return pendingOutcome(existing), "already written down"
+	}
+
+	updated := withAlias(existing, alias)
+
+	answered := false
+
+	if updated.GetOurAnswer() == ladulasv1.PairingAnswer_PAIRING_ANSWER_UNSPECIFIED {
+		if accept, why := n.autoAccepts(sender, tier); accept {
+			updated.OurAnswer = ladulasv1.PairingAnswer_PAIRING_ANSWER_ACCEPTED
+			updated.AnsweredAt = timestamppb.Now()
+			answered = true
+
+			n.engine.LogLifecycle(fmt.Sprintf("accepted %q, %s, introduced by %q: %s",
+				existing.GetName(), existing.GetFingerprint(), sender.GetName(), why))
+		}
+	}
+
+	if err := n.trust.PutPendingPairing(updated); err != nil {
+		n.log.Error("could not add an introducer's word to a pairing",
+			"peer", existing.GetName(), "error", err.Error())
+
+		return ladulasv1.NoticeOutcome_NOTICE_OUTCOME_REFUSED,
+			"this machine could not write it down"
+	}
+
+	if answered {
+		n.cancelPrompt(existing.GetSessionId())
+	}
+
+	n.pokeConvergence()
+
+	return pendingOutcome(updated), "added to the pairing already under way"
+}
+
+// pendingOutcome is how a pending pairing stands, as a notice's answer.
+func pendingOutcome(pending *storepb.PendingPairing) ladulasv1.NoticeOutcome {
+	if pending.GetOurAnswer() == ladulasv1.PairingAnswer_PAIRING_ANSWER_ACCEPTED {
+		return ladulasv1.NoticeOutcome_NOTICE_OUTCOME_ACCEPTED
+	}
+
+	return ladulasv1.NoticeOutcome_NOTICE_OUTCOME_PENDING
+}
+
+// applyIntroductionSettled takes an introducer's word on how the other side of
+// an introduction it made stands (decision CF).
+//
+// Only for the introduction it made: the pending pairing with the subject must
+// hold this sender's alias under exactly this session. Anything else is
+// dropped without a word, because a trusted peer that did not introduce the
+// pair has no standing to say the other side agreed, and an older session's
+// settlement has nothing to say about a newer one.
+func (n *Node) applyIntroductionSettled(
+	sender *storepb.TrustRecord, settled *ladulasv1.IntroductionSettled,
+) (ladulasv1.NoticeOutcome, string) {
+	already := ladulasv1.NoticeOutcome_NOTICE_OUTCOME_ALREADY
+
+	n.pairingMu.Lock()
+	defer n.pairingMu.Unlock()
+
+	pending, ok := n.pendingWith(settled.GetSubject())
+	if !ok {
+		return already, "no pairing with it is under way here"
+	}
+
+	alias := aliasFrom(pending, sender.GetFingerprint())
+	if alias == nil || alias.GetSessionId() != settled.GetSessionId() ||
+		settled.GetSessionId() == "" {
+		return already, "not an introduction of yours that is under way here"
+	}
+
+	if settled.GetEnded() {
+		reason := "ended by " + sender.GetName()
+		if settled.GetReason() != "" {
+			reason += ": " + settled.GetReason()
+		}
+
+		n.dropAliasLocked(pending, sender.GetFingerprint(), reason)
+
+		return ladulasv1.NoticeOutcome_NOTICE_OUTCOME_APPLIED, ""
+	}
+
+	switch answer := settled.GetSubjectAnswer(); answer {
+	case ladulasv1.PairingAnswer_PAIRING_ANSWER_ACCEPTED,
+		ladulasv1.PairingAnswer_PAIRING_ANSWER_DECLINED,
+		ladulasv1.PairingAnswer_PAIRING_ANSWER_WITHDRAWN:
+		pending.TheirAnswer = answer
+	default:
+		return ladulasv1.NoticeOutcome_NOTICE_OUTCOME_REFUSED, "the settlement carries no answer"
+	}
+
+	if _, _, err := n.advance(pending, settled.GetReason(), false); err != nil {
+		return ladulasv1.NoticeOutcome_NOTICE_OUTCOME_REFUSED, err.Error()
+	}
+
+	return ladulasv1.NoticeOutcome_NOTICE_OUTCOME_APPLIED, ""
 }
 
 // autoAccepts says whether an introduction is accepted without asking, and
@@ -790,6 +990,12 @@ func (n *Node) revokeHere(record *storepb.TrustRecord, lifecycle string) error {
 		}
 	}
 
+	// Its word stops standing behind the pairings it introduced here and
+	// that are still under way, and the introductions it was part of here
+	// are over (decision CF).
+	n.dropAliasesOf(record.GetFingerprint())
+	n.closeIntroductionsWith(record.GetFingerprint())
+
 	n.Disconnect(record.GetFingerprint())
 	n.Reconcile()
 
@@ -860,10 +1066,26 @@ func (n *Node) introducedBy(fingerprint string) []*storepb.TrustRecord {
 	var out []*storepb.TrustRecord
 
 	for _, record := range n.trust.Peers() {
-		if record.GetIntroducedBy().GetFingerprint() == fingerprint {
+		if vouchedBy(record, fingerprint) {
 			out = append(out, record)
 		}
 	}
 
 	return out
+}
+
+// vouchedBy says whether a machine's word was behind a record: its first
+// introducer, or any of the introducers the pairing stood on (decision CF).
+func vouchedBy(record *storepb.TrustRecord, introducer string) bool {
+	if record.GetIntroducedBy().GetFingerprint() == introducer {
+		return true
+	}
+
+	for _, by := range record.GetIntroducers() {
+		if by.GetFingerprint() == introducer {
+			return true
+		}
+	}
+
+	return false
 }

@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -787,26 +788,66 @@ func (s *peerService) SettlePairing(
 func (n *Node) settlePairingReply(
 	peer *transport.PeerIdentity, msg *ladulasv1.SettlePairingRequest,
 ) (*ladulasv1.SettlePairingResponse, error) {
+	resp, err := n.settlePairingAnswer(peer, msg)
+	if err != nil {
+		return nil, err
+	}
+
+	// This instance matches an introduced pairing by the caller's identity
+	// (decision CF), so a "gone" from it means it holds nothing for the
+	// caller at all, under any session.
+	resp.BySubject = true
+
+	return resp, nil
+}
+
+func (n *Node) settlePairingAnswer(
+	peer *transport.PeerIdentity, msg *ladulasv1.SettlePairingRequest,
+) (*ladulasv1.SettlePairingResponse, error) {
 	n.pairingMu.Lock()
 	defer n.pairingMu.Unlock()
 
-	session := msg.GetSessionId()
+	gone := &ladulasv1.SettlePairingResponse{
+		State:  ladulasv1.PairingRecordState_PAIRING_RECORD_STATE_GONE,
+		Reason: "this instance has no record of that pairing",
+	}
 
-	pending, ok := n.trust.PendingPairing(session)
-	if ok && pending.GetSessionId() == session {
+	sessions := askedSessions(msg)
+
+	// The caller's session, or any it holds the pairing under: its own or one
+	// of its introducers'. A session held here for somebody else is answered
+	// as if it were not held at all — saying whose it is would tell anybody
+	// let in to ask who this machine is pairing with.
+	for _, session := range sessions {
+		pending, ok := n.pendingBySession(session)
+		if !ok {
+			continue
+		}
+
 		if pending.GetFingerprint() != peer.Fingerprint {
-			return nil, connect.NewError(connect.CodePermissionDenied,
-				errors.New("that pairing belongs to another identity"))
+			return gone, nil
 		}
 
 		return n.settleAgainst(pending, msg)
 	}
 
-	// A completed pairing still answers for the session it came out of, so a
-	// peer that never heard the last word gets it rather than being told the
-	// pairing is gone.
-	if record, held := n.trust.Peer(peer.Fingerprint); held &&
-		record.GetPairingSessionId() == session && session != "" {
+	// Two introductions of the same pair under different sessions — two
+	// introducers, or one half sent before an older one was replaced — are
+	// one pairing (decision CF). Both people agreed to the same two keys on
+	// somebody's word, so the pairing is matched by the caller's
+	// authenticated identity, provided the two sides agree on what it is.
+	// Only for a newer caller, which says which sessions and which tier it
+	// holds; an older one is matched by its session alone, as always.
+	if pending, ok := n.pendingWith(peer.Fingerprint); ok && introduced(pending) &&
+		len(msg.GetSessions()) > 0 &&
+		trust.TierFromWire(ladulasv1.PairingTier(msg.GetTier())).Mirror() == pendingTier(pending) {
+		return n.settleAgainst(pending, msg)
+	}
+
+	// A completed pairing still answers for every session it came out of, so
+	// a peer that never heard the last word gets it rather than being told
+	// the pairing is gone.
+	if record, held := n.trust.Peer(peer.Fingerprint); held && recordAnswers(record, sessions) {
 		return &ladulasv1.SettlePairingResponse{
 			State:  ladulasv1.PairingRecordState_PAIRING_RECORD_STATE_PAIRED,
 			Answer: ladulasv1.PairingAnswer_PAIRING_ANSWER_ACCEPTED,
@@ -816,29 +857,56 @@ func (n *Node) settlePairingReply(
 
 	// A pairing refused here while the peer could not be told: told now, in
 	// the words it was refused in (refusal.go).
-	if resp, held := n.answerHeldRefusal(peer.Fingerprint, session); held {
-		return resp, nil
+	for _, session := range sessions {
+		if resp, held := n.answerHeldRefusal(peer.Fingerprint, session); held {
+			return resp, nil
+		}
 	}
 
 	// A pairing with the same machine under another session is not this one
-	// ending: it is two introductions crossing, the newer one's half still on
-	// its way to whichever side holds the older, where it replaces it (mesh.go).
-	// "Gone" here made the asker drop the newer half before the older one
-	// could be replaced, so the half that arrived next was answered at one end
-	// and waited for good at the other (2026-12-16). The asker keeps its half
-	// and asks again.
-	if other, under := n.trust.PendingPairing(peer.Fingerprint); under &&
-		other.GetFingerprint() == peer.Fingerprint {
+	// ending. Since decision CF a newer caller is matched by identity above,
+	// so this is an older caller, or a tier the two do not agree on; the
+	// asker keeps its half and asks again, and the introducer, or the
+	// expiry, ends it (7756dc3: "gone" here made the asker drop a half that
+	// was about to be settled).
+	if _, under := n.pendingWith(peer.Fingerprint); under {
 		return &ladulasv1.SettlePairingResponse{
 			State:  ladulasv1.PairingRecordState_PAIRING_RECORD_STATE_PENDING,
 			Reason: "a pairing with you under another session is under way here",
 		}, nil
 	}
 
-	return &ladulasv1.SettlePairingResponse{
-		State:  ladulasv1.PairingRecordState_PAIRING_RECORD_STATE_GONE,
-		Reason: "this instance has no record of that pairing",
-	}, nil
+	return gone, nil
+}
+
+// askedSessions is every session a settle names, its own first.
+func askedSessions(msg *ladulasv1.SettlePairingRequest) []string {
+	var sessions []string
+
+	if msg.GetSessionId() != "" {
+		sessions = append(sessions, msg.GetSessionId())
+	}
+
+	for _, session := range msg.GetSessions() {
+		if session != "" && !slices.Contains(sessions, session) {
+			sessions = append(sessions, session)
+		}
+	}
+
+	return sessions
+}
+
+// recordAnswers says whether a trust record came out of a pairing under one of
+// the sessions.
+func recordAnswers(record *storepb.TrustRecord, sessions []string) bool {
+	for _, session := range sessions {
+		if record.GetPairingSessionId() == session ||
+			slices.Contains(record.GetPairingSessionIds(), session) {
+			return true
+		}
+	}
+
+	return false
 }
 
 func (n *Node) settleAgainst(

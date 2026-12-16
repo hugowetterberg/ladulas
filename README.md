@@ -354,6 +354,7 @@ ladulas pairings list                        # if the confirmation outlived
 ladulas peers allow <peer> --approve --key work
 ladulas mesh                                 # introduce this machine's
                                              # machines to each other
+ladulas mesh --again <a> --again <b>         # ask a pair that said no again
 ladulas peers revoke <peer>                  # and on every other machine
 ```
 
@@ -370,7 +371,12 @@ machines alone. `ladulas mesh` introduces every pair of the machines this
 one is trusted for, for machines that were paired before the mesh existed;
 pairs already paired are left as they are, except a pairing made before
 the tiers, which the introduction replaces with a tiered one once both
-sides confirm. `ladulas peers revoke` tells
+sides confirm. Each pair keeps one introduction however often it is run
+(decision CF): the introducer relays each side's answer to the other, so
+two machines that cannot reach each other still pair, and sends a lost
+half again. A pair either side said no to is not asked again by a plain
+run, from any machine, for thirty days; `--again` with both machines asks
+on purpose. `ladulas peers revoke` tells
 every machine this one is trusted for to forget the revoked one as well.
 `--local-only` keeps it on this machine, and `--cascade` revokes the
 machines it introduced too.

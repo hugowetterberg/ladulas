@@ -223,7 +223,7 @@ rotation that works while the phone is in a drawer.
 
 | Store | Path | Authoritative for |
 |---|---|---|
-| The encrypted store | `~/.local/share/ladulas/store.age` | Keys, identity key, trust records, pending pairings, grants, wake-up routes, borrowed-key cache, and the tunnel setting, keys, persisted DERP region and each peer's tunnel offer, and the `local://` secrets env files resolve from (decision BD) with their strict marks (decision BP), the strict marks on Vault paths and the Vault paths resolutions have read (decision BP, step 5) |
+| The encrypted store | `~/.local/share/ladulas/store.age` | Keys, identity key, trust records, pending pairings, grants, wake-up routes, borrowed-key cache, and the tunnel setting, keys, persisted DERP region and each peer's tunnel offer, and the `local://` secrets env files resolve from (decision BD) with their strict marks (decision BP), the strict marks on Vault paths and the Vault paths resolutions have read (decision BP, step 5), and the introductions ledger and remembered declines (decision CF) |
 | The audit log | `~/.local/share/ladulas/audit.db` (SQLite, WAL) | Every request, decision, signature and transfer, hash-chained (decision BP). Outlives the store's key deliberately. `audit.jsonl.imported` beside it is the JSONL log from before, kept after its one import |
 | The policy | `~/.config/ladulas/policy.json` | Auto-approve, deny and prompt rules for signing. Re-read on SIGHUP and on `Reload` |
 | The tool rules | `~/.local/share/ladulas/rules.db` (SQLite, WAL) | Rules for tool-use and secret-resolution requests, and read-only auto-approval (decision BC), each row signed with a key derived from the store's data key (decision BP). Written by the daemon for the desktop, the terminal and `ladulas rules`; loaded at the unlock and on `Reload`, empty while sealed. `~/.config/ladulas/tools.json.imported` is the file they were kept in before, kept after its one import |
@@ -681,7 +681,8 @@ screen as *via pairing server* and count against the same five.
 ### A pairing never completes
 
 **Signal:** `ladulas_pending_pairings` non-zero and staying there.
-**Action:** it needs a person, and nothing will time it out. `ladulas
+**Action:** it needs a person, and nothing will time it out unless it was
+introduced (below). `ladulas
 pairings list` is where one is found; `approve`, `reject` or `withdraw`
 ends it. Once both have answered, each side takes its answer to the other
 by a direct address that answers a probe, and otherwise through the other's
@@ -703,6 +704,22 @@ abandoned mid-exchange on an older build — stays here, failing to settle on
 every retry and logging that at debug. Ask the person at the other machine
 whether it is still pending there; if not, `ladulas pairings withdraw` here
 ends it.
+
+**An introduced pairing** (decision CF, in the
+[architecture](architecture.md#7-identity-pairing-and-trust))
+does not need the two machines to reach each other: once both people have
+said yes, the introducer tells each side the other's answer the next time
+it reaches it — by delivery for a machine it can dial, on the phone's next
+poll for a phone. So one that stays pending with both sides answered is
+waiting for the introducer, which must be running and able to reach both;
+a phone has to be opened. A side that lost its half is sent it again
+within ten minutes of next reporting. Nothing introduced waits more than
+thirty days, on either side. A machine that says it has no record of the
+pairing ends this side's half only when no introducer that keeps a ledger
+stands behind it. **A pair that said no is not asked again** by any plain
+`ladulas mesh`, from any machine, for thirty days: the side that declined
+remembers it by machine, and the introducer's entry stays closed. `ladulas
+mesh --again <a> <b>` on the introducer asks the two again on purpose.
 
 ### The tunnel is on and its server never comes up
 

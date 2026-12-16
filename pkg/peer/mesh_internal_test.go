@@ -10,6 +10,7 @@ import (
 
 	ladulasv1 "github.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1"
 	"github.com/hugowetterberg/ladulas/pkg/storepb"
+	"github.com/hugowetterberg/ladulas/pkg/transport"
 	"github.com/hugowetterberg/ladulas/pkg/trust"
 )
 
@@ -551,9 +552,32 @@ func TestACrossedIntroductionIsNotGone(t *testing.T) {
 	half(tablet, laptopOnDesk, "older")
 	half(laptop, tabletOnDesk, "newer")
 
+	// An older caller names only its own session, and is told the pairing is
+	// under way rather than gone.
+	resp, err := tablet.node.settlePairingReply(
+		&transport.PeerIdentity{
+			PublicKey:   laptop.identity.PublicKey(),
+			Fingerprint: laptop.identity.Fingerprint(),
+		},
+		&ladulasv1.SettlePairingRequest{SessionId: "newer"})
+	if err != nil {
+		t.Fatalf("settle as an older caller: %v", err)
+	}
+
+	if resp.GetState() != ladulasv1.PairingRecordState_PAIRING_RECORD_STATE_PENDING {
+		t.Fatalf("an older caller was told %v about a crossed introduction", resp.GetState())
+	}
+
+	// A newer one is matched by identity (decision CF): the two halves are
+	// one pairing, and it completes on both sides. Until decision CF this
+	// test asserted only that the laptop kept its half.
 	laptop.node.convergeOnce(context.Background())
 
-	if _, pending := laptop.store.PendingPairing("newer"); !pending {
-		t.Fatal("the laptop dropped its half when the tablet held another session")
+	if _, paired := laptop.store.Peer(tablet.identity.Fingerprint()); !paired {
+		t.Fatal("the laptop did not pair with the tablet across two sessions")
+	}
+
+	if _, paired := tablet.store.Peer(laptop.identity.Fingerprint()); !paired {
+		t.Fatal("the tablet did not pair with the laptop across two sessions")
 	}
 }

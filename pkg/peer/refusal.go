@@ -2,6 +2,7 @@ package peer
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"time"
 
@@ -162,6 +163,19 @@ func (n *Node) answerHeldRefusal(
 	n.refusalMu.Lock()
 
 	held, ok := n.refusals[session]
+	if !ok {
+		// Held under its own session; an introduced pairing also answers to
+		// each introducer's (decision CF).
+		for key, candidate := range n.refusals {
+			if candidate.pending.GetFingerprint() == fingerprint &&
+				slices.Contains(sessionsOf(candidate.pending), session) {
+				held, ok, session = candidate, true, key
+
+				break
+			}
+		}
+	}
+
 	if !ok || held.pending.GetFingerprint() != fingerprint {
 		n.refusalMu.Unlock()
 

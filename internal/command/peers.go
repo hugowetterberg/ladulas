@@ -377,16 +377,36 @@ func meshCommand() *cli.Command {
 			"trusted machines to each other, and agent machines to every " +
 			"trusted machine. Each trusted machine's person confirms on " +
 			"that machine; agent machines accept",
+		Flags: []cli.Flag{
+			&cli.StringSliceFlag{
+				Name: "again",
+				Usage: "ask one pair again on purpose, naming both machines " +
+					"(`--again a --again b`): a new introduction of the two " +
+					"that overrules a \"no\" either remembers. A plain run " +
+					"never asks a pair that said no again",
+			},
+		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			client := controlClient(cmd)
 
+			again := cmd.StringSlice("again")
+			if len(again) != 0 && len(again) != 2 {
+				return errors.New("--again names exactly two machines")
+			}
+
 			resp, err := client.Control().Mesh(ctx,
-				connect.NewRequest(&ladulasv1.MeshRequest{}))
+				connect.NewRequest(&ladulasv1.MeshRequest{Again: again}))
 			if err != nil {
 				return requireInstance(cmd, err)
 			}
 
 			pairs := resp.Msg.GetPairs()
+			if len(again) == 2 {
+				fmt.Printf("Introduced %s again.\n", pairs[0])
+
+				return nil
+			}
+
 			if len(pairs) == 0 {
 				fmt.Println("Nothing to introduce: this machine is trusted for " +
 					"fewer than two machines that may be paired with each other.")
@@ -400,7 +420,8 @@ func meshCommand() *cli.Command {
 				fmt.Printf("  %s\n", pair)
 			}
 
-			fmt.Println("Pairs that are already paired change nothing. A " +
+			fmt.Println("Each pair keeps one introduction across runs, so " +
+				"running this again changes nothing for a pair under way. A " +
 				"machine that cannot be reached now is told when it next is; " +
 				"`ladulas pairings list` on each shows what is waiting.")
 

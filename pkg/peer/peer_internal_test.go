@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -486,6 +485,9 @@ func newInstanceOn(t *testing.T, name, listen string) *instance {
 		// not a human, and the only thing shortening this changes is how long a
 		// side that could not reach its peer waits before trying again.
 		PairingRetry: 50 * time.Millisecond,
+		// Short, so that a half lost to the first contact's race is sent
+		// again within a test's wait (decision CF).
+		IntroductionResend: 200 * time.Millisecond,
 	})
 	if err != nil {
 		t.Fatalf("node: %v", err)
@@ -1514,7 +1516,10 @@ func TestAPairingSessionBelongsToOneIdentity(t *testing.T) {
 		t.Fatalf("spend the code: %v", err)
 	}
 
-	_, err = desktop.node.settlePairingReply(
+	// Answered as if the session were not held at all (decision CF): until
+	// then the answer was PermissionDenied, "belongs to another identity",
+	// which told anybody let in to ask that the session was in use.
+	resp, err := desktop.node.settlePairingReply(
 		&transport.PeerIdentity{
 			PublicKey:   stranger.identity.PublicKey(),
 			Fingerprint: stranger.identity.Fingerprint(),
@@ -1523,12 +1528,12 @@ func TestAPairingSessionBelongsToOneIdentity(t *testing.T) {
 			SessionId: pending.GetSessionId(),
 			Answer:    ladulasv1.PairingAnswer_PAIRING_ANSWER_ACCEPTED,
 		})
-	if err == nil {
-		t.Fatal("a stranger settled somebody else's pairing")
+	if err != nil {
+		t.Fatalf("settle as a stranger: %v", err)
 	}
 
-	if connect.CodeOf(err) != connect.CodePermissionDenied {
-		t.Errorf("the refusal came back as %v", connect.CodeOf(err))
+	if resp.GetState() != ladulasv1.PairingRecordState_PAIRING_RECORD_STATE_GONE {
+		t.Errorf("a stranger was told %v about somebody else's pairing", resp.GetState())
 	}
 
 	held, ok := desktop.store.PendingPairing(pending.GetSessionId())

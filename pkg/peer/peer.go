@@ -152,6 +152,10 @@ type Options struct {
 	// PairingRetry is how often a pending pairing is taken to its peer.
 	// Defaults to DefaultPairingRetry.
 	PairingRetry time.Duration
+	// IntroductionResend is the least time between sending one side of an
+	// introduction its half again (decision CF). Defaults to
+	// DefaultIntroductionResend.
+	IntroductionResend time.Duration
 	// Tunnel is the tunnel upgrade's engine (decision AX): the long-lived
 	// server, and the clients raised to peers' servers (decision AY).
 	// Optional: without one the node offers no tunnel and says so on every
@@ -236,6 +240,7 @@ type Node struct {
 	floor        time.Duration
 	ceiling      time.Duration
 	retry        time.Duration
+	resend       time.Duration
 
 	// load caps how many decisions each peer can have in flight at once, which
 	// bounds how many prompts one peer can raise before a human (M3).
@@ -398,6 +403,7 @@ func New(opts Options) (*Node, error) {
 		floor:               orDuration(opts.RetryFloor, DefaultRetryFloor),
 		ceiling:             orDuration(opts.RetryCeiling, DefaultRetryCeiling),
 		retry:               orDuration(opts.PairingRetry, DefaultPairingRetry),
+		resend:              orDuration(opts.IntroductionResend, DefaultIntroductionResend),
 		load:                newPeerLoad(),
 		links:               map[string]*link{},
 		reached:             map[string]*reach{},
