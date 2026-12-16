@@ -116,7 +116,23 @@ func keyFacts(key bridge.KeyView) []fyne.CanvasObject {
 		right = append(right, kit.Muted(key.Algorithm))
 	}
 
+	right = append(right, cautionPill(key.Caution)...)
+
 	return append(right, pills(desktop.KeyPills(key))...)
+}
+
+// cautionPill is the warning a key's algorithm carries
+// (keystore.AlgorithmCaution), beside the algorithm it is about; nothing for
+// an algorithm with none. The sentence behind it is in the key's sheet.
+func cautionPill(caution string) []fyne.CanvasObject {
+	if caution == "" {
+		return nil
+	}
+
+	pill := kit.NewPill(caution)
+	pill.SetTone(kit.ToneWarn)
+
+	return []fyne.CanvasObject{pill}
 }
 
 // parkedSection lists the keys programs parked in the agent (decision AU),
@@ -138,6 +154,7 @@ func (u *UI) parkedRow(key bridge.LocalKeyView) fyne.CanvasObject {
 		right = append(right, kit.Muted(key.Algorithm))
 	}
 
+	right = append(right, cautionPill(key.Caution)...)
 	right = append(right, pills(desktop.ParkedPills(key))...)
 	right = append(right, infoButton(func() {
 		u.openParkedSheet(key)
@@ -337,6 +354,7 @@ func borrowedRow(key bridge.BorrowedKeyView, holder bool) fyne.CanvasObject {
 	var right []fyne.CanvasObject
 	if holder && key.Algorithm != "" {
 		right = append(right, kit.Muted(key.Algorithm))
+		right = append(right, cautionPill(key.Caution)...)
 	}
 
 	right = append(right, kit.NewPill(desktop.BorrowedState(key)))
@@ -461,6 +479,7 @@ func (u *UI) openOfferSheet(offer bridge.KeyOfferView) {
 		var algorithm []fyne.CanvasObject
 		if offer.Algorithm != "" {
 			algorithm = append(algorithm, kit.Muted(offer.Algorithm))
+			algorithm = append(algorithm, cautionPill(offer.Caution)...)
 		}
 
 		u.focusLater(name)
@@ -495,6 +514,10 @@ func (u *UI) openKeySheet(key bridge.KeyView) {
 
 		if where := desktop.WhereElse(key); len(where) > 0 {
 			head = append(head, factGrid(where))
+		}
+
+		if key.CautionDetail != "" {
+			head = append(head, note(key.Caution+". "+key.CautionDetail))
 		}
 
 		parts := []fyne.CanvasObject{panel(head...)}

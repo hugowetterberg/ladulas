@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"text/tabwriter"
 	"time"
 
@@ -133,6 +134,7 @@ func keysListCommand() *cli.Command {
 				fmt.Println("This instance holds no keys of its own.")
 				printBorrowed(borrowed)
 				printParked(parked, false)
+				printCautions(keys, borrowed, parked)
 
 				return nil
 			}
@@ -144,7 +146,7 @@ func keysListCommand() *cli.Command {
 
 			for _, key := range keys {
 				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
-					key.GetLabel(), key.GetAlgorithm(), key.GetFingerprint(),
+					key.GetLabel(), cautioned(key.GetAlgorithm()), key.GetFingerprint(),
 					key.GetComment(), originName(key.GetOrigin()),
 					heldWhere(key), keyState(key))
 			}
@@ -158,6 +160,8 @@ func keysListCommand() *cli.Command {
 			printBorrowed(borrowed)
 
 			printParked(parked, false)
+
+			printCautions(keys, borrowed, parked)
 
 			return nil
 		},
@@ -228,11 +232,64 @@ func parkedLabel(key *ladulasv1.LocalKeyInfo) string {
 func parkedAlgorithm(key *ladulasv1.LocalKeyInfo) string {
 	algo := key.GetAlgorithm()
 
+	shown := algo
+
 	if key.GetCertificate() {
-		return algo + " cert"
+		shown += " cert"
 	}
 
-	return algo
+	if keystore.AlgorithmCaution(algo).Label != "" {
+		shown += cautionMark
+	}
+
+	return shown
+}
+
+// cautionMark follows an algorithm that keystore.AlgorithmCaution warns of,
+// and the footnote under the listing says what it means.
+const cautionMark = " !"
+
+func cautioned(algorithm string) string {
+	if keystore.AlgorithmCaution(algorithm).Label == "" {
+		return algorithm
+	}
+
+	return algorithm + cautionMark
+}
+
+// printCautions is the footnote for every caution a listed key carries, once
+// each, in the order first met.
+func printCautions(
+	keys []*ladulasv1.KeyInfo,
+	borrowed []*ladulasv1.BorrowedKeyStatus,
+	parked []*ladulasv1.LocalKeyInfo,
+) {
+	var algorithms []string
+
+	for _, key := range keys {
+		algorithms = append(algorithms, key.GetAlgorithm())
+	}
+
+	for _, key := range borrowed {
+		algorithms = append(algorithms, key.GetKey().GetAlgorithm())
+	}
+
+	for _, key := range parked {
+		algorithms = append(algorithms, key.GetAlgorithm())
+	}
+
+	seen := map[string]bool{}
+
+	for _, algorithm := range algorithms {
+		c := keystore.AlgorithmCaution(algorithm)
+		if c.Label == "" || seen[c.Label] {
+			continue
+		}
+
+		seen[c.Label] = true
+
+		fmt.Printf("\n%s %s: %s\n", strings.TrimSpace(cautionMark), c.Label, c.Detail)
+	}
 }
 
 // parkedBy is the session walk decision U computes for a prompt, in the
@@ -428,7 +485,7 @@ func printBorrowed(borrowed []*ladulasv1.BorrowedKeyStatus) {
 
 	for _, key := range borrowed {
 		fmt.Fprintf(w, "  %s\t%s\t%s\t%s\t%s\n",
-			key.GetKey().GetLabel(), key.GetKey().GetAlgorithm(),
+			key.GetKey().GetLabel(), cautioned(key.GetKey().GetAlgorithm()),
 			key.GetKey().GetFingerprint(), key.GetPeer(),
 			borrowedState(key))
 	}

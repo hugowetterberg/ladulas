@@ -195,16 +195,21 @@ type GrantTrust struct {
 // other machines that hold a copy — the list somebody needs after losing one
 // of them, because those are the ends the key has to be rotated at.
 type KeyView struct {
-	Label        string            `json:"label"`
-	Fingerprint  string            `json:"fingerprint"`
-	Algorithm    string            `json:"algorithm,omitempty"`
-	Comment      string            `json:"comment,omitempty"`
-	Public       string            `json:"public,omitempty"`
-	AgentUse     bool              `json:"agentUse,omitempty"`
-	Disabled     bool              `json:"disabled,omitempty"`
-	Hardware     bool              `json:"hardware,omitempty"`
-	HandedTo     []KeyTransferView `json:"handedTo,omitempty"`
-	ReceivedFrom *KeyTransferView  `json:"receivedFrom,omitempty"`
+	Label       string `json:"label"`
+	Fingerprint string `json:"fingerprint"`
+	Algorithm   string `json:"algorithm,omitempty"`
+	// Caution is a label for the key's algorithm, "Not quantum-safe", and
+	// CautionDetail the sentence behind it (keystore.AlgorithmCaution);
+	// both empty for an algorithm with nothing to warn of.
+	Caution       string            `json:"caution,omitempty"`
+	CautionDetail string            `json:"cautionDetail,omitempty"`
+	Comment       string            `json:"comment,omitempty"`
+	Public        string            `json:"public,omitempty"`
+	AgentUse      bool              `json:"agentUse,omitempty"`
+	Disabled      bool              `json:"disabled,omitempty"`
+	Hardware      bool              `json:"hardware,omitempty"`
+	HandedTo      []KeyTransferView `json:"handedTo,omitempty"`
+	ReceivedFrom  *KeyTransferView  `json:"receivedFrom,omitempty"`
 }
 
 // KeyTransferView is one machine a key was copied to or from, and when.
@@ -235,6 +240,14 @@ func keyTransferView(transfer *ladulasv1.KeyTransferInfo) KeyTransferView {
 	return view
 }
 
+// caution is what a key's algorithm warns of (keystore.AlgorithmCaution), for
+// the views to carry beside the algorithm itself.
+func caution(algorithm string) (string, string) {
+	c := keystore.AlgorithmCaution(algorithm)
+
+	return c.Label, c.Detail
+}
+
 // storedKeyView is a key the instance holds, with the public half rendered.
 //
 // The line is rendered here rather than by the host because every host hands
@@ -253,6 +266,8 @@ func storedKeyView(key *ladulasv1.KeyInfo) KeyView {
 		Disabled: key.GetDisabled(),
 		Hardware: key.GetHardware(),
 	}
+
+	view.Caution, view.CautionDetail = caution(view.Algorithm)
 
 	for _, transfer := range key.GetHandedTo() {
 		view.HandedTo = append(view.HandedTo, keyTransferView(transfer))
@@ -682,7 +697,12 @@ type BorrowedKeyView struct {
 	Label       string `json:"label"`
 	Fingerprint string `json:"fingerprint"`
 	Algorithm   string `json:"algorithm,omitempty"`
-	Comment     string `json:"comment,omitempty"`
+	// Caution is a label for the key's algorithm, "Not quantum-safe", and
+	// CautionDetail the sentence behind it (keystore.AlgorithmCaution);
+	// both empty for an algorithm with nothing to warn of.
+	Caution       string `json:"caution,omitempty"`
+	CautionDetail string `json:"cautionDetail,omitempty"`
+	Comment       string `json:"comment,omitempty"`
 	// Peer is the name this instance gave the machine that holds the key.
 	Peer string `json:"peer"`
 	// Available is whether the holder is there and still offering it.
@@ -704,11 +724,16 @@ type BorrowedKeyView struct {
 // sent it, and when it arrived — the private half never reaches a viewer, which
 // is the same rule KeyView follows for the keys that were accepted.
 type KeyOfferView struct {
-	ID          string `json:"id"`
-	Label       string `json:"label"`
-	Comment     string `json:"comment,omitempty"`
-	Algorithm   string `json:"algorithm,omitempty"`
-	Fingerprint string `json:"fingerprint"`
+	ID        string `json:"id"`
+	Label     string `json:"label"`
+	Comment   string `json:"comment,omitempty"`
+	Algorithm string `json:"algorithm,omitempty"`
+	// Caution is a label for the key's algorithm, "Not quantum-safe", and
+	// CautionDetail the sentence behind it (keystore.AlgorithmCaution);
+	// both empty for an algorithm with nothing to warn of.
+	Caution       string `json:"caution,omitempty"`
+	CautionDetail string `json:"cautionDetail,omitempty"`
+	Fingerprint   string `json:"fingerprint"`
 	// Peer is the name this instance gave the machine that sent it, and
 	// PeerFingerprint what the two compared when they paired.
 	Peer            string `json:"peer"`
@@ -731,6 +756,8 @@ func keyOfferView(offer *ladulasv1.KeyOfferInfo) KeyOfferView {
 		Peer:            offer.GetPeerName(),
 		PeerFingerprint: offer.GetPeerFingerprint(),
 	}
+
+	view.Caution, view.CautionDetail = caution(view.Algorithm)
 
 	if at := offer.GetReceivedAt(); at != nil {
 		local := at.AsTime().Local()
@@ -755,7 +782,12 @@ type LocalKeyView struct {
 	Fingerprint    string `json:"fingerprint"`
 	KeyFingerprint string `json:"keyFingerprint,omitempty"`
 	Algorithm      string `json:"algorithm,omitempty"`
-	Certificate    bool   `json:"certificate,omitempty"`
+	// Caution is a label for the key's algorithm, "Not quantum-safe", and
+	// CautionDetail the sentence behind it (keystore.AlgorithmCaution);
+	// both empty for an algorithm with nothing to warn of.
+	Caution       string `json:"caution,omitempty"`
+	CautionDetail string `json:"cautionDetail,omitempty"`
+	Certificate   bool   `json:"certificate,omitempty"`
 	// AddedBy is the walk from the program to its session, the way a prompt
 	// names an asker (decision U): "tsh ← zsh ← kitty".
 	AddedBy string `json:"addedBy,omitempty"`
@@ -784,6 +816,8 @@ func localKeyView(key *ladulasv1.LocalKeyInfo) LocalKeyView {
 		Certificate:    key.GetCertificate(),
 		Confirm:        key.GetConfirm(),
 	}
+
+	view.Caution, view.CautionDetail = caution(view.Algorithm)
 
 	if proc := key.GetAddedBy(); proc != nil {
 		exe := filepath.Base(proc.GetExecutable())
@@ -1358,6 +1392,8 @@ func borrowedKeyView(key *ladulasv1.BorrowedKeyStatus) BorrowedKeyView {
 		Available:   key.GetAvailable(),
 		HeldHere:    key.GetHeldHere(),
 	}
+
+	view.Caution, view.CautionDetail = caution(view.Algorithm)
 
 	if seen := key.GetLastSeenAt(); seen != nil && !view.Available {
 		view.LastSeen = seen.AsTime().Local().Format(time.RFC1123)

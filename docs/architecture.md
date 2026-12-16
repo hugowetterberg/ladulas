@@ -4925,6 +4925,37 @@ who decides to (decision S, below).
   the same way. What distinguishes them is what the word says — they can
   be handed to a paired peer (decision S).
 
+### Every key says it is not quantum-safe (2026-12-16)
+
+Every key list — `ladulas keys list`, the desktop's Keys page and both
+phones' — puts a caution beside a key's algorithm, and the key's own sheet
+says what it means. `keystore.AlgorithmCaution` decides it from the SSH
+algorithm name alone, so every surface says the same thing:
+**"Not quantum-safe"** for ed25519, ECDSA on any NIST curve and RSA,
+including their certificate and security-key forms, and **"Weak"** for
+DSA. An algorithm it does not know carries nothing, because the types it
+would not know are the newer ones, which is where a quantum-safe type will
+come from.
+
+That is every key Ladulås generates or imports today, and the label is
+deliberately on all of them. Elliptic curves and RSA rest on problems a
+quantum computer solves, and mathematical advances short of one —
+reported in late 2026 against P-256 in particular, with browsers said to
+be deprecating it — wear the same problems down without waiting for the
+hardware. No SSH key type that servers and git hosts verify is
+quantum-safe yet, so there is nothing better to generate: the defaults
+above stay as they are, and the label marks every key that will need
+replacing the day such a type exists. A P-384 key is not the way out —
+it is the same problem at a larger size, and the Secure Enclave does not
+hold one.
+
+Ladulås's own channels are another matter, because Ladulås is both ends
+of them. The peer channel's key exchange is already the hybrid
+X25519MLKEM768, held by a test (§8), so what crosses it is not recorded
+for a later break; its authentication is still the instances' ed25519 and
+P-256 identity keys, which are classical in the same way and are the
+next thing to move.
+
 ### The keys somebody else holds — **decision N**
 
 Keys never move, so an instance's useful key set is its own keys plus the
