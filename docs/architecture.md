@@ -1468,6 +1468,15 @@ either, because each turned the next introduction away. A pairing under
 way by code, or introduced by another machine, still answers "already
 under way".
 
+**Two crossing introductions are not a pairing ending** (2026-12-16).
+Asked about a session it has not heard of while it holds a pairing with
+the asker under another session, a machine answers that the pairing is
+under way, not gone. The newer half is still on its way to whichever side
+holds the older one, and replaces it when it arrives. Answering "gone"
+made the asker drop the newer half first, so lazlo, offline while guppy
+sent the newer session, came back, took its half, and was approved with
+nobody waiting on the phone's side.
+
 **Who may introduce is written at pairing**: the sender's record must be
 tier TRUSTED, or THIS_AGENT on an agent machine, which is the same rule
 as remote administration (`trust.Administers`). A record from before the

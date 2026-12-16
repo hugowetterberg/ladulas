@@ -505,3 +505,55 @@ func TestANewerIntroductionReplacesAStrandedHalf(t *testing.T) {
 	waitPaired(t, laptop, tablet.identity.Fingerprint())
 	waitPaired(t, tablet, laptop.identity.Fingerprint())
 }
+
+// Two introductions crossing are not a pairing ending. A machine asked about
+// a session it has not heard of yet, while it holds an older one with the
+// same machine, says the pairing is under way rather than gone. Until
+// 2026-12-16 it said gone, the asker dropped the newer half, and when the
+// newer half reached the machine it was approved there with nobody waiting
+// at the other end.
+func TestACrossedIntroductionIsNotGone(t *testing.T) {
+	desk := newInstance(t, "desk")
+	laptop := newInstance(t, "laptop")
+	tablet := newInstance(t, "tablet")
+
+	pairAs(t, desk, laptop, trust.TierTrusted, false)
+	pairAs(t, desk, tablet, trust.TierTrusted, false)
+
+	laptopOnDesk, _ := desk.store.Peer(laptop.identity.Fingerprint())
+	tabletOnDesk, _ := desk.store.Peer(tablet.identity.Fingerprint())
+
+	half := func(side *instance, subject *storepb.TrustRecord, session string) {
+		t.Helper()
+
+		err := side.store.PutPendingPairing(&storepb.PendingPairing{
+			SessionId:         session,
+			Fingerprint:       subject.GetFingerprint(),
+			Name:              subject.GetName(),
+			IdentityPublicKey: subject.GetIdentityPublicKey(),
+			Addresses:         subject.GetAddresses(),
+			MayApprove:        true,
+			MayRequest:        true,
+			KeyFromCode:       true,
+			OurAnswer:         ladulasv1.PairingAnswer_PAIRING_ANSWER_ACCEPTED,
+			IntroducedBy: &storepb.IntroducedBy{
+				Fingerprint: desk.identity.Fingerprint(),
+				Name:        "desk",
+			},
+		})
+		if err != nil {
+			t.Fatalf("write a half: %v", err)
+		}
+	}
+
+	// The tablet holds an older session; the laptop has the newer one's
+	// half, and asks before the tablet's has arrived.
+	half(tablet, laptopOnDesk, "older")
+	half(laptop, tabletOnDesk, "newer")
+
+	laptop.node.convergeOnce(context.Background())
+
+	if _, pending := laptop.store.PendingPairing("newer"); !pending {
+		t.Fatal("the laptop dropped its half when the tablet held another session")
+	}
+}

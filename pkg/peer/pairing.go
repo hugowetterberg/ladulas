@@ -820,6 +820,21 @@ func (n *Node) settlePairingReply(
 		return resp, nil
 	}
 
+	// A pairing with the same machine under another session is not this one
+	// ending: it is two introductions crossing, the newer one's half still on
+	// its way to whichever side holds the older, where it replaces it (mesh.go).
+	// "Gone" here made the asker drop the newer half before the older one
+	// could be replaced, so the half that arrived next was answered at one end
+	// and waited for good at the other (2026-12-16). The asker keeps its half
+	// and asks again.
+	if other, under := n.trust.PendingPairing(peer.Fingerprint); under &&
+		other.GetFingerprint() == peer.Fingerprint {
+		return &ladulasv1.SettlePairingResponse{
+			State:  ladulasv1.PairingRecordState_PAIRING_RECORD_STATE_PENDING,
+			Reason: "a pairing with you under another session is under way here",
+		}, nil
+	}
+
 	return &ladulasv1.SettlePairingResponse{
 		State:  ladulasv1.PairingRecordState_PAIRING_RECORD_STATE_GONE,
 		Reason: "this instance has no record of that pairing",
