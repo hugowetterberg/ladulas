@@ -58,6 +58,9 @@ type Queue struct {
 	// waited on a lock shutdown was holding — so the application simply did
 	// not exit.
 	quitting bool
+	// holding says do-not-disturb is on: requests queue, and nothing opens
+	// until it is off (Hold).
+	holding bool
 }
 
 // NewQueue builds an empty queue.
@@ -88,7 +91,7 @@ func (q *Queue) present(req *bridge.PendingRequest) bool {
 	// While quitting nothing opens, and a request that arrives then waits
 	// with the rest. The front end is going too, and the daemon settles
 	// whatever it was showing when the stream drops.
-	if q.showing != nil || q.quitting {
+	if q.showing != nil || q.quitting || q.holding {
 		q.waiting = append(q.waiting, req)
 
 		return true
@@ -157,7 +160,7 @@ func (q *Queue) closed(id string) bool {
 
 	q.showing = nil
 
-	if len(q.waiting) == 0 || q.quitting {
+	if len(q.waiting) == 0 || q.quitting || q.holding {
 		return true
 	}
 
@@ -185,6 +188,32 @@ func (q *Queue) Quit() {
 	defer q.mu.Unlock()
 
 	q.quitting = true
+}
+
+// Hold keeps popups off the screen while on, which is do-not-disturb: a
+// request that arrives waits in the queue, and is listed on the tray and on
+// Home like any other, without a window of its own. A popup already on
+// screen when it is turned on stays up, because taking it down would be the
+// same as closing it, and closing refuses. Turning it off opens the first
+// request that waited.
+func (q *Queue) Hold(on bool) {
+	q.mu.Lock()
+
+	q.holding = on
+
+	if on || q.showing != nil || q.quitting || len(q.waiting) == 0 {
+		q.mu.Unlock()
+
+		return
+	}
+
+	next := q.waiting[0]
+	q.waiting = q.waiting[1:]
+
+	q.open(next)
+	q.mu.Unlock()
+
+	q.notify()
 }
 
 // Quitting reports whether Quit has been called.

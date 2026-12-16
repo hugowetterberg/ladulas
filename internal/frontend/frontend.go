@@ -107,6 +107,15 @@ type Frontend struct {
 	tokens map[string]string
 	// audit is the last read of the audit log (history).
 	audit *auditRead
+
+	// presenceMu orders presence reports, so that two changes cannot reach
+	// the daemon in the opposite order.
+	presenceMu sync.Mutex
+	// attachment is the current stream's, which a presence report names.
+	attachment string
+	// idle is the compositor's word, and quiet is do-not-disturb (SetQuiet).
+	// Either says nobody is here.
+	idle, quiet bool
 }
 
 // New builds a front end. It makes no call: a desktop application starts
@@ -407,13 +416,24 @@ func (f *Frontend) watchIdle(ctx context.Context, attachment string) {
 		return
 	}
 
+	f.presenceMu.Lock()
+	f.attachment = attachment
+	f.idle = false
+	quiet := f.quiet
+	f.presenceMu.Unlock()
+
+	// A new attachment starts out counted as here, so a quiet one says
+	// otherwise at once.
+	if quiet {
+		f.reportPresence(ctx)
+	}
+
 	err := waylandidle.Watch(ctx, idleAfter, func(idle bool) {
-		_, err := f.client.ReportPresence(ctx, connect.NewRequest(
-			&ladulasv1.ReportPresenceRequest{Attachment: attachment, Idle: idle}))
-		if err != nil {
-			f.log.Debug("could not report whether somebody is at the screen",
-				"error", err.Error())
-		}
+		f.presenceMu.Lock()
+		f.idle = idle
+		f.presenceMu.Unlock()
+
+		f.reportPresence(ctx)
 	})
 
 	switch {
@@ -423,6 +443,44 @@ func (f *Frontend) watchIdle(ctx context.Context, attachment string) {
 			"error", err.Error())
 	case err != nil:
 		f.log.Info("the idle watch ended", "error", err.Error())
+	}
+}
+
+// SetQuiet turns do-not-disturb on or off. While it is on the daemon is told
+// that nobody is at this screen, whatever the compositor says, so a phone is
+// woken without the wait that lets a person at the desk answer first
+// (decision CA): a person who has asked not to be disturbed is not going to
+// answer at the desk.
+func (f *Frontend) SetQuiet(ctx context.Context, quiet bool) {
+	f.presenceMu.Lock()
+	changed := f.quiet != quiet
+	f.quiet = quiet
+	f.presenceMu.Unlock()
+
+	if changed {
+		f.reportPresence(ctx)
+	}
+}
+
+// reportPresence tells the daemon whether somebody is at this screen, by the
+// compositor's word and do-not-disturb's together.
+func (f *Frontend) reportPresence(ctx context.Context) {
+	f.presenceMu.Lock()
+	defer f.presenceMu.Unlock()
+
+	if f.attachment == "" {
+		// Not attached, or a daemon too old to take the report.
+		return
+	}
+
+	_, err := f.client.ReportPresence(ctx, connect.NewRequest(
+		&ladulasv1.ReportPresenceRequest{
+			Attachment: f.attachment,
+			Idle:       f.idle || f.quiet,
+		}))
+	if err != nil {
+		f.log.Debug("could not report whether somebody is at the screen",
+			"error", err.Error())
 	}
 }
 

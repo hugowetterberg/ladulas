@@ -84,6 +84,8 @@ type Tray struct {
 	Rank  Rank
 	Title string
 	Items []TrayItem
+	// Quiet is do-not-disturb, which the menu offers and says.
+	Quiet Quiet
 }
 
 // TrayTitle is the title item when nothing has anything to say.

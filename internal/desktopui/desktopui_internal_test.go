@@ -178,6 +178,14 @@ func (h *fakeHost) Queue() *desktop.Queue {
 	return h.queue
 }
 
+func (h *fakeHost) SetQuiet(_ time.Duration) {
+	h.queue.Hold(true)
+}
+
+func (h *fakeHost) EndQuiet() {
+	h.queue.Hold(false)
+}
+
 func (h *fakeHost) Tray() desktop.Tray {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -954,7 +962,7 @@ func TestTray(t *testing.T) {
 	want := []string{
 		"Ladulås — sealed", "Unlock…", "guppy is behind", "—",
 		"Open Ladulås", "—", "Unlock…", "Lock", "Seal", "—",
-		"Reload store and policy", "—", "Quit",
+		"Do not disturb", "—", "Reload store and policy", "—", "Quit",
 	}
 
 	if !slices.Equal(got, want) {

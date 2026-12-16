@@ -60,6 +60,10 @@ type Host interface {
 	// the topics it draws (decision CE): the page at route, and whether the
 	// window is on screen at all.
 	Watch(route desktop.Route, shown bool)
+	// SetQuiet turns do-not-disturb on for a span, zero being until it is
+	// turned off, and EndQuiet turns it off.
+	SetQuiet(span time.Duration)
+	EndQuiet()
 	// Quit says the application is on its way out.
 	Quit()
 }

@@ -24,6 +24,7 @@ import (
 	"log/slog"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/hugowetterberg/ladulas/internal/frontend"
 	"github.com/hugowetterberg/ladulas/internal/localapi"
@@ -81,6 +82,14 @@ type Desktop struct {
 	model bridge.InstanceView
 	tray  Tray
 	drawn bool
+
+	// ctx is Run's, for the calls do-not-disturb makes.
+	ctx context.Context
+	// quiet is do-not-disturb (quiet.go), quietTimer what ends it, and
+	// quietEpoch what tells a timer that fired late that it was replaced.
+	quiet      Quiet
+	quietTimer *time.Timer
+	quietEpoch int
 }
 
 // New builds a desktop. It makes no call: a desktop starts whether or not a
@@ -172,6 +181,10 @@ func (d *Desktop) Tray() Tray {
 // so it returns only when the context does — and says to the queue that
 // nothing may open any more before it does.
 func (d *Desktop) Run(ctx context.Context) error {
+	d.mu.Lock()
+	d.ctx = ctx
+	d.mu.Unlock()
+
 	d.refreshTray()
 
 	observing := make(chan struct{})
@@ -301,6 +314,7 @@ func (d *Desktop) refreshTray() {
 	d.mu.Lock()
 
 	tray := Combine(CoreTray(d.attached, d.lock, d.away, waiting), d.sync, d.children)
+	tray.Quiet = d.quiet
 	same := d.drawn && trayEqual(tray, d.tray)
 
 	d.tray = tray
@@ -318,9 +332,16 @@ func (d *Desktop) refreshTray() {
 // auto-approval is how approval fatigue turns into an unnoticed compromise
 // (§9).
 func (d *Desktop) announce(activity bridge.ActivityView) {
+	// Do-not-disturb holds the announcement back with the popups. The
+	// Activity page still has it.
+	if d.Quiet().On {
+		return
+	}
+
 	d.screen.Notify("Ladulås "+activity.Outcome, activity.Title)
 }
 
 func trayEqual(a, b Tray) bool {
-	return a.Rank == b.Rank && a.Title == b.Title && slices.Equal(a.Items, b.Items)
+	return a.Rank == b.Rank && a.Title == b.Title && a.Quiet == b.Quiet &&
+		slices.Equal(a.Items, b.Items)
 }

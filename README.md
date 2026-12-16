@@ -1208,6 +1208,13 @@ takes the focus where the compositor lets it and sends a notification when
 the application is not focused. What is waiting is also listed on Home, which
 is where a popup that was closed or never seen is answered from.
 
+**Do not disturb**, on the tray's menu, holds the popups back for half an
+hour, an hour, two hours or until it is turned off (decision CG). Requests
+still arrive, are listed on the tray and on Home, and are answered from
+there; no notification is shown; and a phone is woken at once rather than
+after the wait that lets somebody at the desk answer first. When it ends, the
+first request still waiting comes up. It lasts as long as the window does.
+
 The card leads with the four facts decision W names — what is asked, on what,
 by which program on which machine, with which key — and keeps the rest behind
 an (i). The answer is pinned to its foot, with Approve focused (Deny on a

@@ -179,12 +179,55 @@ func (u *UI) trayMenu(tray desktop.Tray) *fyne.Menu {
 			u.lockStore(true)
 		}),
 		fyne.NewMenuItemSeparator(),
+	)
+
+	items = append(items, u.quietItems(tray.Quiet)...)
+
+	items = append(items,
+		fyne.NewMenuItemSeparator(),
 		fyne.NewMenuItem("Reload store and policy", u.reload),
 		fyne.NewMenuItemSeparator(),
 		quit,
 	)
 
 	return fyne.NewMenu(desktop.TrayTitle, items...)
+}
+
+// quietItems is do-not-disturb on the menu: a submenu of spans while it is
+// off, and what it is and the way out while it is on. The host's calls are
+// made off the UI goroutine, because turning it off can open a popup and
+// the front end tells the daemon over the socket.
+func (u *UI) quietItems(quiet desktop.Quiet) []*fyne.MenuItem {
+	if u.host == nil {
+		return nil
+	}
+
+	host := u.host
+
+	if quiet.On {
+		state := fyne.NewMenuItem(desktop.QuietTitle(quiet), nil)
+		state.Disabled = true
+
+		return []*fyne.MenuItem{
+			state,
+			fyne.NewMenuItem("Turn off do not disturb", func() {
+				go host.EndQuiet()
+			}),
+		}
+	}
+
+	spans := make([]*fyne.MenuItem, 0, len(desktop.QuietSpans))
+
+	for _, span := range desktop.QuietSpans {
+		spans = append(spans, fyne.NewMenuItem(desktop.QuietLabel(span), func() {
+			go host.SetQuiet(span)
+		}))
+	}
+
+	item := fyne.NewMenuItem("Do not disturb", nil)
+	item.ChildMenu = fyne.NewMenu("", spans...)
+
+	return []*fyne.MenuItem{item}
 }
 
 // quit ends the application. The desktop is told first: what that stops is

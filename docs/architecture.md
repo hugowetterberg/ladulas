@@ -5004,6 +5004,12 @@ changes, so a laptop where the person is sitting holds back the phone's
 push for a request from the headless box too. macOS front ends say
 nothing yet.
 
+**Do not disturb counts as idle** (decision CG). A desktop with it on
+reports its person as idle whatever the compositor says, so a phone is woken
+after a second rather than twenty: a person who has asked not to be
+interrupted at the desk is not going to answer there, and the phone in their
+pocket is the approver that can.
+
 **And a screen lock no longer suspends approval.** `--on-session-lock`
 is `off` by default, reversing decision J's default for it: on a desk
 that locks itself after ten idle minutes every return meant turning
@@ -6829,6 +6835,19 @@ popup, however it closes, ends in one `Queue.Closed`, which denies with
 "the prompt was closed without answering" and opens the next; a request
 settled elsewhere is dismissed from the line or has its popup closed, and
 leaves by the same door.
+
+**Do not disturb holds the popups back** (decision CG, 2026-12-16). The
+tray's menu turns it on for half an hour, an hour, two hours or until it is
+turned off; while it is on, `Queue.Hold` keeps every request in the line
+without a window, the tray and Home list them as usual, and no notification
+is shown — an auto-approval's announcement included, which the Activity page
+still has. Turning it off, or the span running out, opens the first request
+that waited. A popup already up when it is turned on stays up: taking it down
+is closing it, and closing refuses. It is the window's state, not a setting,
+and goes with the window; the daemon hears of it only as presence (§9). It
+came from a meeting: every request raised a popup above the shared screen,
+and the only way to stop them was to lock approval, which also stops the
+phone answering for this machine's own requests.
 
 **The answer is pinned, and the change is folded.** Both halves of that are
 the same complaint decision O made about the phone — a card whose buttons a
@@ -9109,6 +9128,7 @@ Added 2026-12-16:
 | # | Decision | Resolution |
 |---|----------|------------|
 | CF | How an introduced pairing is settled | **By the pair, through the introducer.** One session per pair in a ledger; one pending per subject with an alias per introducer; settled by fingerprint; reports, relayed yes and no, ends and re-sends; declines remembered 30 days. Rationale in §7 |
+| CG | How a desktop is told not to interrupt | **Do not disturb, from the tray.** For a span or until turned off: popups and notifications are held back, requests still queue on the tray and Home, and the window reports its person idle so the phone is woken at once. The window's state, not a setting. Rationale in §12 |
 
 **Decision L in full.** It sharpens K rather than contradicting it: K
 said the socket is the complete management surface, and L says it is the

@@ -243,3 +243,30 @@ func TestPresenter(t *testing.T) {
 	bare.Present(pending("c"))
 	bare.Announce(bridge.ActivityView{})
 }
+
+func TestQueueHoldsPopupsBack(t *testing.T) {
+	queue, screen, _ := newQueue(t)
+
+	queue.Hold(true)
+	queue.Present(pending("a"))
+	queue.Present(pending("b"))
+
+	if len(screen.opened) != 0 {
+		t.Fatalf("opened %v while held", screen.opened)
+	}
+
+	if got := len(queue.Waiting()); got != 2 {
+		t.Fatalf("%d waiting while held, want 2", got)
+	}
+
+	queue.Dismiss("a")
+	queue.Hold(false)
+
+	if !slices.Equal(screen.opened, []string{"b"}) {
+		t.Fatalf("opened %v after the hold, want [b]", screen.opened)
+	}
+
+	if len(screen.denied) != 0 {
+		t.Fatalf("held requests were refused: %v", screen.denied)
+	}
+}
