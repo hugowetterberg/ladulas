@@ -593,3 +593,54 @@ func TestAPeerThatDoesNotApproveHasNoInbox(t *testing.T) {
 		t.Errorf("the phone was shown %d requests", phone.human.count()-paired)
 	}
 }
+
+// A phone that is polling hears a second request from a machine as soon as the
+// first, however long its other machines hold their polls. Until 2026-12-16
+// the polls ran in rounds, so the machine that had just handed over a request
+// had no poll open until every other machine's had come back, and the second
+// request waited for it.
+func TestAPollingPhoneHearsTheNextRequestAtOnce(t *testing.T) {
+	phone := newPhone(t, "phone")
+	builder := newInstance(t, "builder")
+	quiet := newInstance(t, "quiet")
+
+	scanQR(t, builder, phone)
+	scanQR(t, quiet, phone)
+
+	builder.drop()
+	quiet.drop()
+
+	phone.human.set(approveAnswer("approved on the phone"), nil)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	// The quiet machine never has anything, so its poll is held for the
+	// whole wait: long enough that a round would make the second request
+	// below miss its deadline by a wide margin.
+	const wait = 20 * time.Second
+
+	go phone.node.Poll(ctx, wait)
+
+	submit := func() time.Duration {
+		started := time.Now()
+
+		resp, err := builder.engine.Submit(ctx, gitRequest())
+		if err != nil {
+			t.Fatalf("submit: %v", err)
+		}
+
+		if resp.GetDecision() != ladulasv1.Decision_DECISION_APPROVE {
+			t.Fatalf("the request was %s: %s",
+				resp.GetDecision(), resp.GetReason())
+		}
+
+		return time.Since(started)
+	}
+
+	submit()
+
+	if took := submit(); took > 5*time.Second {
+		t.Fatalf("the second request took %s to reach a polling phone", took)
+	}
+}

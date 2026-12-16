@@ -42,30 +42,17 @@ const DefaultCollectWait = 30 * time.Second
 // business waiting for them. Deciding continues on its own, and the answers are
 // posted back as they arrive.
 func (n *Node) Collect(ctx context.Context, wait time.Duration) error {
-	_, err := n.collectRound(ctx, wait)
-
-	return err
-}
-
-// collectRound is Collect, and also says whether any requester offered a
-// request this instance already has in hand. A round that was told about
-// nothing but those has nothing left to do, and coming straight back with
-// another poll would only ask the same question again (see Poll).
-func (n *Node) collectRound(
-	ctx context.Context, wait time.Duration,
-) (bool, error) {
 	var (
-		wg       sync.WaitGroup
-		mu       sync.Mutex
-		first    error
-		withheld bool
+		wg    sync.WaitGroup
+		mu    sync.Mutex
+		first error
 	)
 
 	// Off the critical path, because the poll below is what somebody opening the
 	// app is waiting for and this is bookkeeping. It is here rather than on a
-	// timer of its own because the poll loop is the one thing a phone reliably
-	// does, and it starts at exactly the moments a route changes (see wakeup.go)
-	// or somebody lends a machine a key (see announcekeys.go).
+	// timer of its own because a poll is the one thing a phone reliably does,
+	// and it happens at exactly the moments a route changes (see wakeup.go) or
+	// somebody lends a machine a key (see announcekeys.go). Poll does the same.
 	go n.AnnounceWakeups(ctx)
 	go n.AnnounceKeys(ctx)
 
@@ -86,12 +73,7 @@ func (n *Node) collectRound(
 			// (decision BV).
 			n.collectNotices(ctx, record)
 
-			held, err := n.collectFrom(ctx, record, wait)
-
-			mu.Lock()
-			withheld = withheld || held
-			mu.Unlock()
-
+			_, err := n.collectFrom(ctx, record, wait)
 			if err == nil || ctx.Err() != nil {
 				return
 			}
@@ -111,7 +93,7 @@ func (n *Node) collectRound(
 
 	wg.Wait()
 
-	return withheld, first
+	return first
 }
 
 // reconcileOne runs the delegation round trip against one requester, on its own
@@ -148,51 +130,153 @@ func (n *Node) requesters() []*storepb.TrustRecord {
 
 // Poll keeps collecting until the context is done.
 //
-// It is what the app runs while it is in the foreground. Each round long-polls,
-// so the loop is idle rather than busy, and a round that failed backs off the
-// same way a link does — a phone that walked out of range should be approving
-// again within a minute of walking back in.
+// It is what the app runs while it is in the foreground, and it holds one long
+// poll open at every requester, each on a loop of its own. Each poll is idle
+// rather than busy, and a requester whose poll failed backs off the same way a
+// link does — a phone that walked out of range should be approving again
+// within a minute of walking back in.
+//
+// The loops are independent because a request is only as fast as the poll it
+// lands on. Until 2026-12-16 Poll ran rounds: every requester was polled at
+// once and the next round started when the slowest had answered. A requester
+// that handed over a request had its poll answered at once, and then had no
+// poll open until every other requester's thirty seconds were up — so the
+// second request from the same machine found nobody listening, waited out the
+// wake-up delay (decision CA), and reached a phone that had been connected the
+// whole time up to half a minute late. One loop per requester puts a poll
+// back the moment the last one is answered.
 //
 // A requester with something parked answers a poll at once, so while somebody
-// is reading a card the long poll is not one: the round that comes back with
-// the request already on screen waits a beat instead, which is the difference
+// is reading a card the long poll is not one: a poll that comes back with the
+// request already on screen waits a beat instead, which is the difference
 // between one call a second and as many as the link will carry.
 func (n *Node) Poll(ctx context.Context, wait time.Duration) {
+	var wg sync.WaitGroup
+
+	loops := make(map[string]context.CancelFunc)
+
+	defer func() {
+		for _, cancel := range loops {
+			cancel()
+		}
+
+		wg.Wait()
+	}()
+
+	refresh := time.NewTicker(pollRefresh)
+	defer refresh.Stop()
+
+	for {
+		// Bookkeeping, off the polls' path. It runs as often as the rounds
+		// used to, and at once when the loop starts, which is when a route
+		// has changed (see wakeup.go) or somebody lent a machine a key (see
+		// announcekeys.go).
+		go n.AnnounceWakeups(ctx)
+		go n.AnnounceKeys(ctx)
+
+		current := make(map[string]bool)
+
+		for _, record := range n.requesters() {
+			fingerprint := record.GetFingerprint()
+			current[fingerprint] = true
+
+			if loops[fingerprint] != nil {
+				continue
+			}
+
+			loopCtx, cancel := context.WithCancel(ctx)
+			loops[fingerprint] = cancel
+
+			wg.Go(func() {
+				n.pollRequester(loopCtx, fingerprint, wait)
+			})
+		}
+
+		// A requester that is no longer one — unpaired, or no longer
+		// dialable — stops being polled.
+		for fingerprint, cancel := range loops {
+			if !current[fingerprint] {
+				cancel()
+				delete(loops, fingerprint)
+			}
+		}
+
+		select {
+		case <-ctx.Done():
+			return
+		case <-refresh.C:
+		}
+	}
+}
+
+// pollRefresh is how often Poll looks for requesters that have come or gone.
+const pollRefresh = 30 * time.Second
+
+// pollRequester keeps one long poll open at one requester until the context is
+// done or the machine stops being a requester.
+func (n *Node) pollRequester(
+	ctx context.Context, fingerprint string, wait time.Duration,
+) {
 	delay := n.floor
 
 	for {
-		withheld, err := n.collectRound(ctx, wait)
-		if err != nil {
-			select {
-			case <-ctx.Done():
-				return
-			case <-time.After(jitter(delay)):
-			}
-
-			delay *= 2
-			if delay > n.ceiling {
-				delay = n.ceiling
-			}
-
-			continue
+		record := n.requester(fingerprint)
+		if record == nil {
+			return
 		}
 
-		delay = n.floor
+		// Before the long poll, because collecting a key is a short call and
+		// the poll holds the connection open for half a minute. A key waiting
+		// at a peer is what the wake-up that opened the app was about as
+		// often as an approval is (decision S). Then what it has queued for
+		// this instance: introductions and revocations, which a machine
+		// nobody dials can only collect (decision BV).
+		n.collectKeys(ctx, record)
+		n.collectNotices(ctx, record)
+
+		withheld, err := n.collectFrom(ctx, record, wait)
 
 		if ctx.Err() != nil {
 			return
 		}
 
-		if !withheld {
+		var pause time.Duration
+
+		switch {
+		case err != nil:
+			n.log.Debug("could not collect from a requester",
+				"peer", record.GetName(), "error", err.Error())
+
+			pause = jitter(delay)
+
+			delay = min(delay*2, n.ceiling)
+		case withheld:
+			delay = n.floor
+			pause = busyPollPause
+		default:
+			delay = n.floor
+
 			continue
 		}
 
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(busyPollPause):
+		case <-time.After(pause):
 		}
 	}
+}
+
+// requester is the trust record of one requester, read afresh, or nil when the
+// machine is no longer one.
+func (n *Node) requester(fingerprint string) *storepb.TrustRecord {
+	for _, record := range n.requesters() {
+		if record.GetFingerprint() == fingerprint {
+			return record
+		}
+	}
+
+	return nil
 }
 
 // busyPollPause is how long the foreground loop waits before asking a requester

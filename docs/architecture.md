@@ -6073,6 +6073,20 @@ requester that has nothing for it but the request it is already dealing
 with, which is the difference between one call a second and as many as the
 link will carry.
 
+**Each requester has a poll of its own** (2026-12-16). The foreground loop
+holds one long poll open at every machine the phone approves for, each on
+its own loop, and puts a poll back at a machine the moment that machine's
+last one is answered. It used to run rounds: every requester polled at
+once, and the next round when the slowest had come back. The machine that
+had just handed over a request answers at once, so it then had no poll
+open until every other machine's thirty seconds were up, and a second
+request from it found nobody listening — it waited out the wake-up delay
+and reached a phone that had been connected all along up to half a minute
+late. `TestAPollingPhoneHearsTheNextRequestAtOnce` holds it. Do not put a
+barrier between requesters back; one-shot `Collect`, which runs at launch
+and on a wake-up, is the only place a round is right, because it returns
+when everybody has been asked.
+
 **Resolved (Decision G): two opt-in modes get built** on top of the
 always-present poll-on-open baseline — the publisher-hosted relay, and the
 Android foreground-service live connection (a user-toggleable "stay
