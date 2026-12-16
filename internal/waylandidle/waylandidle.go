@@ -106,7 +106,8 @@ const (
 
 	callbackDone uint16 = 0
 
-	notifierGetIdleNotification uint16 = 1
+	notifierGetIdleNotification      uint16 = 1
+	notifierGetInputIdleNotification uint16 = 2
 
 	notificationIdled   uint16 = 0
 	notificationResumed uint16 = 1
@@ -160,6 +161,7 @@ func run(conn io.ReadWriter, timeout time.Duration, fn func(idle bool)) error {
 
 	var (
 		seatName, notifierName uint32
+		notifierVersion        uint32
 		haveSeat, haveNotifier bool
 	)
 
@@ -174,7 +176,7 @@ func run(conn io.ReadWriter, timeout time.Duration, fn func(idle bool)) error {
 			return compositorError(body)
 
 		case sender == idRegistry && opcode == registryGlobal:
-			name, iface, err := decodeGlobal(body)
+			name, iface, version, err := decodeGlobal(body)
 			if err != nil {
 				return err
 			}
@@ -183,7 +185,7 @@ func run(conn io.ReadWriter, timeout time.Duration, fn func(idle bool)) error {
 			case iface == ifaceSeat && !haveSeat:
 				seatName, haveSeat = name, true
 			case iface == ifaceNotifier && !haveNotifier:
-				notifierName, haveNotifier = name, true
+				notifierName, notifierVersion, haveNotifier = name, version, true
 			}
 
 		case sender == idSync && opcode == callbackDone:
@@ -201,7 +203,7 @@ func run(conn io.ReadWriter, timeout time.Duration, fn func(idle bool)) error {
 					ifaceSeat, ErrUnsupported)
 			}
 
-			err := subscribe(conn, seatName, notifierName, timeout)
+			err := subscribe(conn, seatName, notifierName, notifierVersion, timeout)
 			if err != nil {
 				return err
 			}
@@ -216,14 +218,31 @@ func run(conn io.ReadWriter, timeout time.Duration, fn func(idle bool)) error {
 }
 
 // subscribe binds the seat and the notifier and asks for the notification.
-func subscribe(conn io.Writer, seatName, notifierName uint32, timeout time.Duration) error {
+//
+// Where the notifier is version 2 it asks for the input idle notification,
+// which goes by input alone. The version 1 notification is what a screen
+// locker wants: it also honours idle inhibitors, and on Hyprland a window
+// taking focus counts as activity — so the approval prompt itself, mapped and
+// focused on a locked desk, reported the person back at the screen within
+// milliseconds of every request, and held the phone's push back for twenty
+// seconds while nobody was there (found 2026-12-16 with a three-second
+// timeout and a window opened and closed: two resumes under version 1, none
+// under version 2). What is wanted here is whether a person is touching the
+// machine, and input is exactly that. Version 1 is still asked for where it
+// is all there is.
+func subscribe(conn io.Writer, seatName, notifierName, notifierVersion uint32, timeout time.Duration) error {
 	var msg message
+
+	version, get := uint32(1), notifierGetIdleNotification
+	if notifierVersion >= 2 {
+		version, get = 2, notifierGetInputIdleNotification
+	}
 
 	msg.request(idRegistry, registryBind).
 		uint32(seatName).string(ifaceSeat).uint32(1).uint32(idSeat)
 	msg.request(idRegistry, registryBind).
-		uint32(notifierName).string(ifaceNotifier).uint32(1).uint32(idNotifier)
-	msg.request(idNotifier, notifierGetIdleNotification).
+		uint32(notifierName).string(ifaceNotifier).uint32(version).uint32(idNotifier)
+	msg.request(idNotifier, get).
 		uint32(idNotification).uint32(timeoutMillis(timeout)).uint32(idSeat)
 
 	err := msg.send(conn)
@@ -264,17 +283,18 @@ func compositorError(body []byte) error {
 		code, object, text)
 }
 
-func decodeGlobal(body []byte) (uint32, string, error) {
+func decodeGlobal(body []byte) (uint32, string, uint32, error) {
 	d := decoder{buf: body}
 
 	name := d.uint32()
 	iface := d.string()
+	version := d.uint32()
 
 	if d.err != nil {
-		return 0, "", fmt.Errorf("decode registry global: %w", d.err)
+		return 0, "", 0, fmt.Errorf("decode registry global: %w", d.err)
 	}
 
-	return name, iface, nil
+	return name, iface, version, nil
 }
 
 // readEvent reads one message. The header's size is all that is needed to

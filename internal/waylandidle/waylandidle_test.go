@@ -60,8 +60,20 @@ func (f *fakeCompositor) send(msg *message) {
 }
 
 // handshake answers the registry request with the given globals, keyed by
-// name, and completes the sync.
+// name, each at version 1, and completes the sync.
 func (f *fakeCompositor) handshake(globals map[uint32]string) {
+	f.t.Helper()
+
+	versions := make(map[uint32]uint32, len(globals))
+	for name := range globals {
+		versions[name] = 1
+	}
+
+	f.handshakeVersions(globals, versions)
+}
+
+// handshakeVersions is handshake with each global at the version given.
+func (f *fakeCompositor) handshakeVersions(globals map[uint32]string, versions map[uint32]uint32) {
 	f.t.Helper()
 
 	if got := f.expect(idDisplay, displayGetRegistry).uint32(); got != idRegistry {
@@ -76,7 +88,7 @@ func (f *fakeCompositor) handshake(globals map[uint32]string) {
 
 	for name, iface := range globals {
 		msg.request(idRegistry, registryGlobal).
-			uint32(name).string(iface).uint32(1)
+			uint32(name).string(iface).uint32(versions[name])
 	}
 
 	// An event for an object the client never asked about, which it
@@ -90,6 +102,12 @@ func (f *fakeCompositor) handshake(globals map[uint32]string) {
 func (f *fakeCompositor) expectBind(name uint32, iface string, id uint32) {
 	f.t.Helper()
 
+	f.expectBindVersion(name, iface, 1, id)
+}
+
+func (f *fakeCompositor) expectBindVersion(name uint32, iface string, version, id uint32) {
+	f.t.Helper()
+
 	d := f.expect(idRegistry, registryBind)
 
 	gotName := d.uint32()
@@ -101,9 +119,9 @@ func (f *fakeCompositor) expectBind(name uint32, iface string, id uint32) {
 		f.t.Fatalf("decode bind: %v", d.err)
 	}
 
-	if gotName != name || gotIface != iface || gotVersion != 1 || gotID != id {
-		f.t.Fatalf("bind(%d, %q v%d, id %d), want bind(%d, %q v1, id %d)",
-			gotName, gotIface, gotVersion, gotID, name, iface, id)
+	if gotName != name || gotIface != iface || gotVersion != version || gotID != id {
+		f.t.Fatalf("bind(%d, %q v%d, id %d), want bind(%d, %q v%d, id %d)",
+			gotName, gotIface, gotVersion, gotID, name, iface, version, id)
 	}
 }
 
@@ -322,5 +340,54 @@ func TestSocketPath(t *testing.T) {
 	_, err = socketPath()
 	if !errors.Is(err, ErrUnsupported) {
 		t.Fatalf("no runtime dir: got %v, want ErrUnsupported", err)
+	}
+}
+
+// A compositor that offers version 2 is asked for the input idle notification,
+// which goes by input alone: a window taking focus is not a person coming
+// back, and the approval prompt is a window that takes focus.
+func TestInputIdleWhereOffered(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	res := newResult()
+	fake, done := start(t, ctx, 90*time.Second, res.record)
+
+	fake.handshakeVersions(
+		map[uint32]string{12: ifaceSeat, 13: ifaceNotifier},
+		map[uint32]uint32{12: 9, 13: 2},
+	)
+
+	fake.expectBind(12, ifaceSeat, idSeat)
+	fake.expectBindVersion(13, ifaceNotifier, 2, idNotifier)
+
+	d := fake.expect(idNotifier, notifierGetInputIdleNotification)
+
+	gotID := d.uint32()
+	gotTimeout := d.uint32()
+	gotSeat := d.uint32()
+
+	if d.err != nil {
+		t.Fatalf("decode get_input_idle_notification: %v", d.err)
+	}
+
+	if gotID != idNotification || gotTimeout != 90000 || gotSeat != idSeat {
+		t.Fatalf("get_input_idle_notification(%d, %d ms, seat %d), want (%d, 90000 ms, seat %d)",
+			gotID, gotTimeout, gotSeat, idNotification, idSeat)
+	}
+
+	var events message
+
+	events.request(idNotification, notificationIdled)
+	fake.send(&events)
+
+	if got := res.wait(t, 1); len(got) != 1 || !got[0] {
+		t.Fatalf("fn calls %v, want [true]", got)
+	}
+
+	cancel()
+
+	if err := waitDone(t, done); !errors.Is(err, context.Canceled) {
+		t.Fatalf("got %v, want context.Canceled", err)
 	}
 }

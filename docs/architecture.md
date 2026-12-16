@@ -4859,7 +4859,14 @@ session is locked or idle, and at least one attached front end has not
 said its person is idle. A front end says so from Wayland's
 `ext-idle-notify-v1` (`internal/waylandidle`, two minutes without input),
 which is what hypridle itself uses and the one signal every current
-compositor offers; logind's `LockedHint` and `IdleHint` are the fallback
+compositor offers. Where the compositor offers version 2 it is the
+*input* idle notification, which goes by input alone (2026-12-16). The
+version 1 notification is a screen locker's: it honours idle inhibitors,
+and on Hyprland a window taking focus counts as activity, so the approval
+prompt — mapped and focused on a locked desk — reported its person back
+within milliseconds of every request, and every phone push was held for
+twenty seconds while nobody was there. Do not go back to version 1 where
+version 2 exists. logind's `LockedHint` and `IdleHint` are the fallback
 that GNOME and KDE set and Hyprland's tools do not. A front end that says
 nothing — a terminal, a desktop without the protocol — counts as
 somebody, which is safe because presence only delays. An approver puts
