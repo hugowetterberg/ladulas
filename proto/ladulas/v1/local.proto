@@ -2562,7 +2562,10 @@ message ObservedPeers {
 message ObservedPairings {
   bool sealed = 1;
   repeated PendingPairingStatus pairings = 2;
-  int32 introductions = 3;
+  // 3 was a count of introductions, filled by introducing every pair of
+  // peers on each look; see observedPairings.
+  reserved 3;
+  reserved "introductions";
 }
 
 message ObservedKeys {

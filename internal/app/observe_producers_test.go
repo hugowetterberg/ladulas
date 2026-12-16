@@ -442,3 +442,39 @@ func TestObserveTimePassingSendsNothing(t *testing.T) {
 
 	o.quiet(t, 300*time.Millisecond)
 }
+
+// Looking at the pairings introduces nobody. Until 2026-12-16 working the
+// topic out called Mesh for a count, Mesh introduces every pair of peers, and
+// the store write that queued the notices touched the topic again: a loop
+// that ran for as long as a window was open, showed a phone a card for the
+// same machine over and over, and wrote a lifecycle line per round. It
+// queued 256 notices for one peer inside this test's wait.
+func TestObservingPairingsIntroducesNobody(t *testing.T) {
+	inst := start(t)
+
+	for _, name := range []string{"guppy", "goldie"} {
+		err := inst.Vault().PutPeer(&storepb.TrustRecord{
+			Name:        name,
+			Fingerprint: "SHA256:" + name,
+			Tier:        ladulasv1.PairingTier_PAIRING_TIER_TRUSTED,
+			Addresses:   []string{name + ".example:7373"},
+		})
+		if err != nil {
+			t.Fatalf("put a peer: %v", err)
+		}
+	}
+
+	o := observe(t, inst)
+	o.want(t, ladulasv1.ObserveTopic_OBSERVE_TOPIC_PAIRINGS)
+	o.next(t, 5*time.Second)
+
+	// Long enough for a loop to show itself; the old one went round
+	// hundreds of times in it.
+	time.Sleep(2 * time.Second)
+
+	for _, name := range []string{"guppy", "goldie"} {
+		if queued := inst.Vault().QueuedNotices("SHA256:" + name); len(queued) > 0 {
+			t.Errorf("observing queued %d notices for %s", len(queued), name)
+		}
+	}
+}

@@ -12918,7 +12918,6 @@ type ObservedPairings struct {
 	state         protoimpl.MessageState  `protogen:"open.v1"`
 	Sealed        bool                    `protobuf:"varint,1,opt,name=sealed,proto3" json:"sealed,omitempty"`
 	Pairings      []*PendingPairingStatus `protobuf:"bytes,2,rep,name=pairings,proto3" json:"pairings,omitempty"`
-	Introductions int32                   `protobuf:"varint,3,opt,name=introductions,proto3" json:"introductions,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -12965,13 +12964,6 @@ func (x *ObservedPairings) GetPairings() []*PendingPairingStatus {
 		return x.Pairings
 	}
 	return nil
-}
-
-func (x *ObservedPairings) GetIntroductions() int32 {
-	if x != nil {
-		return x.Introductions
-	}
-	return 0
 }
 
 type ObservedKeys struct {
@@ -14370,11 +14362,10 @@ const file_ladulas_v1_local_proto_rawDesc = "" +
 	"\x06sealed\x18\x01 \x01(\bR\x06sealed\x12,\n" +
 	"\x05peers\x18\x02 \x03(\v2\x16.ladulas.v1.PeerStatusR\x05peers\x12B\n" +
 	"\x0finbound_tunnels\x18\x03 \x03(\v2\x19.ladulas.v1.InboundTunnelR\x0einboundTunnels\x12)\n" +
-	"\x10listen_addresses\x18\x04 \x03(\tR\x0flistenAddresses\"\x8e\x01\n" +
+	"\x10listen_addresses\x18\x04 \x03(\tR\x0flistenAddresses\"}\n" +
 	"\x10ObservedPairings\x12\x16\n" +
 	"\x06sealed\x18\x01 \x01(\bR\x06sealed\x12<\n" +
-	"\bpairings\x18\x02 \x03(\v2 .ladulas.v1.PendingPairingStatusR\bpairings\x12$\n" +
-	"\rintroductions\x18\x03 \x01(\x05R\rintroductions\"\xf0\x01\n" +
+	"\bpairings\x18\x02 \x03(\v2 .ladulas.v1.PendingPairingStatusR\bpairingsJ\x04\b\x03\x10\x04R\rintroductions\"\xf0\x01\n" +
 	"\fObservedKeys\x12\x16\n" +
 	"\x06sealed\x18\x01 \x01(\bR\x06sealed\x12+\n" +
 	"\x06stored\x18\x02 \x03(\v2\x13.ladulas.v1.KeyInfoR\x06stored\x129\n" +

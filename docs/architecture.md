@@ -8307,6 +8307,20 @@ hook the topic's producer. A tick makes the topic a tick late, which for
 `pending` and `children` was outside the 300 ms, and makes every stream
 work out topics that did not move.
 
+**Working a topic out must not write anything** (2026-12-16). A write of
+the store touches every store topic (`changes.StoreTopics`), so a topic
+whose computation writes the store works itself out again, without end,
+for as long as a stream watches it. `pairings` did, from the stream's
+first day until 2026-12-16: it called `Mesh` to report a count of
+introductions, and `Mesh` counts nothing. It introduces every pair of
+peers (decision BV) and queues the notices in the store. With a window
+open the daemon re-introduced every machine to every other with a fresh
+session as fast as it could rewrite the store. A phone was shown the same
+machine's card over and over, each one dropped when the other side said
+it held a different session. The audit log took a lifecycle line per
+round, 270,000 of them in a day. Nothing read the count, and the field is
+reserved. `TestObservingPairingsIntroducesNobody` holds it.
+
 **A sealed instance answers it.** `lock`, `children` and `activity` come
 from outside the store (the audit log is decision BP's file, not store
 contents). A topic that needs the store sends `sealed: true` and nothing

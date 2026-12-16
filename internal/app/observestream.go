@@ -565,14 +565,19 @@ func (s *controlService) observedPairings(
 		return nil, err
 	}
 
-	mesh, err := s.Mesh(ctx, connect.NewRequest(&ladulasv1.MeshRequest{}))
-	if err != nil {
-		return nil, err
-	}
-
+	// Only the pairings. Until 2026-12-16 this also called Mesh for a count
+	// of introductions, and Mesh counts nothing: it introduces every pair of
+	// peers, and queueing the notices writes the store. A store write touches
+	// every store topic, this one included, so working the topic out caused
+	// itself to be worked out again, as fast as the store could be written,
+	// for as long as a window was open. Each round gave every pair a fresh
+	// session, so a phone was shown a card for the same machine over and
+	// over, each one dropped when the other side said it held a different
+	// session, and the audit log took a lifecycle line per round. Nothing
+	// read the count. Introducing is an act (`ladulas mesh`, a pairing made
+	// with mesh on), never a side effect of looking (§14, decision CE).
 	return &ladulasv1.ObservedPairings{
-		Pairings:      pending.Msg.GetPairings(),
-		Introductions: mesh.Msg.GetIntroductions(),
+		Pairings: pending.Msg.GetPairings(),
 	}, nil
 }
 
