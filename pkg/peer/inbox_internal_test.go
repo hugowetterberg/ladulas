@@ -644,3 +644,67 @@ func TestAPollingPhoneHearsTheNextRequestAtOnce(t *testing.T) {
 		t.Fatalf("the second request took %s to reach a polling phone", took)
 	}
 }
+
+// A request that ends at the requester comes off the phone at once. Until
+// 2026-12-16 the phone took a request down only at its own deadline, up to
+// an hour: nothing woke its poll when the request was unparked, and nothing
+// on the phone looked for requests that had gone. So a request answered at
+// the desk, or given up on, stayed on the phone's screen and in its
+// notifications.
+func TestASettledRequestComesOffThePhone(t *testing.T) {
+	phone := newPhone(t, "phone")
+	builder := newInstance(t, "builder")
+
+	scanQR(t, builder, phone)
+	builder.drop()
+
+	// Somebody looking at the card and not answering it.
+	phone.human.set(approveAnswer("never given"), nil)
+	phone.human.mu.Lock()
+	phone.human.delay = time.Hour
+	phone.human.mu.Unlock()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	// A long wait, so that a poll left asleep would hold the card for the
+	// whole test.
+	go phone.node.Poll(ctx, 20*time.Second)
+
+	requestCtx, giveUp := context.WithCancel(ctx)
+
+	// The pairing confirmation was a prompt too.
+	before := phone.human.count()
+
+	go func() {
+		_, _ = builder.engine.Submit(requestCtx, gitRequest())
+	}()
+
+	waitUntil(t, "the phone to be shown the request", func() bool {
+		return phone.human.count() > before
+	})
+
+	// The requester gives up — the same unparking an answer at another
+	// approver ends in.
+	giveUp()
+
+	// Well inside the request's own deadline, which is what used to take it
+	// down.
+	deadline := time.Now().Add(2 * time.Second)
+
+	for {
+		phone.human.mu.Lock()
+		off := phone.human.blocked
+		phone.human.mu.Unlock()
+
+		if off {
+			return
+		}
+
+		if time.Now().After(deadline) {
+			t.Fatal("the card was still on the phone two seconds after the request ended")
+		}
+
+		time.Sleep(10 * time.Millisecond)
+	}
+}

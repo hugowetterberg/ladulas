@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -234,7 +235,21 @@ func (n *Node) pollRequester(
 		n.collectKeys(ctx, record)
 		n.collectNotices(ctx, record)
 
-		withheld, err := n.collectFrom(ctx, record, wait)
+		// While a card from this requester is on screen here, the poll is
+		// not held: the requester's set is what says the request ended
+		// elsewhere, and a held poll with nothing else waiting would sit on
+		// that news for the whole wait. An open poll is woken when a request
+		// is unparked (inbox.go, unpark), but this one is usually between
+		// polls, in the pause below, when that happens; and an older
+		// requester does not wake it at all.
+		showing := n.showingFrom(fingerprint)
+
+		pollWait := wait
+		if showing {
+			pollWait = 0
+		}
+
+		withheld, err := n.collectFrom(ctx, record, pollWait)
 
 		if ctx.Err() != nil {
 			return
@@ -250,7 +265,7 @@ func (n *Node) pollRequester(
 			pause = jitter(delay)
 
 			delay = min(delay*2, n.ceiling)
-		case withheld:
+		case withheld || showing:
 			delay = n.floor
 			pause = busyPollPause
 		default:
@@ -309,6 +324,11 @@ type handledRequest struct {
 	// until is when the requester said it would stop waiting, and therefore
 	// when this stops being an answer to anything.
 	until time.Time
+	// cancel ends the deciding while somebody is still looking, and withdrawn
+	// says it was ended because the requester stopped offering the request:
+	// there is then nobody to deliver an answer to.
+	cancel    context.CancelFunc
+	withdrawn bool
 }
 
 // claim asks for the right to decide a collected request, and is the whole of
@@ -347,6 +367,88 @@ func (n *Node) forgetStale() {
 		}
 
 		delete(n.handled, id)
+	}
+}
+
+// deciding records how to take a collected request off screen while it is
+// being decided.
+func (n *Node) deciding(id string, cancel context.CancelFunc) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+
+	if entry, known := n.handled[id]; known {
+		entry.cancel = cancel
+	}
+}
+
+// wasWithdrawn says whether withdrawMissing ended the deciding.
+func (n *Node) wasWithdrawn(id string) bool {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+
+	entry, known := n.handled[id]
+
+	return known && entry.withdrawn
+}
+
+// showingFrom says whether a request from this requester is on screen here,
+// still waiting for somebody to answer it.
+func (n *Node) showingFrom(fingerprint string) bool {
+	prefix := parkKey(fingerprint, "")
+
+	n.mu.Lock()
+	defer n.mu.Unlock()
+
+	for id, entry := range n.handled {
+		if strings.HasPrefix(id, prefix) && entry.answer == nil &&
+			entry.cancel != nil && !entry.withdrawn {
+			return true
+		}
+	}
+
+	return false
+}
+
+// withdrawMissing takes off screen every request from this requester that is
+// still being decided here and is no longer in its set.
+//
+// A poll is answered with everything the requester has waiting for this
+// instance (inbox.go, pendingApprovals), and the polls to one requester run
+// one after another, so a request missing from a later answer has ended at
+// the requester: answered by another approver, withdrawn, or timed out. Its
+// prompt is cancelled, which is what takes the card and the notification
+// down (the bridge dismisses a request whose context ends). Until 2026-12-16
+// nothing did, and a request settled at the desk stayed on the phone until
+// its own deadline.
+func (n *Node) withdrawMissing(
+	fingerprint string, pending []*ladulasv1.PendingApproval,
+) {
+	offered := make(map[string]bool, len(pending))
+
+	for _, item := range pending {
+		offered[parkKey(fingerprint, item.GetRequestId())] = true
+	}
+
+	prefix := parkKey(fingerprint, "")
+
+	var cancels []context.CancelFunc
+
+	n.mu.Lock()
+
+	for id, entry := range n.handled {
+		if !strings.HasPrefix(id, prefix) || offered[id] ||
+			entry.answer != nil || entry.cancel == nil || entry.withdrawn {
+			continue
+		}
+
+		entry.withdrawn = true
+		cancels = append(cancels, entry.cancel)
+	}
+
+	n.mu.Unlock()
+
+	for _, cancel := range cancels {
+		cancel()
 	}
 }
 
@@ -486,6 +588,8 @@ func (n *Node) handleCollected(
 ) bool {
 	var withheld bool
 
+	n.withdrawMissing(record.GetFingerprint(), pending)
+
 	for _, item := range pending {
 		id := item.GetRequestId()
 		// By requester and id, not id alone: one request can reach this
@@ -531,7 +635,21 @@ func (n *Node) decideCollected(
 
 	key := parkKey(record.GetFingerprint(), item.GetRequestId())
 
+	n.deciding(key, cancel)
+
 	answer, err := n.decideFor(ctx, record, item)
+
+	if n.wasWithdrawn(key) {
+		// The requester stopped offering it while it was on screen here, so
+		// the prompt has been taken down and nobody is owed an answer. The
+		// entry stays until its deadline, so a late poll response that still
+		// lists it is not asked again.
+		n.log.Debug("a collected request was settled elsewhere",
+			"request_id", item.GetRequestId(), "peer", record.GetName())
+
+		return
+	}
+
 	if err != nil {
 		// Nobody was asked anything, so nothing is remembered: whatever went
 		// wrong here may well not go wrong at the next poll.

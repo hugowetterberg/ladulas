@@ -244,10 +244,22 @@ func wakeThread(msg *ladulasv1.ApprovalRequest) string {
 	return hex.EncodeToString(sum[:16])
 }
 
+// unpark takes a request out of a collector's inbox, and wakes any poll the
+// collector has open so that it hears at once that the request is gone.
+//
+// The wake is what takes the card off a phone. A collector learns that a
+// request ended — answered at another approver, withdrawn by the requester,
+// timed out — only from a poll whose set no longer has it (collect.go,
+// handleCollected), and with nothing else waiting that poll was held open for
+// up to maxFetchWait. Until 2026-12-16 nothing woke it and the phone did not
+// look either, so a settled request stayed on its screen and in its
+// notifications until its own deadline, up to an hour.
 func (n *Node) unpark(fingerprint, id string) {
 	n.mu.Lock()
 	delete(n.parked, parkKey(fingerprint, id))
 	n.mu.Unlock()
+
+	n.wake(fingerprint)
 }
 
 // wake releases everything long-polling on behalf of a peer, and says whether

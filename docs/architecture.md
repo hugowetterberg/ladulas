@@ -6254,6 +6254,20 @@ barrier between requesters back; one-shot `Collect`, which runs at launch
 and on a wake-up, is the only place a round is right, because it returns
 when everybody has been asked.
 
+**A request that ends elsewhere comes off the phone** (2026-12-16). A
+poll is answered with everything the requester has waiting for the phone,
+so a request missing from a later answer has ended there: answered at
+another approver, given up on, or timed out. The phone cancels the prompt
+of every request it is still showing from that requester that the answer
+no longer has, which takes the card and the notification down through the
+bridge's ordinary dismissal. While such a card is up the phone does not
+hold its poll at that requester, and polls it each second as it does when
+a request is withheld; and the requester wakes an open poll when it
+unparks a request. Until then neither happened: nothing woke the poll,
+nothing on the phone looked for requests that had gone, and a request
+answered at the desk stayed on the phone until its own deadline, up to an
+hour. `TestASettledRequestComesOffThePhone` holds it.
+
 **Resolved (Decision G): two opt-in modes get built** on top of the
 always-present poll-on-open baseline — the publisher-hosted relay, and the
 Android foreground-service live connection (a user-toggleable "stay
