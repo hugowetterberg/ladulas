@@ -11496,7 +11496,11 @@ func (x *RevokePeerResponse) GetTold() int32 {
 }
 
 type MeshRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Ask one pair again on purpose: close its introduction, whatever it was
+	// closed for, and introduce the two with a new session. Two peer
+	// references.
+	Again         []string `protobuf:"bytes,1,rep,name=again,proto3" json:"again,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -11529,6 +11533,13 @@ func (x *MeshRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use MeshRequest.ProtoReflect.Descriptor instead.
 func (*MeshRequest) Descriptor() ([]byte, []int) {
 	return file_ladulas_v1_local_proto_rawDescGZIP(), []int{171}
+}
+
+func (x *MeshRequest) GetAgain() []string {
+	if x != nil {
+		return x.Again
+	}
+	return nil
 }
 
 type MeshResponse struct {
@@ -14260,8 +14271,9 @@ const file_ladulas_v1_local_proto_rawDesc = "" +
 	"introduced\x18\x02 \x03(\tR\n" +
 	"introduced\x12\x1a\n" +
 	"\bcascaded\x18\x03 \x03(\tR\bcascaded\x12\x12\n" +
-	"\x04told\x18\x04 \x01(\x05R\x04told\"\r\n" +
-	"\vMeshRequest\"J\n" +
+	"\x04told\x18\x04 \x01(\x05R\x04told\"#\n" +
+	"\vMeshRequest\x12\x14\n" +
+	"\x05again\x18\x01 \x03(\tR\x05again\"J\n" +
 	"\fMeshResponse\x12$\n" +
 	"\rintroductions\x18\x01 \x01(\x05R\rintroductions\x12\x14\n" +
 	"\x05pairs\x18\x02 \x03(\tR\x05pairs\"8\n" +

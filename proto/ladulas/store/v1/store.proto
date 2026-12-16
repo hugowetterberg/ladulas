@@ -230,6 +230,14 @@ message TrustRecord {
   // set when the pairing with it said to bring in its other machines, which
   // is this side's person's consent to them (decision BV).
   google.protobuf.Timestamp accept_introductions_until = 17;
+  // Every session the pairing that made this record answered to: the
+  // pairing's own and each introducer's (decision CF).
+  repeated string pairing_session_ids = 18;
+  // Every introducer whose word the pairing stood on.
+  repeated IntroducedBy introducers = 19;
+  // The peer reports how it stands with the introductions this instance
+  // makes, so it can be re-sent one and told how the other side stands.
+  bool reports_introductions = 20;
 }
 
 // IntroducedBy is the machine that made an introduction.
@@ -303,6 +311,10 @@ message PendingPairing {
   // completes: each side introduces the other to the machines it is trusted
   // for, and accepts the other's introductions for a while (decision BV).
   bool mesh = 21;
+  // The introductions this pending pairing stands on, one per introducer
+  // (decision CF). Empty on a pairing by code and on one written before
+  // the aliases, which stands on introduced_by and session_id alone.
+  repeated IntroductionAlias aliases = 22;
 
   // 8 and 9 were what the peer said it would grant us, shown on the prompt and
   // believed by nobody. There is nothing left for the peer to say (decision
@@ -564,6 +576,12 @@ message StoreDocument {
   // Capped, oldest first out. They answer nothing: matching reads `grants`
   // and only `grants`.
   repeated ladulas.v1.EndedGrant ended_grants = 33;
+  // The introductions this instance has made, one entry per pair
+  // (decision CF).
+  repeated IntroductionEntry introductions = 34;
+  // Introductions somebody here declined or withdrew, remembered so that
+  // nobody's mesh asks again without meaning to.
+  repeated DeclinedIntroduction declined_introductions = 35;
 
   // 8 and 14 were project publishing (§6): the projects this instance
   // published to its approvers, and whether one was published automatically
@@ -692,4 +710,79 @@ message RevokedPeer {
   // The machine whose revocation this one followed; empty when it was
   // revoked here.
   string revoked_by = 4;
+}
+
+// IntroductionAlias is one introducer's word for a pending pairing
+// (decision CF).
+message IntroductionAlias {
+  string introducer = 1;
+  string introducer_name = 2;
+  string session_id = 3;
+  google.protobuf.Timestamp received_at = 4;
+  // The introducer keeps a ledger and settles what it introduces.
+  bool ledger = 5;
+  // The introducer said the other side reports to it.
+  bool partner_reports = 6;
+}
+
+// IntroductionSide is one machine of an introduction, as the introducer
+// keeps it.
+message IntroductionSide {
+  string fingerprint = 1;
+  string name = 2;
+  // The tier this side is to record the other at.
+  ladulas.v1.PairingTier tier = 3;
+  ladulas.v1.IntroductionState state = 4;
+  string reason = 5;
+  // When this side last told the introducer how it stands, and whether that
+  // covered this introduction.
+  google.protobuf.Timestamp reported_at = 6;
+  bool covered = 7;
+  google.protobuf.Timestamp last_sent_at = 8;
+  // Answered DEFERRED: a pairing with the other side is under way here by
+  // other means.
+  bool deferred = 9;
+  // A yes was relayed to this side.
+  bool relayed = 10;
+  // PAIRED from a record older than this introduction, or at another tier:
+  // not this side's yes to it.
+  bool paired_before = 11;
+}
+
+// IntroductionClose is why an introduction closed, which decides whether a
+// plain mesh may open it again.
+enum IntroductionClose {
+  INTRODUCTION_CLOSE_UNSPECIFIED = 0;
+  INTRODUCTION_CLOSE_PAIRED = 1;
+  // A person or an agent machine said no: only `--again` reopens it.
+  INTRODUCTION_CLOSE_DECLINED = 2;
+  INTRODUCTION_CLOSE_REFUSED = 3;
+  INTRODUCTION_CLOSE_DEFERRED = 4;
+  INTRODUCTION_CLOSE_ONE_SIDED = 5;
+  INTRODUCTION_CLOSE_EXPIRED = 6;
+  INTRODUCTION_CLOSE_REVOKED = 7;
+  INTRODUCTION_CLOSE_AGAIN = 8;
+}
+
+// IntroductionEntry is one introduction this instance made: one pair, one
+// session (decision CF).
+message IntroductionEntry {
+  string session_id = 1;
+  google.protobuf.Timestamp opened_at = 2;
+  // Always two.
+  repeated IntroductionSide sides = 3;
+  google.protobuf.Timestamp closed_at = 4;
+  IntroductionClose close = 5;
+  string close_reason = 6;
+  bool asked_again = 7;
+}
+
+// DeclinedIntroduction is a decline remembered by subject.
+message DeclinedIntroduction {
+  string subject = 1;
+  string name = 2;
+  repeated string introducers = 3;
+  ladulas.v1.PairingAnswer answer = 4;
+  string reason = 5;
+  google.protobuf.Timestamp at = 6;
 }

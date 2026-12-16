@@ -2284,7 +2284,12 @@ message RevokePeerResponse {
   int32 told = 4;
 }
 
-message MeshRequest {}
+message MeshRequest {
+  // Ask one pair again on purpose: close its introduction, whatever it was
+  // closed for, and introduce the two with a new session. Two peer
+  // references.
+  repeated string again = 1;
+}
 
 message MeshResponse {
   // Introductions queued, one per machine told.

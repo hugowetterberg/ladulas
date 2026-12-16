@@ -9,6 +9,7 @@ package ladulasv1
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	durationpb "google.golang.org/protobuf/types/known/durationpb"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
@@ -21,6 +22,66 @@ const (
 	// Verify that runtime/protoimpl is sufficiently up-to-date.
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
+
+// IntroductionState is how one side of an introduction stands, as it tells
+// the introducer.
+type IntroductionState int32
+
+const (
+	IntroductionState_INTRODUCTION_STATE_UNSPECIFIED IntroductionState = 0
+	IntroductionState_INTRODUCTION_STATE_PENDING     IntroductionState = 1
+	IntroductionState_INTRODUCTION_STATE_ACCEPTED    IntroductionState = 2
+	IntroductionState_INTRODUCTION_STATE_DECLINED    IntroductionState = 3
+	IntroductionState_INTRODUCTION_STATE_WITHDRAWN   IntroductionState = 4
+	IntroductionState_INTRODUCTION_STATE_PAIRED      IntroductionState = 5
+)
+
+// Enum value maps for IntroductionState.
+var (
+	IntroductionState_name = map[int32]string{
+		0: "INTRODUCTION_STATE_UNSPECIFIED",
+		1: "INTRODUCTION_STATE_PENDING",
+		2: "INTRODUCTION_STATE_ACCEPTED",
+		3: "INTRODUCTION_STATE_DECLINED",
+		4: "INTRODUCTION_STATE_WITHDRAWN",
+		5: "INTRODUCTION_STATE_PAIRED",
+	}
+	IntroductionState_value = map[string]int32{
+		"INTRODUCTION_STATE_UNSPECIFIED": 0,
+		"INTRODUCTION_STATE_PENDING":     1,
+		"INTRODUCTION_STATE_ACCEPTED":    2,
+		"INTRODUCTION_STATE_DECLINED":    3,
+		"INTRODUCTION_STATE_WITHDRAWN":   4,
+		"INTRODUCTION_STATE_PAIRED":      5,
+	}
+)
+
+func (x IntroductionState) Enum() *IntroductionState {
+	p := new(IntroductionState)
+	*p = x
+	return p
+}
+
+func (x IntroductionState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (IntroductionState) Descriptor() protoreflect.EnumDescriptor {
+	return file_ladulas_v1_mesh_proto_enumTypes[0].Descriptor()
+}
+
+func (IntroductionState) Type() protoreflect.EnumType {
+	return &file_ladulas_v1_mesh_proto_enumTypes[0]
+}
+
+func (x IntroductionState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use IntroductionState.Descriptor instead.
+func (IntroductionState) EnumDescriptor() ([]byte, []int) {
+	return file_ladulas_v1_mesh_proto_rawDescGZIP(), []int{0}
+}
 
 // NoticeOutcome is what became of a notice at its recipient.
 type NoticeOutcome int32
@@ -41,6 +102,12 @@ const (
 	// Refused, with the reason: a sender that may not introduce, a pair of
 	// agent machines, a machine revoked here since the sender paired with it.
 	NoticeOutcome_NOTICE_OUTCOME_REFUSED NoticeOutcome = 5
+	// An introduction of a subject a pairing is already under way with by
+	// other means: a code, or another introducer at another tier.
+	NoticeOutcome_NOTICE_OUTCOME_DEFERRED NoticeOutcome = 6
+	// An introduction of a subject somebody here declined, and nobody asked
+	// again on purpose.
+	NoticeOutcome_NOTICE_OUTCOME_DECLINED NoticeOutcome = 7
 )
 
 // Enum value maps for NoticeOutcome.
@@ -52,6 +119,8 @@ var (
 		3: "NOTICE_OUTCOME_ALREADY",
 		4: "NOTICE_OUTCOME_APPLIED",
 		5: "NOTICE_OUTCOME_REFUSED",
+		6: "NOTICE_OUTCOME_DEFERRED",
+		7: "NOTICE_OUTCOME_DECLINED",
 	}
 	NoticeOutcome_value = map[string]int32{
 		"NOTICE_OUTCOME_UNSPECIFIED": 0,
@@ -60,6 +129,8 @@ var (
 		"NOTICE_OUTCOME_ALREADY":     3,
 		"NOTICE_OUTCOME_APPLIED":     4,
 		"NOTICE_OUTCOME_REFUSED":     5,
+		"NOTICE_OUTCOME_DEFERRED":    6,
+		"NOTICE_OUTCOME_DECLINED":    7,
 	}
 )
 
@@ -74,11 +145,11 @@ func (x NoticeOutcome) String() string {
 }
 
 func (NoticeOutcome) Descriptor() protoreflect.EnumDescriptor {
-	return file_ladulas_v1_mesh_proto_enumTypes[0].Descriptor()
+	return file_ladulas_v1_mesh_proto_enumTypes[1].Descriptor()
 }
 
 func (NoticeOutcome) Type() protoreflect.EnumType {
-	return &file_ladulas_v1_mesh_proto_enumTypes[0]
+	return &file_ladulas_v1_mesh_proto_enumTypes[1]
 }
 
 func (x NoticeOutcome) Number() protoreflect.EnumNumber {
@@ -87,7 +158,7 @@ func (x NoticeOutcome) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use NoticeOutcome.Descriptor instead.
 func (NoticeOutcome) EnumDescriptor() ([]byte, []int) {
-	return file_ladulas_v1_mesh_proto_rawDescGZIP(), []int{0}
+	return file_ladulas_v1_mesh_proto_rawDescGZIP(), []int{1}
 }
 
 // Notice is one thing a trusted machine has to tell another.
@@ -100,6 +171,7 @@ type Notice struct {
 	//
 	//	*Notice_Introduction
 	//	*Notice_Revocation
+	//	*Notice_Settled
 	Body          isNotice_Body `protobuf_oneof:"body"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -174,6 +246,15 @@ func (x *Notice) GetRevocation() *Revocation {
 	return nil
 }
 
+func (x *Notice) GetSettled() *IntroductionSettled {
+	if x != nil {
+		if x, ok := x.Body.(*Notice_Settled); ok {
+			return x.Settled
+		}
+	}
+	return nil
+}
+
 type isNotice_Body interface {
 	isNotice_Body()
 }
@@ -186,9 +267,15 @@ type Notice_Revocation struct {
 	Revocation *Revocation `protobuf:"bytes,4,opt,name=revocation,proto3,oneof"`
 }
 
+type Notice_Settled struct {
+	Settled *IntroductionSettled `protobuf:"bytes,5,opt,name=settled,proto3,oneof"`
+}
+
 func (*Notice_Introduction) isNotice_Body() {}
 
 func (*Notice_Revocation) isNotice_Body() {}
+
+func (*Notice_Settled) isNotice_Body() {}
 
 // Introduction is one half of a pairing between the recipient and the
 // subject, made by the sender.
@@ -214,8 +301,20 @@ type Introduction struct {
 	// the subject since then refuses the introduction, so that a machine that
 	// has not yet heard of a revocation cannot undo it.
 	SubjectPairedAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=subject_paired_at,json=subjectPairedAt,proto3" json:"subject_paired_at,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// The introducer keeps a ledger of this introduction (one session per
+	// pair, reused across runs), is told how each side stands, and settles or
+	// ends it with IntroductionSettled. An older introducer leaves it false.
+	Ledger bool `protobuf:"varint,8,opt,name=ledger,proto3" json:"ledger,omitempty"`
+	// The subject reports to the introducer too, so the introducer will settle
+	// this pairing: a direct "no record of that pairing" from the subject does
+	// not end it. Set when the notice is handed over, not when it is queued.
+	PartnerReports bool `protobuf:"varint,9,opt,name=partner_reports,json=partnerReports,proto3" json:"partner_reports,omitempty"`
+	// Somebody asked this pair again on purpose (`ladulas mesh --again`). An
+	// introduction without it is not written down over a decline remembered
+	// here.
+	AskedAgain    bool `protobuf:"varint,10,opt,name=asked_again,json=askedAgain,proto3" json:"asked_again,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Introduction) Reset() {
@@ -297,6 +396,221 @@ func (x *Introduction) GetSubjectPairedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *Introduction) GetLedger() bool {
+	if x != nil {
+		return x.Ledger
+	}
+	return false
+}
+
+func (x *Introduction) GetPartnerReports() bool {
+	if x != nil {
+		return x.PartnerReports
+	}
+	return false
+}
+
+func (x *Introduction) GetAskedAgain() bool {
+	if x != nil {
+		return x.AskedAgain
+	}
+	return false
+}
+
+// IntroductionSettled is the introducer's word on how the other side of an
+// introduction it made stands (decision CF). The recipient takes it only for
+// a pending pairing with the subject that holds this introducer's alias under
+// exactly this session.
+type IntroductionSettled struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	SessionId string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	// The other side's fingerprint.
+	Subject string `protobuf:"bytes,2,opt,name=subject,proto3" json:"subject,omitempty"`
+	// ACCEPTED: the other side said yes, or is already paired. DECLINED or
+	// WITHDRAWN: a person or an agent machine there said no; the pairing ends
+	// here and is remembered as declined.
+	SubjectAnswer PairingAnswer `protobuf:"varint,3,opt,name=subject_answer,json=subjectAnswer,proto3,enum=ladulas.v1.PairingAnswer" json:"subject_answer,omitempty"`
+	// The introduction is over without anybody saying no: one-sided, refused
+	// by a rule, expired. Only this introducer's alias is dropped.
+	Ended         bool   `protobuf:"varint,4,opt,name=ended,proto3" json:"ended,omitempty"`
+	Reason        string `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *IntroductionSettled) Reset() {
+	*x = IntroductionSettled{}
+	mi := &file_ladulas_v1_mesh_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *IntroductionSettled) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*IntroductionSettled) ProtoMessage() {}
+
+func (x *IntroductionSettled) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_v1_mesh_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use IntroductionSettled.ProtoReflect.Descriptor instead.
+func (*IntroductionSettled) Descriptor() ([]byte, []int) {
+	return file_ladulas_v1_mesh_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *IntroductionSettled) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *IntroductionSettled) GetSubject() string {
+	if x != nil {
+		return x.Subject
+	}
+	return ""
+}
+
+func (x *IntroductionSettled) GetSubjectAnswer() PairingAnswer {
+	if x != nil {
+		return x.SubjectAnswer
+	}
+	return PairingAnswer_PAIRING_ANSWER_UNSPECIFIED
+}
+
+func (x *IntroductionSettled) GetEnded() bool {
+	if x != nil {
+		return x.Ended
+	}
+	return false
+}
+
+func (x *IntroductionSettled) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+// IntroductionReport is one side telling its introducer how it stands with a
+// subject the introducer is party to.
+type IntroductionReport struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The introducer's session for PENDING and ACCEPTED; empty otherwise.
+	SessionId string            `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	Subject   string            `protobuf:"bytes,2,opt,name=subject,proto3" json:"subject,omitempty"`
+	State     IntroductionState `protobuf:"varint,3,opt,name=state,proto3,enum=ladulas.v1.IntroductionState" json:"state,omitempty"`
+	Reason    string            `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	// PAIRED: every session the record answers to.
+	PairingSessionIds []string `protobuf:"bytes,5,rep,name=pairing_session_ids,json=pairingSessionIds,proto3" json:"pairing_session_ids,omitempty"`
+	// PAIRED: the tier the reporter records the subject at.
+	Tier PairingTier `protobuf:"varint,6,opt,name=tier,proto3,enum=ladulas.v1.PairingTier" json:"tier,omitempty"`
+	// PAIRED: how long ago the record was written, by the reporter's clock, so
+	// that no two clocks are compared.
+	Age *durationpb.Duration `protobuf:"bytes,7,opt,name=age,proto3" json:"age,omitempty"`
+	// PAIRED: the record came from an introduction.
+	Introduced    bool `protobuf:"varint,8,opt,name=introduced,proto3" json:"introduced,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *IntroductionReport) Reset() {
+	*x = IntroductionReport{}
+	mi := &file_ladulas_v1_mesh_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *IntroductionReport) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*IntroductionReport) ProtoMessage() {}
+
+func (x *IntroductionReport) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_v1_mesh_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use IntroductionReport.ProtoReflect.Descriptor instead.
+func (*IntroductionReport) Descriptor() ([]byte, []int) {
+	return file_ladulas_v1_mesh_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *IntroductionReport) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *IntroductionReport) GetSubject() string {
+	if x != nil {
+		return x.Subject
+	}
+	return ""
+}
+
+func (x *IntroductionReport) GetState() IntroductionState {
+	if x != nil {
+		return x.State
+	}
+	return IntroductionState_INTRODUCTION_STATE_UNSPECIFIED
+}
+
+func (x *IntroductionReport) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *IntroductionReport) GetPairingSessionIds() []string {
+	if x != nil {
+		return x.PairingSessionIds
+	}
+	return nil
+}
+
+func (x *IntroductionReport) GetTier() PairingTier {
+	if x != nil {
+		return x.Tier
+	}
+	return PairingTier_PAIRING_TIER_UNSPECIFIED
+}
+
+func (x *IntroductionReport) GetAge() *durationpb.Duration {
+	if x != nil {
+		return x.Age
+	}
+	return nil
+}
+
+func (x *IntroductionReport) GetIntroduced() bool {
+	if x != nil {
+		return x.Introduced
+	}
+	return false
+}
+
 // Revocation says the sender has revoked a machine, and the recipient should
 // forget it too.
 type Revocation struct {
@@ -311,7 +625,7 @@ type Revocation struct {
 
 func (x *Revocation) Reset() {
 	*x = Revocation{}
-	mi := &file_ladulas_v1_mesh_proto_msgTypes[2]
+	mi := &file_ladulas_v1_mesh_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -323,7 +637,7 @@ func (x *Revocation) String() string {
 func (*Revocation) ProtoMessage() {}
 
 func (x *Revocation) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_mesh_proto_msgTypes[2]
+	mi := &file_ladulas_v1_mesh_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -336,7 +650,7 @@ func (x *Revocation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Revocation.ProtoReflect.Descriptor instead.
 func (*Revocation) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_mesh_proto_rawDescGZIP(), []int{2}
+	return file_ladulas_v1_mesh_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *Revocation) GetFingerprint() string {
@@ -361,17 +675,19 @@ func (x *Revocation) GetRevokedAt() *timestamppb.Timestamp {
 }
 
 type NoticeResult struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Outcome       NoticeOutcome          `protobuf:"varint,2,opt,name=outcome,proto3,enum=ladulas.v1.NoticeOutcome" json:"outcome,omitempty"`
-	Reason        string                 `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Id      string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Outcome NoticeOutcome          `protobuf:"varint,2,opt,name=outcome,proto3,enum=ladulas.v1.NoticeOutcome" json:"outcome,omitempty"`
+	Reason  string                 `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	// The introduction's session, when the notice was one.
+	SessionId     string `protobuf:"bytes,4,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *NoticeResult) Reset() {
 	*x = NoticeResult{}
-	mi := &file_ladulas_v1_mesh_proto_msgTypes[3]
+	mi := &file_ladulas_v1_mesh_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -383,7 +699,7 @@ func (x *NoticeResult) String() string {
 func (*NoticeResult) ProtoMessage() {}
 
 func (x *NoticeResult) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_mesh_proto_msgTypes[3]
+	mi := &file_ladulas_v1_mesh_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -396,7 +712,7 @@ func (x *NoticeResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NoticeResult.ProtoReflect.Descriptor instead.
 func (*NoticeResult) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_mesh_proto_rawDescGZIP(), []int{3}
+	return file_ladulas_v1_mesh_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *NoticeResult) GetId() string {
@@ -420,6 +736,13 @@ func (x *NoticeResult) GetReason() string {
 	return ""
 }
 
+func (x *NoticeResult) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
 type DeliverNoticesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Notices       []*Notice              `protobuf:"bytes,1,rep,name=notices,proto3" json:"notices,omitempty"`
@@ -429,7 +752,7 @@ type DeliverNoticesRequest struct {
 
 func (x *DeliverNoticesRequest) Reset() {
 	*x = DeliverNoticesRequest{}
-	mi := &file_ladulas_v1_mesh_proto_msgTypes[4]
+	mi := &file_ladulas_v1_mesh_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -441,7 +764,7 @@ func (x *DeliverNoticesRequest) String() string {
 func (*DeliverNoticesRequest) ProtoMessage() {}
 
 func (x *DeliverNoticesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_mesh_proto_msgTypes[4]
+	mi := &file_ladulas_v1_mesh_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -454,7 +777,7 @@ func (x *DeliverNoticesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeliverNoticesRequest.ProtoReflect.Descriptor instead.
 func (*DeliverNoticesRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_mesh_proto_rawDescGZIP(), []int{4}
+	return file_ladulas_v1_mesh_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *DeliverNoticesRequest) GetNotices() []*Notice {
@@ -465,15 +788,22 @@ func (x *DeliverNoticesRequest) GetNotices() []*Notice {
 }
 
 type DeliverNoticesResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Results       []*NoticeResult        `protobuf:"bytes,1,rep,name=results,proto3" json:"results,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Results []*NoticeResult        `protobuf:"bytes,1,rep,name=results,proto3" json:"results,omitempty"`
+	// How the callee stands with the subjects the caller introduced to it,
+	// worked out after the request's notices were handled. Only to a caller
+	// that administers the callee.
+	Reports []*IntroductionReport `protobuf:"bytes,2,rep,name=reports,proto3" json:"reports,omitempty"`
+	// The callee reports; an older one leaves this false, which an empty list
+	// could not say.
+	ReportsIntroductions bool `protobuf:"varint,3,opt,name=reports_introductions,json=reportsIntroductions,proto3" json:"reports_introductions,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *DeliverNoticesResponse) Reset() {
 	*x = DeliverNoticesResponse{}
-	mi := &file_ladulas_v1_mesh_proto_msgTypes[5]
+	mi := &file_ladulas_v1_mesh_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -485,7 +815,7 @@ func (x *DeliverNoticesResponse) String() string {
 func (*DeliverNoticesResponse) ProtoMessage() {}
 
 func (x *DeliverNoticesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_mesh_proto_msgTypes[5]
+	mi := &file_ladulas_v1_mesh_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -498,7 +828,7 @@ func (x *DeliverNoticesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeliverNoticesResponse.ProtoReflect.Descriptor instead.
 func (*DeliverNoticesResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_mesh_proto_rawDescGZIP(), []int{5}
+	return file_ladulas_v1_mesh_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *DeliverNoticesResponse) GetResults() []*NoticeResult {
@@ -508,18 +838,35 @@ func (x *DeliverNoticesResponse) GetResults() []*NoticeResult {
 	return nil
 }
 
+func (x *DeliverNoticesResponse) GetReports() []*IntroductionReport {
+	if x != nil {
+		return x.Reports
+	}
+	return nil
+}
+
+func (x *DeliverNoticesResponse) GetReportsIntroductions() bool {
+	if x != nil {
+		return x.ReportsIntroductions
+	}
+	return false
+}
+
 type CollectNoticesRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// What became of the notices the last collection handed over. The callee
 	// forgets those.
-	Results       []*NoticeResult `protobuf:"bytes,1,rep,name=results,proto3" json:"results,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Results []*NoticeResult `protobuf:"bytes,1,rep,name=results,proto3" json:"results,omitempty"`
+	// How the caller stands with the subjects the callee introduced to it.
+	Reports              []*IntroductionReport `protobuf:"bytes,2,rep,name=reports,proto3" json:"reports,omitempty"`
+	ReportsIntroductions bool                  `protobuf:"varint,3,opt,name=reports_introductions,json=reportsIntroductions,proto3" json:"reports_introductions,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *CollectNoticesRequest) Reset() {
 	*x = CollectNoticesRequest{}
-	mi := &file_ladulas_v1_mesh_proto_msgTypes[6]
+	mi := &file_ladulas_v1_mesh_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -531,7 +878,7 @@ func (x *CollectNoticesRequest) String() string {
 func (*CollectNoticesRequest) ProtoMessage() {}
 
 func (x *CollectNoticesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_mesh_proto_msgTypes[6]
+	mi := &file_ladulas_v1_mesh_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -544,7 +891,7 @@ func (x *CollectNoticesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CollectNoticesRequest.ProtoReflect.Descriptor instead.
 func (*CollectNoticesRequest) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_mesh_proto_rawDescGZIP(), []int{6}
+	return file_ladulas_v1_mesh_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *CollectNoticesRequest) GetResults() []*NoticeResult {
@@ -552,6 +899,20 @@ func (x *CollectNoticesRequest) GetResults() []*NoticeResult {
 		return x.Results
 	}
 	return nil
+}
+
+func (x *CollectNoticesRequest) GetReports() []*IntroductionReport {
+	if x != nil {
+		return x.Reports
+	}
+	return nil
+}
+
+func (x *CollectNoticesRequest) GetReportsIntroductions() bool {
+	if x != nil {
+		return x.ReportsIntroductions
+	}
+	return false
 }
 
 type CollectNoticesResponse struct {
@@ -563,7 +924,7 @@ type CollectNoticesResponse struct {
 
 func (x *CollectNoticesResponse) Reset() {
 	*x = CollectNoticesResponse{}
-	mi := &file_ladulas_v1_mesh_proto_msgTypes[7]
+	mi := &file_ladulas_v1_mesh_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -575,7 +936,7 @@ func (x *CollectNoticesResponse) String() string {
 func (*CollectNoticesResponse) ProtoMessage() {}
 
 func (x *CollectNoticesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ladulas_v1_mesh_proto_msgTypes[7]
+	mi := &file_ladulas_v1_mesh_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -588,7 +949,7 @@ func (x *CollectNoticesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CollectNoticesResponse.ProtoReflect.Descriptor instead.
 func (*CollectNoticesResponse) Descriptor() ([]byte, []int) {
-	return file_ladulas_v1_mesh_proto_rawDescGZIP(), []int{7}
+	return file_ladulas_v1_mesh_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *CollectNoticesResponse) GetNotices() []*Notice {
@@ -603,15 +964,16 @@ var File_ladulas_v1_mesh_proto protoreflect.FileDescriptor
 const file_ladulas_v1_mesh_proto_rawDesc = "" +
 	"\n" +
 	"\x15ladulas/v1/mesh.proto\x12\n" +
-	"ladulas.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16ladulas/v1/local.proto\x1a\x18ladulas/v1/service.proto\"\xd3\x01\n" +
+	"ladulas.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16ladulas/v1/local.proto\x1a\x18ladulas/v1/service.proto\"\x90\x02\n" +
 	"\x06Notice\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x127\n" +
 	"\tissued_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\bissuedAt\x12>\n" +
 	"\fintroduction\x18\x03 \x01(\v2\x18.ladulas.v1.IntroductionH\x00R\fintroduction\x128\n" +
 	"\n" +
 	"revocation\x18\x04 \x01(\v2\x16.ladulas.v1.RevocationH\x00R\n" +
-	"revocationB\x06\n" +
-	"\x04body\"\xb5\x02\n" +
+	"revocation\x12;\n" +
+	"\asettled\x18\x05 \x01(\v2\x1f.ladulas.v1.IntroductionSettledH\x00R\asettledB\x06\n" +
+	"\x04body\"\x97\x03\n" +
 	"\fIntroduction\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12.\n" +
@@ -620,32 +982,71 @@ const file_ladulas_v1_mesh_proto_rawDesc = "" +
 	"\taddresses\x18\x04 \x03(\tR\taddresses\x12/\n" +
 	"\x06tunnel\x18\x05 \x01(\v2\x17.ladulas.v1.TunnelOfferR\x06tunnel\x12+\n" +
 	"\x04tier\x18\x06 \x01(\x0e2\x17.ladulas.v1.PairingTierR\x04tier\x12F\n" +
-	"\x11subject_paired_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\x0fsubjectPairedAt\"}\n" +
+	"\x11subject_paired_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\x0fsubjectPairedAt\x12\x16\n" +
+	"\x06ledger\x18\b \x01(\bR\x06ledger\x12'\n" +
+	"\x0fpartner_reports\x18\t \x01(\bR\x0epartnerReports\x12\x1f\n" +
+	"\vasked_again\x18\n" +
+	" \x01(\bR\n" +
+	"askedAgain\"\xbe\x01\n" +
+	"\x13IntroductionSettled\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x18\n" +
+	"\asubject\x18\x02 \x01(\tR\asubject\x12@\n" +
+	"\x0esubject_answer\x18\x03 \x01(\x0e2\x19.ladulas.v1.PairingAnswerR\rsubjectAnswer\x12\x14\n" +
+	"\x05ended\x18\x04 \x01(\bR\x05ended\x12\x16\n" +
+	"\x06reason\x18\x05 \x01(\tR\x06reason\"\xc4\x02\n" +
+	"\x12IntroductionReport\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x18\n" +
+	"\asubject\x18\x02 \x01(\tR\asubject\x123\n" +
+	"\x05state\x18\x03 \x01(\x0e2\x1d.ladulas.v1.IntroductionStateR\x05state\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\x12.\n" +
+	"\x13pairing_session_ids\x18\x05 \x03(\tR\x11pairingSessionIds\x12+\n" +
+	"\x04tier\x18\x06 \x01(\x0e2\x17.ladulas.v1.PairingTierR\x04tier\x12+\n" +
+	"\x03age\x18\a \x01(\v2\x19.google.protobuf.DurationR\x03age\x12\x1e\n" +
+	"\n" +
+	"introduced\x18\b \x01(\bR\n" +
+	"introduced\"}\n" +
 	"\n" +
 	"Revocation\x12 \n" +
 	"\vfingerprint\x18\x01 \x01(\tR\vfingerprint\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x129\n" +
 	"\n" +
-	"revoked_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\trevokedAt\"k\n" +
+	"revoked_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\trevokedAt\"\x8a\x01\n" +
 	"\fNoticeResult\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x123\n" +
 	"\aoutcome\x18\x02 \x01(\x0e2\x19.ladulas.v1.NoticeOutcomeR\aoutcome\x12\x16\n" +
-	"\x06reason\x18\x03 \x01(\tR\x06reason\"E\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x04 \x01(\tR\tsessionId\"E\n" +
 	"\x15DeliverNoticesRequest\x12,\n" +
-	"\anotices\x18\x01 \x03(\v2\x12.ladulas.v1.NoticeR\anotices\"L\n" +
+	"\anotices\x18\x01 \x03(\v2\x12.ladulas.v1.NoticeR\anotices\"\xbb\x01\n" +
 	"\x16DeliverNoticesResponse\x122\n" +
-	"\aresults\x18\x01 \x03(\v2\x18.ladulas.v1.NoticeResultR\aresults\"K\n" +
+	"\aresults\x18\x01 \x03(\v2\x18.ladulas.v1.NoticeResultR\aresults\x128\n" +
+	"\areports\x18\x02 \x03(\v2\x1e.ladulas.v1.IntroductionReportR\areports\x123\n" +
+	"\x15reports_introductions\x18\x03 \x01(\bR\x14reportsIntroductions\"\xba\x01\n" +
 	"\x15CollectNoticesRequest\x122\n" +
-	"\aresults\x18\x01 \x03(\v2\x18.ladulas.v1.NoticeResultR\aresults\"F\n" +
+	"\aresults\x18\x01 \x03(\v2\x18.ladulas.v1.NoticeResultR\aresults\x128\n" +
+	"\areports\x18\x02 \x03(\v2\x1e.ladulas.v1.IntroductionReportR\areports\x123\n" +
+	"\x15reports_introductions\x18\x03 \x01(\bR\x14reportsIntroductions\"F\n" +
 	"\x16CollectNoticesResponse\x12,\n" +
-	"\anotices\x18\x01 \x03(\v2\x12.ladulas.v1.NoticeR\anotices*\xbc\x01\n" +
+	"\anotices\x18\x01 \x03(\v2\x12.ladulas.v1.NoticeR\anotices*\xda\x01\n" +
+	"\x11IntroductionState\x12\"\n" +
+	"\x1eINTRODUCTION_STATE_UNSPECIFIED\x10\x00\x12\x1e\n" +
+	"\x1aINTRODUCTION_STATE_PENDING\x10\x01\x12\x1f\n" +
+	"\x1bINTRODUCTION_STATE_ACCEPTED\x10\x02\x12\x1f\n" +
+	"\x1bINTRODUCTION_STATE_DECLINED\x10\x03\x12 \n" +
+	"\x1cINTRODUCTION_STATE_WITHDRAWN\x10\x04\x12\x1d\n" +
+	"\x19INTRODUCTION_STATE_PAIRED\x10\x05*\xf6\x01\n" +
 	"\rNoticeOutcome\x12\x1e\n" +
 	"\x1aNOTICE_OUTCOME_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16NOTICE_OUTCOME_PENDING\x10\x01\x12\x1b\n" +
 	"\x17NOTICE_OUTCOME_ACCEPTED\x10\x02\x12\x1a\n" +
 	"\x16NOTICE_OUTCOME_ALREADY\x10\x03\x12\x1a\n" +
 	"\x16NOTICE_OUTCOME_APPLIED\x10\x04\x12\x1a\n" +
-	"\x16NOTICE_OUTCOME_REFUSED\x10\x052\xbf\x01\n" +
+	"\x16NOTICE_OUTCOME_REFUSED\x10\x05\x12\x1b\n" +
+	"\x17NOTICE_OUTCOME_DEFERRED\x10\x06\x12\x1b\n" +
+	"\x17NOTICE_OUTCOME_DECLINED\x10\a2\xbf\x01\n" +
 	"\vMeshService\x12W\n" +
 	"\x0eDeliverNotices\x12!.ladulas.v1.DeliverNoticesRequest\x1a\".ladulas.v1.DeliverNoticesResponse\x12W\n" +
 	"\x0eCollectNotices\x12!.ladulas.v1.CollectNoticesRequest\x1a\".ladulas.v1.CollectNoticesResponseBDZBgithub.com/hugowetterberg/ladulas/pkg/protocol/ladulasv1;ladulasv1b\x06proto3"
@@ -662,44 +1063,56 @@ func file_ladulas_v1_mesh_proto_rawDescGZIP() []byte {
 	return file_ladulas_v1_mesh_proto_rawDescData
 }
 
-var file_ladulas_v1_mesh_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_ladulas_v1_mesh_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_ladulas_v1_mesh_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_ladulas_v1_mesh_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_ladulas_v1_mesh_proto_goTypes = []any{
-	(NoticeOutcome)(0),             // 0: ladulas.v1.NoticeOutcome
-	(*Notice)(nil),                 // 1: ladulas.v1.Notice
-	(*Introduction)(nil),           // 2: ladulas.v1.Introduction
-	(*Revocation)(nil),             // 3: ladulas.v1.Revocation
-	(*NoticeResult)(nil),           // 4: ladulas.v1.NoticeResult
-	(*DeliverNoticesRequest)(nil),  // 5: ladulas.v1.DeliverNoticesRequest
-	(*DeliverNoticesResponse)(nil), // 6: ladulas.v1.DeliverNoticesResponse
-	(*CollectNoticesRequest)(nil),  // 7: ladulas.v1.CollectNoticesRequest
-	(*CollectNoticesResponse)(nil), // 8: ladulas.v1.CollectNoticesResponse
-	(*timestamppb.Timestamp)(nil),  // 9: google.protobuf.Timestamp
-	(*TunnelOffer)(nil),            // 10: ladulas.v1.TunnelOffer
-	(PairingTier)(0),               // 11: ladulas.v1.PairingTier
+	(IntroductionState)(0),         // 0: ladulas.v1.IntroductionState
+	(NoticeOutcome)(0),             // 1: ladulas.v1.NoticeOutcome
+	(*Notice)(nil),                 // 2: ladulas.v1.Notice
+	(*Introduction)(nil),           // 3: ladulas.v1.Introduction
+	(*IntroductionSettled)(nil),    // 4: ladulas.v1.IntroductionSettled
+	(*IntroductionReport)(nil),     // 5: ladulas.v1.IntroductionReport
+	(*Revocation)(nil),             // 6: ladulas.v1.Revocation
+	(*NoticeResult)(nil),           // 7: ladulas.v1.NoticeResult
+	(*DeliverNoticesRequest)(nil),  // 8: ladulas.v1.DeliverNoticesRequest
+	(*DeliverNoticesResponse)(nil), // 9: ladulas.v1.DeliverNoticesResponse
+	(*CollectNoticesRequest)(nil),  // 10: ladulas.v1.CollectNoticesRequest
+	(*CollectNoticesResponse)(nil), // 11: ladulas.v1.CollectNoticesResponse
+	(*timestamppb.Timestamp)(nil),  // 12: google.protobuf.Timestamp
+	(*TunnelOffer)(nil),            // 13: ladulas.v1.TunnelOffer
+	(PairingTier)(0),               // 14: ladulas.v1.PairingTier
+	(PairingAnswer)(0),             // 15: ladulas.v1.PairingAnswer
+	(*durationpb.Duration)(nil),    // 16: google.protobuf.Duration
 }
 var file_ladulas_v1_mesh_proto_depIdxs = []int32{
-	9,  // 0: ladulas.v1.Notice.issued_at:type_name -> google.protobuf.Timestamp
-	2,  // 1: ladulas.v1.Notice.introduction:type_name -> ladulas.v1.Introduction
-	3,  // 2: ladulas.v1.Notice.revocation:type_name -> ladulas.v1.Revocation
-	10, // 3: ladulas.v1.Introduction.tunnel:type_name -> ladulas.v1.TunnelOffer
-	11, // 4: ladulas.v1.Introduction.tier:type_name -> ladulas.v1.PairingTier
-	9,  // 5: ladulas.v1.Introduction.subject_paired_at:type_name -> google.protobuf.Timestamp
-	9,  // 6: ladulas.v1.Revocation.revoked_at:type_name -> google.protobuf.Timestamp
-	0,  // 7: ladulas.v1.NoticeResult.outcome:type_name -> ladulas.v1.NoticeOutcome
-	1,  // 8: ladulas.v1.DeliverNoticesRequest.notices:type_name -> ladulas.v1.Notice
-	4,  // 9: ladulas.v1.DeliverNoticesResponse.results:type_name -> ladulas.v1.NoticeResult
-	4,  // 10: ladulas.v1.CollectNoticesRequest.results:type_name -> ladulas.v1.NoticeResult
-	1,  // 11: ladulas.v1.CollectNoticesResponse.notices:type_name -> ladulas.v1.Notice
-	5,  // 12: ladulas.v1.MeshService.DeliverNotices:input_type -> ladulas.v1.DeliverNoticesRequest
-	7,  // 13: ladulas.v1.MeshService.CollectNotices:input_type -> ladulas.v1.CollectNoticesRequest
-	6,  // 14: ladulas.v1.MeshService.DeliverNotices:output_type -> ladulas.v1.DeliverNoticesResponse
-	8,  // 15: ladulas.v1.MeshService.CollectNotices:output_type -> ladulas.v1.CollectNoticesResponse
-	14, // [14:16] is the sub-list for method output_type
-	12, // [12:14] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	12, // 0: ladulas.v1.Notice.issued_at:type_name -> google.protobuf.Timestamp
+	3,  // 1: ladulas.v1.Notice.introduction:type_name -> ladulas.v1.Introduction
+	6,  // 2: ladulas.v1.Notice.revocation:type_name -> ladulas.v1.Revocation
+	4,  // 3: ladulas.v1.Notice.settled:type_name -> ladulas.v1.IntroductionSettled
+	13, // 4: ladulas.v1.Introduction.tunnel:type_name -> ladulas.v1.TunnelOffer
+	14, // 5: ladulas.v1.Introduction.tier:type_name -> ladulas.v1.PairingTier
+	12, // 6: ladulas.v1.Introduction.subject_paired_at:type_name -> google.protobuf.Timestamp
+	15, // 7: ladulas.v1.IntroductionSettled.subject_answer:type_name -> ladulas.v1.PairingAnswer
+	0,  // 8: ladulas.v1.IntroductionReport.state:type_name -> ladulas.v1.IntroductionState
+	14, // 9: ladulas.v1.IntroductionReport.tier:type_name -> ladulas.v1.PairingTier
+	16, // 10: ladulas.v1.IntroductionReport.age:type_name -> google.protobuf.Duration
+	12, // 11: ladulas.v1.Revocation.revoked_at:type_name -> google.protobuf.Timestamp
+	1,  // 12: ladulas.v1.NoticeResult.outcome:type_name -> ladulas.v1.NoticeOutcome
+	2,  // 13: ladulas.v1.DeliverNoticesRequest.notices:type_name -> ladulas.v1.Notice
+	7,  // 14: ladulas.v1.DeliverNoticesResponse.results:type_name -> ladulas.v1.NoticeResult
+	5,  // 15: ladulas.v1.DeliverNoticesResponse.reports:type_name -> ladulas.v1.IntroductionReport
+	7,  // 16: ladulas.v1.CollectNoticesRequest.results:type_name -> ladulas.v1.NoticeResult
+	5,  // 17: ladulas.v1.CollectNoticesRequest.reports:type_name -> ladulas.v1.IntroductionReport
+	2,  // 18: ladulas.v1.CollectNoticesResponse.notices:type_name -> ladulas.v1.Notice
+	8,  // 19: ladulas.v1.MeshService.DeliverNotices:input_type -> ladulas.v1.DeliverNoticesRequest
+	10, // 20: ladulas.v1.MeshService.CollectNotices:input_type -> ladulas.v1.CollectNoticesRequest
+	9,  // 21: ladulas.v1.MeshService.DeliverNotices:output_type -> ladulas.v1.DeliverNoticesResponse
+	11, // 22: ladulas.v1.MeshService.CollectNotices:output_type -> ladulas.v1.CollectNoticesResponse
+	21, // [21:23] is the sub-list for method output_type
+	19, // [19:21] is the sub-list for method input_type
+	19, // [19:19] is the sub-list for extension type_name
+	19, // [19:19] is the sub-list for extension extendee
+	0,  // [0:19] is the sub-list for field type_name
 }
 
 func init() { file_ladulas_v1_mesh_proto_init() }
@@ -712,14 +1125,15 @@ func file_ladulas_v1_mesh_proto_init() {
 	file_ladulas_v1_mesh_proto_msgTypes[0].OneofWrappers = []any{
 		(*Notice_Introduction)(nil),
 		(*Notice_Revocation)(nil),
+		(*Notice_Settled)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ladulas_v1_mesh_proto_rawDesc), len(file_ladulas_v1_mesh_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   8,
+			NumEnums:      2,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -20,8 +20,9 @@ import (
 
 // MaxQueuedNotices bounds the outbox. A mesh of a dozen machines meshed twice
 // over is a few hundred notices at the very most; the bound is what stops a
-// recipient that never collects from growing the store for ever. The oldest
-// go first.
+// recipient that never collects from growing the store for ever.
+// Introduction traffic goes first, oldest first, and revocations only after it
+// (boundOutbox).
 const MaxQueuedNotices = 512
 
 // MaxRevokedPeers bounds the remembered revocations. The oldest go first, and
@@ -50,15 +51,7 @@ func (v *Vault) QueueNotices(queued []*storepb.QueuedNotice) error {
 		outbox = append(outbox, stored)
 	}
 
-	if len(outbox) > MaxQueuedNotices {
-		sort.SliceStable(outbox, func(i, j int) bool {
-			return outbox[i].GetQueuedAt().AsTime().Before(outbox[j].GetQueuedAt().AsTime())
-		})
-
-		outbox = outbox[len(outbox)-MaxQueuedNotices:]
-	}
-
-	v.doc.NoticeOutbox = outbox
+	v.doc.NoticeOutbox = boundOutbox(outbox)
 
 	return v.save()
 }

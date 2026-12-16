@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package ladulas.v1;
 
+import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
 import "ladulas/v1/local.proto";
 import "ladulas/v1/service.proto";
@@ -45,6 +46,7 @@ message Notice {
   oneof body {
     Introduction introduction = 3;
     Revocation revocation = 4;
+    IntroductionSettled settled = 5;
   }
 }
 
@@ -71,6 +73,66 @@ message Introduction {
   // the subject since then refuses the introduction, so that a machine that
   // has not yet heard of a revocation cannot undo it.
   google.protobuf.Timestamp subject_paired_at = 7;
+  // The introducer keeps a ledger of this introduction (one session per
+  // pair, reused across runs), is told how each side stands, and settles or
+  // ends it with IntroductionSettled. An older introducer leaves it false.
+  bool ledger = 8;
+  // The subject reports to the introducer too, so the introducer will settle
+  // this pairing: a direct "no record of that pairing" from the subject does
+  // not end it. Set when the notice is handed over, not when it is queued.
+  bool partner_reports = 9;
+  // Somebody asked this pair again on purpose (`ladulas mesh --again`). An
+  // introduction without it is not written down over a decline remembered
+  // here.
+  bool asked_again = 10;
+}
+
+// IntroductionSettled is the introducer's word on how the other side of an
+// introduction it made stands (decision CF). The recipient takes it only for
+// a pending pairing with the subject that holds this introducer's alias under
+// exactly this session.
+message IntroductionSettled {
+  string session_id = 1;
+  // The other side's fingerprint.
+  string subject = 2;
+  // ACCEPTED: the other side said yes, or is already paired. DECLINED or
+  // WITHDRAWN: a person or an agent machine there said no; the pairing ends
+  // here and is remembered as declined.
+  PairingAnswer subject_answer = 3;
+  // The introduction is over without anybody saying no: one-sided, refused
+  // by a rule, expired. Only this introducer's alias is dropped.
+  bool ended = 4;
+  string reason = 5;
+}
+
+// IntroductionState is how one side of an introduction stands, as it tells
+// the introducer.
+enum IntroductionState {
+  INTRODUCTION_STATE_UNSPECIFIED = 0;
+  INTRODUCTION_STATE_PENDING = 1;
+  INTRODUCTION_STATE_ACCEPTED = 2;
+  INTRODUCTION_STATE_DECLINED = 3;
+  INTRODUCTION_STATE_WITHDRAWN = 4;
+  INTRODUCTION_STATE_PAIRED = 5;
+}
+
+// IntroductionReport is one side telling its introducer how it stands with a
+// subject the introducer is party to.
+message IntroductionReport {
+  // The introducer's session for PENDING and ACCEPTED; empty otherwise.
+  string session_id = 1;
+  string subject = 2;
+  IntroductionState state = 3;
+  string reason = 4;
+  // PAIRED: every session the record answers to.
+  repeated string pairing_session_ids = 5;
+  // PAIRED: the tier the reporter records the subject at.
+  PairingTier tier = 6;
+  // PAIRED: how long ago the record was written, by the reporter's clock, so
+  // that no two clocks are compared.
+  google.protobuf.Duration age = 7;
+  // PAIRED: the record came from an introduction.
+  bool introduced = 8;
 }
 
 // Revocation says the sender has revoked a machine, and the recipient should
@@ -99,12 +161,20 @@ enum NoticeOutcome {
   // Refused, with the reason: a sender that may not introduce, a pair of
   // agent machines, a machine revoked here since the sender paired with it.
   NOTICE_OUTCOME_REFUSED = 5;
+  // An introduction of a subject a pairing is already under way with by
+  // other means: a code, or another introducer at another tier.
+  NOTICE_OUTCOME_DEFERRED = 6;
+  // An introduction of a subject somebody here declined, and nobody asked
+  // again on purpose.
+  NOTICE_OUTCOME_DECLINED = 7;
 }
 
 message NoticeResult {
   string id = 1;
   NoticeOutcome outcome = 2;
   string reason = 3;
+  // The introduction's session, when the notice was one.
+  string session_id = 4;
 }
 
 message DeliverNoticesRequest {
@@ -113,12 +183,22 @@ message DeliverNoticesRequest {
 
 message DeliverNoticesResponse {
   repeated NoticeResult results = 1;
+  // How the callee stands with the subjects the caller introduced to it,
+  // worked out after the request's notices were handled. Only to a caller
+  // that administers the callee.
+  repeated IntroductionReport reports = 2;
+  // The callee reports; an older one leaves this false, which an empty list
+  // could not say.
+  bool reports_introductions = 3;
 }
 
 message CollectNoticesRequest {
   // What became of the notices the last collection handed over. The callee
   // forgets those.
   repeated NoticeResult results = 1;
+  // How the caller stands with the subjects the callee introduced to it.
+  repeated IntroductionReport reports = 2;
+  bool reports_introductions = 3;
 }
 
 message CollectNoticesResponse {

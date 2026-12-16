@@ -94,6 +94,76 @@ func (KeyOrigin) EnumDescriptor() ([]byte, []int) {
 	return file_ladulas_store_v1_store_proto_rawDescGZIP(), []int{0}
 }
 
+// IntroductionClose is why an introduction closed, which decides whether a
+// plain mesh may open it again.
+type IntroductionClose int32
+
+const (
+	IntroductionClose_INTRODUCTION_CLOSE_UNSPECIFIED IntroductionClose = 0
+	IntroductionClose_INTRODUCTION_CLOSE_PAIRED      IntroductionClose = 1
+	// A person or an agent machine said no: only `--again` reopens it.
+	IntroductionClose_INTRODUCTION_CLOSE_DECLINED  IntroductionClose = 2
+	IntroductionClose_INTRODUCTION_CLOSE_REFUSED   IntroductionClose = 3
+	IntroductionClose_INTRODUCTION_CLOSE_DEFERRED  IntroductionClose = 4
+	IntroductionClose_INTRODUCTION_CLOSE_ONE_SIDED IntroductionClose = 5
+	IntroductionClose_INTRODUCTION_CLOSE_EXPIRED   IntroductionClose = 6
+	IntroductionClose_INTRODUCTION_CLOSE_REVOKED   IntroductionClose = 7
+	IntroductionClose_INTRODUCTION_CLOSE_AGAIN     IntroductionClose = 8
+)
+
+// Enum value maps for IntroductionClose.
+var (
+	IntroductionClose_name = map[int32]string{
+		0: "INTRODUCTION_CLOSE_UNSPECIFIED",
+		1: "INTRODUCTION_CLOSE_PAIRED",
+		2: "INTRODUCTION_CLOSE_DECLINED",
+		3: "INTRODUCTION_CLOSE_REFUSED",
+		4: "INTRODUCTION_CLOSE_DEFERRED",
+		5: "INTRODUCTION_CLOSE_ONE_SIDED",
+		6: "INTRODUCTION_CLOSE_EXPIRED",
+		7: "INTRODUCTION_CLOSE_REVOKED",
+		8: "INTRODUCTION_CLOSE_AGAIN",
+	}
+	IntroductionClose_value = map[string]int32{
+		"INTRODUCTION_CLOSE_UNSPECIFIED": 0,
+		"INTRODUCTION_CLOSE_PAIRED":      1,
+		"INTRODUCTION_CLOSE_DECLINED":    2,
+		"INTRODUCTION_CLOSE_REFUSED":     3,
+		"INTRODUCTION_CLOSE_DEFERRED":    4,
+		"INTRODUCTION_CLOSE_ONE_SIDED":   5,
+		"INTRODUCTION_CLOSE_EXPIRED":     6,
+		"INTRODUCTION_CLOSE_REVOKED":     7,
+		"INTRODUCTION_CLOSE_AGAIN":       8,
+	}
+)
+
+func (x IntroductionClose) Enum() *IntroductionClose {
+	p := new(IntroductionClose)
+	*p = x
+	return p
+}
+
+func (x IntroductionClose) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (IntroductionClose) Descriptor() protoreflect.EnumDescriptor {
+	return file_ladulas_store_v1_store_proto_enumTypes[1].Descriptor()
+}
+
+func (IntroductionClose) Type() protoreflect.EnumType {
+	return &file_ladulas_store_v1_store_proto_enumTypes[1]
+}
+
+func (x IntroductionClose) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use IntroductionClose.Descriptor instead.
+func (IntroductionClose) EnumDescriptor() ([]byte, []int) {
+	return file_ladulas_store_v1_store_proto_rawDescGZIP(), []int{1}
+}
+
 // KeyTransfer records a portable key changing machines (§10, decision S).
 //
 // The same message serves both directions because they are the same event seen
@@ -668,8 +738,16 @@ type TrustRecord struct {
 	// set when the pairing with it said to bring in its other machines, which
 	// is this side's person's consent to them (decision BV).
 	AcceptIntroductionsUntil *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=accept_introductions_until,json=acceptIntroductionsUntil,proto3" json:"accept_introductions_until,omitempty"`
-	unknownFields            protoimpl.UnknownFields
-	sizeCache                protoimpl.SizeCache
+	// Every session the pairing that made this record answered to: the
+	// pairing's own and each introducer's (decision CF).
+	PairingSessionIds []string `protobuf:"bytes,18,rep,name=pairing_session_ids,json=pairingSessionIds,proto3" json:"pairing_session_ids,omitempty"`
+	// Every introducer whose word the pairing stood on.
+	Introducers []*IntroducedBy `protobuf:"bytes,19,rep,name=introducers,proto3" json:"introducers,omitempty"`
+	// The peer reports how it stands with the introductions this instance
+	// makes, so it can be re-sent one and told how the other side stands.
+	ReportsIntroductions bool `protobuf:"varint,20,opt,name=reports_introductions,json=reportsIntroductions,proto3" json:"reports_introductions,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *TrustRecord) Reset() {
@@ -821,6 +899,27 @@ func (x *TrustRecord) GetAcceptIntroductionsUntil() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *TrustRecord) GetPairingSessionIds() []string {
+	if x != nil {
+		return x.PairingSessionIds
+	}
+	return nil
+}
+
+func (x *TrustRecord) GetIntroducers() []*IntroducedBy {
+	if x != nil {
+		return x.Introducers
+	}
+	return nil
+}
+
+func (x *TrustRecord) GetReportsIntroductions() bool {
+	if x != nil {
+		return x.ReportsIntroductions
+	}
+	return false
+}
+
 // IntroducedBy is the machine that made an introduction.
 type IntroducedBy struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -939,7 +1038,11 @@ type PendingPairing struct {
 	// Whether this pairing brings in the two machines' other machines once it
 	// completes: each side introduces the other to the machines it is trusted
 	// for, and accepts the other's introductions for a while (decision BV).
-	Mesh          bool `protobuf:"varint,21,opt,name=mesh,proto3" json:"mesh,omitempty"`
+	Mesh bool `protobuf:"varint,21,opt,name=mesh,proto3" json:"mesh,omitempty"`
+	// The introductions this pending pairing stands on, one per introducer
+	// (decision CF). Empty on a pairing by code and on one written before
+	// the aliases, which stands on introduced_by and session_id alone.
+	Aliases       []*IntroductionAlias `protobuf:"bytes,22,rep,name=aliases,proto3" json:"aliases,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1105,6 +1208,13 @@ func (x *PendingPairing) GetMesh() bool {
 		return x.Mesh
 	}
 	return false
+}
+
+func (x *PendingPairing) GetAliases() []*IntroductionAlias {
+	if x != nil {
+		return x.Aliases
+	}
+	return nil
 }
 
 // BorrowedKey is the public half of a key a paired peer offers this instance
@@ -1685,9 +1795,15 @@ type StoreDocument struct {
 	// they end so that a surface can still show what was running (decision CD).
 	// Capped, oldest first out. They answer nothing: matching reads `grants`
 	// and only `grants`.
-	EndedGrants   []*ladulasv1.EndedGrant `protobuf:"bytes,33,rep,name=ended_grants,json=endedGrants,proto3" json:"ended_grants,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	EndedGrants []*ladulasv1.EndedGrant `protobuf:"bytes,33,rep,name=ended_grants,json=endedGrants,proto3" json:"ended_grants,omitempty"`
+	// The introductions this instance has made, one entry per pair
+	// (decision CF).
+	Introductions []*IntroductionEntry `protobuf:"bytes,34,rep,name=introductions,proto3" json:"introductions,omitempty"`
+	// Introductions somebody here declined or withdrew, remembered so that
+	// nobody's mesh asks again without meaning to.
+	DeclinedIntroductions []*DeclinedIntroduction `protobuf:"bytes,35,rep,name=declined_introductions,json=declinedIntroductions,proto3" json:"declined_introductions,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *StoreDocument) Reset() {
@@ -1933,6 +2049,20 @@ func (x *StoreDocument) GetRevokedPeers() []*RevokedPeer {
 func (x *StoreDocument) GetEndedGrants() []*ladulasv1.EndedGrant {
 	if x != nil {
 		return x.EndedGrants
+	}
+	return nil
+}
+
+func (x *StoreDocument) GetIntroductions() []*IntroductionEntry {
+	if x != nil {
+		return x.Introductions
+	}
+	return nil
+}
+
+func (x *StoreDocument) GetDeclinedIntroductions() []*DeclinedIntroduction {
+	if x != nil {
+		return x.DeclinedIntroductions
 	}
 	return nil
 }
@@ -2653,6 +2783,408 @@ func (x *RevokedPeer) GetRevokedBy() string {
 	return ""
 }
 
+// IntroductionAlias is one introducer's word for a pending pairing
+// (decision CF).
+type IntroductionAlias struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Introducer     string                 `protobuf:"bytes,1,opt,name=introducer,proto3" json:"introducer,omitempty"`
+	IntroducerName string                 `protobuf:"bytes,2,opt,name=introducer_name,json=introducerName,proto3" json:"introducer_name,omitempty"`
+	SessionId      string                 `protobuf:"bytes,3,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	ReceivedAt     *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=received_at,json=receivedAt,proto3" json:"received_at,omitempty"`
+	// The introducer keeps a ledger and settles what it introduces.
+	Ledger bool `protobuf:"varint,5,opt,name=ledger,proto3" json:"ledger,omitempty"`
+	// The introducer said the other side reports to it.
+	PartnerReports bool `protobuf:"varint,6,opt,name=partner_reports,json=partnerReports,proto3" json:"partner_reports,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *IntroductionAlias) Reset() {
+	*x = IntroductionAlias{}
+	mi := &file_ladulas_store_v1_store_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *IntroductionAlias) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*IntroductionAlias) ProtoMessage() {}
+
+func (x *IntroductionAlias) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_store_v1_store_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use IntroductionAlias.ProtoReflect.Descriptor instead.
+func (*IntroductionAlias) Descriptor() ([]byte, []int) {
+	return file_ladulas_store_v1_store_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *IntroductionAlias) GetIntroducer() string {
+	if x != nil {
+		return x.Introducer
+	}
+	return ""
+}
+
+func (x *IntroductionAlias) GetIntroducerName() string {
+	if x != nil {
+		return x.IntroducerName
+	}
+	return ""
+}
+
+func (x *IntroductionAlias) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *IntroductionAlias) GetReceivedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ReceivedAt
+	}
+	return nil
+}
+
+func (x *IntroductionAlias) GetLedger() bool {
+	if x != nil {
+		return x.Ledger
+	}
+	return false
+}
+
+func (x *IntroductionAlias) GetPartnerReports() bool {
+	if x != nil {
+		return x.PartnerReports
+	}
+	return false
+}
+
+// IntroductionSide is one machine of an introduction, as the introducer
+// keeps it.
+type IntroductionSide struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Fingerprint string                 `protobuf:"bytes,1,opt,name=fingerprint,proto3" json:"fingerprint,omitempty"`
+	Name        string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// The tier this side is to record the other at.
+	Tier   ladulasv1.PairingTier       `protobuf:"varint,3,opt,name=tier,proto3,enum=ladulas.v1.PairingTier" json:"tier,omitempty"`
+	State  ladulasv1.IntroductionState `protobuf:"varint,4,opt,name=state,proto3,enum=ladulas.v1.IntroductionState" json:"state,omitempty"`
+	Reason string                      `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
+	// When this side last told the introducer how it stands, and whether that
+	// covered this introduction.
+	ReportedAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=reported_at,json=reportedAt,proto3" json:"reported_at,omitempty"`
+	Covered    bool                   `protobuf:"varint,7,opt,name=covered,proto3" json:"covered,omitempty"`
+	LastSentAt *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=last_sent_at,json=lastSentAt,proto3" json:"last_sent_at,omitempty"`
+	// Answered DEFERRED: a pairing with the other side is under way here by
+	// other means.
+	Deferred bool `protobuf:"varint,9,opt,name=deferred,proto3" json:"deferred,omitempty"`
+	// A yes was relayed to this side.
+	Relayed bool `protobuf:"varint,10,opt,name=relayed,proto3" json:"relayed,omitempty"`
+	// PAIRED from a record older than this introduction, or at another tier:
+	// not this side's yes to it.
+	PairedBefore  bool `protobuf:"varint,11,opt,name=paired_before,json=pairedBefore,proto3" json:"paired_before,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *IntroductionSide) Reset() {
+	*x = IntroductionSide{}
+	mi := &file_ladulas_store_v1_store_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *IntroductionSide) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*IntroductionSide) ProtoMessage() {}
+
+func (x *IntroductionSide) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_store_v1_store_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use IntroductionSide.ProtoReflect.Descriptor instead.
+func (*IntroductionSide) Descriptor() ([]byte, []int) {
+	return file_ladulas_store_v1_store_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *IntroductionSide) GetFingerprint() string {
+	if x != nil {
+		return x.Fingerprint
+	}
+	return ""
+}
+
+func (x *IntroductionSide) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *IntroductionSide) GetTier() ladulasv1.PairingTier {
+	if x != nil {
+		return x.Tier
+	}
+	return ladulasv1.PairingTier(0)
+}
+
+func (x *IntroductionSide) GetState() ladulasv1.IntroductionState {
+	if x != nil {
+		return x.State
+	}
+	return ladulasv1.IntroductionState(0)
+}
+
+func (x *IntroductionSide) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *IntroductionSide) GetReportedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ReportedAt
+	}
+	return nil
+}
+
+func (x *IntroductionSide) GetCovered() bool {
+	if x != nil {
+		return x.Covered
+	}
+	return false
+}
+
+func (x *IntroductionSide) GetLastSentAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastSentAt
+	}
+	return nil
+}
+
+func (x *IntroductionSide) GetDeferred() bool {
+	if x != nil {
+		return x.Deferred
+	}
+	return false
+}
+
+func (x *IntroductionSide) GetRelayed() bool {
+	if x != nil {
+		return x.Relayed
+	}
+	return false
+}
+
+func (x *IntroductionSide) GetPairedBefore() bool {
+	if x != nil {
+		return x.PairedBefore
+	}
+	return false
+}
+
+// IntroductionEntry is one introduction this instance made: one pair, one
+// session (decision CF).
+type IntroductionEntry struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	SessionId string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	OpenedAt  *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=opened_at,json=openedAt,proto3" json:"opened_at,omitempty"`
+	// Always two.
+	Sides         []*IntroductionSide    `protobuf:"bytes,3,rep,name=sides,proto3" json:"sides,omitempty"`
+	ClosedAt      *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=closed_at,json=closedAt,proto3" json:"closed_at,omitempty"`
+	Close         IntroductionClose      `protobuf:"varint,5,opt,name=close,proto3,enum=ladulas.store.v1.IntroductionClose" json:"close,omitempty"`
+	CloseReason   string                 `protobuf:"bytes,6,opt,name=close_reason,json=closeReason,proto3" json:"close_reason,omitempty"`
+	AskedAgain    bool                   `protobuf:"varint,7,opt,name=asked_again,json=askedAgain,proto3" json:"asked_again,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *IntroductionEntry) Reset() {
+	*x = IntroductionEntry{}
+	mi := &file_ladulas_store_v1_store_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *IntroductionEntry) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*IntroductionEntry) ProtoMessage() {}
+
+func (x *IntroductionEntry) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_store_v1_store_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use IntroductionEntry.ProtoReflect.Descriptor instead.
+func (*IntroductionEntry) Descriptor() ([]byte, []int) {
+	return file_ladulas_store_v1_store_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *IntroductionEntry) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *IntroductionEntry) GetOpenedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.OpenedAt
+	}
+	return nil
+}
+
+func (x *IntroductionEntry) GetSides() []*IntroductionSide {
+	if x != nil {
+		return x.Sides
+	}
+	return nil
+}
+
+func (x *IntroductionEntry) GetClosedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ClosedAt
+	}
+	return nil
+}
+
+func (x *IntroductionEntry) GetClose() IntroductionClose {
+	if x != nil {
+		return x.Close
+	}
+	return IntroductionClose_INTRODUCTION_CLOSE_UNSPECIFIED
+}
+
+func (x *IntroductionEntry) GetCloseReason() string {
+	if x != nil {
+		return x.CloseReason
+	}
+	return ""
+}
+
+func (x *IntroductionEntry) GetAskedAgain() bool {
+	if x != nil {
+		return x.AskedAgain
+	}
+	return false
+}
+
+// DeclinedIntroduction is a decline remembered by subject.
+type DeclinedIntroduction struct {
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	Subject       string                  `protobuf:"bytes,1,opt,name=subject,proto3" json:"subject,omitempty"`
+	Name          string                  `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Introducers   []string                `protobuf:"bytes,3,rep,name=introducers,proto3" json:"introducers,omitempty"`
+	Answer        ladulasv1.PairingAnswer `protobuf:"varint,4,opt,name=answer,proto3,enum=ladulas.v1.PairingAnswer" json:"answer,omitempty"`
+	Reason        string                  `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
+	At            *timestamppb.Timestamp  `protobuf:"bytes,6,opt,name=at,proto3" json:"at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeclinedIntroduction) Reset() {
+	*x = DeclinedIntroduction{}
+	mi := &file_ladulas_store_v1_store_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeclinedIntroduction) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeclinedIntroduction) ProtoMessage() {}
+
+func (x *DeclinedIntroduction) ProtoReflect() protoreflect.Message {
+	mi := &file_ladulas_store_v1_store_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeclinedIntroduction.ProtoReflect.Descriptor instead.
+func (*DeclinedIntroduction) Descriptor() ([]byte, []int) {
+	return file_ladulas_store_v1_store_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *DeclinedIntroduction) GetSubject() string {
+	if x != nil {
+		return x.Subject
+	}
+	return ""
+}
+
+func (x *DeclinedIntroduction) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *DeclinedIntroduction) GetIntroducers() []string {
+	if x != nil {
+		return x.Introducers
+	}
+	return nil
+}
+
+func (x *DeclinedIntroduction) GetAnswer() ladulasv1.PairingAnswer {
+	if x != nil {
+		return x.Answer
+	}
+	return ladulasv1.PairingAnswer(0)
+}
+
+func (x *DeclinedIntroduction) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *DeclinedIntroduction) GetAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.At
+	}
+	return nil
+}
+
 var File_ladulas_store_v1_store_proto protoreflect.FileDescriptor
 
 const file_ladulas_store_v1_store_proto_rawDesc = "" +
@@ -2707,7 +3239,7 @@ const file_ladulas_store_v1_store_proto_rawDesc = "" +
 	"\vfingerprint\x18\x06 \x01(\tR\vfingerprint\x12\x1f\n" +
 	"\vprivate_key\x18\a \x01(\fR\n" +
 	"privateKey\x127\n" +
-	"\tqueued_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\bqueuedAt\"\x93\a\n" +
+	"\tqueued_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\bqueuedAt\"\xba\b\n" +
 	"\vTrustRecord\x12 \n" +
 	"\vfingerprint\x18\x01 \x01(\tR\vfingerprint\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12.\n" +
@@ -2730,13 +3262,16 @@ const file_ladulas_store_v1_store_proto_rawDesc = "" +
 	"\x11tunnel_updated_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\x0ftunnelUpdatedAt\x12+\n" +
 	"\x04tier\x18\x0f \x01(\x0e2\x17.ladulas.v1.PairingTierR\x04tier\x12C\n" +
 	"\rintroduced_by\x18\x10 \x01(\v2\x1e.ladulas.store.v1.IntroducedByR\fintroducedBy\x12X\n" +
-	"\x1aaccept_introductions_until\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\x18acceptIntroductionsUntil\x1a=\n" +
+	"\x1aaccept_introductions_until\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\x18acceptIntroductionsUntil\x12.\n" +
+	"\x13pairing_session_ids\x18\x12 \x03(\tR\x11pairingSessionIds\x12@\n" +
+	"\vintroducers\x18\x13 \x03(\v2\x1e.ladulas.store.v1.IntroducedByR\vintroducers\x123\n" +
+	"\x15reports_introductions\x18\x14 \x01(\bR\x14reportsIntroductions\x1a=\n" +
 	"\x0fAttributesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"D\n" +
 	"\fIntroducedBy\x12 \n" +
 	"\vfingerprint\x18\x01 \x01(\tR\vfingerprint\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\"\x86\a\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"\xc5\a\n" +
 	"\x0ePendingPairing\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12 \n" +
@@ -2764,7 +3299,8 @@ const file_ladulas_store_v1_store_proto_rawDesc = "" +
 	"\x0ffailed_attempts\x18\x12 \x03(\v2\x1a.ladulas.v1.PairingAttemptR\x0efailedAttempts\x12/\n" +
 	"\x06tunnel\x18\x13 \x01(\v2\x17.ladulas.v1.TunnelOfferR\x06tunnel\x12C\n" +
 	"\rintroduced_by\x18\x14 \x01(\v2\x1e.ladulas.store.v1.IntroducedByR\fintroducedBy\x12\x12\n" +
-	"\x04mesh\x18\x15 \x01(\bR\x04meshJ\x04\b\b\x10\tJ\x04\b\t\x10\n" +
+	"\x04mesh\x18\x15 \x01(\bR\x04mesh\x12=\n" +
+	"\aaliases\x18\x16 \x03(\v2#.ladulas.store.v1.IntroductionAliasR\aaliasesJ\x04\b\b\x10\tJ\x04\b\t\x10\n" +
 	"R\x10peer_may_approveR\x10peer_may_request\"\x9c\x01\n" +
 	"\vBorrowedKey\x12)\n" +
 	"\x10peer_fingerprint\x18\x01 \x01(\tR\x0fpeerFingerprint\x12$\n" +
@@ -2802,7 +3338,7 @@ const file_ladulas_store_v1_store_proto_rawDesc = "" +
 	"client_key\x18\x05 \x01(\fR\tclientKey\x12\x16\n" +
 	"\x06region\x18\x06 \x01(\fR\x06region\x129\n" +
 	"\n" +
-	"updated_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xfc\x0e\n" +
+	"updated_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xa6\x10\n" +
 	"\rStoreDocument\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\x05R\aversion\x12#\n" +
 	"\rinstance_name\x18\x02 \x01(\tR\finstanceName\x12!\n" +
@@ -2837,7 +3373,9 @@ const file_ladulas_store_v1_store_proto_rawDesc = "" +
 	"\x10seen_vault_paths\x18\x1e \x03(\v2\x1f.ladulas.store.v1.SeenVaultPathR\x0eseenVaultPaths\x12C\n" +
 	"\rnotice_outbox\x18\x1f \x03(\v2\x1e.ladulas.store.v1.QueuedNoticeR\fnoticeOutbox\x12B\n" +
 	"\rrevoked_peers\x18  \x03(\v2\x1d.ladulas.store.v1.RevokedPeerR\frevokedPeers\x129\n" +
-	"\fended_grants\x18! \x03(\v2\x16.ladulas.v1.EndedGrantR\vendedGrantsJ\x04\b\b\x10\tJ\x04\b\x0e\x10\x0fR\fpublicationsR\fauto_publish\"D\n" +
+	"\fended_grants\x18! \x03(\v2\x16.ladulas.v1.EndedGrantR\vendedGrants\x12I\n" +
+	"\rintroductions\x18\" \x03(\v2#.ladulas.store.v1.IntroductionEntryR\rintroductions\x12]\n" +
+	"\x16declined_introductions\x18# \x03(\v2&.ladulas.store.v1.DeclinedIntroductionR\x15declinedIntroductionsJ\x04\b\b\x10\tJ\x04\b\x0e\x10\x0fR\fpublicationsR\fauto_publish\"D\n" +
 	"\x0fStrictVaultMark\x12\x1d\n" +
 	"\n" +
 	"vault_addr\x18\x01 \x01(\tR\tvaultAddr\x12\x12\n" +
@@ -2900,13 +3438,66 @@ const file_ladulas_store_v1_store_proto_rawDesc = "" +
 	"\n" +
 	"revoked_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\trevokedAt\x12\x1d\n" +
 	"\n" +
-	"revoked_by\x18\x04 \x01(\tR\trevokedBy*\x8b\x01\n" +
+	"revoked_by\x18\x04 \x01(\tR\trevokedBy\"\xf9\x01\n" +
+	"\x11IntroductionAlias\x12\x1e\n" +
+	"\n" +
+	"introducer\x18\x01 \x01(\tR\n" +
+	"introducer\x12'\n" +
+	"\x0fintroducer_name\x18\x02 \x01(\tR\x0eintroducerName\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x03 \x01(\tR\tsessionId\x12;\n" +
+	"\vreceived_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"receivedAt\x12\x16\n" +
+	"\x06ledger\x18\x05 \x01(\bR\x06ledger\x12'\n" +
+	"\x0fpartner_reports\x18\x06 \x01(\bR\x0epartnerReports\"\xb2\x03\n" +
+	"\x10IntroductionSide\x12 \n" +
+	"\vfingerprint\x18\x01 \x01(\tR\vfingerprint\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12+\n" +
+	"\x04tier\x18\x03 \x01(\x0e2\x17.ladulas.v1.PairingTierR\x04tier\x123\n" +
+	"\x05state\x18\x04 \x01(\x0e2\x1d.ladulas.v1.IntroductionStateR\x05state\x12\x16\n" +
+	"\x06reason\x18\x05 \x01(\tR\x06reason\x12;\n" +
+	"\vreported_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"reportedAt\x12\x18\n" +
+	"\acovered\x18\a \x01(\bR\acovered\x12<\n" +
+	"\flast_sent_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"lastSentAt\x12\x1a\n" +
+	"\bdeferred\x18\t \x01(\bR\bdeferred\x12\x18\n" +
+	"\arelayed\x18\n" +
+	" \x01(\bR\arelayed\x12#\n" +
+	"\rpaired_before\x18\v \x01(\bR\fpairedBefore\"\xdd\x02\n" +
+	"\x11IntroductionEntry\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\x127\n" +
+	"\topened_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\bopenedAt\x128\n" +
+	"\x05sides\x18\x03 \x03(\v2\".ladulas.store.v1.IntroductionSideR\x05sides\x127\n" +
+	"\tclosed_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\bclosedAt\x129\n" +
+	"\x05close\x18\x05 \x01(\x0e2#.ladulas.store.v1.IntroductionCloseR\x05close\x12!\n" +
+	"\fclose_reason\x18\x06 \x01(\tR\vcloseReason\x12\x1f\n" +
+	"\vasked_again\x18\a \x01(\bR\n" +
+	"askedAgain\"\xdd\x01\n" +
+	"\x14DeclinedIntroduction\x12\x18\n" +
+	"\asubject\x18\x01 \x01(\tR\asubject\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
+	"\vintroducers\x18\x03 \x03(\tR\vintroducers\x121\n" +
+	"\x06answer\x18\x04 \x01(\x0e2\x19.ladulas.v1.PairingAnswerR\x06answer\x12\x16\n" +
+	"\x06reason\x18\x05 \x01(\tR\x06reason\x12*\n" +
+	"\x02at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\x02at*\x8b\x01\n" +
 	"\tKeyOrigin\x12\x1a\n" +
 	"\x16KEY_ORIGIN_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13KEY_ORIGIN_IMPORTED\x10\x01\x12\x18\n" +
 	"\x14KEY_ORIGIN_GENERATED\x10\x02\x12\x17\n" +
 	"\x13KEY_ORIGIN_RECEIVED\x10\x03\x12\x16\n" +
-	"\x12KEY_ORIGIN_ADOPTED\x10\x04B7Z5github.com/hugowetterberg/ladulas/pkg/storepb;storepbb\x06proto3"
+	"\x12KEY_ORIGIN_ADOPTED\x10\x04*\xb8\x02\n" +
+	"\x11IntroductionClose\x12\"\n" +
+	"\x1eINTRODUCTION_CLOSE_UNSPECIFIED\x10\x00\x12\x1d\n" +
+	"\x19INTRODUCTION_CLOSE_PAIRED\x10\x01\x12\x1f\n" +
+	"\x1bINTRODUCTION_CLOSE_DECLINED\x10\x02\x12\x1e\n" +
+	"\x1aINTRODUCTION_CLOSE_REFUSED\x10\x03\x12\x1f\n" +
+	"\x1bINTRODUCTION_CLOSE_DEFERRED\x10\x04\x12 \n" +
+	"\x1cINTRODUCTION_CLOSE_ONE_SIDED\x10\x05\x12\x1e\n" +
+	"\x1aINTRODUCTION_CLOSE_EXPIRED\x10\x06\x12\x1e\n" +
+	"\x1aINTRODUCTION_CLOSE_REVOKED\x10\a\x12\x1c\n" +
+	"\x18INTRODUCTION_CLOSE_AGAIN\x10\bB7Z5github.com/hugowetterberg/ladulas/pkg/storepb;storepbb\x06proto3"
 
 var (
 	file_ladulas_store_v1_store_proto_rawDescOnce sync.Once
@@ -2920,130 +3511,151 @@ func file_ladulas_store_v1_store_proto_rawDescGZIP() []byte {
 	return file_ladulas_store_v1_store_proto_rawDescData
 }
 
-var file_ladulas_store_v1_store_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_ladulas_store_v1_store_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
+var file_ladulas_store_v1_store_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_ladulas_store_v1_store_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
 var file_ladulas_store_v1_store_proto_goTypes = []any{
 	(KeyOrigin)(0),                      // 0: ladulas.store.v1.KeyOrigin
-	(*KeyTransfer)(nil),                 // 1: ladulas.store.v1.KeyTransfer
-	(*StoredKey)(nil),                   // 2: ladulas.store.v1.StoredKey
-	(*PendingKeyOffer)(nil),             // 3: ladulas.store.v1.PendingKeyOffer
-	(*QueuedKeyHandover)(nil),           // 4: ladulas.store.v1.QueuedKeyHandover
-	(*TrustRecord)(nil),                 // 5: ladulas.store.v1.TrustRecord
-	(*IntroducedBy)(nil),                // 6: ladulas.store.v1.IntroducedBy
-	(*PendingPairing)(nil),              // 7: ladulas.store.v1.PendingPairing
-	(*BorrowedKey)(nil),                 // 8: ladulas.store.v1.BorrowedKey
-	(*PeerWakeup)(nil),                  // 9: ladulas.store.v1.PeerWakeup
-	(*WakeupSettings)(nil),              // 10: ladulas.store.v1.WakeupSettings
-	(*PeerListenSettings)(nil),          // 11: ladulas.store.v1.PeerListenSettings
-	(*TunnelSettings)(nil),              // 12: ladulas.store.v1.TunnelSettings
-	(*StoreDocument)(nil),               // 13: ladulas.store.v1.StoreDocument
-	(*StrictVaultMark)(nil),             // 14: ladulas.store.v1.StrictVaultMark
-	(*SeenVaultPath)(nil),               // 15: ladulas.store.v1.SeenVaultPath
-	(*StoredSecret)(nil),                // 16: ladulas.store.v1.StoredSecret
-	(*CredentialImport)(nil),            // 17: ladulas.store.v1.CredentialImport
-	(*BrokerToken)(nil),                 // 18: ladulas.store.v1.BrokerToken
-	(*HeldEndorsement)(nil),             // 19: ladulas.store.v1.HeldEndorsement
-	(*HeldRetraction)(nil),              // 20: ladulas.store.v1.HeldRetraction
-	(*HeldDelegation)(nil),              // 21: ladulas.store.v1.HeldDelegation
-	(*QueuedNotice)(nil),                // 22: ladulas.store.v1.QueuedNotice
-	(*RevokedPeer)(nil),                 // 23: ladulas.store.v1.RevokedPeer
-	nil,                                 // 24: ladulas.store.v1.TrustRecord.AttributesEntry
-	(*timestamppb.Timestamp)(nil),       // 25: google.protobuf.Timestamp
-	(*ladulasv1.TunnelOffer)(nil),       // 26: ladulas.v1.TunnelOffer
-	(ladulasv1.PairingTier)(0),          // 27: ladulas.v1.PairingTier
-	(ladulasv1.PairingAnswer)(0),        // 28: ladulas.v1.PairingAnswer
-	(*ladulasv1.PairingAttempt)(nil),    // 29: ladulas.v1.PairingAttempt
-	(*ladulasv1.KeyRef)(nil),            // 30: ladulas.v1.KeyRef
-	(*ladulasv1.WakeupRoute)(nil),       // 31: ladulas.v1.WakeupRoute
-	(ladulasv1.PushPlatform)(0),         // 32: ladulas.v1.PushPlatform
-	(*ladulasv1.Grant)(nil),             // 33: ladulas.v1.Grant
-	(*ladulasv1.EndedGrant)(nil),        // 34: ladulas.v1.EndedGrant
-	(*ladulasv1.SignedEndorsement)(nil), // 35: ladulas.v1.SignedEndorsement
-	(*ladulasv1.Endorsement)(nil),       // 36: ladulas.v1.Endorsement
-	(*ladulasv1.GrantUse)(nil),          // 37: ladulas.v1.GrantUse
-	(*ladulasv1.SignedRetraction)(nil),  // 38: ladulas.v1.SignedRetraction
-	(*ladulasv1.Retraction)(nil),        // 39: ladulas.v1.Retraction
-	(*ladulasv1.SignedDelegation)(nil),  // 40: ladulas.v1.SignedDelegation
-	(*ladulasv1.Delegation)(nil),        // 41: ladulas.v1.Delegation
-	(*ladulasv1.Notice)(nil),            // 42: ladulas.v1.Notice
+	(IntroductionClose)(0),              // 1: ladulas.store.v1.IntroductionClose
+	(*KeyTransfer)(nil),                 // 2: ladulas.store.v1.KeyTransfer
+	(*StoredKey)(nil),                   // 3: ladulas.store.v1.StoredKey
+	(*PendingKeyOffer)(nil),             // 4: ladulas.store.v1.PendingKeyOffer
+	(*QueuedKeyHandover)(nil),           // 5: ladulas.store.v1.QueuedKeyHandover
+	(*TrustRecord)(nil),                 // 6: ladulas.store.v1.TrustRecord
+	(*IntroducedBy)(nil),                // 7: ladulas.store.v1.IntroducedBy
+	(*PendingPairing)(nil),              // 8: ladulas.store.v1.PendingPairing
+	(*BorrowedKey)(nil),                 // 9: ladulas.store.v1.BorrowedKey
+	(*PeerWakeup)(nil),                  // 10: ladulas.store.v1.PeerWakeup
+	(*WakeupSettings)(nil),              // 11: ladulas.store.v1.WakeupSettings
+	(*PeerListenSettings)(nil),          // 12: ladulas.store.v1.PeerListenSettings
+	(*TunnelSettings)(nil),              // 13: ladulas.store.v1.TunnelSettings
+	(*StoreDocument)(nil),               // 14: ladulas.store.v1.StoreDocument
+	(*StrictVaultMark)(nil),             // 15: ladulas.store.v1.StrictVaultMark
+	(*SeenVaultPath)(nil),               // 16: ladulas.store.v1.SeenVaultPath
+	(*StoredSecret)(nil),                // 17: ladulas.store.v1.StoredSecret
+	(*CredentialImport)(nil),            // 18: ladulas.store.v1.CredentialImport
+	(*BrokerToken)(nil),                 // 19: ladulas.store.v1.BrokerToken
+	(*HeldEndorsement)(nil),             // 20: ladulas.store.v1.HeldEndorsement
+	(*HeldRetraction)(nil),              // 21: ladulas.store.v1.HeldRetraction
+	(*HeldDelegation)(nil),              // 22: ladulas.store.v1.HeldDelegation
+	(*QueuedNotice)(nil),                // 23: ladulas.store.v1.QueuedNotice
+	(*RevokedPeer)(nil),                 // 24: ladulas.store.v1.RevokedPeer
+	(*IntroductionAlias)(nil),           // 25: ladulas.store.v1.IntroductionAlias
+	(*IntroductionSide)(nil),            // 26: ladulas.store.v1.IntroductionSide
+	(*IntroductionEntry)(nil),           // 27: ladulas.store.v1.IntroductionEntry
+	(*DeclinedIntroduction)(nil),        // 28: ladulas.store.v1.DeclinedIntroduction
+	nil,                                 // 29: ladulas.store.v1.TrustRecord.AttributesEntry
+	(*timestamppb.Timestamp)(nil),       // 30: google.protobuf.Timestamp
+	(*ladulasv1.TunnelOffer)(nil),       // 31: ladulas.v1.TunnelOffer
+	(ladulasv1.PairingTier)(0),          // 32: ladulas.v1.PairingTier
+	(ladulasv1.PairingAnswer)(0),        // 33: ladulas.v1.PairingAnswer
+	(*ladulasv1.PairingAttempt)(nil),    // 34: ladulas.v1.PairingAttempt
+	(*ladulasv1.KeyRef)(nil),            // 35: ladulas.v1.KeyRef
+	(*ladulasv1.WakeupRoute)(nil),       // 36: ladulas.v1.WakeupRoute
+	(ladulasv1.PushPlatform)(0),         // 37: ladulas.v1.PushPlatform
+	(*ladulasv1.Grant)(nil),             // 38: ladulas.v1.Grant
+	(*ladulasv1.EndedGrant)(nil),        // 39: ladulas.v1.EndedGrant
+	(*ladulasv1.SignedEndorsement)(nil), // 40: ladulas.v1.SignedEndorsement
+	(*ladulasv1.Endorsement)(nil),       // 41: ladulas.v1.Endorsement
+	(*ladulasv1.GrantUse)(nil),          // 42: ladulas.v1.GrantUse
+	(*ladulasv1.SignedRetraction)(nil),  // 43: ladulas.v1.SignedRetraction
+	(*ladulasv1.Retraction)(nil),        // 44: ladulas.v1.Retraction
+	(*ladulasv1.SignedDelegation)(nil),  // 45: ladulas.v1.SignedDelegation
+	(*ladulasv1.Delegation)(nil),        // 46: ladulas.v1.Delegation
+	(*ladulasv1.Notice)(nil),            // 47: ladulas.v1.Notice
+	(ladulasv1.IntroductionState)(0),    // 48: ladulas.v1.IntroductionState
 }
 var file_ladulas_store_v1_store_proto_depIdxs = []int32{
-	25, // 0: ladulas.store.v1.KeyTransfer.at:type_name -> google.protobuf.Timestamp
-	25, // 1: ladulas.store.v1.StoredKey.added_at:type_name -> google.protobuf.Timestamp
+	30, // 0: ladulas.store.v1.KeyTransfer.at:type_name -> google.protobuf.Timestamp
+	30, // 1: ladulas.store.v1.StoredKey.added_at:type_name -> google.protobuf.Timestamp
 	0,  // 2: ladulas.store.v1.StoredKey.origin:type_name -> ladulas.store.v1.KeyOrigin
-	1,  // 3: ladulas.store.v1.StoredKey.handed_to:type_name -> ladulas.store.v1.KeyTransfer
-	1,  // 4: ladulas.store.v1.StoredKey.received_from:type_name -> ladulas.store.v1.KeyTransfer
-	25, // 5: ladulas.store.v1.PendingKeyOffer.received_at:type_name -> google.protobuf.Timestamp
-	25, // 6: ladulas.store.v1.QueuedKeyHandover.queued_at:type_name -> google.protobuf.Timestamp
-	25, // 7: ladulas.store.v1.TrustRecord.paired_at:type_name -> google.protobuf.Timestamp
-	24, // 8: ladulas.store.v1.TrustRecord.attributes:type_name -> ladulas.store.v1.TrustRecord.AttributesEntry
-	26, // 9: ladulas.store.v1.TrustRecord.tunnel:type_name -> ladulas.v1.TunnelOffer
-	25, // 10: ladulas.store.v1.TrustRecord.tunnel_updated_at:type_name -> google.protobuf.Timestamp
-	27, // 11: ladulas.store.v1.TrustRecord.tier:type_name -> ladulas.v1.PairingTier
-	6,  // 12: ladulas.store.v1.TrustRecord.introduced_by:type_name -> ladulas.store.v1.IntroducedBy
-	25, // 13: ladulas.store.v1.TrustRecord.accept_introductions_until:type_name -> google.protobuf.Timestamp
-	28, // 14: ladulas.store.v1.PendingPairing.our_answer:type_name -> ladulas.v1.PairingAnswer
-	28, // 15: ladulas.store.v1.PendingPairing.their_answer:type_name -> ladulas.v1.PairingAnswer
-	25, // 16: ladulas.store.v1.PendingPairing.started_at:type_name -> google.protobuf.Timestamp
-	25, // 17: ladulas.store.v1.PendingPairing.answered_at:type_name -> google.protobuf.Timestamp
-	29, // 18: ladulas.store.v1.PendingPairing.failed_attempts:type_name -> ladulas.v1.PairingAttempt
-	26, // 19: ladulas.store.v1.PendingPairing.tunnel:type_name -> ladulas.v1.TunnelOffer
-	6,  // 20: ladulas.store.v1.PendingPairing.introduced_by:type_name -> ladulas.store.v1.IntroducedBy
-	30, // 21: ladulas.store.v1.BorrowedKey.key:type_name -> ladulas.v1.KeyRef
-	25, // 22: ladulas.store.v1.BorrowedKey.last_seen_at:type_name -> google.protobuf.Timestamp
-	31, // 23: ladulas.store.v1.PeerWakeup.route:type_name -> ladulas.v1.WakeupRoute
-	25, // 24: ladulas.store.v1.PeerWakeup.announced_at:type_name -> google.protobuf.Timestamp
-	25, // 25: ladulas.store.v1.PeerWakeup.quiet_until:type_name -> google.protobuf.Timestamp
-	32, // 26: ladulas.store.v1.WakeupSettings.platform:type_name -> ladulas.v1.PushPlatform
-	25, // 27: ladulas.store.v1.WakeupSettings.registered_at:type_name -> google.protobuf.Timestamp
-	25, // 28: ladulas.store.v1.PeerListenSettings.updated_at:type_name -> google.protobuf.Timestamp
-	25, // 29: ladulas.store.v1.TunnelSettings.updated_at:type_name -> google.protobuf.Timestamp
-	25, // 30: ladulas.store.v1.StoreDocument.created_at:type_name -> google.protobuf.Timestamp
-	2,  // 31: ladulas.store.v1.StoreDocument.keys:type_name -> ladulas.store.v1.StoredKey
-	33, // 32: ladulas.store.v1.StoreDocument.grants:type_name -> ladulas.v1.Grant
-	5,  // 33: ladulas.store.v1.StoreDocument.peers:type_name -> ladulas.store.v1.TrustRecord
-	7,  // 34: ladulas.store.v1.StoreDocument.pending_pairings:type_name -> ladulas.store.v1.PendingPairing
-	9,  // 35: ladulas.store.v1.StoreDocument.peer_wakeups:type_name -> ladulas.store.v1.PeerWakeup
-	10, // 36: ladulas.store.v1.StoreDocument.wakeups:type_name -> ladulas.store.v1.WakeupSettings
-	8,  // 37: ladulas.store.v1.StoreDocument.borrowed_keys:type_name -> ladulas.store.v1.BorrowedKey
-	21, // 38: ladulas.store.v1.StoreDocument.held_delegations:type_name -> ladulas.store.v1.HeldDelegation
-	3,  // 39: ladulas.store.v1.StoreDocument.pending_key_offers:type_name -> ladulas.store.v1.PendingKeyOffer
-	4,  // 40: ladulas.store.v1.StoreDocument.queued_key_handovers:type_name -> ladulas.store.v1.QueuedKeyHandover
-	19, // 41: ladulas.store.v1.StoreDocument.held_endorsements:type_name -> ladulas.store.v1.HeldEndorsement
-	11, // 42: ladulas.store.v1.StoreDocument.peer_listen:type_name -> ladulas.store.v1.PeerListenSettings
-	20, // 43: ladulas.store.v1.StoreDocument.retractions:type_name -> ladulas.store.v1.HeldRetraction
-	12, // 44: ladulas.store.v1.StoreDocument.tunnel:type_name -> ladulas.store.v1.TunnelSettings
-	16, // 45: ladulas.store.v1.StoreDocument.secrets:type_name -> ladulas.store.v1.StoredSecret
-	17, // 46: ladulas.store.v1.StoreDocument.credential_imports:type_name -> ladulas.store.v1.CredentialImport
-	18, // 47: ladulas.store.v1.StoreDocument.broker_tokens:type_name -> ladulas.store.v1.BrokerToken
-	14, // 48: ladulas.store.v1.StoreDocument.strict_vault_marks:type_name -> ladulas.store.v1.StrictVaultMark
-	15, // 49: ladulas.store.v1.StoreDocument.seen_vault_paths:type_name -> ladulas.store.v1.SeenVaultPath
-	22, // 50: ladulas.store.v1.StoreDocument.notice_outbox:type_name -> ladulas.store.v1.QueuedNotice
-	23, // 51: ladulas.store.v1.StoreDocument.revoked_peers:type_name -> ladulas.store.v1.RevokedPeer
-	34, // 52: ladulas.store.v1.StoreDocument.ended_grants:type_name -> ladulas.v1.EndedGrant
-	25, // 53: ladulas.store.v1.SeenVaultPath.last_seen:type_name -> google.protobuf.Timestamp
-	25, // 54: ladulas.store.v1.StoredSecret.updated_at:type_name -> google.protobuf.Timestamp
-	25, // 55: ladulas.store.v1.CredentialImport.at:type_name -> google.protobuf.Timestamp
-	25, // 56: ladulas.store.v1.BrokerToken.updated_at:type_name -> google.protobuf.Timestamp
-	35, // 57: ladulas.store.v1.HeldEndorsement.signed:type_name -> ladulas.v1.SignedEndorsement
-	36, // 58: ladulas.store.v1.HeldEndorsement.endorsement:type_name -> ladulas.v1.Endorsement
-	25, // 59: ladulas.store.v1.HeldEndorsement.received_at:type_name -> google.protobuf.Timestamp
-	37, // 60: ladulas.store.v1.HeldEndorsement.unreported_uses:type_name -> ladulas.v1.GrantUse
-	38, // 61: ladulas.store.v1.HeldRetraction.signed:type_name -> ladulas.v1.SignedRetraction
-	39, // 62: ladulas.store.v1.HeldRetraction.retraction:type_name -> ladulas.v1.Retraction
-	25, // 63: ladulas.store.v1.HeldRetraction.received_at:type_name -> google.protobuf.Timestamp
-	40, // 64: ladulas.store.v1.HeldDelegation.signed:type_name -> ladulas.v1.SignedDelegation
-	41, // 65: ladulas.store.v1.HeldDelegation.delegation:type_name -> ladulas.v1.Delegation
-	25, // 66: ladulas.store.v1.HeldDelegation.received_at:type_name -> google.protobuf.Timestamp
-	37, // 67: ladulas.store.v1.HeldDelegation.unreported_uses:type_name -> ladulas.v1.GrantUse
-	42, // 68: ladulas.store.v1.QueuedNotice.notice:type_name -> ladulas.v1.Notice
-	25, // 69: ladulas.store.v1.QueuedNotice.queued_at:type_name -> google.protobuf.Timestamp
-	25, // 70: ladulas.store.v1.RevokedPeer.revoked_at:type_name -> google.protobuf.Timestamp
-	71, // [71:71] is the sub-list for method output_type
-	71, // [71:71] is the sub-list for method input_type
-	71, // [71:71] is the sub-list for extension type_name
-	71, // [71:71] is the sub-list for extension extendee
-	0,  // [0:71] is the sub-list for field type_name
+	2,  // 3: ladulas.store.v1.StoredKey.handed_to:type_name -> ladulas.store.v1.KeyTransfer
+	2,  // 4: ladulas.store.v1.StoredKey.received_from:type_name -> ladulas.store.v1.KeyTransfer
+	30, // 5: ladulas.store.v1.PendingKeyOffer.received_at:type_name -> google.protobuf.Timestamp
+	30, // 6: ladulas.store.v1.QueuedKeyHandover.queued_at:type_name -> google.protobuf.Timestamp
+	30, // 7: ladulas.store.v1.TrustRecord.paired_at:type_name -> google.protobuf.Timestamp
+	29, // 8: ladulas.store.v1.TrustRecord.attributes:type_name -> ladulas.store.v1.TrustRecord.AttributesEntry
+	31, // 9: ladulas.store.v1.TrustRecord.tunnel:type_name -> ladulas.v1.TunnelOffer
+	30, // 10: ladulas.store.v1.TrustRecord.tunnel_updated_at:type_name -> google.protobuf.Timestamp
+	32, // 11: ladulas.store.v1.TrustRecord.tier:type_name -> ladulas.v1.PairingTier
+	7,  // 12: ladulas.store.v1.TrustRecord.introduced_by:type_name -> ladulas.store.v1.IntroducedBy
+	30, // 13: ladulas.store.v1.TrustRecord.accept_introductions_until:type_name -> google.protobuf.Timestamp
+	7,  // 14: ladulas.store.v1.TrustRecord.introducers:type_name -> ladulas.store.v1.IntroducedBy
+	33, // 15: ladulas.store.v1.PendingPairing.our_answer:type_name -> ladulas.v1.PairingAnswer
+	33, // 16: ladulas.store.v1.PendingPairing.their_answer:type_name -> ladulas.v1.PairingAnswer
+	30, // 17: ladulas.store.v1.PendingPairing.started_at:type_name -> google.protobuf.Timestamp
+	30, // 18: ladulas.store.v1.PendingPairing.answered_at:type_name -> google.protobuf.Timestamp
+	34, // 19: ladulas.store.v1.PendingPairing.failed_attempts:type_name -> ladulas.v1.PairingAttempt
+	31, // 20: ladulas.store.v1.PendingPairing.tunnel:type_name -> ladulas.v1.TunnelOffer
+	7,  // 21: ladulas.store.v1.PendingPairing.introduced_by:type_name -> ladulas.store.v1.IntroducedBy
+	25, // 22: ladulas.store.v1.PendingPairing.aliases:type_name -> ladulas.store.v1.IntroductionAlias
+	35, // 23: ladulas.store.v1.BorrowedKey.key:type_name -> ladulas.v1.KeyRef
+	30, // 24: ladulas.store.v1.BorrowedKey.last_seen_at:type_name -> google.protobuf.Timestamp
+	36, // 25: ladulas.store.v1.PeerWakeup.route:type_name -> ladulas.v1.WakeupRoute
+	30, // 26: ladulas.store.v1.PeerWakeup.announced_at:type_name -> google.protobuf.Timestamp
+	30, // 27: ladulas.store.v1.PeerWakeup.quiet_until:type_name -> google.protobuf.Timestamp
+	37, // 28: ladulas.store.v1.WakeupSettings.platform:type_name -> ladulas.v1.PushPlatform
+	30, // 29: ladulas.store.v1.WakeupSettings.registered_at:type_name -> google.protobuf.Timestamp
+	30, // 30: ladulas.store.v1.PeerListenSettings.updated_at:type_name -> google.protobuf.Timestamp
+	30, // 31: ladulas.store.v1.TunnelSettings.updated_at:type_name -> google.protobuf.Timestamp
+	30, // 32: ladulas.store.v1.StoreDocument.created_at:type_name -> google.protobuf.Timestamp
+	3,  // 33: ladulas.store.v1.StoreDocument.keys:type_name -> ladulas.store.v1.StoredKey
+	38, // 34: ladulas.store.v1.StoreDocument.grants:type_name -> ladulas.v1.Grant
+	6,  // 35: ladulas.store.v1.StoreDocument.peers:type_name -> ladulas.store.v1.TrustRecord
+	8,  // 36: ladulas.store.v1.StoreDocument.pending_pairings:type_name -> ladulas.store.v1.PendingPairing
+	10, // 37: ladulas.store.v1.StoreDocument.peer_wakeups:type_name -> ladulas.store.v1.PeerWakeup
+	11, // 38: ladulas.store.v1.StoreDocument.wakeups:type_name -> ladulas.store.v1.WakeupSettings
+	9,  // 39: ladulas.store.v1.StoreDocument.borrowed_keys:type_name -> ladulas.store.v1.BorrowedKey
+	22, // 40: ladulas.store.v1.StoreDocument.held_delegations:type_name -> ladulas.store.v1.HeldDelegation
+	4,  // 41: ladulas.store.v1.StoreDocument.pending_key_offers:type_name -> ladulas.store.v1.PendingKeyOffer
+	5,  // 42: ladulas.store.v1.StoreDocument.queued_key_handovers:type_name -> ladulas.store.v1.QueuedKeyHandover
+	20, // 43: ladulas.store.v1.StoreDocument.held_endorsements:type_name -> ladulas.store.v1.HeldEndorsement
+	12, // 44: ladulas.store.v1.StoreDocument.peer_listen:type_name -> ladulas.store.v1.PeerListenSettings
+	21, // 45: ladulas.store.v1.StoreDocument.retractions:type_name -> ladulas.store.v1.HeldRetraction
+	13, // 46: ladulas.store.v1.StoreDocument.tunnel:type_name -> ladulas.store.v1.TunnelSettings
+	17, // 47: ladulas.store.v1.StoreDocument.secrets:type_name -> ladulas.store.v1.StoredSecret
+	18, // 48: ladulas.store.v1.StoreDocument.credential_imports:type_name -> ladulas.store.v1.CredentialImport
+	19, // 49: ladulas.store.v1.StoreDocument.broker_tokens:type_name -> ladulas.store.v1.BrokerToken
+	15, // 50: ladulas.store.v1.StoreDocument.strict_vault_marks:type_name -> ladulas.store.v1.StrictVaultMark
+	16, // 51: ladulas.store.v1.StoreDocument.seen_vault_paths:type_name -> ladulas.store.v1.SeenVaultPath
+	23, // 52: ladulas.store.v1.StoreDocument.notice_outbox:type_name -> ladulas.store.v1.QueuedNotice
+	24, // 53: ladulas.store.v1.StoreDocument.revoked_peers:type_name -> ladulas.store.v1.RevokedPeer
+	39, // 54: ladulas.store.v1.StoreDocument.ended_grants:type_name -> ladulas.v1.EndedGrant
+	27, // 55: ladulas.store.v1.StoreDocument.introductions:type_name -> ladulas.store.v1.IntroductionEntry
+	28, // 56: ladulas.store.v1.StoreDocument.declined_introductions:type_name -> ladulas.store.v1.DeclinedIntroduction
+	30, // 57: ladulas.store.v1.SeenVaultPath.last_seen:type_name -> google.protobuf.Timestamp
+	30, // 58: ladulas.store.v1.StoredSecret.updated_at:type_name -> google.protobuf.Timestamp
+	30, // 59: ladulas.store.v1.CredentialImport.at:type_name -> google.protobuf.Timestamp
+	30, // 60: ladulas.store.v1.BrokerToken.updated_at:type_name -> google.protobuf.Timestamp
+	40, // 61: ladulas.store.v1.HeldEndorsement.signed:type_name -> ladulas.v1.SignedEndorsement
+	41, // 62: ladulas.store.v1.HeldEndorsement.endorsement:type_name -> ladulas.v1.Endorsement
+	30, // 63: ladulas.store.v1.HeldEndorsement.received_at:type_name -> google.protobuf.Timestamp
+	42, // 64: ladulas.store.v1.HeldEndorsement.unreported_uses:type_name -> ladulas.v1.GrantUse
+	43, // 65: ladulas.store.v1.HeldRetraction.signed:type_name -> ladulas.v1.SignedRetraction
+	44, // 66: ladulas.store.v1.HeldRetraction.retraction:type_name -> ladulas.v1.Retraction
+	30, // 67: ladulas.store.v1.HeldRetraction.received_at:type_name -> google.protobuf.Timestamp
+	45, // 68: ladulas.store.v1.HeldDelegation.signed:type_name -> ladulas.v1.SignedDelegation
+	46, // 69: ladulas.store.v1.HeldDelegation.delegation:type_name -> ladulas.v1.Delegation
+	30, // 70: ladulas.store.v1.HeldDelegation.received_at:type_name -> google.protobuf.Timestamp
+	42, // 71: ladulas.store.v1.HeldDelegation.unreported_uses:type_name -> ladulas.v1.GrantUse
+	47, // 72: ladulas.store.v1.QueuedNotice.notice:type_name -> ladulas.v1.Notice
+	30, // 73: ladulas.store.v1.QueuedNotice.queued_at:type_name -> google.protobuf.Timestamp
+	30, // 74: ladulas.store.v1.RevokedPeer.revoked_at:type_name -> google.protobuf.Timestamp
+	30, // 75: ladulas.store.v1.IntroductionAlias.received_at:type_name -> google.protobuf.Timestamp
+	32, // 76: ladulas.store.v1.IntroductionSide.tier:type_name -> ladulas.v1.PairingTier
+	48, // 77: ladulas.store.v1.IntroductionSide.state:type_name -> ladulas.v1.IntroductionState
+	30, // 78: ladulas.store.v1.IntroductionSide.reported_at:type_name -> google.protobuf.Timestamp
+	30, // 79: ladulas.store.v1.IntroductionSide.last_sent_at:type_name -> google.protobuf.Timestamp
+	30, // 80: ladulas.store.v1.IntroductionEntry.opened_at:type_name -> google.protobuf.Timestamp
+	26, // 81: ladulas.store.v1.IntroductionEntry.sides:type_name -> ladulas.store.v1.IntroductionSide
+	30, // 82: ladulas.store.v1.IntroductionEntry.closed_at:type_name -> google.protobuf.Timestamp
+	1,  // 83: ladulas.store.v1.IntroductionEntry.close:type_name -> ladulas.store.v1.IntroductionClose
+	33, // 84: ladulas.store.v1.DeclinedIntroduction.answer:type_name -> ladulas.v1.PairingAnswer
+	30, // 85: ladulas.store.v1.DeclinedIntroduction.at:type_name -> google.protobuf.Timestamp
+	86, // [86:86] is the sub-list for method output_type
+	86, // [86:86] is the sub-list for method input_type
+	86, // [86:86] is the sub-list for extension type_name
+	86, // [86:86] is the sub-list for extension extendee
+	0,  // [0:86] is the sub-list for field type_name
 }
 
 func init() { file_ladulas_store_v1_store_proto_init() }
@@ -3057,8 +3669,8 @@ func file_ladulas_store_v1_store_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ladulas_store_v1_store_proto_rawDesc), len(file_ladulas_store_v1_store_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   24,
+			NumEnums:      2,
+			NumMessages:   28,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

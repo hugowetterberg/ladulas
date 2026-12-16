@@ -2689,7 +2689,15 @@ type SettlePairingRequest struct {
 	// withdrawn and the entry here would otherwise wait for ever.
 	Answer PairingAnswer `protobuf:"varint,2,opt,name=answer,proto3,enum=ladulas.v1.PairingAnswer" json:"answer,omitempty"`
 	// The answering user's own words, for the other side's log.
-	Reason        string `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	Reason string `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	// Every session this side holds the pairing under (an introduced pairing
+	// may hold one per introducer). An older caller sends none.
+	Sessions []string `protobuf:"bytes,4,rep,name=sessions,proto3" json:"sessions,omitempty"`
+	// The tier this side records the other at, so that a pairing matched by
+	// the caller's identity rather than its session is matched only when the
+	// two agree on what it is. A PairingTier value: the enum is declared in
+	// local.proto, which imports this file.
+	Tier          int32 `protobuf:"varint,5,opt,name=tier,proto3" json:"tier,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2745,12 +2753,29 @@ func (x *SettlePairingRequest) GetReason() string {
 	return ""
 }
 
+func (x *SettlePairingRequest) GetSessions() []string {
+	if x != nil {
+		return x.Sessions
+	}
+	return nil
+}
+
+func (x *SettlePairingRequest) GetTier() int32 {
+	if x != nil {
+		return x.Tier
+	}
+	return 0
+}
+
 type SettlePairingResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	State PairingRecordState     `protobuf:"varint,1,opt,name=state,proto3,enum=ladulas.v1.PairingRecordState" json:"state,omitempty"`
 	// The callee's own answer, when it still has the pairing pending.
-	Answer        PairingAnswer `protobuf:"varint,2,opt,name=answer,proto3,enum=ladulas.v1.PairingAnswer" json:"answer,omitempty"`
-	Reason        string        `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	Answer PairingAnswer `protobuf:"varint,2,opt,name=answer,proto3,enum=ladulas.v1.PairingAnswer" json:"answer,omitempty"`
+	Reason string        `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	// The responder matches an introduced pairing by the caller's identity,
+	// so GONE from it means it holds nothing for the caller at all.
+	BySubject     bool `protobuf:"varint,4,opt,name=by_subject,json=bySubject,proto3" json:"by_subject,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2804,6 +2829,13 @@ func (x *SettlePairingResponse) GetReason() string {
 		return x.Reason
 	}
 	return ""
+}
+
+func (x *SettlePairingResponse) GetBySubject() bool {
+	if x != nil {
+		return x.BySubject
+	}
+	return false
 }
 
 type PingRequest struct {
@@ -3439,16 +3471,20 @@ const file_ladulas_v1_service_proto_rawDesc = "" +
 	"mayRequest\x12)\n" +
 	"\x10listen_addresses\x18\x06 \x03(\tR\x0flistenAddresses\x12/\n" +
 	"\x06tunnel\x18\a \x01(\v2\x17.ladulas.v1.TunnelOfferR\x06tunnel\x12\x12\n" +
-	"\x04mesh\x18\b \x01(\bR\x04mesh\"\x80\x01\n" +
+	"\x04mesh\x18\b \x01(\bR\x04mesh\"\xb0\x01\n" +
 	"\x14SettlePairingRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x121\n" +
 	"\x06answer\x18\x02 \x01(\x0e2\x19.ladulas.v1.PairingAnswerR\x06answer\x12\x16\n" +
-	"\x06reason\x18\x03 \x01(\tR\x06reason\"\x98\x01\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\x12\x1a\n" +
+	"\bsessions\x18\x04 \x03(\tR\bsessions\x12\x12\n" +
+	"\x04tier\x18\x05 \x01(\x05R\x04tier\"\xb7\x01\n" +
 	"\x15SettlePairingResponse\x124\n" +
 	"\x05state\x18\x01 \x01(\x0e2\x1e.ladulas.v1.PairingRecordStateR\x05state\x121\n" +
 	"\x06answer\x18\x02 \x01(\x0e2\x19.ladulas.v1.PairingAnswerR\x06answer\x12\x16\n" +
-	"\x06reason\x18\x03 \x01(\tR\x06reason\"s\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\x12\x1d\n" +
+	"\n" +
+	"by_subject\x18\x04 \x01(\bR\tbySubject\"s\n" +
 	"\vPingRequest\x123\n" +
 	"\asent_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x06sentAt\x12/\n" +
 	"\x06tunnel\x18\x02 \x01(\v2\x17.ladulas.v1.TunnelOfferR\x06tunnel\"\xc6\x01\n" +

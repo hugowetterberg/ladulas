@@ -775,6 +775,14 @@ message SettlePairingRequest {
   PairingAnswer answer = 2;
   // The answering user's own words, for the other side's log.
   string reason = 3;
+  // Every session this side holds the pairing under (an introduced pairing
+  // may hold one per introducer). An older caller sends none.
+  repeated string sessions = 4;
+  // The tier this side records the other at, so that a pairing matched by
+  // the caller's identity rather than its session is matched only when the
+  // two agree on what it is. A PairingTier value: the enum is declared in
+  // local.proto, which imports this file.
+  int32 tier = 5;
 }
 
 message SettlePairingResponse {
@@ -782,6 +790,9 @@ message SettlePairingResponse {
   // The callee's own answer, when it still has the pairing pending.
   PairingAnswer answer = 2;
   string reason = 3;
+  // The responder matches an introduced pairing by the caller's identity,
+  // so GONE from it means it holds nothing for the caller at all.
+  bool by_subject = 4;
 }
 
 // PresenceService is the liveness check that decides whether a wake-up push is
