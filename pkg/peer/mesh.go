@@ -603,7 +603,20 @@ func (n *Node) acceptIntroduction(
 			return ladulasv1.NoticeOutcome_NOTICE_OUTCOME_PENDING, "already written down"
 		}
 
-		return already, "a pairing with it is already under way"
+		// A newer introduction from the machine that made the one waiting
+		// here replaces it. The introducer sends both halves of a session
+		// together, so the other machine is being handed the new session
+		// too, and keeping the old one is what strands a pair: each side
+		// holds a session the other has never heard of, each asks about its
+		// own, each is told there is no such pairing, and no later
+		// introduction can reach either, because each answers "already
+		// under way" (2026-12-16). Any other pairing under way — one made
+		// by code, or vouched for by somebody else — still stands.
+		if existing.GetIntroducedBy().GetFingerprint() != sender.GetFingerprint() {
+			return already, "a pairing with it is already under way"
+		}
+
+		n.dropPending(existing, "a newer introduction by "+sender.GetName()+" replaced it", "")
 	}
 
 	accept, why := n.autoAccepts(sender, tier)

@@ -1456,6 +1456,18 @@ That is how a headless box and a phone paired before the tiers never
 meshed. **Do not reinstate a blanket "already paired"**; an introduction
 over a tiered record still changes nothing.
 
+**A newer introduction replaces the one it supersedes** (2026-12-16).
+A pairing waiting here that the same machine introduced is dropped and
+replaced by the newer session. Since the introducer sends both halves at
+once, the other machine is getting the newer one too. Until then the
+waiting half answered "already under way", and a pair could be stranded:
+one side kept the half of one session, the other dropped it when told
+there was no such pairing and took a later one, and from then on each
+asked about a session the other had never heard of. No mesh could reach
+either, because each turned the next introduction away. A pairing under
+way by code, or introduced by another machine, still answers "already
+under way".
+
 **Who may introduce is written at pairing**: the sender's record must be
 tier TRUSTED, or THIS_AGENT on an agent machine, which is the same rule
 as remote administration (`trust.Administers`). A record from before the

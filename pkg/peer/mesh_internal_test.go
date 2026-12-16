@@ -462,3 +462,46 @@ func TestAPhoneIsIntroducedToAMachineThatListens(t *testing.T) {
 		t.Errorf("introduced %v, want the phone and the laptop", pairs)
 	}
 }
+
+// A newer introduction from the same introducer replaces the half of an older
+// one still waiting. Until 2026-12-16 the waiting half answered "already under
+// way", so a machine that kept the half of one session while the other side
+// had lost it — dropped when it asked about a session the first had never
+// heard of — could never be introduced again, by anybody's mesh.
+func TestANewerIntroductionReplacesAStrandedHalf(t *testing.T) {
+	desk := newInstance(t, "desk")
+	laptop := newInstance(t, "laptop")
+	tablet := newInstance(t, "tablet")
+
+	pairAs(t, desk, laptop, trust.TierTrusted, false)
+	pairAs(t, desk, tablet, trust.TierTrusted, false)
+
+	tabletOnDesk, _ := desk.store.Peer(tablet.identity.Fingerprint())
+
+	// The laptop's half of a session the tablet no longer holds.
+	err := laptop.store.PutPendingPairing(&storepb.PendingPairing{
+		SessionId:         "stranded",
+		Fingerprint:       tablet.identity.Fingerprint(),
+		Name:              "tablet",
+		IdentityPublicKey: tabletOnDesk.GetIdentityPublicKey(),
+		Addresses:         tabletOnDesk.GetAddresses(),
+		MayApprove:        true,
+		MayRequest:        true,
+		KeyFromCode:       true,
+		OurAnswer:         ladulasv1.PairingAnswer_PAIRING_ANSWER_ACCEPTED,
+		IntroducedBy: &storepb.IntroducedBy{
+			Fingerprint: desk.identity.Fingerprint(),
+			Name:        "desk",
+		},
+	})
+	if err != nil {
+		t.Fatalf("write the stranded half: %v", err)
+	}
+
+	if _, err := desk.node.MeshAll(); err != nil {
+		t.Fatalf("mesh: %v", err)
+	}
+
+	waitPaired(t, laptop, tablet.identity.Fingerprint())
+	waitPaired(t, tablet, laptop.identity.Fingerprint())
+}
